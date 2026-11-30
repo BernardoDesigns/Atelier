@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shell command hygiene in `global/CLAUDE.md`: one command per Bash call, no file writes through Bash, multi-step checks go in a script. Compound commands can't match the allowlist, so they stall unattended sessions.
 - Allow rules in `guardrails/permissions-allow.json` for the simple forms that produces: `.venv/bin/python tools/*`, `.venv/bin/python3 tools/*`, `node tools/*`, and `npm test`, `npm run test`, `npm run lint`, `npm run build` (bare or with arguments). Re-run setup.sh to pick them up.
 
+### Changed
+
+- The docs now clone into `~/LocalDev/Atelier`, so the checkout folder matches the repo name (README new machine setup, `aurora-usage/README.md`). An existing checkout under the old folder name keeps working. Moving one is a manual job: `setup.sh` only re-points links that already point into the folder it runs from, so it leaves links to the old folder alone.
+
 ### Removed
 
 - Co-driver (formerly Sketchpad). Retired; re-run setup.sh to drop it from your settings.
