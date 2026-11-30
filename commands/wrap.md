@@ -66,6 +66,7 @@ Draw proposals only from the user's verdicts and corrections in this session. Ne
 - `~/.claude/atelier/failures.md`: a trap that bit this build. Low bar.
 - `~/.claude/atelier/conventions.md`: the user set an exact, yes-or-no standard. Medium bar.
 - `~/.claude/atelier/taste.md`: a judgment that generalizes, or the user says it should be kept. High bar.
+- Make it a check: a repeat mistake a script can answer yes or no, such as a number in the render manifest or a pattern in the diff. Medium bar. It targets the Atelier repo, not a contract file, and it quotes one line in the form `Proposed check: <kind> | tests: <what it would test> | retires: <F id, or none>`. Only `failures.md` items can be retired this way. The kind is exactly one of three: a lint rule, a fast-gate or definition-of-done check (`guardrails/fast-gate.sh` or `guardrails/dod-check.sh`), or a Critic fixture. If a script cannot answer it, it is not a check: propose a prose item instead.
 
 If the session produced no proposals, say so in one line, write no file, ask nothing, and continue to step 5.
 
@@ -122,6 +123,8 @@ Status: draft
 Applied as: Don't flag a visible-but-blocked trigger as an extra round trip when the SPEC asks for it.
 ```
 
+   A kept check proposal is applied differently. The proposal in step 4 only describes the check. When a kept one is applied here in the learning PR, write the check and its fixture in `WT`, in the style of the checks next to it. A check may only add a requirement. It never relaxes or removes an existing one. Run only the new check's own test, for a guardrail fixture `bash WT/guardrails/tests/run.sh <hook-name>` (for example `dod-gate`), because the wider suites can be red for other reasons. The prose item it retires is retired only in the same PR that ships a passing check with a test. If that test fails, commit neither the script nor the retirement, keep the prose item as it is, and list the check as "not shipped" in the PR body. To retire an item, keep its `### <id>` heading, `Name:` and `Source:`, drop the other prose fields, set `Status: retired`, and add one `Check:` line. That line names the script and the test as repo-relative paths, each in backticks, and each must exist in the repo (`skills/taste-review/tests/check.sh` enforces it). Never renumber, and the number is never reused. A retired item is not pending review.
+
 3. Regenerate the review state from the generator, so every new item enters `taste-review/state.json` as pending, and check the result:
 
 ```
@@ -129,8 +132,8 @@ python3 -I -B WT/skills/taste-review/tests/gen-state.py WT > WT/taste-review/sta
 bash WT/skills/taste-review/tests/check.sh
 ```
 
-Do not commit until the check passes. If the diff of `state.json` removes or changes any existing entry, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
-4. Commit by file name: the changed contract file or files and `taste-review/state.json`, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo:
+Do not commit until the check passes. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
+4. Commit by file name: the changed contract file or files, `taste-review/state.json`, and for a check proposal its script and test files, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo:
 
 ```
 gh pr create --title "<title>" --body "<accepted lines and why>"

@@ -9,6 +9,8 @@ Reads <WT>/taste-review/state.json and the four contract files under <WT>, then 
                                equals the recorded text when there is one
   cut                          the item is gone from its file
   skipped, pending             the item exists and its Status is still draft
+  retired                      the item exists and its Status is retired (and no other
+                               state may sit on an item whose Status is retired)
 Prints one line per mismatch and exits 1 if there are any, else prints OK and exits 0.
 """
 import importlib.util
@@ -41,7 +43,12 @@ def main(argv):
             bad.append(key + ": " + st + " but missing from its file")
             continue
         file_status = it["fields"].get("Status")
-        if st in ("approved", "edited", "rewritten"):
+        if st == "retired":
+            if file_status != "retired":
+                bad.append(key + ": retired in the state but Status is " + str(file_status))
+        elif file_status == "retired":
+            bad.append(key + ": " + st + " in the state but Status is retired")
+        elif st in ("approved", "edited", "rewritten"):
             if file_status != "approved":
                 bad.append(key + ": " + st + " but Status is " + str(file_status))
             if e.get("text") is not None and it["main"] != e["text"]:
