@@ -58,8 +58,9 @@ out="$(run_setup "$h")"
 count=$(backups_of "$h" | wc -l | tr -d ' ')
 [ "$count" -eq 2 ] && ok "exactly two settings backups exist" \
   || fail "expected 2 settings backups, found $count"
-[ "$(backups_of "$h" | grep -c -- '-aurora-mods$')" -eq 1 ] && [ "$(backups_of "$h" | grep -c -- '-guardrails$')" -eq 1 ] \
-  && ok "one backup ends -aurora-mods and one ends -guardrails" || fail "backup labels are not one -aurora-mods and one -guardrails"
+# setup.sh runs install.sh --enforce, so the guardrails backup carries the -enforce label.
+[ "$(backups_of "$h" | grep -c -- '-aurora-mods$')" -eq 1 ] && [ "$(backups_of "$h" | grep -c -- '-guardrails-enforce$')" -eq 1 ] \
+  && ok "one backup ends -aurora-mods and one ends -guardrails-enforce" || fail "backup labels are not one -aurora-mods and one -guardrails-enforce"
 first="$(backups_of "$h" | head -1)"
 [ -n "$first" ] && cmp -s "$first" "$work/same-second.original.json" \
   && ok "earliest backup is byte-identical to the original ($(basename "$first"))" \
