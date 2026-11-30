@@ -358,8 +358,21 @@ wrap_regen_state() {
 wrap_runs_check_before_commit() {
   local run say
   run=$(grep -n '^bash WT/skills/taste-review/tests/check.sh$' "$WRAP" | cut -d: -f1)
-  say=$(grep -n 'Do not commit until the check passes' "$WRAP" | cut -d: -f1)
+  say=$(grep -n 'Do not commit until both checks pass' "$WRAP" | cut -d: -f1)
   [ -n "$run" ] && [ -n "$say" ] && [ "$say" -gt "$run" ]
+}
+# The packaging check runs right after the taste-review check and before the commit rule,
+# so a contract line that breaks the claude.ai build (C73 once named a slash command) is
+# caught in the learning PR, not on main.
+wrap_runs_packaging_check_before_commit() {
+  local review pack say
+  review=$(grep -n '^bash WT/skills/taste-review/tests/check.sh$' "$WRAP" | cut -d: -f1)
+  pack=$(grep -n '^bash WT/packaging/tests/check.sh$' "$WRAP" | cut -d: -f1)
+  say=$(grep -n 'Do not commit until both checks pass' "$WRAP" | cut -d: -f1)
+  [ -n "$review" ] && [ -n "$pack" ] && [ -n "$say" ] \
+    && [ "$pack" -eq $((review + 1)) ] && [ "$say" -gt "$pack" ] \
+    && grep -Fq 'If it fails on a line this PR added, reword that line' "$WRAP" \
+    && [ -f "$ROOT/packaging/tests/check.sh" ]
 }
 wrap_stages_by_name() {
   grep -Fq 'each staged by name, never `git add -A`' "$WRAP" && grep -Fq '`taste-review/state.json`' "$WRAP"
@@ -399,6 +412,7 @@ check "wrap: step 4 says where a new item goes, including the From builds headin
 check "wrap: step 4 uses the wrap source tag"    wrap_source_tag
 check "wrap: step 4 regenerates taste-review/state.json with the generator" wrap_regen_state
 check "wrap: step 4 runs the taste-review check and holds the commit until it passes" wrap_runs_check_before_commit
+check "wrap: step 4 runs the packaging check too, before the commit" wrap_runs_packaging_check_before_commit
 check "wrap: step 4 stages both changed files by name" wrap_stages_by_name
 check "wrap: step 4 puts the learning worktree under the checkout, not a temp dir" wrap_worktree_location
 wrap_make_it_a_check() {

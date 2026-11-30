@@ -130,9 +130,10 @@ Applied as: Don't flag a visible-but-blocked trigger as an extra round trip when
 ```
 python3 -I -B WT/skills/taste-review/tests/gen-state.py WT > WT/taste-review/state.json
 bash WT/skills/taste-review/tests/check.sh
+bash WT/packaging/tests/check.sh
 ```
 
-Do not commit until the check passes. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
+Do not commit until both checks pass. The packaging check builds the claude.ai bundles from the contract files, and it fails on wording that only works in Claude Code, such as a slash command name inside an item. If it fails on a line this PR added, reword that line (for example "the wrap review" for the command name), tell the user what changed, and run both checks again. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
 4. Commit by file name: the changed contract file or files, `taste-review/state.json`, and for a check proposal its script and test files, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo:
 
 ```
