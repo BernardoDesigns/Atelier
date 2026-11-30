@@ -3,10 +3,10 @@
 #
 # In THE build session (<cwd>/.atelier/session.json exists and its sessionId equals
 # the hook input's session_id; see session-lib.sh), a Bash command that
-# creates a pull request (`gh pr create`) is blocked (exit 2) until the same four
-# requirements dod-gate.sh checks are met: screenshots, assumptions, a passing test
-# run, a reviewed critique, and lane (no protected path changed, by any means; read
-# from git). Both scripts source dod-check.sh so they can't drift.
+# creates a pull request (`gh pr create`) is blocked (exit 2) until the same
+# requirements dod-gate.sh checks are met: screenshots, no horizontal overflow in
+# any shot, assumptions, a passing test run, a reviewed critique, and lane (no
+# protected path changed, by any means; read from git). Both scripts source dod-check.sh so they can't drift.
 # The missing items are listed on stderr.
 #
 # dod-gate.sh (Stop) is only a nudge, because a Stop hook has to yield. This one

@@ -6,6 +6,11 @@
 #                               (empty when everything is there)
 #
 #   screenshots  renders/<slug>/manifest.json with at least one .png beside it
+#   overflow     no shot in renders/<slug>/manifest.json has overflowX above 0 (the
+#                page was wider than its viewport). Names the shot (state, theme,
+#                breakpoint) and overflowBy when the manifest has it. A manifest
+#                that can't be read or has no shots list fails; a shot with no
+#                overflowX is skipped; a non-numeric overflowX fails. No waiver.
 #   assumptions  assumptions.md, non-empty
 #   tests        tests.json reporting {"pass": true}, written by run-tests.sh (it
 #                carries a numeric exitCode; a hand-written file without one is
@@ -73,7 +78,7 @@ $f|$hit"
 }
 
 dod_missing() {
-    local a=$1 m p shots=0 f rule n=0
+    local a=$1 m p shots=0 f rule n=0 ov=0 slug rows kind st th bp px by
     DOD_MISSING=""
 
     for m in "$a"/renders/*/manifest.json; do
@@ -84,6 +89,40 @@ dod_missing() {
     done
     [ "$shots" -eq 1 ] || DOD_MISSING="$DOD_MISSING
 - screenshots: no .atelier/renders/<slug>/manifest.json with at least one .png beside it. Run the render harness."
+
+    # overflow: any shot with overflowX above 0 fails (failures.md F28, retired into this check).
+    # A manifest that can't be read, or has no shots list, fails too, the way an unreadable
+    # tests.json does. A shot with no overflowX (missing or error shots, or a measurement that
+    # threw) is skipped; one whose overflowX is not a number fails. No waiver: like the other
+    # checks here, there is no override file, variable or flag.
+    for m in "$a"/renders/*/manifest.json; do
+        [ -f "$m" ] || continue
+        slug=$(basename "$(dirname "$m")")
+        rows=$(jq -r '
+            if type == "object" and (.shots | type) == "array" then
+                .shots[] | select(type == "object")
+                | if has("overflowX") and ((.overflowX | type) != "number") then
+                    "BAD|\(.state // "?")|\(.theme // "?")|\(.bp // "?")"
+                  elif (.overflowX // 0) > 0 then
+                    "OVER|\(.state // "?")|\(.theme // "?")|\(.bp // "?")|\(.overflowX)|\(.overflowBy // "")"
+                  else empty end
+            else "MALFORMED" end' "$m" 2>/dev/null) || rows="MALFORMED"
+        while IFS='|' read -r kind st th bp px by; do
+            [ -n "$kind" ] || continue
+            ov=$((ov + 1))
+            [ "$ov" -le 20 ] || continue
+            case "$kind" in
+                MALFORMED) DOD_MISSING="$DOD_MISSING
+- overflow: .atelier/renders/$slug/manifest.json is unreadable or has no shots list, so horizontal overflow can't be checked. Run the render harness again." ;;
+                BAD) DOD_MISSING="$DOD_MISSING
+- overflow: $slug $st.$th.$bp has an overflowX that is not a number, so overflow can't be checked. Run the render harness again." ;;
+                *) DOD_MISSING="$DOD_MISSING
+- overflow: $slug $st.$th.$bp is ${px}px wider than the viewport${by:+ (widest: $by)}. Give a width-dependent story a fullscreen or padded layout, or fix the overflow, then render again." ;;
+            esac
+        done <<<"$rows"
+    done
+    [ "$ov" -le 20 ] || DOD_MISSING="$DOD_MISSING
+- overflow: and $((ov - 20)) more overflow findings. Fix the overflow, then render again."
 
     [ -s "$a/assumptions.md" ] || DOD_MISSING="$DOD_MISSING
 - assumptions: .atelier/assumptions.md is missing or empty. Log every unspecified choice and invented component."
