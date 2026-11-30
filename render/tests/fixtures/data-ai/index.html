@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thread summaries</title>
+<!--
+  Fixture for the data and AI states. The state comes from ?state=<slug>, the slug of a name under
+  "States to cover" in skills/spec/tests/fixture-ai-SPEC.md. See data-ai.spec.mjs.
+-->
+<style>
+  :root { --bg: #ffffff; --fg: #1a1a1a; --muted: #595959; --line: #c9c9c9; --card: #f5f5f5; --warn-bg: #fff4d6; --warn-fg: #4a3200; --accent: #0b4fb3; }
+  html.dark { --bg: #111111; --fg: #f2f2f2; --muted: #b8b8b8; --line: #444444; --card: #1c1c1c; --warn-bg: #3a2c00; --warn-fg: #ffe9a8; --accent: #8ab4ff; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font-family: system-ui, sans-serif; line-height: 1.4; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .name { font-weight: 600; white-space: nowrap; }
+  .meta { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+  .tag { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: 12px; color: var(--muted); margin-right: 6px; }
+  .tag.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); }
+  .summary { margin: 6px 0; }
+  .note { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  button { font: inherit; color: var(--accent); background: transparent; border: 1px solid var(--accent); border-radius: 6px; padding: 6px 12px; min-height: 36px; }
+  .state { color: var(--muted); }
+</style>
+</head>
+<body>
+  <main>
+    <h1>Thread summaries</h1>
+    <div id="out"></div>
+  </main>
+  <script>
+    var LONG = 'Hartmann-Lindqvist Schmidt Consulting and Partners GmbH & Co. KG';
+    var TEXT = 'Customer cannot log in after the password reset email arrived twice.';
+
+    function ai(kind) {
+      var label = '<span class="tag">AI summary</span>';
+      if (kind === 'pending') {
+        return '<div role="status">' + label + '<p class="summary state">Writing a summary of this thread...</p><p class="note">The thread is open below while you wait.</p></div>';
+      }
+      if (kind === 'failed') {
+        return '<div>' + label + '<p class="summary">The summary could not be written.</p><p class="note">The thread is unchanged. Read it below or try again.</p><button type="button">Retry summary</button></div>';
+      }
+      if (kind === 'low') {
+        return '<div>' + label + '<span class="tag warn">Low confidence</span><p class="summary">' + TEXT + '</p><p class="note">The model is not sure about this one. Check it against the thread.</p><button type="button">Write my own</button></div>';
+      }
+      if (kind === 'overridden') {
+        return '<div><span class="tag">Edited by you</span><p class="summary">Password reset worked, customer still locked out. Escalate to accounts.</p><p class="note">The AI summary is hidden.</p><button type="button">Restore AI summary</button></div>';
+      }
+      return '<div>' + label + '<span class="tag">High confidence</span><p class="summary">' + TEXT + '</p><button type="button">Write my own</button></div>';
+    }
+
+    function row(o) {
+      var meta = [];
+      if (o.company) meta.push(o.company);
+      meta.push(o.assignee ? 'Assigned to ' + o.assignee : '-');
+      return '<li><div class="name">' + o.name + '</div><div class="meta">' + meta.join(' / ') + '</div>' + ai(o.kind || 'high') + '</li>';
+    }
+
+    function list(rows) { return '<ul>' + rows.map(row).join('') + '</ul>'; }
+
+    var base = { name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'high' };
+    function many() {
+      var rows = [];
+      for (var i = 1; i <= 40; i++) rows.push({ name: 'Customer ' + i, company: 'Northwind Traders', assignee: 'Dev' });
+      return list(rows);
+    }
+
+    var STATES = {
+      'default': function () { return list([base, { name: 'Marcus Webb', company: 'Fabrikam', assignee: 'Sam' }]); },
+      'empty': function () { return '<p class="state">No threads yet. New customer threads show up here.</p>'; },
+      'loading': function () { return '<p class="state" role="status">Loading threads...</p>'; },
+      'error': function () { return '<p role="alert">Threads could not be loaded.</p><button type="button">Try again</button>'; },
+      'longest-string': function () { return list([{ name: LONG, company: 'Hartmann-Lindqvist', assignee: 'Dev' }]); },
+      'missing-optional-fields': function () { return list([{ name: 'Priya Raman' }]); },
+      'one-item': function () { return list([base]); },
+      'many-items': many,
+      'pending': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'pending' }]); },
+      'failed': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'failed' }]); },
+      'low-confidence': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'low' }]); },
+      'overridden': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'overridden' }]); }
+    };
+
+    var key = new URLSearchParams(location.search).get('state') || 'default';
+    var make = STATES[key] || STATES['default'];
+    document.getElementById('out').innerHTML = make();
+  </script>
+</body>
+</html>

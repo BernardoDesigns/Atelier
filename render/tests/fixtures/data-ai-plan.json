@@ -1,0 +1,18 @@
+{
+  "baseUrl": "http://fixture.test",
+  "slug": "thread-summaries",
+  "targets": [
+    { "state": "default", "url": "/index.html?state=default" },
+    { "state": "empty", "url": "/index.html?state=empty" },
+    { "state": "loading", "url": "/index.html?state=loading" },
+    { "state": "error", "url": "/index.html?state=error" },
+    { "state": "longest string", "url": "/index.html?state=longest-string" },
+    { "state": "missing optional fields", "url": "/index.html?state=missing-optional-fields" },
+    { "state": "one item", "url": "/index.html?state=one-item" },
+    { "state": "many items", "url": "/index.html?state=many-items" },
+    { "state": "pending", "url": "/index.html?state=pending" },
+    { "state": "failed", "url": "/index.html?state=failed" },
+    { "state": "low confidence", "url": "/index.html?state=low-confidence" },
+    { "state": "overridden", "url": "/index.html?state=overridden" }
+  ]
+}
