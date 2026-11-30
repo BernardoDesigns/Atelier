@@ -18,7 +18,7 @@ status or a malformed option exits 2 and changes nothing.
 --next prints the key of the first pending item in file order, or "none".
 An item the files mark Status: retired is held in the state as "retired". It is never
 served by --next, never counted in the tally, and cannot be set through <status>
-(gen-state.py sets it).
+(gen-state.py sets it). Recording any answer onto a retired item exits 2 and changes nothing.
 """
 import datetime
 import json
@@ -79,6 +79,8 @@ def main(argv):
     key, status, opts = rest[0], rest[1], rest[2:]
     if key not in state["items"]:
         die("unknown key: " + key)
+    if state["items"][key]["status"] == "retired":
+        die(key + " is retired, so it takes no answer")
     if status not in STATUSES:
         die("unknown status: " + status + " (one of " + ", ".join(STATUSES) + ")")
     text, fields, i = None, {}, 0

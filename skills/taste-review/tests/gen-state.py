@@ -99,7 +99,9 @@ def sync(root):
 
     Existing entries and their order are kept, including cut items whose items are gone
     from the files. New keys are appended. The one change to an existing entry: an item
-    the files now mark Status: retired becomes retired. Returns the list of keys added."""
+    the files now mark Status: retired has only its status changed to retired (text,
+    updated and fields are kept). Sync never moves an item out of retired: un-retiring
+    is a manual edit of state.json. Returns the list of keys added."""
     path = root.rstrip("/") + "/taste-review/state.json"
     fresh = initial_state(root)
     try:
@@ -114,7 +116,7 @@ def sync(root):
     # entry (pending, or any answer) becomes retired. Nothing else is changed.
     for k, e in fresh["items"].items():
         if e["status"] == "retired" and state["items"][k]["status"] != "retired":
-            state["items"][k] = e
+            state["items"][k]["status"] = "retired"  # text, updated and fields are kept
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(state, indent=2) + "\n")
     return added

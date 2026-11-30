@@ -387,11 +387,17 @@ wrap_make_it_a_check() {
   grep -Fq -- '- Make it a check:' "$WRAP" \
     && grep -Fq 'a lint rule, a fast-gate or definition-of-done check' "$WRAP" \
     && grep -Fq 'or a Critic fixture' "$WRAP" \
-    && grep -Fq 'retires: <F, C or T id, or none>' "$WRAP" \
+    && grep -Fq '`Proposed check: <kind> | tests: <what it would test> | retires: <F id, or none>`' "$WRAP" \
+    && grep -Fq 'Only `failures.md` items can be retired this way' "$WRAP" \
     && grep -Fq 'If a script cannot answer it, it is not a check' "$WRAP"
 }
 wrap_check_retire_rule() {
-  grep -Fq 'only proposes and describes the check' "$WRAP" \
+  grep -Fq 'The proposal in step 4 only describes the check' "$WRAP" \
+    && grep -Fq 'A check may only add a requirement' "$WRAP" \
+    && grep -Fq 'Run only the new check'"'"'s own test' "$WRAP" \
+    && grep -Fq 'commit neither the script nor the retirement' "$WRAP" \
+    && grep -Fq 'list the check as "not shipped" in the PR body' "$WRAP" \
+    && grep -Fq 'repo-relative paths, each in backticks' "$WRAP" \
     && grep -Fq 'retired only in the same PR that ships a passing check with a test' "$WRAP" \
     && grep -Fq 'keep the prose item as it is' "$WRAP" \
     && grep -Fq '`Status: retired`' "$WRAP" \

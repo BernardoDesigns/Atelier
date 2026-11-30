@@ -10,6 +10,7 @@
 #   stdout.contains   optional, same for stdout
 #   setup.sh          optional, run inside the temp repo before the hook
 #   stdout.absent     optional, fixed strings that stdout must NOT contain
+#   stderr.absent     optional, same for stderr
 #   silent            optional marker: stdout and stderr must both be empty
 #   after.sh          optional, run inside the temp repo after the hook; non-zero = FAIL
 #
@@ -67,12 +68,15 @@ run_case() { # <hook-cmd> <case-dir>
     if [ -z "$why" ] && [ -f "$dir/silent" ] && { [ -s "$out" ] || [ -s "$err" ]; }; then
         why="expected no output at all"
     fi
-    if [ -z "$why" ] && [ -f "$dir/stdout.absent" ]; then
-        while IFS= read -r line || [ -n "$line" ]; do
-            [ -n "$line" ] || continue
-            grep -qiF -- "$line" "$out" && { why="stdout should not contain: $line"; break; }
-        done <"$dir/stdout.absent"
-    fi
+    for kind in stdout stderr; do
+        if [ -z "$why" ] && [ -f "$dir/$kind.absent" ]; then
+            f="$out"; [ "$kind" = stderr ] && f="$err"
+            while IFS= read -r line || [ -n "$line" ]; do
+                [ -n "$line" ] || continue
+                grep -qiF -- "$line" "$f" && { why="$kind should not contain: $line"; break; }
+            done <"$dir/$kind.absent"
+        fi
+    done
     for kind in stdout stderr; do
         if [ -z "$why" ] && [ -f "$dir/$kind.contains" ]; then
             f="$out"; [ "$kind" = stderr ] && f="$err"

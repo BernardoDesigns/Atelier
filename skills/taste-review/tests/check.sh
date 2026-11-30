@@ -367,6 +367,19 @@ check("retired: verify-apply rejects a pending state on a retired file",
       rc == 1 and "failures.md#F2: pending in the state but Status is retired" in vout, vout)
 rc, _, err = run(REC, retwt, "failures.md#F2", "retired")
 check("retired: record.py refuses to record retired as an answer", rc != 0, err)
+ans = {"status": "approved", "text": "Kept wording.", "updated": "2026-11-20", "fields": {"Instead": "Do X."}}
+s4 = load_state(retwt)
+s4["items"]["failures.md#F2"] = dict(ans)
+with open(retwt + "/taste-review/state.json", "w", encoding="utf-8") as f:
+    f.write(json.dumps(s4, indent=2) + "\n")
+rc, _, _ = run(here + "/gen-state.py", "--sync", retwt)
+e = load_state(retwt)["items"]["failures.md#F2"]
+check("retired: --sync on an approved item changes only its status",
+      rc == 0 and e == dict(ans, status="retired"), str(e))
+before_ret = read(retwt + "/taste-review/state.json")
+rc, _, err = run(REC, retwt, "failures.md#F2", "approved", "--text", "New.")
+check("retired: record.py refuses any answer onto a retired item and changes nothing",
+      rc == 2 and read(retwt + "/taste-review/state.json") == before_ret, err)
 
 # ---------- 4. SKILL.md text ----------
 skill = read(here + "/../SKILL.md")

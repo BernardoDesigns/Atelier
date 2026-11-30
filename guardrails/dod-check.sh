@@ -11,6 +11,13 @@
 #                breakpoint) and overflowBy when the manifest has it. A manifest
 #                that can't be read or has no shots list fails; a shot with no
 #                overflowX is skipped; a non-numeric overflowX fails. No waiver.
+#                An overflowX of null fails as not a number: the render harness omits
+#                the key and never writes null, so null means a broken or hand-edited
+#                manifest. An empty shots array passes this check (the screenshots
+#                requirement covers it). The top-level "overflow" count is not trusted;
+#                only the per-shot values are read. Text taken from the manifest
+#                (state, theme, bp, overflowBy) has | and line breaks turned into
+#                spaces before it is shown.
 #   assumptions  assumptions.md, non-empty
 #   tests        tests.json reporting {"pass": true}, written by run-tests.sh (it
 #                carries a numeric exitCode; a hand-written file without one is
@@ -99,12 +106,13 @@ dod_missing() {
         [ -f "$m" ] || continue
         slug=$(basename "$(dirname "$m")")
         rows=$(jq -r '
+            def c: tostring | gsub("[|\\n\\r]"; " ");
             if type == "object" and (.shots | type) == "array" then
                 .shots[] | select(type == "object")
                 | if has("overflowX") and ((.overflowX | type) != "number") then
-                    "BAD|\(.state // "?")|\(.theme // "?")|\(.bp // "?")"
+                    "BAD|\(.state // "?" | c)|\(.theme // "?" | c)|\(.bp // "?" | c)"
                   elif (.overflowX // 0) > 0 then
-                    "OVER|\(.state // "?")|\(.theme // "?")|\(.bp // "?")|\(.overflowX)|\(.overflowBy // "")"
+                    "OVER|\(.state // "?" | c)|\(.theme // "?" | c)|\(.bp // "?" | c)|\(.overflowX)|\(.overflowBy // "" | c)"
                   else empty end
             else "MALFORMED" end' "$m" 2>/dev/null) || rows="MALFORMED"
         while IFS='|' read -r kind st th bp px by; do
