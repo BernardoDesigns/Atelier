@@ -257,8 +257,8 @@ Neither piece makes a network call, reads a login token, or pulls in third-party
 ```bash
 xcode-select --install   # once, for the Aurora HUD's Swift compiler
 brew install cloudflared jq
-git clone https://github.com/BernardoDesigns/atelier.git ~/LocalDev/bernardo-claude-config
-cd ~/LocalDev/bernardo-claude-config
+git clone https://github.com/BernardoDesigns/atelier.git ~/LocalDev/Atelier
+cd ~/LocalDev/Atelier
 bash setup.sh
 ```
 

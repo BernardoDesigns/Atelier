@@ -29,7 +29,7 @@ Restart Claude Code and the desktop app afterwards. If setup says swiftc is miss
 To try the mod for one session without installing anything:
 
 ```bash
-claude --plugin-dir ~/LocalDev/bernardo-claude-config/aurora-usage/aurora-billboard
+claude --plugin-dir ~/LocalDev/Atelier/aurora-usage/aurora-billboard
 ```
 
 ## Using it
