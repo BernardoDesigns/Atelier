@@ -278,7 +278,25 @@ check "critic: one finding per root cause"           has "$CRITIC" "One finding 
 check "template: states the blocker and major rule"  has "$CRITIQUE_TEMPLATE" 'any finding is a `blocker` or a `major`'
 check "critic: never claims to have run a tool"  has "$CRITIC" "Never claim to have run a tool"
 check "critic: reads .atelier/tests.json"        has "$CRITIC" ".atelier/tests.json"
-check "critic: diverge mode ranking"             bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "Ranking" "$1"' _ "$CRITIC"
+critic_ugly_data() {
+  has "$CRITIC" 'Read the SPEC heading "Data to cover"' && has "$CRITIC" 'longest-string' \
+    && has "$CRITIC" 'missing-optional-fields' && has "$CRITIC" 'one-item' && has "$CRITIC" 'many-items' \
+    && has "$CRITIC" 'Cite the shot path as the evidence line' \
+    && has "$CRITIC" 'none, not data-driven' && has "$CRITIC" 'predates it'
+}
+critic_ai_output() {
+  has "$CRITIC" 'Does it say what it is?' && has "$CRITIC" 'Does it say how sure it is?' \
+    && has "$CRITIC" 'Does it say how to override it?' && has "$CRITIC" '`pending`, `failed`, `low confidence` and `overridden`'
+}
+critic_no_new_evidence_kind() {
+  # Still exactly two evidence kinds, and the new sections add no other evidence prefix.
+  [ "$(grep -c -E '^- Every finding cites evidence, exactly one of: `Screenshot:' "$CRITIC")" -eq 1 ] \
+    && ! grep -Eq '^(Motion|Video|Trace|Recording):' "$CRITIC"
+}
+check "critic: reads Data to cover, checks the matching shots, cites the shot path" critic_ugly_data
+check "critic: asks the three AI output questions across the four AI states" critic_ai_output
+check "critic: no new evidence kind" critic_no_new_evidence_kind
+check "critic: diverge mode ranking"           bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "Ranking" "$1"' _ "$CRITIC"
 
 # ---- wrap command -----------------------------------------------------------
 
@@ -473,6 +491,8 @@ check "template: ends with a Verdict line"       template_verdict_line
 check "template: worked example validates"       example_validates
 check "assumptions template: ids A1 and A2"      assumptions_ids
 check "fixture: critique-good.md validates, with both evidence kinds" validate_critique "$FIX/critique-good.md" both
+check "fixture: critique-good-data.md validates and cites the longest-string shot" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Screenshot: .atelier/renders/thread-summaries/longest-string.light.sm.png" "$1"' "$HERE/check.sh" "$FIX/critique-good-data.md"
 for f in "$FIX"/critique-bad-*.md; do
   check_not "fixture: $(basename "$f") is rejected" validate_critique "$f"
 done

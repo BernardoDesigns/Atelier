@@ -23,6 +23,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 - Take components from the system. Check the manifest before writing any new one.
 - Follow `~/.claude/atelier/conventions.md` literally. Treat `~/.claude/atelier/taste.md` as judgment to apply, not a checklist.
 - Cover every state named under `States to cover` in the SPEC.
+- If the SPEC has a `Data to cover` section, build the fixtures for its states from the source it names. Never invent the data. The ugly-data states (`longest string`, `missing optional fields`, `one item`, `many items`) are ordinary states: each gets a render target. A SPEC without that section is older and still valid, and `none, not data-driven` needs nothing.
 - Stay out of the paths listed under `Out of scope and protected paths`.
 
 ## Assumptions log

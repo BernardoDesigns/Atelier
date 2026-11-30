@@ -24,6 +24,10 @@ An account owner wants fewer emails but is afraid of missing a billing notice. B
 - saving
 - error
 
+## Data to cover
+
+none, not data-driven
+
 ## Visual baseline
 
 none, first build

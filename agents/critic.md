@@ -47,6 +47,24 @@ Flag drift from the SPEC: any state, criterion or protected path where the build
 - Never claim to have run a tool. For the script-checked gates (G2 Types, G3 Lint/format, G4 Tests), read `.atelier/tests.json` and what the diff shows, score from that, and say so in the note.
 - Check `~/.claude/atelier/failures.md` for known traps before you call something new.
 
+## Ugly data
+
+Read the SPEC heading "Data to cover". If it lists cases, open the shots for the matching states and judge them: `longest-string`, `missing-optional-fields`, `one-item` and `many-items`, plus `empty` for a count of 0. Look at the narrowest width first, `sm`, in both themes. Ask of each: is the longest string still readable, or does it overflow, clip or push the layout? Does a missing field leave a hole or a stray label? Does the single item read as a list of one, and the long list stay usable? Cite the shot path as the evidence line, for example `Screenshot: .atelier/renders/<slug>/longest-string.light.sm.png`. A manifest `overflowX` above 0 on any of these shots is a lead, not a verdict: open the shot and say what the person sees.
+
+If a listed case has no shot, or the shot did not render, that is drift from the SPEC. Name the state in Spec drift. Do not judge a case you have no shot for.
+
+If the heading says "none, not data-driven", skip this. If the SPEC has no "Data to cover" heading, it predates it: skip this and do not count it as drift.
+
+## AI output
+
+When the SPEC lists the states `pending`, `failed`, `low confidence` and `overridden`, or the build shows anything a model wrote, ranked, scored or suggested, ask three questions of every AI output, in the shots:
+
+1. Does it say what it is? The person can tell it came from a model, not from a person or the system.
+2. Does it say how sure it is? Low confidence looks different from high confidence, and the difference is not colour alone.
+3. Does it say how to override it? The person can edit, reject or replace it, and can see that they did.
+
+Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC.
+
 ## Output
 
 Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
