@@ -22,6 +22,13 @@ A: Drop empty, it always has categories. Add "saving".
 Q: So: default, hover, focus, disabled, loading, saving, error. Good?
 A: Good.
 
+Q: Does this feature show model output?
+A: No.
+Q: Does this screen show data from outside the page, like an API or a database?
+A: No. The categories are fixed in the app.
+Q: Then Data to cover is "none, not data-driven". Good?
+A: Good.
+
 Q: Is there a baseline?
 A: No, first build.
 

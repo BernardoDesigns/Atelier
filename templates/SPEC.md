@@ -16,7 +16,7 @@
 
 ## States to cover
 
-<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved" -->
+<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output, add four more: "pending", "failed", "low confidence" and "overridden". Ugly data cases from Data to cover go here too, by the names given in that section. -->
 
 - default
 - hover
@@ -25,6 +25,16 @@
 - loading
 - empty
 - error
+
+## Data to cover
+
+<!-- The ugly data cases the screen has to survive, and where the fixtures come from. One line per case, then the source. Each case you list also becomes a state under States to cover, so the harness renders it: "longest string", "missing optional fields", "one item", "many items". Count 0 is the standard "empty" state, so it is not repeated. Fixtures are copied from a real API response or schema, never invented. A screen that shows no outside data says the literal words "none, not data-driven" and nothing else. Example:
+- Longest realistic string: customer name, 64 characters in the live data ("Hartmann-Lindqvist Schmidt Consulting and Partners GmbH & Co. KG")
+- Missing optional fields: phone and company are often absent, the row shows a dash
+- Counts: 0, 1 and many, where many means 200 or more
+- Fixture source: a saved response from GET /v1/customers, kept in tests/fixtures/customers.json -->
+
+- 
 
 ## Visual baseline
 
