@@ -383,6 +383,25 @@ check "wrap: step 4 regenerates taste-review/state.json with the generator" wrap
 check "wrap: step 4 runs the taste-review check and holds the commit until it passes" wrap_runs_check_before_commit
 check "wrap: step 4 stages both changed files by name" wrap_stages_by_name
 check "wrap: step 4 puts the learning worktree under the checkout, not a temp dir" wrap_worktree_location
+wrap_make_it_a_check() {
+  grep -Fq -- '- Make it a check:' "$WRAP" \
+    && grep -Fq 'a lint rule, a fast-gate or definition-of-done check' "$WRAP" \
+    && grep -Fq 'or a Critic fixture' "$WRAP" \
+    && grep -Fq 'retires: <F, C or T id, or none>' "$WRAP" \
+    && grep -Fq 'If a script cannot answer it, it is not a check' "$WRAP"
+}
+wrap_check_retire_rule() {
+  grep -Fq 'only proposes and describes the check' "$WRAP" \
+    && grep -Fq 'retired only in the same PR that ships a passing check with a test' "$WRAP" \
+    && grep -Fq 'keep the prose item as it is' "$WRAP" \
+    && grep -Fq '`Status: retired`' "$WRAP" \
+    && grep -Fq 'Never renumber, and the number is never reused' "$WRAP" \
+    && grep -Fq 'A retired item is not pending review' "$WRAP"
+}
+wrap_check_stages_scripts() { grep -Fq 'for a check proposal its script and test files, each staged by name' "$WRAP"; }
+check "wrap: step 4 has a make-it-a-check proposal that names its three kinds" wrap_make_it_a_check
+check "wrap: a check retires prose only in the PR that ships it with a passing test, and never renumbers" wrap_check_retire_rule
+check "wrap: a check proposal stages its script and test by name" wrap_check_stages_scripts
 
 # ---- build command ----------------------------------------------------------
 

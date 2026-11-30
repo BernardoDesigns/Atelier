@@ -16,6 +16,7 @@ Item sources, in review order:
     conventions.md  ### C<n> blocks
     failures.md     ### F<n> blocks
 State key: "<file>#<id>", for example "taste.md#T4" or "quality.md#G7".
+An item with Status: retired gets state "retired", never "pending".
 """
 import json
 import re
@@ -53,7 +54,7 @@ def parse_blocks(name, text):
                 fields[m.group(1)] = m.group(2)
             elif l.strip():
                 free.append(l.strip())
-        main = fields.get("Trap") if name == "failures.md" else (free[0] if free else "")
+        main = (fields.get("Trap") or "") if name == "failures.md" else (free[0] if free else "")
         items.append({"file": name, "id": ident, "key": name + "#" + ident, "main": main,
                       "fields": fields, "start": i, "end": end})
     return items
@@ -84,8 +85,12 @@ def parse_all(root):
 
 
 def initial_state(root):
+    """Every item is pending, except an item whose file says Status: retired. A retired
+    item is a trap a script now catches (see failures.md). It stays in the state under its
+    key so the number is never reused, but it is never pending review."""
     return {"version": 1, "files": FILES,
-            "items": {it["key"]: {"status": "pending", "text": None, "updated": None}
+            "items": {it["key"]: {"status": "retired" if it["fields"].get("Status") == "retired" else "pending",
+                                  "text": None, "updated": None}
                       for it in parse_all(root)}}
 
 
@@ -93,7 +98,8 @@ def sync(root):
     """Write <root>/taste-review/state.json: create it, or add keys it lacks as pending.
 
     Existing entries and their order are kept, including cut items whose items are gone
-    from the files. New keys are appended. Returns the list of keys added."""
+    from the files. New keys are appended. The one change to an existing entry: an item
+    the files now mark Status: retired becomes retired. Returns the list of keys added."""
     path = root.rstrip("/") + "/taste-review/state.json"
     fresh = initial_state(root)
     try:
@@ -104,6 +110,11 @@ def sync(root):
     added = [k for k in fresh["items"] if k not in state["items"]]
     for k in added:
         state["items"][k] = fresh["items"][k]
+    # An item retired since the state was written stops being review work: its old
+    # entry (pending, or any answer) becomes retired. Nothing else is changed.
+    for k, e in fresh["items"].items():
+        if e["status"] == "retired" and state["items"][k]["status"] != "retired":
+            state["items"][k] = e
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(state, indent=2) + "\n")
     return added

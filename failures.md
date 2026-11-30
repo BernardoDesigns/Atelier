@@ -6,6 +6,8 @@ Each item is a `### F<n>` heading, then `Name:`, `Trap:`, `Shows up as:`, `Inste
 
 Every item is a draft until `/taste-review` approves it.
 
+A trap that a script can answer yes or no gets retired once a check ships. A retired item keeps its `### F<n>` heading, `Name:` and `Source:`. It drops `Trap:`, `Shows up as:`, `Instead:` and `Verify:`, sets `Status: retired`, and adds one `Check:` line that names the script and the test that replaced it, each in backticks. Its number is never reused or renumbered. A retired item is not pending review, and `/taste-review` does not serve it.
+
 ### F1
 Name: Lookalike components
 Trap: An agent draws a near-copy of a design-system component instead of using the real one, so the prototype drifts from the system without anyone choosing that.
@@ -229,11 +231,9 @@ Status: draft
 
 ### F28
 Name: Centered story hides how a wide component behaves when narrow
-Trap: A width-dependent story rendered with Storybook's centered layout has no container to constrain it, so a wide table or grid sets the page width itself.
-Shows up as: The narrow render overflows the viewport sideways (the render manifest reports overflowX above 0 for the sm shot), and the component's own scroll or wrap behavior is never exercised.
-Instead: Use layout fullscreen (or padded) for width-dependent stories so the component gets the viewport's width, and read overflowX in the render manifest for every sm shot.
 Source: wrap:2026-11-19 finding 7
-Status: draft
+Check: The definition-of-done check `guardrails/dod-check.sh` (overflow) fails a build when any shot has overflowX above 0, tested by `guardrails/tests/fixtures/dod-gate/overflow-sm`.
+Status: retired
 
 ### F29
 Name: Live region on a display: contents box

@@ -16,6 +16,9 @@ trailing newline) and prints a one-line running tally. An unknown key, an unknow
 status or a malformed option exits 2 and changes nothing.
 --summary prints the counts, then the IDs under each status.
 --next prints the key of the first pending item in file order, or "none".
+An item the files mark Status: retired is held in the state as "retired". It is never
+served by --next, never counted in the tally, and cannot be set through <status>
+(gen-state.py sets it).
 """
 import datetime
 import json
@@ -41,7 +44,8 @@ def load(wt):
 def tally(state):
     counts = {s: 0 for s in STATUSES}
     for e in state["items"].values():
-        counts[e["status"]] += 1
+        if e["status"] in counts:  # "retired" is not review work, so it is not counted
+            counts[e["status"]] += 1
     return counts
 
 
@@ -65,6 +69,9 @@ def main(argv):
         for s in STATUSES:
             ids = [k for k, e in state["items"].items() if e["status"] == s]
             print("%s: %s" % (s, ", ".join(ids) if ids else "none"))
+        retired = [k for k, e in state["items"].items() if e["status"] == "retired"]
+        if retired:
+            print("retired (not review work): " + ", ".join(retired))
         return
 
     if len(rest) < 2:

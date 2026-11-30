@@ -66,6 +66,8 @@ If the user wants to change another field (`Check:`, `Applied as:`, `Instead:`, 
 
 `fields` is optional and only present when another field was changed. Items are served in file order: quality, taste, conventions, failures. Write the file as indented JSON with a trailing newline.
 
+A seventh status, `retired`, exists but is never an answer. The generator writes it for an item whose file says `Status: retired`: a trap that a script now catches (see the header of `failures.md`). A retired item keeps its key, so its number is never reused, but it is not pending review: do not serve it, and never record it. `--next` skips it and the tally does not count it.
+
 The initial file lists every item as `pending` with `text` and `updated` null. It is generated, never typed by hand: `python3 -I -B WT/skills/taste-review/tests/gen-state.py WT`. After that it changes only through `record.py`:
 
 ```

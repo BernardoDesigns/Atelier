@@ -16,7 +16,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 
 exec python3 -B -I - "$ROOT" "$HERE" <<'PY'
-import importlib.util, json, re, sys
+import importlib.util, json, os, re, sys
 
 root, here = sys.argv[1], sys.argv[2]
 fails = 0
@@ -58,12 +58,26 @@ for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md",
            if not i["fields"].get("Source")
            or not all(tag_ok(t.strip()) for t in i["fields"]["Source"].split(","))]
     check(name + " every item has a valid source tag", not bad, str(bad))
-    bad = [i["id"] for i in items if i["fields"].get("Status") not in ("draft", "approved")]
-    check(name + " every item has Status draft or approved", not bad, str(bad))
+    # retired is only for failures.md: a trap a script now catches
+    allowed = ("draft", "approved", "retired") if name == "failures.md" else ("draft", "approved")
+    bad = [i["id"] for i in items if i["fields"].get("Status") not in allowed]
+    check(name + " every item has Status " + ", ".join(allowed[:-1]) + " or " + allowed[-1], not bad, str(bad))
     need = {"taste.md": ["Applied as"], "conventions.md": ["Check"],
             "failures.md": ["Name", "Trap", "Shows up as", "Instead"]}[name]
-    bad = [i["id"] for i in items if any(not i["fields"].get(f) for f in need)]
+    live = [i for i in items if i["fields"].get("Status") != "retired"]
+    bad = [i["id"] for i in live if any(not i["fields"].get(f) for f in need)]
     check(name + " every item has " + ", ".join(need), not bad, str(bad))
+    if name == "failures.md":
+        for i in items:
+            if i["fields"].get("Status") != "retired":
+                continue
+            fl = i["fields"]
+            paths = re.findall(r"`([^`\s]+/[^`\s]*)`", fl.get("Check", ""))
+            check(i["id"] + " retired: keeps Name and Source, drops the prose fields, and its Check names files that exist",
+                  bool(fl.get("Name")) and bool(fl.get("Source")) and bool(paths)
+                  and not any(f in fl for f in ("Trap", "Shows up as", "Instead", "Verify"))
+                  and all(os.path.exists(root + "/" + p) for p in paths),
+                  str(sorted(fl)) + " " + str(paths))
 
 q = gen.parse_quality(read(root + "/quality.md"))
 ids = [i["id"] for i in q]
@@ -72,7 +86,7 @@ check("quality.md has G1 to G10 and P1 to P5",
 
 # ---------- 2. state.json ----------
 state = json.loads(read(root + "/taste-review/state.json"))
-STATUS = {"pending", "approved", "edited", "rewritten", "cut", "skipped"}
+STATUS = {"pending", "approved", "edited", "rewritten", "cut", "skipped", "retired"}
 check("state.json version is 1", state.get("version") == 1)
 check("state.json files list is the four contract files", state.get("files") == gen.FILES)
 items = state.get("items", {})
@@ -91,9 +105,14 @@ extra = [k for k in items if k not in found]
 missing = [k for k in found if k not in items]
 check("state.json has every ID the generator finds", not missing, str(missing[:5]))
 check("state.json extras are cut items only", all(items[k]["status"] == "cut" for k in extra), str(extra[:5]))
-untouched = all(e["status"] == "pending" and e["text"] is None and e["updated"] is None for e in items.values())
+retired_found = {i["key"] for i in gen.parse_all(root) if i["fields"].get("Status") == "retired"}
+check("state.json marks exactly the retired items retired, and nothing else retired",
+      {k for k, e in items.items() if e["status"] == "retired"} == retired_found, str(sorted(retired_found)))
+check("a retired item is never pending review",
+      all(items[k]["status"] != "pending" for k in retired_found if k in items))
+untouched = all(e["status"] in ("pending", "retired") and e["text"] is None and e["updated"] is None for e in items.values())
 if untouched:
-    check("state.json has exactly the generator's IDs, all pending", sorted(items) == sorted(found))
+    check("state.json has exactly the generator's IDs, all pending or retired", sorted(items) == sorted(found))
     check("state.json matches generator output byte for byte",
           read(root + "/taste-review/state.json").rstrip("\n") == json.dumps(gen.initial_state(root), indent=2))
 else:
@@ -297,6 +316,57 @@ rc, _, _ = run(here + "/gen-state.py", "--sync", syncwt)
 s2 = load_state(syncwt)["items"]
 check("gen-state --sync adds a missing item as pending and keeps cut keys",
       rc == 0 and s2["taste.md#T2"]["status"] == "pending" and "taste.md#T9" in s2 and len(s2) == 7)
+
+# retired items: held as retired, never pending, never served, kept in the numbering
+retwt = tempfile.mkdtemp(prefix="taste-review-retired-")
+put_files(retwt, {n: read(FIX + "/" + n) for n in gen.FILES})
+os.makedirs(retwt + "/taste-review")
+rc, _, _ = run(here + "/gen-state.py", "--sync", retwt)
+check("retired: a fixture with no retired item has none in the state",
+      rc == 0 and all(e["status"] == "pending" for e in load_state(retwt)["items"].values()))
+retired_f2 = ("\n### F2\nName: Wide story\nSource: plan\n"
+              "Check: `guardrails/dod-check.sh` and its test.\nStatus: retired\n")
+put_files(retwt, {"failures.md": read(FIX + "/failures.md") + retired_f2})
+b = [i for i in gen.parse_blocks("failures.md", read(retwt + "/failures.md")) if i["id"] == "F2"][0]
+check("retired: the parser reads a stub with no Trap (main line is empty, Status is retired)",
+      b["main"] == "" and b["fields"]["Status"] == "retired" and "Check" in b["fields"])
+check("retired: the generator makes a retired item retired, not pending",
+      gen.initial_state(retwt)["items"]["failures.md#F2"]["status"] == "retired"
+      and gen.initial_state(retwt)["items"]["failures.md#F1"]["status"] == "pending")
+rc, _, _ = run(here + "/gen-state.py", "--sync", retwt)
+st = load_state(retwt)["items"]
+check("retired: --sync adds a new retired item as retired", rc == 0 and st["failures.md#F2"]["status"] == "retired")
+# an item that was pending and is then retired: --sync turns the entry retired and touches nothing else
+s3 = load_state(retwt)
+s3["items"]["failures.md#F2"] = {"status": "pending", "text": None, "updated": None}
+s3["items"]["taste.md#T1"] = {"status": "approved", "text": None, "updated": "2026-01-01"}
+with open(retwt + "/taste-review/state.json", "w", encoding="utf-8") as f:
+    f.write(json.dumps(s3, indent=2) + "\n")
+rc, _, _ = run(here + "/gen-state.py", "--sync", retwt)
+st = load_state(retwt)["items"]
+check("retired: --sync turns a pending entry retired and keeps every other answer",
+      rc == 0 and st["failures.md#F2"]["status"] == "retired" and st["taste.md#T1"]["status"] == "approved")
+rc, nxt, _ = run(REC, retwt, "--next")
+check("retired: --next never serves a retired item", rc == 0 and nxt != "failures.md#F2", nxt)
+for k in list(st):
+    if k != "failures.md#F2":
+        run(REC, retwt, k, "skipped")
+rc, nxt, _ = run(REC, retwt, "--next")
+check("retired: with everything else answered, --next is none", nxt == "none", nxt)
+_, summ, _ = run(REC, retwt, "--summary")
+check("retired: the tally does not count it, and the summary lists it apart",
+      "pending 0" in summ.splitlines()[0] and "retired (not review work): failures.md#F2" in summ, summ)
+rc, vout, _ = run(VER, retwt)
+check("retired: verify-apply accepts a retired state on a retired file", rc == 0 and vout == "OK", vout)
+bad_st = load_state(retwt)
+bad_st["items"]["failures.md#F2"] = {"status": "pending", "text": None, "updated": None}
+with open(retwt + "/taste-review/state.json", "w", encoding="utf-8") as f:
+    f.write(json.dumps(bad_st, indent=2) + "\n")
+rc, vout, _ = run(VER, retwt)
+check("retired: verify-apply rejects a pending state on a retired file",
+      rc == 1 and "failures.md#F2: pending in the state but Status is retired" in vout, vout)
+rc, _, err = run(REC, retwt, "failures.md#F2", "retired")
+check("retired: record.py refuses to record retired as an answer", rc != 0, err)
 
 # ---------- 4. SKILL.md text ----------
 skill = read(here + "/../SKILL.md")
