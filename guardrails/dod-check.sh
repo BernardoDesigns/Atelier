@@ -20,10 +20,28 @@
 #                spaces before it is shown.
 #   motion       the render harness's motion mode (render/README.md, "Motion mode") filmed the
 #                transitions the SPEC names, and the build added no new motion failure.
-#                Acts only when a manifest under renders/<slug>/ has a shot with a "motion"
-#                list; with no motion in any manifest it reads nothing else and prints nothing.
+#                SPEC CROSS-CHECK. The SPEC named in session.json ("spec", resolved against the
+#                repo root unless absolute or ~/) is read for its "## Motion to cover" block.
+#                No such heading (an older SPEC) or the literal "none, no motion": no
+#                cross-check, and with no motion in any manifest nothing is printed. A SPEC
+#                that can't be read, or a heading that is empty or has a line that isn't
+#                "- <name> | state: <state> | starts: <trigger> [| primary: <action>]", blocks
+#                (the gate can't tell whether motion was promised). Each bullet blocks when no
+#                shot in any manifest has that state (slugged as slugify() in render/src/plan.mjs
+#                does: the two must stay in step) with a motion entry of that name. A bullet that
+#                starts with "page load" also blocks when that entry's load-budget is
+#                not-checked with the reason "no motion.primary selector in the plan" (the SPEC
+#                names a primary action, so the plan must carry motion.primary). When
+#                atelier.motion.json exists next to .atelier/, any entry whose tokens check is
+#                not-checked with a reason starting "no motion tokens file given" blocks (the
+#                flag was left off). Two entries with one name on one shot block (the baseline
+#                match can't tell them apart).
+#                MANIFEST CHECKS. They read every shot that has a "motion" list.
 #                ONLY NEW FAILURES BLOCK. The baseline is motion-baseline/<slug>/manifest.json
-#                (the Builder renders the same plan there before it edits any source). A
+#                (the Builder renders the same plan there once, before it edits any source, and
+#                never again). It counts only when it is one JSON document, has a shots list and
+#                a generatedAt string that is EARLIER than the render manifest's generatedAt for
+#                the slug; otherwise it is treated as no baseline and one line says why. A
 #                transition is matched to the baseline by state, theme, breakpoint and name.
 #                  tokens, reduced-motion: a violation blocks when its "key" is not among the
 #                    baseline's violation keys for that transition and check. A fail with no
@@ -37,15 +55,22 @@
 #                frames and all four checks "not-checked" with the reason
 #                "motion mode does not support Storybook targets yet". That exact string, on
 #                all four checks, is how a Storybook entry is told from a broken one.
-#                Strings relied on: the four check names tokens, reduced-motion, layout-shift,
-#                load-budget; the statuses pass, fail, not-checked; that Storybook reason; the
-#                entry fields error, frames, checks, name; the violation fields key, element,
-#                property, value. Anything else the harness says (an unexpected status, a
-#                missing check, a motion field that is not a list) fails closed.
-#                "not-checked" never blocks, and neither does deterministic: false or null.
-#                A manifest that can't be read fails. A baseline that can't be read is treated
-#                as no baseline, and one line says so (only when something else is reported
-#                for that slug, so a clean build is not blocked by a bad baseline alone).
+#                Strings relied on (render/src/motion.mjs and plan.mjs): the four check names
+#                tokens, reduced-motion, layout-shift, load-budget; the statuses pass, fail,
+#                not-checked; the reasons "motion mode does not support Storybook targets yet",
+#                "no motion.primary selector in the plan" and "no motion tokens file given ..."
+#                (prefix); the entry fields name, error, frames, framesNote, checks; the check
+#                fields status, reason, details.violations; the violation fields key, element,
+#                property, value; the manifest field generatedAt; the slug rule. Anything else
+#                the harness says (an unexpected status, a missing check, a motion field that
+#                is not a list) fails closed.
+#                "not-checked" otherwise never blocks, and neither does deterministic: false or
+#                null. A render manifest that can't be read is the overflow requirement's line;
+#                motion adds none (a SPEC bullet then blocks as unfilmed). A missing jq gives one
+#                line. A baseline that doesn't count is treated as no baseline, and one line says
+#                so (only when something else is reported for that slug, decided from that slug's
+#                own count so the 20-line cap on an earlier slug can't hide it). With no
+#                baseline the messages say "no baseline, so every failure counts".
 #                Text taken from a manifest is cleaned (control characters and | become
 #                spaces, cut to 160 characters) before it is shown. At most 20 findings are
 #                listed. No waiver.
@@ -147,8 +172,10 @@ def entry($s; $e):
         bentry($s; $e.name) as $b
         | CHECKS[] as $k
         | ($e.checks[$k]) as $ck
-        | if ($ck | type) != "object" or ((($ck.status // "") | IN("pass","fail","not-checked")) | not) then
+        | if ($ck | type) != "object" or (($ck.status == "pass" or $ck.status == "fail" or $ck.status == "not-checked") | not) then
             row("BADENTRY"; $s; $n; $k; "the \($k) check has no readable status"; ""; "")
+          elif ($k == "tokens" and $tokfile and $ck.status == "not-checked" and (($ck.reason // "") | tostring | startswith("no motion tokens file given"))) then
+            row("NOTOKENS"; $s; $n; $k; ""; ""; "")
           elif $ck.status != "fail" then empty
           elif ($k == "tokens" or $k == "reduced-motion") then
             (try [ $b | .checks[$k].details.violations | arrays | .[] | objects | .key | strings ] catch []) as $bkeys
@@ -165,41 +192,120 @@ def entry($s; $e):
           end
       end
   end;
-if (type == "object" and (.shots | type) == "array") | not then row("MALFORMED"; {}; ""; ""; ""; ""; "")
+def dups($s):
+  [ $s.motion[] | select(type == "object") | (.name // "?") | tostring ] | group_by(.) | .[] | select(length > 1)
+  | row("BADENTRY"; $s; (.[0] | c); ""; "the shot has more than one motion entry with this name, so the baseline cannot tell them apart"; ""; "");
+if (type == "object" and (.shots | type) == "array") | not then empty
 else
   .shots[] | select(type == "object" and has("motion")) as $s
   | if ($s.motion | type) != "array" then row("BADSHOT"; $s; ""; ""; ""; ""; "")
-    else $s.motion[] | entry($s; .) end
+    else (dups($s)), ($s.motion[] | entry($s; .)) end
 end
 '
 
+# Second jq program: one row per motion entry, state|name|load-budget status|load-budget reason, so
+# the SPEC cross-check can tell what was filmed and whether the load budget had a primary to check.
+DOD_MOTION_PAIRS_JQ='
+def c: tostring | gsub("[\\x00-\\x1f\\x7f|]"; " ") | .[0:160];
+if (type == "object" and (.shots | type) == "array") then
+  .shots[] | select(type == "object" and (.motion | type) == "array") as $s
+  | $s.motion[] | select(type == "object")
+  | [(($s.state // "") | c), ((.name // "") | c), ((.checks["load-budget"].status? // "") | c), ((.checks["load-budget"].reason? // "") | c)] | join("|")
+else empty end
+'
+
+# Awk program that reads a SPEC and prints its Motion to cover block, one row per line, fields
+# split by the ASCII unit separator: NOHEAD (no such heading: an older SPEC), NONE (the literal
+# none, no motion), EMPTY (heading with nothing in it), BAD<US>line (a line that is not a
+# transition bullet), or T<US>name<US>state<US>starts<US>primary. HTML comments are skipped.
+DOD_SPEC_AWK='
+BEGIN { US = sprintf("%c", 31); inc = 0; inb = 0; found = 0; nt = 0; nn = 0; nb = 0 }
+{
+  line = $0; out = ""
+  while (length(line) > 0) {
+    if (inc) { i = index(line, "-->"); if (i == 0) { line = ""; break } line = substr(line, i + 3); inc = 0 }
+    else { i = index(line, "<!--"); if (i == 0) { out = out line; line = "" } else { out = out substr(line, 1, i - 1); line = substr(line, i + 4); inc = 1 } }
+  }
+  line = out
+  if (line ~ /^## /) { inb = (line ~ /^## Motion to cover[ \t]*$/); if (inb) found = 1; next }
+  if (!inb) next
+  gsub(/^[ \t]+|[ \t\r]+$/, "", line)
+  if (line == "" || line == "-") next
+  if (line == "none, no motion") { nn = 1; next }
+  if (line !~ /^- /) { print "BAD" US line; nb++; next }
+  item = substr(line, 3)
+  k = split(item, p, / \| /)
+  if (k < 3 || k > 4 || p[2] !~ /^state: ./ || p[3] !~ /^starts: ./ || (k == 4 && p[4] !~ /^primary: ./) || p[1] !~ /^[A-Za-z0-9_-]+$/) { print "BAD" US line; nb++; next }
+  print "T" US p[1] US substr(p[2], 8) US substr(p[3], 9) US (k == 4 ? substr(p[4], 10) : "")
+  nt++
+}
+END {
+  if (!found) print "NOHEAD"
+  else if (nt == 0 && nb == 0) print (nn ? "NONE" : "EMPTY")
+}
+'
+
 # Appends the motion findings to DOD_MISSING, at most 20 lines (see "motion" in the header).
+dod_motion_add() { # <line>; one finding, counted toward the 20-line cap (uses dod_motion's $mo)
+    mo=$((mo + 1))
+    [ "$mo" -le 20 ] || return 0
+    DOD_MISSING="$DOD_MISSING
+$1"
+}
+
 dod_motion() { # <atelier-dir>
-    local a=$1 m slug bfile bstate rows kind st th bp name chk x y z where lines mo=0
+    local a=$1 m slug bfile bstate bwhy when rows kind st th bp name chk x y z where lines mo=0 sc any=0 tokfile
+    local top spec specp srows US pairs bullet sstate sslug sstarts sprim hit pnl ps pn pls plr
+    US=$(printf '\037')
+    top=$(dirname "$a")
+    pairs=""
+    for m in "$a"/renders/*/manifest.json; do
+        [ -f "$m" ] && { any=1; break; }
+    done
+    if [ "$any" -eq 1 ] && ! command -v jq >/dev/null 2>&1; then
+        DOD_MISSING="$DOD_MISSING
+- motion: jq is not installed, so the motion results can't be read. Install jq."
+        return 0
+    fi
+    command -v jq >/dev/null 2>&1 || return 0
+    tokfile=false
+    [ -f "$top/atelier.motion.json" ] && tokfile=true
     for m in "$a"/renders/*/manifest.json; do
         [ -f "$m" ] || continue
         slug=$(basename "$(dirname "$m")")
+        # An unreadable manifest is reported by the overflow requirement; no second line here.
+        jq -e 'type == "object" and (.shots | type) == "array"' "$m" >/dev/null 2>&1 || continue
+        pairs="$pairs
+$(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
         bfile="$a/motion-baseline/$slug/manifest.json"
-        bstate=none
+        bstate=none; bwhy=""
         if [ -f "$bfile" ]; then
-            if jq -e 'type == "object" and (.shots | type) == "array"' "$bfile" >/dev/null 2>&1; then bstate=ok; else bstate=bad; fi
+            bstate=ok
+            if ! jq -s -e 'length == 1 and (.[0] | type == "object" and (.shots | type) == "array")' "$bfile" >/dev/null 2>&1; then
+                bstate=bad; bwhy="is unreadable or holds more than one JSON document"
+            elif [ "$(jq -n -r --slurpfile b "$bfile" --slurpfile c "$m" '(($b[0].generatedAt | type) == "string") and (($c[0].generatedAt | type) == "string") and ($b[0].generatedAt < $c[0].generatedAt)' 2>/dev/null)" != true ]; then
+                bstate=bad; bwhy="has no generatedAt, or is not older than the render"
+            fi
         fi
-        if ! jq -e 'type == "object" and (.shots | type) == "array"' "$m" >/dev/null 2>&1; then
-            rows="MALFORMED|||||||||"
-        elif [ "$bstate" = ok ]; then
-            rows=$(jq -r --slurpfile base "$bfile" "$DOD_MOTION_JQ" "$m" 2>/dev/null) || rows="MALFORMED|||||||||"
+        if [ "$bstate" = ok ]; then
+            when="new in this build"
+            rows=$(jq -r --argjson tokfile "$tokfile" --slurpfile base "$bfile" "$DOD_MOTION_JQ" "$m" 2>/dev/null) || rows="MALFORMED|||||||||"
         else
-            rows=$(jq -r --argjson base '[]' "$DOD_MOTION_JQ" "$m" 2>/dev/null) || rows="MALFORMED|||||||||"
+            when="no baseline, so every failure counts"
+            rows=$(jq -r --argjson tokfile "$tokfile" --argjson base '[]' "$DOD_MOTION_JQ" "$m" 2>/dev/null) || rows="MALFORMED|||||||||"
         fi
-        lines=""
+        lines=""; sc=0
         while IFS='|' read -r kind st th bp name chk x y z; do
             [ -n "$kind" ] || continue
+            sc=$((sc + 1))
             mo=$((mo + 1))
             [ "$mo" -le 20 ] || continue
             where="$slug $st.$th.$bp transition $name"
             case "$kind" in
                 MALFORMED) lines="$lines
-- motion: .atelier/renders/$slug/manifest.json is unreadable or has no shots list, so motion can't be checked. Run the render harness again." ;;
+- motion: .atelier/renders/$slug/manifest.json could not be read by the motion check. Run the render harness again." ;;
+                NOTOKENS) lines="$lines
+- motion: $where has its tokens check not-checked (no motion tokens file given), but atelier.motion.json exists at the repo root. Render again with --motion-tokens atelier.motion.json." ;;
                 BADSHOT) lines="$lines
 - motion: $slug $st.$th.$bp has a motion field that is not a list, so its motion can't be checked. Run the render harness again." ;;
                 BADENTRY) lines="$lines
@@ -209,28 +315,70 @@ dod_motion() { # <atelier-dir>
                 VIOL)
                     if [ "$chk" = tokens ]; then
                         lines="$lines
-- motion: $where fails the tokens check, new in this build: element $x, property $y, value $z. Use a duration and an easing from atelier.motion.json, then render again."
+- motion: $where fails the tokens check, $when: element $x, property $y, value $z. Use a duration and an easing from atelier.motion.json, then render again."
                     else
                         lines="$lines
-- motion: $where fails the reduced-motion check, new in this build: element $x, property $y, value $z. Under prefers-reduced-motion: reduce, drop the movement (opacity and colour changes are fine) and keep the content visible, then render again."
+- motion: $where fails the reduced-motion check, $when: element $x, property $y, value $z. Under prefers-reduced-motion: reduce, drop the movement (opacity and colour changes are fine) and keep the content visible, then render again."
                     fi ;;
                 FAILGEN) lines="$lines
 - motion: $where fails the $chk check and the manifest lists no violation to compare with the baseline ($x). Fix it, then render again." ;;
                 CHECKFAIL)
                     if [ "$chk" = layout-shift ]; then
                         lines="$lines
-- motion: $where fails the layout-shift check, new in this build: $x. Reserve space for what appears so nothing pushes other content, then render again."
+- motion: $where fails the layout-shift check, $when: $x. Reserve space for what appears so nothing pushes other content, then render again."
                     else
                         lines="$lines
-- motion: $where fails the load-budget check, new in this build: $x. Make the primary action usable within the budget (nothing over it, not disabled), then render again."
+- motion: $where fails the load-budget check, $when: $x. Make the primary action usable within the budget (nothing over it, not disabled), then render again."
                     fi ;;
             esac
         done <<<"$rows"
-        [ -n "$lines" ] || continue
+        # The baseline note is decided from this slug's own count, so the 20-line cap on an earlier
+        # slug can't swallow it.
+        [ "$sc" -gt 0 ] || continue
         [ "$bstate" != bad ] || DOD_MISSING="$DOD_MISSING
-- motion: .atelier/motion-baseline/$slug/manifest.json is unreadable, so it is treated as no baseline and every motion failure for $slug counts, old ones too. Render the baseline again, or fix them all."
+- motion: .atelier/motion-baseline/$slug/manifest.json $bwhy, so it is treated as no baseline and every motion failure for $slug counts, old ones too. The baseline is made once, before any edit: render it again from the code as it was, or fix every failure."
         DOD_MISSING="$DOD_MISSING$lines"
     done
+
+    # SPEC cross-check: the SPEC's Motion to cover block says what was promised. The manifest alone
+    # can't, because a build that leaves motion off the plan, drops a transition or ends with
+    # motion: [] would pass every check above.
+    spec=$(jq -r '.spec // empty' "$a/session.json" 2>/dev/null)
+    specp=""
+    case "$spec" in
+        "") ;;
+        /*) specp=$spec ;;
+        "~/"*) specp="$HOME/${spec#\~/}" ;;
+        *) specp="$top/$spec" ;;
+    esac
+    if [ -z "$specp" ] || [ ! -f "$specp" ] || [ ! -r "$specp" ]; then
+        dod_motion_add "- motion: the SPEC named in .atelier/session.json (${spec:-none}) can't be read, so the gate can't tell whether motion was promised. Put the SPEC at that path, or ask the user to fix the marker."
+    else
+        srows=$(awk "$DOD_SPEC_AWK" "$specp" 2>/dev/null) || srows="BAD${US}the SPEC could not be parsed"
+        while IFS="$US" read -r bullet name sstate sstarts sprim; do
+            [ -n "$bullet" ] || continue
+            case "$bullet" in
+                NOHEAD|NONE) continue ;;
+                EMPTY) dod_motion_add "- motion: the Motion to cover block of $spec is empty, so the gate can't tell whether motion was promised. Write the transitions, or none, no motion."; continue ;;
+                BAD) dod_motion_add "- motion: the Motion to cover block of $spec has a line the gate can't read ($(printf '%s' "$name" | tr -c '[:print:]' ' ' | cut -c1-120)). Write each one as: - <name> | state: <state> | starts: <trigger> [| primary: <action>]"; continue ;;
+            esac
+            # Same rule as slugify() in render/src/plan.mjs (trim, runs of anything outside
+            # A-Za-z0-9_- become "-", strip leading and trailing "-"). The two must stay in step.
+            sslug=$(jq -n -r --arg s "$sstate" '$s | gsub("^\\s+|\\s+$"; "") | gsub("[^A-Za-z0-9_-]+"; "-") | gsub("^-+|-+$"; "")' 2>/dev/null)
+            hit=0; pnl=0
+            while IFS='|' read -r ps pn pls plr; do
+                [ "$ps" = "$sslug" ] && [ "$pn" = "$name" ] || continue
+                hit=1
+                [ "$pls" = "not-checked" ] && [ "$plr" = "no motion.primary selector in the plan" ] && pnl=1
+            done <<<"$pairs"
+            if [ "$hit" -eq 0 ]; then
+                dod_motion_add "- motion: the SPEC names transition $name (state $sstate), but no shot has a motion entry named $name for state $sslug, so nothing filmed it. Add it to the motion block of that state's target in the render plan, then render again."
+            elif [ "$pnl" -eq 1 ] && [ "${sstarts#page load}" != "$sstarts" ]; then
+                dod_motion_add "- motion: the SPEC names the primary action ($sprim) for page load transition $name (state $sstate), but the plan has no motion.primary, so the load budget was not checked. Set primary in the motion block, then render again."
+            fi
+        done <<<"$srows"
+    fi
+
     [ "$mo" -le 20 ] || DOD_MISSING="$DOD_MISSING
 - motion: and $((mo - 20)) more motion findings. Fix the motion, then render again."
 }

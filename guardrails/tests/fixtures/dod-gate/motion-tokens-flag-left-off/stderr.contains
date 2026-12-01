@@ -1,0 +1,1 @@
+transition card has its tokens check not-checked (no motion tokens file given), but atelier.motion.json exists at the repo root. Render again with --motion-tokens atelier.motion.json.

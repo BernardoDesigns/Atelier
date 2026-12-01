@@ -1,2 +1,2 @@
-- motion: demo default.light.sm transition feed fails the layout-shift check, new in this build: layout shift 0.2 is above the ceiling 0.05.
+- motion: demo default.light.sm transition feed fails the layout-shift check, no baseline, so every failure counts: layout shift 0.2 is above the ceiling 0.05.
 Reserve space for what appears

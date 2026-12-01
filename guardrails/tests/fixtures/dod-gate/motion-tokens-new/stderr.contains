@@ -1,2 +1,2 @@
-- motion: demo default.light.sm transition card fails the tokens check, new in this build: element div.card, property rise, value easing ease-in.
+- motion: demo default.light.sm transition card fails the tokens check, no baseline, so every failure counts: element div.card, property rise, value easing ease-in.
 Use a duration and an easing from atelier.motion.json

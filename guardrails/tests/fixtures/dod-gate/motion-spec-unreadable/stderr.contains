@@ -1,0 +1,1 @@
+- motion: the SPEC named in .atelier/session.json (SPEC.md) can't be read, so the gate can't tell whether motion was promised.

@@ -18,9 +18,20 @@
 
 . "$(dirname "${BASH_SOURCE[0]}")/overflow-base.sh"
 
+RENDER_AT=2026-12-01T10:00:00.000Z
+BASE_AT=2026-12-01T09:00:00.000Z
+
+# write_baseline '<json>' [<generatedAt>]: the render's generatedAt is swapped for BASE_AT (earlier
+# than the render) unless a second argument gives another one.
 write_baseline() {
+    local at=${2:-$BASE_AT}
     mkdir -p .atelier/motion-baseline/demo
-    printf '%s\n' "$1" > .atelier/motion-baseline/demo/manifest.json
+    printf '%s\n' "${1/$RENDER_AT/$at}" > .atelier/motion-baseline/demo/manifest.json
+}
+
+# write_spec '<Motion to cover body>': a SPEC whose Motion to cover block is this text.
+write_spec() {
+    printf '# SPEC: demo\n\n## Goal\n\nA demo.\n\n## Motion to cover\n\n%s\n\n## Visual baseline\n\nnone, first build\n' "$1" > SPEC.md
 }
 
 ok() { printf '%s' '{"status":"pass","reason":"fine","details":{"violations":[]}}'; }
@@ -46,5 +57,5 @@ entry() {
 manifest_of() {
     local joined="" e
     for e in "$@"; do joined="$joined${joined:+,}$e"; done
-    printf '{"slug":"demo","baseUrl":"http://x","shots":[{"state":"default","theme":"light","bp":"sm","path":"default.light.sm.png","status":"ok","overflowX":0,"motion":[%s]}],"axe":null,"overflow":0}' "$joined"
+    printf '{"slug":"demo","baseUrl":"http://x","generatedAt":"2026-12-01T10:00:00.000Z","shots":[{"state":"default","theme":"light","bp":"sm","path":"default.light.sm.png","status":"ok","overflowX":0,"motion":[%s]}],"axe":null,"overflow":0}' "$joined"
 }
