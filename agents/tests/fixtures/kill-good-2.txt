@@ -1,0 +1,4 @@
+kill opt-3: too many clicks to see one rental, and I lose the list
+keep opt-2
+keep opt-1
+kill opt-4: same table as the first one

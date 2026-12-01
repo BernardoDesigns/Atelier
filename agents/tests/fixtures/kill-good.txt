@@ -1,0 +1,2 @@
+keep opt-1, kill opt-2: grouping hides the due dates I scan for, kill opt-3: the detail pane wastes half the width
+kill opt-4: it is the first table in a new coat

@@ -1,0 +1,45 @@
+diff --git a/app/rentals/index.html b/app/rentals/index.html
+new file mode 100644
+--- /dev/null
++++ b/app/rentals/index.html
+@@ -0,0 +1,40 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Rentals out now</title>
++<style>
++:root{--paper:#eef4ef;--ink:#12332a;--soft:#587064;--rule:#cfdcd3;--key:#0b7a5c;--warn:#a1400f}
++[data-theme=dark]{--paper:#0f1f1a;--ink:#e3efe8;--soft:#8fa89b;--rule:#25392f;--key:#4fd1a5;--warn:#ffa270}
++body{margin:0;padding:32px;background:var(--paper);color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif}
++h1{font-size:26px;font-weight:400;margin:0 0 4px}
++p{margin:0 0 20px;color:var(--soft);font-style:italic}
++table{width:100%;border-collapse:collapse}
++th,td{text-align:left;padding:12px 14px;border-bottom:1px dotted var(--rule)}
++th{font-size:13px;font-weight:400;font-style:italic;color:var(--soft)}
++.o{color:var(--warn);font-weight:700}
++button{font:inherit;padding:6px 16px;border:0;background:var(--key);color:var(--paper);border-radius:999px;cursor:pointer}
++@media(max-width:640px){body{padding:16px}.k{display:none}}
++</style>
++</head>
++<body>
++<main>
++<h1>Rentals out now</h1>
++<p>8 rentals out, as of Mon 30 Nov, 14:00</p>
++<table>
++<thead><tr><th class="k">Rental</th><th>Renter</th><th>Gear</th><th>Due</th><th></th></tr></thead>
++<tbody>
++<tr><td class="k">R-1041</td><td>Ilse Brandvold</td><td>Sony FX3 body and cage</td><td class="o">Fri 27 Nov, 3 days late</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1043</td><td>Tomas Ekwueme</td><td>Aputure 600d and stand</td><td class="o">Sat 28 Nov, 2 days late</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1046</td><td>Priya Valcourt</td><td>DJI RS 3 Pro gimbal</td><td class="o">Sun 29 Nov, 1 day late</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1049</td><td>Kofi Lindqvist</td><td>Sennheiser MKH 416 and boom</td><td>Mon 30 Nov, 17:00</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1050</td><td>Beatriz Hallworth</td><td>Canon CN-E 35mm prime</td><td>Mon 30 Nov, 18:00</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1052</td><td>Anselm Duarte</td><td>Zoom F6 recorder</td><td>Wed 2 Dec</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1054</td><td>Noor Castellanos</td><td>Atomos Ninja V, two units</td><td>Fri 4 Dec</td><td><button>Mark returned</button></td></tr>
++<tr><td class="k">R-1057</td><td>Jonas Marchetti</td><td>Manfrotto tripod kit</td><td>Mon 7 Dec</td><td><button>Mark returned</button></td></tr>
++</tbody>
++</table>
++</main>
++</body>
++</html>

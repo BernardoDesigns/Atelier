@@ -1,0 +1,2 @@
+{ "baseUrl": "http://rentals.fixture.test", "slug": "rentals-opt-1",
+  "targets": [ { "state": "default", "url": "/" } ] }

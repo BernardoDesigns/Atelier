@@ -1,0 +1,4 @@
+- opt-1 | kept
+- opt-2 | killed | grouping hides the due dates I scan for | 2026-12-01
+- opt-3 | killed | the detail pane wastes half the width | 2026-12-01
+- opt-4 | killed | it is the first table in a new coat | 2026-12-01

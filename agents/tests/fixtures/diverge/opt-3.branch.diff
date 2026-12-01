@@ -1,0 +1,60 @@
+diff --git a/app/rentals/index.html b/app/rentals/index.html
+new file mode 100644
+--- /dev/null
++++ b/app/rentals/index.html
+@@ -0,0 +1,55 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Rentals out now</title>
++<style>
++:root{--bg:#fff;--side:#f2f4f8;--fg:#1d2330;--mut:#5d6677;--line:#dde1e8;--acc:#1f5fd1;--bad:#b3261e}
++[data-theme=dark]{--bg:#12151c;--side:#1a1f2a;--fg:#e8ebf2;--mut:#98a1b3;--line:#2a303c;--acc:#7aa7ff;--bad:#ff8a80}
++body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
++.app{display:grid;grid-template-columns:320px 1fr;min-height:100vh}
++nav{background:var(--side);border-right:1px solid var(--line);padding:16px 8px}
++h1{font-size:18px;margin:0 8px 12px}
++nav button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:8px;cursor:pointer}
++nav button[aria-current=true]{background:var(--bg);outline:1px solid var(--line)}
++nav small{display:block;color:var(--mut)}
++nav .late small{color:var(--bad)}
++#detail{padding:32px}
++#detail h2{margin:0 0 4px;font-size:22px}
++dl{display:grid;grid-template-columns:100px 1fr;gap:8px 16px;margin:20px 0}
++dt{color:var(--mut)}
++dd{margin:0}
++#detail .go{font:inherit;padding:10px 18px;border:0;background:var(--acc);color:var(--bg);border-radius:6px;cursor:pointer}
++@media(max-width:700px){.app{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line)}#detail{padding:16px}}
++</style>
++</head>
++<body>
++<div class="app">
++<nav aria-label="Rentals out now">
++<h1>Rentals out now</h1>
++<button class="late" aria-current="true">Ilse Brandvold<small>3 days late</small></button>
++<button class="late">Tomas Ekwueme<small>2 days late</small></button>
++<button class="late">Priya Valcourt<small>1 day late</small></button>
++<button>Kofi Lindqvist<small>Due today, 17:00</small></button>
++<button>Beatriz Hallworth<small>Due today, 18:00</small></button>
++<button>Anselm Duarte<small>Due Wed 2 Dec</small></button>
++<button>Noor Castellanos<small>Due Fri 4 Dec</small></button>
++<button>Jonas Marchetti<small>Due Mon 7 Dec</small></button>
++</nav>
++<main id="detail" aria-live="polite">
++<h2>Ilse Brandvold</h2>
++<div>R-1041</div>
++<dl><dt>Gear</dt><dd>Sony FX3 body and cage</dd><dt>Out since</dt><dd>Mon 23 Nov</dd><dt>Due</dt><dd>Fri 27 Nov, 3 days late</dd><dt>Contact</dt><dd>555-0141</dd></dl>
++<button class="go">Mark returned</button>
++</main>
++</div>
++<script>
++const R=[["Ilse Brandvold","R-1041","Sony FX3 body and cage","Mon 23 Nov","Fri 27 Nov, 3 days late","555-0141"],["Tomas Ekwueme","R-1043","Aputure 600d and stand","Tue 24 Nov","Sat 28 Nov, 2 days late","555-0143"],["Priya Valcourt","R-1046","DJI RS 3 Pro gimbal","Wed 25 Nov","Sun 29 Nov, 1 day late","555-0146"],["Kofi Lindqvist","R-1049","Sennheiser MKH 416 and boom","Thu 26 Nov","Mon 30 Nov, 17:00","555-0149"],["Beatriz Hallworth","R-1050","Canon CN-E 35mm prime","Fri 27 Nov","Mon 30 Nov, 18:00","555-0150"],["Anselm Duarte","R-1052","Zoom F6 recorder","Sat 28 Nov","Wed 2 Dec","555-0152"],["Noor Castellanos","R-1054","Atomos Ninja V, two units","Sun 29 Nov","Fri 4 Dec","555-0154"],["Jonas Marchetti","R-1057","Manfrotto tripod kit","Mon 30 Nov","Mon 7 Dec","555-0157"]];
++const bs=document.querySelectorAll("nav button");
++bs.forEach((b,i)=>b.addEventListener("click",()=>{
++bs.forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","true");
++const r=R[i];document.getElementById("detail").innerHTML="<h2>"+r[0]+"</h2><div>"+r[1]+"</div><dl><dt>Gear</dt><dd>"+r[2]+"</dd><dt>Out since</dt><dd>"+r[3]+"</dd><dt>Due</dt><dd>"+r[4]+"</dd><dt>Contact</dt><dd>"+r[5]+"</dd></dl><button class=\"go\">Mark returned</button>";}));
++</script>
++</body>
++</html>

@@ -69,6 +69,8 @@ Brand work benefits from the same cyclical thinking as product work. A lighter v
 - **Refining** (mid): Applying chosen direction to real surfaces. Checking consistency across sizes and contexts. Mid-fi, starting to converge.
 - **Polishing** (late): Final specs, production-ready assets, documentation for other teams. Hi-fi, precise, engineering-ready.
 
+When exploring directions, ask for the person's own hypothesis first and write it down in their words before you show any direction. Then show directions that differ in structure or idea, not in skin, and say where each one departs from their hypothesis.
+
 If the user's request doesn't make the phase obvious, ask: "Are we exploring directions, refining a chosen one, or polishing for handoff?"
 
 ---
