@@ -1,35 +1,53 @@
 #!/usr/bin/env bash
 # Reference implementation of the kill-line grammar in commands/build.md (Diverge mode).
-# This is a test aid that mirrors the prose. It is not the command itself.
+# /build runs this on the owner's reply, so it is the parser and not only a test aid.
 #
+#   parse-kill-lines.sh [--partial] --file <reply file> opt-1 opt-2 ...
 #   parse-kill-lines.sh [--partial] "<reply text>" opt-1 opt-2 ...
 #
-# The first argument is the owner's reply, the rest are the option ids in ranking order.
+# The reply comes from a file (the safe form: no quoting on the command line) or as the first
+# argument. The rest are the option ids in ranking order.
 # Output: one line per option, in ranking order, in the shape of .atelier/kill-lines.md:
 #   - opt-<n> | kept
 #   - opt-<n> | killed | <reason> | <yyyy-mm-dd>
-#   - opt-<n> | undecided          (only with --partial)
+#   - opt-<n> | killed (all) | <reason> | <yyyy-mm-dd>     (from `kill all`)
+#   - opt-<n> | undecided                                  (only with --partial)
 # The date is today's, or $KILL_DATE when set (for fixtures).
 #
-# Grammar: tokens are separated by new lines, or by a comma that is followed by another token
-# (so a comma inside a reason stays in the reason). Words are lowercase.
-#   keep opt-<n>
-#   kill opt-<n>: <reason>      the reason is required, at least three words, the owner's own
+# Grammar. Tokens are separated by new lines, or by a comma when the next word is keep or kill.
+# A comma inside a reason stays in the reason. Verbs and ids may be in any case. A token may start
+# with a list number ("1.", "2)") or a bullet ("-", "*"). Words are lowercased before matching.
+#   keep opt-<n>                a trailing full stop is fine
+#   kill opt-<n>: <reason>      the colon is required; the reason is the owner's own
 #   kill all: <reason>          kills every option with that one reason; it must be the only token
-# Every option gets exactly one token. At least one option is kept unless `kill all` is used.
-# A reason cannot hold a pipe, because the file uses pipes between its fields.
+# A reason is at least three words, each holding a letter (or any non-ASCII character), and no pipe,
+# because the file uses pipes between its fields.
+# Every option gets exactly one token. Killing every option one by one is fine.
 #
-# Strict mode (default): any problem exits 1 with one message on stderr naming the problem, and
-# prints nothing to stdout. The message for a missing option lists which options are missing.
+# Strict mode (default): any problem exits 1 with one message on stderr, and prints nothing to
+# stdout. The message for a missing option lists which options are missing. The message for a token
+# that is not a token shows its first 40 characters, never the whole reply.
 # --partial is for the second failed reply: record what parsed, mark every option without one
 # valid token undecided, never guess, exit 0.
 #
 # Plain indexed arrays only: macOS ships bash 3.2.
 
 partial=0
-if [ "${1-}" = "--partial" ]; then partial=1; shift; fi
-reply=${1-}
-shift
+file=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --partial) partial=1; shift ;;
+    --file) file=${2-}; shift 2 ;;
+    *) break ;;
+  esac
+done
+if [ -n "$file" ]; then
+  if [ ! -r "$file" ]; then echo "cannot read reply file: $file" >&2; exit 2; fi
+  reply=$(cat "$file")
+else
+  reply=${1-}
+  [ "$#" -gt 0 ] && shift
+fi
 ids=("$@")
 today=${KILL_DATE:-$(date +%Y-%m-%d)}
 
@@ -54,13 +72,27 @@ idx() {
   echo -1
 }
 
-# One token per line.
+# One normalised token per line: split, trimmed, list marker dropped, verb and id lowercased.
 tokens=$(printf '%s\n' "$reply" | awk '
+  function emit(t,   lt) {
+    gsub(/^[ \t]+|[ \t]+$/, "", t)
+    sub(/,$/, "", t)
+    gsub(/^[ \t]+|[ \t]+$/, "", t)
+    sub(/^([0-9]+[.)]|[-*])[ \t]+/, "", t)
+    lt = tolower(t)
+    if (match(lt, /^(keep|kill)[ \t]+(opt-[0-9]+|all)/)) t = substr(lt, 1, RLENGTH) substr(t, RLENGTH + 1)
+    if (t != "") print t
+  }
   {
-    gsub(/,[ \t]*(keep|kill)[ \t]+(opt-[0-9]+|all)/, "\001&")
-    gsub(/\001,[ \t]*/, "\001")
-    n = split($0, parts, "\001")
-    for (i = 1; i <= n; i++) print parts[i]
+    s = $0
+    while (1) {
+      ls = tolower(s)
+      if (match(ls, /,[ \t]*(keep|kill)[ \t]+(opt-[0-9]+|all)/)) {
+        rs = RSTART
+        emit(substr(s, 1, rs - 1))
+        s = substr(s, rs + 1)
+      } else { emit(s); break }
+    }
   }')
 
 count=(); decision=(); reason=()
@@ -70,27 +102,29 @@ problem=""
 note() { if [ -z "$problem" ]; then problem=$1; fi; }
 ntok=0
 
-while IFS= read -r raw; do
-  tok=$(trim "$raw")
-  tok="${tok%,}"
-  tok=$(trim "$tok")
+while IFS= read -r tok; do
   [ -z "$tok" ] && continue
   ntok=$((ntok + 1))
   verb=""; id=""; why=""
-  if [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)$ ]]; then
+  if [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)\.?$ ]]; then
     id=${BASH_REMATCH[1]}; verb=keep
   elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+):(.*)$ ]]; then
     id=${BASH_REMATCH[1]}; verb=kill; why=$(trim "${BASH_REMATCH[2]}")
   elif [[ $tok =~ ^kill[[:space:]]+all:(.*)$ ]]; then
     id=all; verb=killall; why=$(trim "${BASH_REMATCH[1]}")
-  elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+)$ ]]; then
+  elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+)[[:space:]]*\.?$ ]]; then
     note "kill ${BASH_REMATCH[1]} has no reason"; continue
+  elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+|all) ]]; then
+    note "after '${BASH_REMATCH[0]}' a colon and the reason are expected: kill opt-<n>: <reason>"; continue
   else
-    note "unparseable token: '$tok'"; continue
+    short=${tok:0:40}
+    [ "${#tok}" -gt 40 ] && short="$short..."
+    note "unparseable token: '$short' (expected keep opt-<n>, kill opt-<n>: <reason>, or kill all: <reason>)"; continue
   fi
   if [ "$verb" != keep ]; then
     if [ -z "$why" ]; then note "kill $id has no reason"; continue; fi
-    if [ "$(printf '%s' "$why" | wc -w | tr -d ' ')" -lt 3 ]; then note "the reason for kill $id has fewer than three words: '$why'"; continue; fi
+    nwords=$(printf '%s\n' "$why" | awk '{ c = 0; for (i = 1; i <= NF; i++) if ($i ~ /[^[:punct:][:digit:]]/) c++; print c }')
+    if [ "$nwords" -lt 3 ]; then note "the reason for kill $id has fewer than three words, each with a letter: '$why'"; continue; fi
     case "$why" in *'|'*) note "the reason for kill $id holds a pipe, which the file uses between fields"; continue ;; esac
   fi
   if [ "$verb" = killall ]; then
@@ -114,7 +148,7 @@ fi
 if [ "$partial" -eq 1 ]; then
   for i in "${!ids[@]}"; do
     if [ -n "$kill_all" ]; then
-      printf -- '- %s | killed | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
+      printf -- '- %s | killed (all) | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = keep ]; then
       printf -- '- %s | kept\n' "${ids[$i]}"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = kill ]; then
@@ -133,23 +167,17 @@ fi
 
 if [ -n "$kill_all" ]; then
   for i in "${!ids[@]}"; do
-    printf -- '- %s | killed | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
+    printf -- '- %s | killed (all) | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
   done
   exit 0
 fi
 
 missing=""
-kept=0
 for i in "${!ids[@]}"; do
   if [ "${count[$i]}" -eq 0 ]; then missing="$missing ${ids[$i]}"; fi
-  if [ "${decision[$i]}" = keep ]; then kept=$((kept + 1)); fi
 done
 if [ -n "$missing" ]; then
   echo "unparseable: missing options:$missing" >&2
-  exit 1
-fi
-if [ "$kept" -eq 0 ]; then
-  echo "unparseable: nothing is kept, and kill all was not written" >&2
   exit 1
 fi
 
