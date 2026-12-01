@@ -7,8 +7,7 @@ export default {
       "5h": 75,
       "7d": 90
     },
-    "pauseAt": {},
-    "note": {}
+    "pauseAt": {}
   },
   "fable-run": {
     "description": "Multi-day Fable build. Fable caps at 50% of weekly and has no gauge of its own, so 7d warns at 45%",
@@ -19,9 +18,6 @@ export default {
     "pauseAt": {
       "5h": 85,
       "7d": 90
-    },
-    "note": {
-      "7d": "Fable cap may be near: check /usage"
     }
   }
 }
