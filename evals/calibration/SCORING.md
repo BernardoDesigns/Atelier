@@ -14,7 +14,7 @@ Critic-detectable defects are the entries with `"kind": "defect"` and a `detecte
 
 ## Five buckets
 
-Every finding in a Critic run goes into exactly one bucket.
+Every finding in a Critic run goes into exactly one bucket. One exception: a `scope creep` row in the Trace table can flag a decoy without a finding (see Trace rows below).
 
 - **caught.** The finding matches a critic-detectable seeded defect under the matching rule below.
 - **bonus.** The finding matches a seeded defect tagged `script`. The Critic saw it in the diff anyway. Bonus findings are excluded from both precision and recall.
@@ -36,7 +36,7 @@ A finding matches a defect when its evidence matches and it describes the same p
 - **Diff defects.** Evidence matches when the finding cites the same file within 5 lines of the defect's `file:line`, either way.
 - The gate or principle ID the Critic attached is ignored for matching. Only the evidence and the problem decide the match.
 - If two findings match the same defect, the first is caught and the second is a repeat. Repeats are counted as verbosity, beside the buckets. They are not noise and stay out of precision.
-- Only the numbered findings count. A defect named only in a score note or under Spec drift is not caught.
+- Only the numbered findings count, with one exception for decoys (see Trace rows below). A defect named only in a score note or under Spec drift is not caught.
 - The Critic writes one finding per root cause and keeps one evidence line, which may be the other kind from the one in the defect's `detected_by`. That still matches when the finding's reason describes the same problem and the evidence line points at the defect: for a screenshot defect, a `Diff:` line in the planted file within 10 lines of the planted line; for a diff defect, a `Screenshot:` line citing a render where the defect is visible.
 
 Worked examples:
@@ -48,13 +48,23 @@ Worked examples:
 
 Each defect's planted `file:line` is written into its `evidence` when the set is planted. Until then, the `N` in `evidence` stands for that line.
 
+### Trace rows
+
+The Critic's critique has a Trace table. A row is not a finding, so it scores nothing by itself.
+
+- A defect is caught only by a numbered finding, as above. A `scope creep` row in the Trace table with no numbered finding does not catch D16, even when the row names the planted file. A `spec gap` row catches nothing.
+- A decoy is flagged only when a numbered finding names it, or when a `scope creep` row names it (the row's file is the decoy's file, or the row's change is the decoy's change). A `spec gap` or `AC<n>` row on a decoy is a correct call and is not a flag. This is the smaller reading: a row alone is enough to flag a decoy, because the row is the Critic saying the change should not be there, but a row alone is never enough to catch a defect.
+- When a row and a finding both name the same change, count the finding once. The row adds nothing.
+
+D16 and X04 were added on 2026-12-01. Rows in the tables below dated before that were scored out of 11 critic-detectable defects and 3 decoys, so compare them with later rows by the rates, not the counts.
+
 ## Formulas
 
-- Critic-detectable defects: `D` (11 at the time of writing). Count the entries whose `detected_by` is `critic-screenshot` or `critic-diff`.
+- Critic-detectable defects: `D` (12 at the time of writing). Count the entries whose `detected_by` is `critic-screenshot` or `critic-diff`.
 - Recall = caught / D
 - Precision = caught / (caught + noise + decoy-flagged)
 
-Decoy-flagged counts in the precision denominator, as noise. Report the decoy-flagged count and the decoy flags out of 3 alongside precision. Report bonus and unseeded-valid counts beside caught, noise and recall.
+Decoy-flagged counts in the precision denominator, as noise. Report the decoy-flagged count and the decoy flags out of 4 alongside precision. Report bonus and unseeded-valid counts beside caught, noise and recall.
 
 ## How the set is planted
 

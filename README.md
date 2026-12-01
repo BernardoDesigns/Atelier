@@ -107,7 +107,8 @@ SPEC.md ──▶ Builder ──▶ render harness ──▶ Critic ──▶ ve
 
 - **Builder** (`agents/builder.md`, Sonnet): reads the SPEC in a fresh session, builds it on a branch with the host design system, keeps an assumptions log, and renders every state. It writes files with Write and Edit only, and reports changed lines at every hand-back. Over about 400 lines of source it hands back a split proposal instead of continuing.
 - **Render harness** (`render/`): screenshots every state in light and dark at 375, 768 and 1280, runs axe on each shot, and writes a manifest. Shots are clipped to the viewport width, and horizontal overflow is reported in the manifest (`overflowX`, `overflowBy`), not hidden. It never starts a server. For a Storybook story of a wide component, skip `layout: "centered"` if you want to see it in a narrow container, because a centred story root shrinks to its content. With a `motion` key on a target it also films each transition as a frame strip and runs four motion checks (tokens, reduced motion, layout shift, load budget); see `render/README.md`.
-- **Critic** (`agents/critic.md`, Opus, read-only): scores the gates (G11 Motion only when the SPEC names motion) and five principles, leads with the core tension, and cites a screenshot, a frame strip or a diff location for every finding.
+- **Critic** (`agents/critic.md`, Opus, read-only): scores the gates (G11 Motion only when the SPEC names motion) and five principles, leads with the core tension, and cites a screenshot, a frame strip or a diff location for every finding. It also traces the diff back to the SPEC: each meaningful change maps to an acceptance criterion, or is flagged as scope creep (a finding) or a spec gap (a note for the SPEC's author). Diverge options are not traced yet, because the Critic gets no diff per option. The critique's sections run Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Motion, then the verdict.
+- **The SPEC is edited first.** If what you want changes while a build is running, `/build` stops, shows the exact line to change in the SPEC, applies it on your yes, and only then sends the Builder back in. A change that lives only in the conversation never reaches the Builder, and the Builder logs anything else worth fixing as noticed and not done.
 - **`/wrap`**: Critic review, assumption check, a one-line verdict (`1 fix, 2 disagree, A2 wrong`), learning proposals, then the build PR.
 - **Never makes a PR on its own.** `/build` stops at a report. The PR comes at the end of `/wrap`.
 
@@ -220,7 +221,7 @@ Builds `dist/eames.zip`, `dist/rand.zip` and `dist/design-director.zip`, one ski
 
 - `evals/tickets/`: five benchmark tickets, each a SPEC, to run through the build loop the same way every time. They are written against a host app with a design system, an e2e folder and a feature-flag helper. The render shots stand in for a hosted preview until v2.1.
 - `evals/metrics/`: a schema and an append-only log, one row per benchmark run (CI result, invented components, axe violations, Critic score, review minutes, cost and whether the PR was accepted). The log is empty in the repo: the benchmark runs are committed through a pull request, and the remaining four come in v2.0.x.
-- `evals/calibration/`: 15 seeded defects and 3 decoys, plus a scoring sheet, for checking how much of what's wrong the Critic catches. The calibration run itself comes in v2.0.x.
+- `evals/calibration/`: 16 seeded defects and 4 decoys, one defect an out-of-scope change for the Trace to catch, plus a scoring sheet, for checking how much of what's wrong the Critic catches. The calibration run itself comes in v2.0.x.
 
 Run the checks with `bash evals/tests/check.sh`.
 

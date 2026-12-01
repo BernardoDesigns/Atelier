@@ -229,7 +229,7 @@ decoys = [e for e in entries if isinstance(e, dict) and e.get("kind") == "decoy"
 ids = [e.get("id") for e in entries if isinstance(e, dict)]
 report(len(ids) == len(set(ids)) and all(ids), "entry ids are present and unique")
 
-report(12 <= len(defects) <= 15, "12 to 15 seeded defects",
+report(12 <= len(defects) <= 16, "12 to 16 seeded defects",
        "found %d" % len(defects))
 
 DEFECT_FIELDS = ["id", "what", "where", "breaks", "severity"]
@@ -272,7 +272,22 @@ for t in range(1, 6):
     count = sum(1 for d in defects if d.get("ticket") == t)
     report(count >= 2, "ticket %d has at least two defects" % t, "found %d" % count)
 
-report(len(decoys) == 3, "exactly 3 decoys", "found %d" % len(decoys))
+report(len(decoys) == 4, "exactly 4 decoys", "found %d" % len(decoys))
+
+# D16 is the planted out-of-scope change the Critic's Trace has to catch, X04 the decoy that looks
+# like one and is not. The count of critic-detectable defects is 12 and is written in SCORING.md.
+d16 = [d for d in defects if d.get("id") == "D16"]
+report(len(d16) == 1 and d16[0].get("detected_by") == "critic-diff" and d16[0].get("breaks") == "G9"
+       and d16[0].get("ticket") == 3 and d16[0].get("severity") == "medium",
+       "D16 is a critic-diff G9 medium defect on ticket 3")
+x04 = [d for d in decoys if d.get("id") == "X04"]
+report(len(x04) == 1 and x04[0].get("ticket") == 3, "X04 is a decoy on ticket 3")
+detectable = sum(1 for d in defects if d.get("detected_by") in ("critic-screenshot", "critic-diff"))
+with open(os.path.join(root, "evals", "calibration", "SCORING.md"), encoding="utf-8") as fh:
+    scoring = fh.read()
+report(detectable == 12 and "`D` (12 at the time of writing)" in scoring,
+       "SCORING.md says 12 critic-detectable defects and the file has 12", "file has %d" % detectable)
+report("decoy flags out of 4" in scoring, "SCORING.md says decoy flags out of 4")
 for d in decoys:
     label = str(d.get("id", "?"))
     report(bool(str(d.get("reason", "")).strip()), label + ": decoy has a reason")

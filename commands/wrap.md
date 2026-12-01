@@ -23,7 +23,7 @@ First check for a reusable critique. If `.atelier/critique.md` exists, has a `Ve
 
 Otherwise run the `critic` subagent. Give it the SPEC path from `.atelier/session.json`, the render manifest path, and the branch diff. Save its reply, unchanged, to `.atelier/critique.md`.
 
-Post the ranked findings in the session. Each finding keeps its number, severity, one-line reason and evidence line (`Screenshot:` or `Diff:`). If the reply has no `Verdict:` line, or a finding has no evidence line, send it back to the Critic once.
+Post the ranked findings in the session. Each finding keeps its number, severity, one-line reason and evidence line (`Screenshot:` or `Diff:`). If the reply has no `Verdict:` line, or a finding has no evidence line, send it back to the Critic once. Ask once, the same way, for a missing Trace section, but only on a reply the Critic just wrote. A critique reused above that was written before the Trace existed stays valid, so do not ask for one.
 
 ## Step 2. Assumptions
 
