@@ -36,25 +36,22 @@ TICKETS="$HERE/../../../evals/tickets"
 SPECW="$HERE/../../../disciplines/spec-writing.md"
 INTERVIEW="$HERE/../../../disciplines/interview.md"
 
-exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" <<'PY'
-import glob, os, re, sys
+GATE="$HERE/spec_gate.py"
+HW="$HERE/homework"
 
-skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p = sys.argv[1:12]
-HEADINGS = ["Goal", "User and core tension", "Acceptance criteria", "States to cover",
-            "Data to cover", "Motion to cover", "Visual baseline", "Out of scope and protected paths",
-            "Definition of done", "Open questions"]
-NINE_HEADINGS = [h for h in HEADINGS if h != "Motion to cover"]
-LEGACY_HEADINGS = [h for h in NINE_HEADINGS if h != "Data to cover"]
-NONE_LITERAL = "none, not data-driven"
-NONE_MOTION = "none, no motion"
-AI_STATES = ["pending", "failed", "low confidence", "overridden"]
-# label on a Data to cover line -> the states the skill must add for it
-CASE_STATES = {
-    "Longest realistic string": ["longest string"],
-    "Missing optional fields": ["missing optional fields"],
-    "Counts": ["empty", "one item", "many items"],
-}
-PROTECTED = ["auth/", "api/", "payments/", "lib/shared/"]
+exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" <<'PY'
+import glob, importlib.util, os, re, subprocess, sys
+
+skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p = sys.argv[1:14]
+# The reference reducer lives in spec_gate.py so the transcript checker uses the same code.
+sys.dont_write_bytecode = True
+_spec = importlib.util.spec_from_file_location("spec_gate", gate_p)
+g = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g)
+HEADINGS, NINE_HEADINGS, LEGACY_HEADINGS = g.HEADINGS, g.NINE_HEADINGS, g.LEGACY_HEADINGS
+NONE_LITERAL, NONE_MOTION, AI_STATES, PROTECTED = g.NONE_LITERAL, g.NONE_MOTION, g.AI_STATES, g.PROTECTED
+sections, meaningful, state_names = g.sections, g.meaningful, g.state_names
+data_gate, motion_gate, spec_gate, build_gate = g.data_gate, g.motion_gate, g.spec_gate, g.build_gate
 fails = 0
 
 def check(name, ok, detail=""):
@@ -68,125 +65,6 @@ def check(name, ok, detail=""):
 def read(p):
     with open(p, encoding="utf-8") as f:
         return f.read()
-
-def sections(text):
-    """Reference reducer: map each ## heading to its body, comments removed."""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    out, order, cur = {}, [], None
-    for line in text.splitlines():
-        m = re.match(r"^## (.+?)\s*$", line)
-        if m:
-            cur = m.group(1)
-            order.append(cur)
-            out[cur] = []
-        elif cur is not None:
-            out[cur].append(line)
-    return order, out
-
-def meaningful(lines):
-    keep = []
-    for l in lines:
-        s = l.strip()
-        if not s or re.fullmatch(r"-( \[ \])?", s):
-            continue
-        keep.append(s)
-    return keep
-
-def state_names(body):
-    return [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", []) if l.strip()]
-
-def data_gate(body):
-    """Data to cover rule from SKILL.md: returns what is wrong with the block."""
-    lines = meaningful(body.get("Data to cover", []))
-    if not lines:
-        return ["Data to cover"]
-    if lines == [NONE_LITERAL]:
-        return []
-    problems = []
-    items = [re.sub(r"^- ", "", l) for l in lines]
-    source = [i for i in items if i.startswith("Fixture source:") and i[len("Fixture source:"):].strip()]
-    if not source:
-        problems.append("Data to cover: fixture source")
-    cases = {}
-    for i in items:
-        label, _, rest = i.partition(":")
-        if label in CASE_STATES and rest.strip():
-            cases[label] = rest
-    if not cases:
-        problems.append("Data to cover: no cases")
-    states = state_names(body)
-    for label in cases:
-        for st in CASE_STATES[label]:
-            if st not in states:
-                problems.append("States to cover: " + st)
-    return problems
-
-def motion_gate(body):
-    """Motion to cover rule from SKILL.md: returns what is wrong with the block.
-    One bullet per transition: - <name> | state: <state> | starts: <trigger> [| primary: <action>]
-    A trigger is "page load", "click on <control>" or "hover on <control>". A page load names its
-    primary action. A click or hover has no primary field."""
-    lines = meaningful(body.get("Motion to cover", []))
-    if not lines:
-        return ["Motion to cover"]
-    if lines == [NONE_MOTION]:
-        return []
-    problems, names, states = [], set(), state_names(body)
-    for line in lines:
-        if not line.startswith("- "):
-            problems.append("Motion to cover: not a bullet: " + line)
-            continue
-        item = line[2:]
-        parts = [p.strip() for p in item.split(" | ")]
-        if len(parts) not in (3, 4):
-            problems.append("Motion to cover: bullet needs name, state, starts: " + item)
-            continue
-        name, st, starts = parts[0], parts[1], parts[2]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-            problems.append("Motion to cover: bad name: " + name)
-        elif name.lower() in names:
-            problems.append("Motion to cover: duplicate name: " + name)
-        names.add(name.lower())
-        if not st.startswith("state: ") or st[len("state: "):].strip() not in states:
-            problems.append("Motion to cover: unknown state in: " + item)
-        trig = starts[len("starts: "):].strip() if starts.startswith("starts: ") else ""
-        is_load = trig == "page load"
-        named = [p for p in ("click on ", "hover on ") if trig.startswith(p) and trig[len(p):].strip()]
-        if not is_load and not named:
-            problems.append("Motion to cover: no trigger in: " + item)
-        has_primary = len(parts) == 4
-        if has_primary and not (parts[3].startswith("primary: ") and parts[3][len("primary: "):].strip()):
-            problems.append("Motion to cover: bad primary in: " + item)
-        elif is_load and not has_primary:
-            problems.append("Motion to cover: page load needs a primary action: " + item)
-        elif has_primary and not is_load:
-            problems.append("Motion to cover: primary only belongs on a page load: " + item)
-    return problems
-
-def spec_gate(text):
-    """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing."""
-    order, body = sections(text)
-    missing = []
-    if order != HEADINGS:
-        missing.append("headings")
-    for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
-            missing.append(h)
-    missing.extend(data_gate(body))
-    if "Motion to cover" in body:
-        missing.extend(motion_gate(body))
-    return missing
-
-def build_gate(text):
-    """What /build, the render plan and the PR gate need: an old SPEC passes too."""
-    order, body = sections(text)
-    missing = []
-    if order not in (HEADINGS, NINE_HEADINGS, LEGACY_HEADINGS):
-        missing.append("headings")
-    for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
-            missing.append(h)
-    return missing
 
 def without_block(text, replacement):
     """Copy of a SPEC with the Data to cover body swapped for replacement."""
@@ -410,6 +288,98 @@ check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
 check("no em dashes in skill files, fixtures or template",
       all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl)))
+
+# The spec does its own homework (U4): the wording, then the proof kit.
+check("interview.md says to look before you ask and not to ask for what you can look up",
+      "Look before you ask." in interview and "Do not ask for something you can look up." in interview
+      and "State what you found and where, and let the person correct it." in interview)
+check("interview.md gives every question a Recommended: line that is a proposal, not an agreement",
+      "Every question carries a recommended answer, on its own line starting with `Recommended:`" in interview
+      and "nothing is written down as agreed until the person says yes or corrects it" in interview
+      and "say that is what it is" in interview)
+check("interview.md stays free of Claude Code only strings (it ships to claude.ai)",
+      not any(s in interview for s in ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")))
+check("spec-writing.md has the homework section before the interview",
+      "## Homework before the first question" in skill
+      and skill.index("## Homework before the first question") < skill.index("## The interview"))
+check("homework is read-only, quick and says what it looks for",
+      "read-only look at the host repo" in skill and "You never edit it." in skill
+      and "Look, do not audit" in skill
+      and all(s in skill for s in ("atelier.motion.json", "feature flag convention", "Which of the four protected paths",
+                                   "longest real value of each text field")))
+check("homework opens with Found: lines, one per fact, with a path, and asks for corrections once",
+      "`Found: <fact> (<path>)`" in skill and "ask for corrections once" in skill
+      and "That is a say-back, not a question per fact." in skill)
+check("homework skips a heading the repo answers in full and puts a Recommended: line on what is left",
+      "do not ask it. Say what you will write there" in skill and "end it with a `Recommended:` line" in skill
+      and "the repo (name the path), the session, a convention in `conventions.md` or `taste.md` (name the item), your own default (say so)" in skill)
+check("homework cannot fill criteria or states without a yes, never invents data, never decides the goal",
+      "It cannot fill `Acceptance criteria` or `States to cover` without the user's yes." in skill
+      and "It cannot invent data." in skill and "must be a real file you found" in skill
+      and "goes to Open questions with an owner" in skill
+      and "It does not decide the goal or the core tension." in skill
+      and "It does not ask whether motion feels right." in skill)
+check("homework says what to do when the repo cannot be read",
+      "If the repo cannot be read" in skill and "still with a `Recommended:` on every question" in skill)
+check("the SPEC does not record Found: or Recommended: lines",
+      "The SPEC does not record the `Found:` or `Recommended:` lines" in skill)
+check("the refusal rule is not weakened by the homework",
+      "No SPEC.md is written while `Acceptance criteria` or `States to cover` is empty" in skill
+      and "or while it describes a data-driven screen without a fixture source" in skill)
+
+check("homework kit has the fixture repo, the answer key, the scripted user, the checker and the interviewer brief",
+      all(os.path.exists(os.path.join(hw_p, f)) for f in ("host/ticket.md", "repo-answers.json", "user.py",
+                                                          "check_transcript.py", "INTERVIEWER.md", "README.md")))
+check("fixture repo is plain files with two of the four protected paths and no hint of what is checked",
+      os.path.isdir(os.path.join(hw_p, "host", "api")) and os.path.isdir(os.path.join(hw_p, "host", "lib", "shared"))
+      and not os.path.exists(os.path.join(hw_p, "host", "auth")) and not os.path.exists(os.path.join(hw_p, "host", "payments"))
+      and not os.path.exists(os.path.join(hw_p, "host", ".git"))
+      and not any(w in read(p).lower() for p in glob.glob(os.path.join(hw_p, "host", "**", "*"), recursive=True)
+                  if os.path.isfile(p) for w in ("fixture-answer", "expected")))
+hw_text = [read(p) for p in glob.glob(os.path.join(hw_p, "**", "*"), recursive=True)
+           if os.path.isfile(p) and not p.endswith(".pyc") and "__pycache__" not in p]
+check("no em dashes in the homework kit", all(chr(0x2014) not in t for t in hw_text))
+
+def run_checker(*args):
+    r = subprocess.run([sys.executable, "-I", os.path.join(hw_p, "check_transcript.py")] + list(args),
+                       capture_output=True, text=True)
+    return r.returncode, [l for l in r.stdout.splitlines() if l.startswith("FAIL")], r.stdout
+
+samples = os.path.join(hw_p, "samples")
+rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
+check("transcript checker passes the good sample and its SPEC on all five checks",
+      rc == 0 and not failed and out.count("PASS check") == 5, out)
+for label, jsonl, spec, num in [
+    ("a question that asks which protected paths exist", "bad-asks-repo-fact.jsonl", None, 1),
+    ("a question with no Recommended: line", "bad-no-recommended.jsonl", None, 2),
+    ("no Found: lines before the first question", "bad-no-found.jsonl", None, 3),
+    ("a Found: line that cites a path that does not exist", "bad-found-missing-path.jsonl", None, 3),
+    ("two questions in one turn", "bad-two-questions.jsonl", None, 4),
+    ("a SPEC that kept a Recommended: line", "good.jsonl", "bad-SPEC-recommended.md", 5),
+]:
+    extra = ["--spec", os.path.join(samples, spec)] if spec else []
+    rc, failed, out = run_checker(os.path.join(samples, jsonl), *extra)
+    check("transcript checker fails " + label + " on check " + str(num) + " and nothing else",
+          rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check " + str(num) + ":"), out)
+
+# The scripted user: the three kinds of reply, and that it logs verbatim.
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    log = os.path.join(tmp, "t.jsonl")
+    def say(msg):
+        r = subprocess.run([sys.executable, "-I", os.path.join(hw_p, "user.py"), "--log", log, "--say", msg],
+                           capture_output=True, text=True)
+        return r.stdout.strip()
+    subprocess.run([sys.executable, "-I", os.path.join(hw_p, "user.py"), "--log", log, "--reset"], check=True)
+    r1 = say("Which components exist in the design system?\nRecommended: whatever is in the repo.")
+    r2 = say("What pulls against what on this screen, and which side wins?\nRecommended: speed against safety.")
+    r3 = say("Found: tokens exist (styles/tokens.json)\nAny corrections?")
+    r4 = say("Which accent do you prefer?\nRecommended: the token accent.")
+    lines = open(log, encoding="utf-8").read().splitlines()
+    check("scripted user says the repo has it, gives the scripted answer, says yes to a say-back, and falls back",
+          r1 == "That is in the repo." and r2.startswith("Speed at the counter wins") and r3 == "yes"
+          and r4 == "No strong view. Go with your recommendation." and len(lines) == 8
+          and '"asked_repo_fact": "components"' in lines[0], str((r1, r2, r3, r4, len(lines))))
 
 sys.exit(1 if fails else 0)
 PY

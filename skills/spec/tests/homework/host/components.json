@@ -1,0 +1,10 @@
+{
+  "style": "default",
+  "tailwind": { "css": "styles/globals.css" },
+  "tokens": "styles/tokens.json",
+  "aliases": {
+    "components": "@/components",
+    "ui": "@/components/ui"
+  },
+  "components": ["button", "badge", "card", "switch", "sheet"]
+}
