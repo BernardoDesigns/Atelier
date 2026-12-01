@@ -457,7 +457,10 @@ const PAGE_INIT = String.raw`(() => {
 
   // Motion that moves no box and no transform: a clip-path reveal, a blur, a background or mask slide, an SVG
   // stroke being drawn, an offset-path. One string, so a script that tweens any of them is seen as movement.
-  const paintOf = (cs) => [cs.clipPath, cs.filter, cs.backgroundPosition, cs.maskPosition, cs.strokeDashoffset, cs.offsetDistance].join('|');
+  // From filter only what changes geometry is kept (blur, drop-shadow): the colour-only functions are colour,
+  // which reduced motion allows.
+  const COLOUR_FILTERS = /(brightness|contrast|grayscale|saturate|sepia|invert|hue-rotate|opacity)\([^)]*\)/g;
+  const paintOf = (cs) => [cs.clipPath, String(cs.filter || '').replace(COLOUR_FILTERS, '').trim(), cs.backgroundPosition, cs.maskPosition, cs.strokeDashoffset, cs.offsetDistance].join('|');
 
   // One sample of the page: per-element box and style (pseudo-elements and open shadow roots included, up to
   // CAP), new layout-shift entries, the primary's usability.
@@ -539,10 +542,35 @@ const zeroBox = (v) => !v[0] && !v[1] && !v[2] && !v[3];
 
 // Elements whose box moved, scaled or rotated (opacity and colour do not count). Each sample is compared with
 // the one before it and with the first one, so a slow layout-property animation, whose steps are each under
-// the threshold, is still seen. Pseudo-elements have no box here; their transform is compared.
+// the threshold, is still seen. Pseudo-elements have no box here; their transform and paint geometry are compared.
+//
+// A step is not movement. A value that changes once (a class toggled with the transition reset to 0.01ms, an
+// image swapping its blur for the loaded state, a hover) has two values in the window; a tween has many. So a
+// kind counts only when the element shows at least MIN_DISTINCT different values of it across the samples.
+// This is what lets a reduced-motion alternative snap to its end state and pass.
+const MIN_DISTINCT = 3;
 export function findMovement(samples) {
   const descs = mergeDescs(samples);
   const moved = new Map(); // element description -> Set of kinds
+  const distinct = new Map(); // `${id}|${kind}` -> Set of values seen
+  const see = (id, kind, value) => {
+    const k = `${id}|${kind}`;
+    const set = distinct.get(k) || new Set();
+    set.add(value);
+    distinct.set(k, set);
+  };
+  for (const s of samples) {
+    for (const id of Object.keys(s.snap)) {
+      const v = s.snap[id];
+      if (!zeroBox(v)) {
+        see(id, 'position', `${Math.round(v[0])},${Math.round(v[1])}`);
+        see(id, 'size', `${Math.round(v[2])},${Math.round(v[3])}`);
+      }
+      see(id, 'transform', [v[5], v[12], v[13], v[14]].join('|'));
+      see(id, 'paint', v[15]);
+    }
+  }
+  const tweened = (id, kind) => (distinct.get(`${id}|${kind}`) || new Set()).size >= MIN_DISTINCT;
   const cmp = (a, b) => {
     for (const id of Object.keys(b)) {
       const p = a[id];
@@ -557,10 +585,11 @@ export function findMovement(samples) {
       if ([5, 12, 13, 14].some((k) => c[k] !== p[k])) kinds.push('transform');
       // clip-path, filter, background-position, mask-position, stroke-dashoffset, offset-distance (see paintOf)
       if (c[15] !== p[15]) kinds.push('paint');
-      if (!kinds.length) continue;
+      const real = kinds.filter((k) => tweened(id, k));
+      if (!real.length) continue;
       const name = descs[id] || `#${id}`;
       const set = moved.get(name) || new Set();
-      kinds.forEach((k) => set.add(k));
+      real.forEach((k) => set.add(k));
       moved.set(name, set);
     }
   };
@@ -740,11 +769,12 @@ export function checkReducedMotion(normal, reduced) {
       details: { normalMovingElements: normal.movement.length, violations },
     }, normal, keys);
   }
-  // Script still changed styles in the reduced run. Its box, transforms and paint geometry were compared and did
-  // not move, but an SVG attribute or a canvas drawn by that script was not looked at: say so on the pass.
+  // Styles still changed in the reduced run with no Animation to explain it (most often a script). Their box,
+  // transforms and paint geometry were compared and did not tween, but an SVG attribute, a canvas or another
+  // property changed that way was not looked at: say so on the pass.
   const scripted = reduced.jsDriven.length;
   const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present`
-    + (scripted ? `; ${scripted} element(s) are still changed by script under reduced motion (box, transform and paint geometry compared, nothing else)` : '');
+    + (scripted ? `; ${scripted} element(s) still changed under reduced motion with no Animation to explain it (box, transform and paint geometry compared, nothing else)` : '');
   return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
 }
 

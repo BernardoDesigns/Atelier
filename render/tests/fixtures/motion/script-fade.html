@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A script that slides normally and only fades under reduced motion</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #card { width: 240px; height: 120px; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hero</h1>
+  <div id="card"></div>
+</main>
+<script>
+  // A tween written by script. It asks about reduced motion and, if set, fades and does not move.
+  const card = document.getElementById('card');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = performance.now();
+  function frame() {
+    const p = Math.min((performance.now() - start) / 600, 1);
+    if (reduce) card.style.opacity = (0.2 + p * 0.8).toFixed(3);
+    else card.style.transform = 'translateX(' + ((1 - p) * 120).toFixed(2) + 'px)';
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>

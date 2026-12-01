@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A reveal that snaps under reduced motion: a step, not movement</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  /* A clip-path and blur reveal, started by a class a script adds a moment after load. */
+  #img { width: 240px; height: 120px; background: #2a5bd7; clip-path: inset(0 100% 0 0); filter: blur(8px);
+    transform: translateY(20px); transition: clip-path 250ms ease-out, filter 250ms ease-out, transform 250ms ease-out; }
+  #img.in { clip-path: inset(0 0 0 0); filter: blur(0); transform: none; }
+  /* The standard reset: the reveal still happens, but in one step. */
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hero</h1>
+  <div id="img"></div>
+</main>
+<script>
+  setTimeout(() => document.getElementById('img').classList.add('in'), 100);
+</script>
+</body>
+</html>

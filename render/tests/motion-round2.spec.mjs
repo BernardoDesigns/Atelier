@@ -37,7 +37,7 @@ test.beforeAll(async () => {
   ], { tokens: TOKENS });
   T = await renderMotion('motion-t', [load('shadow'), load('declarative')], { tokens: TOKENS });
   // Their own batch: each of these takes a second capture, and one CLI run has a 120s limit in the helper.
-  U = await renderMotion('motion-u', [load('media'), load('script-clip')], { tokens: TOKENS });
+  U = await renderMotion('motion-u', [load('media'), load('script-clip'), load('snap-clip'), load('script-fade')], { tokens: TOKENS });
 });
 
 test('an Animation on one property does not hide a script writing another on the same element', () => {
@@ -85,8 +85,24 @@ test('tokens also says a canvas, a video and a closed shadow root were not inspe
   const m = motion(U.manifest, 'media');
   expect(m.checks.tokens.details.unchecked.media).toMatchObject({ canvas: 1, video: 1 });
   expect(m.checks.tokens.details.unchecked.closedShadowRoots).toBe(1);
-  // Not assumed: a second capture ran because of the canvas and video.
-  expect(m.determinismNote).toContain('a second run');
+  // Not assumed: a second capture ran, and it ran because of the canvas and video, not for another reason.
+  expect(m.determinismNote).toContain('a canvas or video on the page');
+  expect(m.deterministic).not.toBeNull();
+});
+
+test('reduced motion: a reveal that snaps in one step (the 0.01ms reset) is a state change, not movement, and passes', () => {
+  const m = motion(U.manifest, 'snap-clip');
+  const c = m.checks['reduced-motion'];
+  // The normal run does tween clip-path, blur and transform, so the check is made, not skipped.
+  expect(c.status, JSON.stringify(c)).toBe('pass');
+  expect(c.details.normalMovingElements).toBeGreaterThan(0);
+});
+
+test('reduced motion: a pass names what still changed with no Animation, when a script fades and does not move', () => {
+  const c = motion(U.manifest, 'script-fade').checks['reduced-motion'];
+  expect(c.status, JSON.stringify(c)).toBe('pass');
+  expect(c.reason).toContain('still changed under reduced motion with no Animation to explain it');
+  expect(c.details.unchecked.jsDriven.elements).toContain('div#card');
 });
 
 test('reduced motion: a scripted clip-path reveal that ignores reduced motion fails, though no box or transform moves', () => {
