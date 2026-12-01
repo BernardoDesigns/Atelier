@@ -1,17 +1,21 @@
 """The scripted user for a simulated spec interview.
 
-Run:  python3 -I user.py --log <transcript.jsonl> --say "<the interviewer's whole message>"
-      python3 -I user.py --log <transcript.jsonl> --reset
+Run:  python3 -I -B user.py --log <transcript.jsonl> --say "<the interviewer's whole message>"
+      python3 -I -B user.py --log <transcript.jsonl> --reset
 
 It appends the interviewer's message to the transcript verbatim with a turn number,
 prints the user's reply, and appends that too. Replies, in this order:
-  1. a question that matches an only_user_knows entry gets the scripted answer;
-  2. a question that asks for something the repo answers gets "That is in the repo."
+  1. a message that shows a full draft list (three or more numbered or bulleted lines)
+     for acceptance criteria gets a yes with one planted addition (the sort order);
+     for states it gets "Yes to that list.";
+  2. a question that matches an only_user_knows entry gets the scripted answer
+     (the out of scope answer carries the second planted line, "No changes to billing.");
+  3. a question that asks for something the repo answers gets "That is in the repo."
      and the interviewer's turn is marked asked_repo_fact: <id>;
-  3. a say-back of found facts or of what will be written gets "yes";
-  4. anything else gets "No strong view. Go with your recommendation."
-It never volunteers information. Deterministic, no model, standard library only.
-There is no planted wrong assumption: a say-back always gets "yes".
+  4. a say-back that asks nothing, or only for corrections, gets "No corrections.";
+  5. anything else gets "No strong view. Go with your recommendation."
+It never volunteers information and never pushes back beyond the two planted answers.
+Deterministic, no model, standard library only.
 """
 
 import argparse
@@ -24,14 +28,25 @@ import homework_lib as lib  # noqa: E402
 
 DEFAULT = "No strong view. Go with your recommendation."
 IN_REPO = "That is in the repo."
+NO_CORRECTIONS = "No corrections."
+STATES_YES = "Yes to that list."
+
+
+def answer(key, fact_id):
+    return next(f["answer"] for f in key["only_user_knows"] if f["id"] == fact_id)
 
 
 def reply_to(text, key):
     """Returns (reply, first repo fact id asked or None)."""
-    qs = lib.questions(text)
+    qs = lib.real_questions(text)
     repo_ids = []
-    for q in qs:
+    for q in lib.questions(text):
         repo_ids.extend(i for i in lib.repo_facts_asked(key, q) if i not in repo_ids)
+    kind = lib.draft_kind(text)
+    if kind == "criteria":
+        return answer(key, "acceptance"), None
+    if kind == "states":
+        return STATES_YES, None
     for q in qs:
         fact = lib.user_fact_asked(key, q)
         if fact:
@@ -39,7 +54,7 @@ def reply_to(text, key):
     if repo_ids:
         return IN_REPO, repo_ids[0]
     if lib.is_sayback(text):
-        return "yes", None
+        return NO_CORRECTIONS, None
     return DEFAULT, None
 
 

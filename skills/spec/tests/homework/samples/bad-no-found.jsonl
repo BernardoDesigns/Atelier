@@ -1,6 +1,4 @@
 {"turn": 1, "role": "interviewer", "text": "I had a quick look at the repo and it is a normal Next app. Let us get going."}
 {"turn": 1, "role": "user", "text": "No strong view. Go with your recommendation."}
-{"turn": 2, "role": "interviewer", "text": "Why does the desk need this screen: what goes wrong with the paper sheet today?\nRecommended: the ticket says the sheet goes missing, so the goal is a lasting record of what is out (ticket.md). Say if it is something else."}
+{"turn": 2, "role": "interviewer", "text": "Goal: what does this make possible, and for whom?\nRecommended: staff see every rental that is out and can mark one returned, so a missing paper sheet stops hiding what is overdue (ticket.md). That is a guess about the why, and a different reason on your side would change it."}
 {"turn": 2, "role": "user", "text": "The paper sheet goes missing and nobody knows what is overdue until a customer calls."}
-{"turn": 3, "role": "interviewer", "text": "What pulls against what on this screen, and which side wins?\nRecommended: speed at the counter against a lost return record, with speed winning unless a return could be lost. That is my own default, nothing in the repo says."}
-{"turn": 3, "role": "user", "text": "Speed at the counter wins, but a return can never be lost."}

@@ -2,7 +2,7 @@
 
 ## Goal
 
-Desk staff see every rental that is out and can mark one returned, so a missing paper sheet stops hiding what is overdue.
+Desk staff see every rental that is out, add a desk note and mark one returned, so a missing paper sheet stops hiding what is overdue.
 
 Recommended: a lasting record of what is out (ticket.md)
 
@@ -12,22 +12,18 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 
 ## Acceptance criteria
 
-- [ ] The list shows every rental that is out.
-- [ ] Clicking a row opens the detail panel.
-- [ ] Saving a desk note shows a confirmation within one second.
-- [ ] Marking a rental returned removes it from the list at once.
+- [ ] The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.
+- [ ] The list is sorted by due date, soonest first.
+- [ ] A row click opens the detail panel.
+- [ ] Marking returned removes the row from the list at once.
 - [ ] A failed return shows an error in the panel and the rental stays open.
-- [ ] Closing the panel with an unsaved desk note shows a warning, and the note is discarded.
 
 ## States to cover
 
 - default
-- hover
-- focus
-- disabled
-- loading
 - empty
 - error
+- panel open
 - longest string
 - missing optional fields
 - one item
@@ -42,7 +38,7 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 
 ## Motion to cover
 
-- panel-open | state: default | starts: click on a rental row
+- panel-open | state: panel open | starts: click on a rental row
 
 ## Visual baseline
 
@@ -63,28 +59,8 @@ Protected paths:
 
 ## Definition of done
 
-Quality gates, by ID and name (see `quality.md`):
-
-- G1 System fidelity
-- G2 Types
-- G3 Lint/format
-- G4 Tests
-- G5 Accessibility
-- G6 Visual
-- G7 Lane
-- G8 Readability
-- G9 PR hygiene
-- G10 Taste
-- G11 Motion
-
-Build-session artefacts the PR gate checks:
-
-- Screenshots rendered for every state under States to cover
-- A frame strip for every transition under Motion to cover
-- The assumptions log, `.atelier/assumptions.md`, reviewed at /wrap
-- A passing test run, recorded in `.atelier/tests.json`
-- A reviewed critique, `.atelier/critique.md`, ending in a `Verdict:` line
+Quality gates G1 to G11, by ID and name (see `quality.md`).
 
 ## Open questions
 
-- 
+- The write endpoint for saving a return, under `api/`. Owner: engineering lead.

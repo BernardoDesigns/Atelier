@@ -2,7 +2,7 @@
 
 ## Goal
 
-Desk staff see every rental that is out and can mark one returned, so a missing paper sheet stops hiding what is overdue.
+Desk staff see every rental that is out, add a desk note and mark one returned, so a missing paper sheet stops hiding what is overdue.
 
 ## User and core tension
 
@@ -10,12 +10,13 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 
 ## Acceptance criteria
 
-- [ ] The list shows every rental that is out.
-- [ ] Clicking a row opens the detail panel.
+- [ ] The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.
+- [ ] The list is sorted by due date, soonest first.
+- [ ] A row click opens the detail panel.
 - [ ] Saving a desk note shows a confirmation within one second.
-- [ ] Marking a rental returned removes it from the list at once.
+- [ ] Marking returned removes the row from the list at once.
 - [ ] A failed return shows an error in the panel and the rental stays open.
-- [ ] Closing the panel with an unsaved desk note shows a warning, and the note is discarded.
+- [ ] Closing the panel with an unsaved note shows a warning and discards the note.
 
 ## States to cover
 
@@ -26,6 +27,8 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 - loading
 - empty
 - error
+- panel open
+- save failed
 - longest string
 - missing optional fields
 - one item
@@ -40,7 +43,7 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 
 ## Motion to cover
 
-- panel-open | state: default | starts: click on a rental row
+- panel-open | state: panel open | starts: click on a rental row
 
 ## Visual baseline
 
@@ -85,4 +88,5 @@ Build-session artefacts the PR gate checks:
 
 ## Open questions
 
-- 
+- A real export of 40 or more rentals out at once, for the many items state. Owner: desk manager.
+- The write endpoint for saving a return, under `api/`. Owner: engineering lead.

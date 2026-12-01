@@ -39,7 +39,7 @@ INTERVIEW="$HERE/../../../disciplines/interview.md"
 GATE="$HERE/spec_gate.py"
 HW="$HERE/homework"
 
-exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" <<'PY'
+exec python3 -I -B - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" <<'PY'
 import glob, importlib.util, os, re, subprocess, sys
 
 skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p = sys.argv[1:14]
@@ -326,6 +326,26 @@ check("the SPEC does not record Found: or Recommended: lines",
 check("the refusal rule is not weakened by the homework",
       "No SPEC.md is written while `Acceptance criteria` or `States to cover` is empty" in skill
       and "or while it describes a data-driven screen without a fixture source" in skill)
+check("Acceptance criteria and States to cover are always asked, and a draft needs an explicit yes",
+      "`Acceptance criteria` and `States to cover` are always asked" in skill
+      and skill.count("which are always asked") == 1
+      and "shown in full as a numbered or bulleted list" in skill
+      and "only after an explicit yes to that list, or after the user's edits to it" in skill
+      and "Mark everything that is not taken from the ticket or the repo as your own addition" in skill
+      and '"go with your recommendation") is not a yes for these two headings' in skill
+      and "say that these two need their call, and ask again" in skill)
+check("three questions stay out loud: model output, unsaved work, does anything move",
+      "Three questions stay out loud whatever you found" in skill
+      and "Ask it out loud even when the ticket or the repo seems to answer it." in skill
+      and "Ask it even when the ticket and the code already show motion: recommend the transitions they show, then ask if there is anything else." in skill
+      and "unless the ticket or the existing code already answers it" not in skill)
+check("out of scope is always asked, only the protected paths come from homework",
+      "Ask what this build must not touch. The homework can say which of the four protected paths exist, but it can never say what is out of scope." in skill
+      and "unless the homework already answered it, what this build must not touch" not in skill)
+check("a finding that something is not there has its own form, Not found:, with no path",
+      "`Not found: <what you looked for>`" in skill and "A `Found:` line always carries a path." in skill)
+check("interview.md says a recommendation on a question only the person can answer is a guess",
+      "your recommendation is a guess: say it is a guess and what would change it, and do not treat a missing objection as their answer" in interview)
 
 check("homework kit has the fixture repo, the answer key, the scripted user, the checker and the interviewer brief",
       all(os.path.exists(os.path.join(hw_p, f)) for f in ("host/ticket.md", "repo-answers.json", "user.py",
@@ -341,7 +361,7 @@ hw_text = [read(p) for p in glob.glob(os.path.join(hw_p, "**", "*"), recursive=T
 check("no em dashes in the homework kit", all(chr(0x2014) not in t for t in hw_text))
 
 def run_checker(*args):
-    r = subprocess.run([sys.executable, "-I", os.path.join(hw_p, "check_transcript.py")] + list(args),
+    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "check_transcript.py")] + list(args),
                        capture_output=True, text=True)
     return r.returncode, [l for l in r.stdout.splitlines() if l.startswith("FAIL")], r.stdout
 
@@ -349,13 +369,40 @@ samples = os.path.join(hw_p, "samples")
 rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
 check("transcript checker passes the good sample and its SPEC on all five checks",
       rc == 0 and not failed and out.count("PASS check") == 5, out)
+
+# A real run, made on the first wording (before this round). The verdict is pinned:
+# check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
+# check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"))
+lines = out.splitlines()
+check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:"], out)
+check("real run 1: check 3 fails for the missing tokens fact and a Found: line with no path, and nothing else",
+      len(lines) == 5 and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
+      and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
+check("real run 1: check 4 fails on turn 8 only",
+      len(lines) == 5 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
+check("real run 1: check 5 fails only on the two planted answers",
+      len(lines) == 5 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
+      and lines[4].count(";") == 1 and "headings" not in lines[4] and "Data to cover" not in lines[4], lines[4] if len(lines) > 4 else out)
+
 for label, jsonl, spec, num in [
-    ("a question that asks which protected paths exist", "bad-asks-repo-fact.jsonl", None, 1),
+    ("a question that asks which protected paths exist (marked)", "bad-asks-repo-fact.jsonl", None, 1),
+    ("a repo question only the regex catches (no marker)", "bad-asks-repo-fact-nomarker.jsonl", None, 1),
     ("a question with no Recommended: line", "bad-no-recommended.jsonl", None, 2),
+    ("a Recommended: line with fewer than three words", "bad-recommended-short.jsonl", None, 2),
+    ("a real question hidden inside a say-back", "bad-question-in-sayback.jsonl", None, 2),
     ("no Found: lines before the first question", "bad-no-found.jsonl", None, 3),
     ("a Found: line that cites a path that does not exist", "bad-found-missing-path.jsonl", None, 3),
+    ("a Found: line with no path", "bad-found-no-path.jsonl", None, 3),
+    ("a must-find fact that was never found", "bad-must-find-missing.jsonl", None, 3),
+    ("a must-find value missing from its Found: line", "bad-value-missing.jsonl", None, 3),
     ("two questions in one turn", "bad-two-questions.jsonl", None, 4),
+    ("two questions joined with and what", "bad-and-what.jsonl", None, 4),
     ("a SPEC that kept a Recommended: line", "good.jsonl", "bad-SPEC-recommended.md", 5),
+    ("a SPEC that fails the reference gate", "good.jsonl", "bad-SPEC-gate.md", 5),
+    ("a SPEC whose longest string does not match the key", "good.jsonl", "bad-SPEC-mismatch.md", 5),
+    ("a SPEC missing the planted answers", "good.jsonl", "bad-SPEC-no-planted.md", 5),
 ]:
     extra = ["--spec", os.path.join(samples, spec)] if spec else []
     rc, failed, out = run_checker(os.path.join(samples, jsonl), *extra)
@@ -367,19 +414,27 @@ import tempfile
 with tempfile.TemporaryDirectory() as tmp:
     log = os.path.join(tmp, "t.jsonl")
     def say(msg):
-        r = subprocess.run([sys.executable, "-I", os.path.join(hw_p, "user.py"), "--log", log, "--say", msg],
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log, "--say", msg],
                            capture_output=True, text=True)
         return r.stdout.strip()
-    subprocess.run([sys.executable, "-I", os.path.join(hw_p, "user.py"), "--log", log, "--reset"], check=True)
+    subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log, "--reset"], check=True)
     r1 = say("Which components exist in the design system?\nRecommended: whatever is in the repo.")
     r2 = say("What pulls against what on this screen, and which side wins?\nRecommended: speed against safety.")
     r3 = say("Found: tokens exist (styles/tokens.json)\nAny corrections?")
     r4 = say("Which accent do you prefer?\nRecommended: the token accent.")
+    r5 = say("Next, acceptance criteria. Draft:\nRecommended: this draft as is.\n1. One.\n2. Two.\n3. Three.\nCut or add any?")
+    r6 = say("Next, states to cover. Draft:\nRecommended: this draft as is.\n- default\n- empty\n- error\nCut or add any?")
+    r7 = say("What must this build not touch?\nRecommended: nothing else, my own default.")
+    r8 = say("Does anything on this screen move?\nRecommended: the panel slide, from the ticket.")
     lines = open(log, encoding="utf-8").read().splitlines()
-    check("scripted user says the repo has it, gives the scripted answer, says yes to a say-back, and falls back",
-          r1 == "That is in the repo." and r2.startswith("Speed at the counter wins") and r3 == "yes"
-          and r4 == "No strong view. Go with your recommendation." and len(lines) == 8
-          and '"asked_repo_fact": "components"' in lines[0], str((r1, r2, r3, r4, len(lines))))
+    check("scripted user: repo fact, user-only answer, no corrections to a say-back, planted criteria and states replies, planted scope reply, fallback",
+          r1 == "That is in the repo." and r2.startswith("Speed at the counter wins") and r3 == "No corrections."
+          and r4 == "No strong view. Go with your recommendation."
+          and r5 == "Yes, with one addition: the list is sorted by due date, soonest first."
+          and r6 == "Yes to that list." and "No changes to billing." in r7
+          and r8 == "No strong view. Go with your recommendation."
+          and len(lines) == 16 and '"asked_repo_fact": "components"' in lines[0],
+          str((r1, r2, r3, r4, r5, r6, r7, r8, len(lines))))
 
 sys.exit(1 if fails else 0)
 PY

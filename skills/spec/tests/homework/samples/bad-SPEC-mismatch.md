@@ -1,0 +1,64 @@
+# SPEC: Rentals screen
+
+## Goal
+
+Desk staff see every rental that is out, add a desk note and mark one returned, so a missing paper sheet stops hiding what is overdue.
+
+## User and core tension
+
+A desk clerk at the counter needs to be fast but cannot lose a return record. Speed wins, unless a return could be lost.
+
+## Acceptance criteria
+
+- [ ] The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.
+- [ ] The list is sorted by due date, soonest first.
+- [ ] A row click opens the detail panel.
+- [ ] Marking returned removes the row from the list at once.
+- [ ] A failed return shows an error in the panel and the rental stays open.
+
+## States to cover
+
+- default
+- empty
+- error
+- panel open
+- longest string
+- missing optional fields
+- one item
+- many items
+
+## Data to cover
+
+- Longest realistic string: customerName, "Maximilian Hartmann-Lindqvist", 29 characters in the saved records
+- Missing optional fields: deskNote is absent on 6 of the 14 records, the row shows a dash
+- Counts: 0, 1 and many, where many means 40 or more
+- Fixture source: the saved records in lib/data/fixtures/rentals.json
+
+## Motion to cover
+
+- panel-open | state: panel open | starts: click on a rental row
+
+## Visual baseline
+
+none, first build
+
+## Out of scope and protected paths
+
+Out of scope:
+
+- Anything beyond the Rentals screen. No changes to billing.
+
+Protected paths:
+
+- `auth/`
+- `api/`
+- `payments/`
+- `lib/shared/`
+
+## Definition of done
+
+Quality gates G1 to G11, by ID and name (see `quality.md`).
+
+## Open questions
+
+- The write endpoint for saving a return, under `api/`. Owner: engineering lead.
