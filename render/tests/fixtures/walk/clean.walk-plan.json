@@ -4,6 +4,6 @@
   "fixturesDir": "tests/fixtures/walk/clean",
   "start": "/",
   "task": "Turn off text messages for overdue alerts, then save.",
-  "doneWhen": { "text": "Saved" },
+  "doneWhen": { "text": "Saved. Overdue alerts: email only." },
   "maxSteps": 20
 }

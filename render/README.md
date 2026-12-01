@@ -157,7 +157,9 @@ At the start of a run, `*.png`, `manifest.json` and `axe.json` inside that one s
 ## Task walk
 A fresh agent gets a running prototype and one core task, no source code and no other detail, and tries to finish the task through the browser only. Its hesitations, backtracks and dead ends are logged with a screenshot per step, so a Critic can be handed them as evidence later. It is a pre-filter for real user sessions and never a replacement for them: the agent reads labels literally and has no emotional register, so it finds a missing label or a dead end, and says nothing about whether the thing felt good.
 
-The walk is a small browser tool, not an agent. Code lives in `src/walk.mjs` (the core, no protocol), `walk-mcp.mjs` (a stdio MCP server over the core) and `walk.mjs` (a scripted CLI). It never starts a server and never opens a port: the prototype is either already running at `baseUrl` (probed, with the same "Nothing answering at ..." message as the render harness) or served from `fixturesDir` by route interception, exactly as `--fixtures-dir` does for renders. The walk never navigates to another origin and has no `file:` URLs. A page navigation to another origin is answered locally with an empty 204, so the page stays where it is and the step says it was blocked; other requests to other origins (images, scripts, sockets) are refused silently. Service workers are blocked so nothing can slip past. A link that would open a new tab opens in the same one.
+The walk is a small browser tool, not an agent. Code lives in `src/walk.mjs` (the core, no protocol), `walk-mcp.mjs` (a stdio MCP server over the core) and `walk.mjs` (a scripted CLI). It never starts a server and never opens a port: the prototype is either already running at `baseUrl` (probed, with the same "Nothing answering at ..." message as the render harness) or served from `fixturesDir` by route interception, exactly as `--fixtures-dir` does for renders. The walk never navigates to another origin and has no `file:` URLs. A page navigation to another origin is answered locally with an empty 204, so the page stays where it is and the step says it was blocked; other requests to other origins (images, scripts, sockets) are refused silently. Service workers are blocked so nothing can slip past. A link, a form (`target`, `formtarget`) or `window.open` that would open a new tab goes to the same one, and any other tab is closed. After every action the walk checks the page is still on the base origin; if it is not (a redirect got past the route), the step is logged with that as its error and the page goes back to the last same-origin address.
+
+In live mode (no `fixturesDir`) same-origin documents are also fetched with redirects off, and a `Location` that leaves the origin is refused with the same 204. That path needs a real server answering a redirect, and the tests never open a port, so it is **untested**: the tests cover the pure check (`redirectLeaves`), the origin guard after the action (with a route that fulfils a 302 to another origin, which the browser then follows on its own) and the 204 for other navigations. Treat the live redirect fetch as unverified until it is run against a real prototype.
 
 ### Plan
 `.atelier/walk-plan.json` in the working directory, or `--plan <file>`:
@@ -170,7 +172,9 @@ The walk is a small browser tool, not an agent. Code lives in `src/walk.mjs` (th
 - Required: `slug` (same rules as the render plan), `baseUrl` (http or https), `task` (one or two sentences, 600 characters at most). Unknown keys are an error, so a typo does not silently do nothing.
 - `fixturesDir` (optional, read from the working directory): serve `baseUrl`'s origin from that folder. `baseUrl` can then be made up, like `http://fixture.test`. Without it the base URL is probed.
 - `start` (default `/`): a path on `baseUrl`. `maxSteps`: default 30, hard ceiling 60. `viewport`: default 1280 by 800. `out`: default `.atelier/walk`; the log goes to `<out>/<slug>/`. `out` must be relative with no `..` unless `--allow-outside` is passed, as in the render CLI.
-- `doneWhen` (optional) is how the tool checks the outcome, never the agent. One or more of `{ "text": "..." }` (that text is in the page's rendered text, case-sensitive), `{ "selector": "..." }` (a matching element is visible), `{ "urlPath": "/done" }` (the path is exactly this). Every key given must hold.
+- `doneWhen` (optional) is how the tool checks the outcome, never the agent. One or more of `{ "text": "..." }`, `{ "selector": "..." }`, `{ "urlPath": "/done" }` (the path is exactly this). Every key given must hold. Pick a condition that is only true once the task is done: a plain "Saved" is also true after saving the wrong thing.
+  - `text` is matched against text a person can see: rendered, case-sensitive, whitespace squashed, anywhere on the page (it does not have to be in the viewport). Text that is `aria-hidden`, `hidden`, `display: none`, `visibility: hidden`, opacity 0, zero-size, clipped to nothing (1px with `overflow: hidden`, `clip: rect(0,0,0,0)`, `clip-path: inset(50%)`) or parked off-screen (absolute or fixed at a negative position) does not count. `selector` means an element that is visible by the same rules.
+  - It is checked at step 0 and after every step. If it already holds at step 0 the plan cannot measure anything: `met` is `null`, the log gets `doneWhen.invalid: "held before the first step"`, and the CLI and the server say so on stderr. The walk still runs.
 
 ### Tools
 The seven tools, as the MCP server lists them. Every acting tool takes two more required arguments, `why` (one short line: what the agent expects this to do for the task) and `sure` (`"yes"` or `"unsure"`). They are the hesitation record. A call without them is turned away and is not a step.
@@ -178,18 +182,23 @@ The seven tools, as the MCP server lists them. Every acting tool takes two more 
 - `click({ ref, why, sure })`.
 - `type({ ref, text, why, sure })`: fills a field, replacing what is there. `submit: true` presses Enter after. On a select it chooses the option with that visible label.
 - `press({ key, why, sure })`: one of Tab, Shift+Tab, Enter, Escape, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Backspace.
-- `scroll({ direction: "down" | "up", why, sure })`: about one viewport, a hundred pixels short so the last line stays in view.
+- `scroll({ direction: "down" | "up", why, sure })`: about one viewport, a hundred pixels short so the last line stays in view. A scroll that cannot go any further does nothing, so it is a dead end, and the result says "The page cannot scroll any further".
 - `back({ why, sure })`: browser back.
 - `finish({ outcome: "done" | "stuck", note })`: ends the walk. `note` is optional. After it every tool returns an error.
 
-Failures come back as a normal result with `isError: true` and a text message, never as a protocol error. A stale or unknown ref, a missing `why` or `sure`, a bad key and any call after the walk is over are turned away before anything happens: they do not cost a step and are not in the log. A click or a type that was tried and failed (a disabled control, something covering it, a blocked navigation) is a step with an `error`.
+Failures come back as a normal result with `isError: true` and a text message, never as a protocol error. A stale or unknown ref, a missing `why` or `sure`, a bad key and any call after the walk is over are turned away before anything happens: they are not steps, but each one is written to the log's `rejected` list (`{ afterStep, tool, reason }`, no screenshot), counted in `summary.rejected`, and counted against `maxSteps`. When the rejected calls alone reach the cap the walk ends as `step-cap` with a note saying the cap was rejected calls. A click or a type that was tried and failed (a disabled control, something covering it, a blocked navigation) is a step with an `error`.
 
-After every acting tool the walk waits for the page to settle (load, in-flight requests with a 1 second cap, then no DOM change for 150ms, capped at 1.2 seconds) and returns the new state.
+No tool result carries a file path, a folder name, the slug, a selector or raw exception text. If the prototype cannot be opened the agent gets one plain sentence; plan and startup errors go to stderr only.
+
+After every acting tool the walk waits for the page to settle and returns the new state. A navigation the action started is waited for here (up to 8 seconds), not inside the click, so a slow page is not a failed click. Then: load, in-flight requests with a 1 second cap, and no DOM change for 150ms (capped at 1.2 seconds).
+
+Every call into the page races a timer. A page stuck in a script (a busy loop) is a step with the error "The page stopped responding after that action", and the page is replaced by a fresh one at the last same-origin address so the walk can go on; if even that fails the walk ends as `stuck`. Shutdown (stdin closing, SIGTERM, SIGINT) waits up to 3 seconds for an action in flight, then closes the browser and exits. Playwright's own signal handlers are switched off so the server decides.
 
 ### What a state result holds
 An image content block (one viewport PNG, not the full page), then a text block:
-- the URL path and query, the page title, the step number and the steps left (`look` calls are not steps);
-- an outline of what a person could see and act on right now, in document order, capped at 120 lines (and it says so when it was cut). Each control gets a short ref (`e1`, `e2`, ...), its role, its accessible name and its state where it matters: `disabled`, `checked` or `unchecked` for switches, checkboxes and radios, `expanded` or `collapsed`, `current`, `selected`, `pressed`, `required`, `invalid`, `read-only`, and a field's `value`. A control with no accessible name at all is listed as `(no name)`, because that is a finding. Headings, `status` and `alert` text and open dialogs are listed without refs. A non-semantic element with a pointer cursor and nothing interactive inside it is listed as `clickable`.
+- the URL path and query, the page title, the step number and the steps left (`look` calls are not steps), and a `Focus:` line saying which listed control has keyboard focus (or that it is nowhere in particular, or on something not listed);
+- an outline of what a person could see and act on right now, in document order, capped at 120 lines (and it says so when it was cut). Each control gets a short ref (`e1`, `e2`, ...), its role, its name and its state where it matters: `disabled`, `checked` or `unchecked` for switches, checkboxes and radios, `expanded` or `collapsed`, `current`, `selected`, `pressed`, `required`, `invalid`, `read-only`, `focused`, and a field's `value`. Headings, `status` and `alert` text and open dialogs are listed without refs. A non-semantic element with a pointer cursor and nothing interactive inside it is listed as `clickable`.
+- The name is what a sighted person reads: the control's visible text, or a visible label for a field (a `<label>`, a visible `aria-labelledby` target, or a placeholder in an empty field). Text that is only in `aria-label`, `title`, `alt`, a visually hidden span or a hidden `aria-labelledby` target is not the name. A control with no visible text is listed as `(no visible label) announced as "<what a screen reader says>"`, or as `(no name)` when it has neither. Both are findings. The log records `target.visibleLabel` for the step.
 - refs last until the next action; a stale one is an error that says to look again.
 
 What it leaves out on purpose: HTML source, test ids, class names, anything hidden (`display: none`, `visibility: hidden`, `aria-hidden`, `inert`, zero opacity, tiny boxes, anything covered by something on top), anything outside the viewport, and element counts. Body text that is not a heading or a status is not in the outline, but it is in the screenshot. Playwright's own error messages never reach the agent, because they quote markup.
@@ -199,27 +208,34 @@ What it leaves out on purpose: HTML source, test ids, class names, anything hidd
 ```json
 { "slug": "", "task": "", "baseUrl": "", "start": "/", "startedAt": "", "endedAt": "",
   "outcome": "done | stuck | step-cap | abandoned", "note": "",
-  "doneWhen": { "given": true, "met": false },
-  "steps": [ { "n": 1, "tool": "click", "target": { "role": "link", "name": "Settings" }, "why": "", "sure": "yes",
-               "urlBefore": "/", "urlAfter": "/settings.html", "changed": true, "revisit": false, "screenshot": "step-01.png" } ],
-  "summary": { "steps": 1, "unsure": 0, "backtracks": 0, "deadEnds": 0, "errors": 0 } }
+  "doneWhen": { "given": true, "metAtStart": false, "metAtStep": 4, "metAtEnd": false, "met": true },
+  "steps": [ { "n": 1, "tool": "click", "target": { "role": "link", "name": "Settings", "visibleLabel": true }, "why": "", "sure": "yes",
+               "urlBefore": "/", "urlAfter": "/settings.html", "changed": true, "revisit": false, "backtrack": false, "screenshot": "step-01.png" } ],
+  "rejected": [ { "afterStep": 1, "tool": "click", "reason": "Unknown ref \"e99\". ..." } ],
+  "summary": { "steps": 1, "unsure": 0, "backtracks": 0, "deadEnds": 0, "errors": 0, "rejected": 1 } }
 ```
-A step also carries `text` (type), `key` (press), `direction` (scroll), `error`, `blocked` (the other-origin URLs a navigation tried) and `notes` (a browser dialog that was accepted) when they apply. `doneWhen.met` is checked by the tool after every step and again at finish or at the end, on the live page. `outcome: "done"` with `doneWhen.met: false` is the case that matters: the agent thought it finished and had not. Both facts are kept.
+A step also carries `text` (type), `key` (press), `direction` (scroll), `error`, `blocked` (the other-origin URLs a navigation tried) and `notes` (a browser dialog that was accepted, or a scroll that could not move) when they apply.
+
+`doneWhen` is checked by the tool, never taken from the agent: at step 0, after every step, and at the end on the live page. `metAtStart` is whether it held before the first step. `metAtStep` is the first step number at which it held (or `null`). `metAtEnd` is whether it held when the walk ended. `met` is true when it held after some step 1 or later, even if the agent then navigated away, so saving and then leaving the page is still done. If it held at step 0 it measures nothing: `met` is `null` and `invalid` says why. Without `doneWhen`, `given` is false and the rest are `null`. `outcome: "done"` with `doneWhen.met: false` is the case that matters: the agent thought it finished and had not. Both facts are kept.
 
 Definitions:
 - A **hesitation** is a step with `sure: "unsure"`.
-- A **backtrack** is a `back` call, or a step whose resulting state is a revisit.
-- A **dead end** is an acting step where nothing changed (`changed: false`) or that errored.
-- `changed`: the URL or the visible outline differs from before the step. `revisit`: the state after the step equals a state seen earlier in the walk, other than the one just before the step (so a step that changed nothing is a dead end, not also a backtrack). State equality is the URL plus a hash of the outline text, never pixels. The start state counts as seen.
+- A **backtrack** is a `back` call, or a step that lands on a URL (path plus query, not the fragment) the walk was on earlier, other than the one the step just left. Scrolling down then up, or switching a toggle on then off, stays on one URL and is not a backtrack. Going Settings, Notifications, then Settings again by its link is one.
+- A **dead end** is an acting step where nothing changed (`changed: false`) or that errored. A `scroll` that cannot go further changes nothing, so it is one.
+- `changed`: the URL, the outline, or the text visible in the viewport differs from before the step, so an inline message in a plain paragraph counts. Keyboard focus is not part of that, except for a `press`: moving focus with Tab is a change, while a click that only moves focus onto what was clicked is not.
+- `revisit` is state equality: the state after the step equals a state seen earlier in the walk, other than the one just before the step. State is the URL, a hash of the outline text and a hash of the visible text in the viewport, never pixels. The start state counts as seen. `revisit` is kept in the log for the Critic but no longer feeds the backtrack count; the per-step `backtrack` field does.
 
-`abandoned` is how the log starts and what it stays if the process ends with no `finish`. Stdin closing, SIGTERM and SIGINT run a clean shutdown that checks `doneWhen` once more; a hard kill leaves the log as of the last step. `step-cap` is written when the step that reaches `maxSteps` completes, and the walk is over from then on.
+`abandoned` is how the log starts, and the log exists from the moment the server starts (zero steps), before any tool call. It stays `abandoned` if the process ends with no `finish`. Stdin closing, SIGTERM and SIGINT run a clean shutdown that checks `doneWhen` once more; a hard kill leaves the log as of the last step. `step-cap` is written when the step that reaches `maxSteps` completes (or when rejected calls reach it), and the walk is over from then on.
+
+One walk per `<out>/<slug>`: a `walk.lock` file in that folder holds the pid. A second process on the same folder refuses to start with a message on stderr and deletes nothing of the first run. A lock whose pid is gone is stale and is taken over. The lock is removed when the walk ends.
 
 Typed text is logged as typed, password fields included. A prototype walk uses fixture data, never real credentials.
 
 ### Limits
 - The viewport only: no full-page shot, and the outline lists only what is on screen now. Scroll containers inside the page are not scrolled; `scroll` moves the page.
 - The outline is capped at 120 lines.
-- State equality is URL plus outline text, so a purely visual change (a colour, a position, a canvas redraw) reads as no change and a click that only does that is logged as a dead end. Canvas and video content are invisible to the outline; the screenshot has them.
+- State equality is URL, outline text and the visible text in the viewport, so a purely visual change (a colour, a position, a canvas redraw) reads as no change and a click that only does that is logged as a dead end. Canvas and video content are invisible to the outline and to the text hash; the screenshot has them.
+- The server does not support JSON-RPC batch arrays (they get -32600) and ignores `notifications/cancelled`; both are left out on purpose.
 - Iframes and shadow DOM are not entered. Native hidden-but-clickable tricks (an `opacity: 0` input over a custom control) are skipped, so such a control shows only through whatever visible element names it.
 - Reading order is document order, not visual order.
 - Drag, hover, right click, file upload and keyboard chords beyond the allow-list are not offered. Native browser dialogs are accepted and reported.
@@ -231,7 +247,7 @@ The agent reaches it as a stdio MCP server with fixed arguments. With no `--plan
 ```
 node render/walk-mcp.mjs [--plan <file>] [--allow-outside]
 ```
-It speaks newline-delimited JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`), prints nothing else on stdout, and reports problems on stderr. A bad plan exits 2 before it says anything. The browser opens on the first tool call. When stdin closes it shuts the browser down and leaves the log.
+It speaks newline-delimited JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`), prints nothing else on stdout, and reports problems on stderr. A bad plan, or a second server on the same `<out>/<slug>`, exits 2 before it says anything. The log folder is claimed and the first log written at start; the browser opens on the first tool call. When stdin closes it shuts the browser down and leaves the log.
 
 A scripted walk, for tests and a deterministic check of a prototype:
 ```

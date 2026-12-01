@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'no
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { PlanError, slugify } from './plan.mjs';
-import { installFixtureRoutes, probe, UnreachableError } from './run.mjs';
+import { installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
 
 export { PlanError, UnreachableError };
 
@@ -23,9 +23,13 @@ export const KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowUp', 
 export const OUTLINE_CAP = 120;
 
 const CLICK_TIMEOUT = 2000;
+const NAV_WAIT = 8000; // a slow page load is waited for this long before the walk looks at what is there
+const HANG_MS = 4000; // any single page call that takes longer than this means the page stopped responding
+const CLOSE_WAIT = 3000; // shutdown waits this long for an action in flight
 const TYPED_MAX = 500;
 const WHY_MAX = 300;
 const NOTE_MAX = 1000;
+const REJECTED_KEEP = 500;
 const PLAN_KEYS = ['slug', 'baseUrl', 'fixturesDir', 'start', 'task', 'doneWhen', 'maxSteps', 'viewport', 'out'];
 
 // ---- plan ----
@@ -58,7 +62,8 @@ export function validateWalkPlan(plan, { allowOutside = false } = {}) {
   if (task.length > 600) throw bad('"task" is too long; give one or two sentences (600 characters at most)');
 
   let fixturesDir = null;
-  if (plan.fixturesDir !== undefined) {
+  // null counts as absent, so a normalised plan validates again unchanged
+  if (plan.fixturesDir !== undefined && plan.fixturesDir !== null) {
     if (typeof plan.fixturesDir !== 'string' || !plan.fixturesDir.trim()) throw bad('"fixturesDir" must be a folder path');
     fixturesDir = plan.fixturesDir;
   }
@@ -70,7 +75,7 @@ export function validateWalkPlan(plan, { allowOutside = false } = {}) {
     start = plan.start;
   }
   let doneWhen = null;
-  if (plan.doneWhen !== undefined) {
+  if (plan.doneWhen !== undefined && plan.doneWhen !== null) {
     const d = plan.doneWhen;
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('"doneWhen" must be an object like {"text":"Saved"}');
     const keys = Object.keys(d);
@@ -125,18 +130,23 @@ export async function loadWalkPlan(file = WALK_DEFAULTS.plan, opts) {
 }
 
 // ---- code that runs inside the page ----
-// Each is passed to page.evaluate, so each must stay self-contained.
-
-// What a person at the screen can see and act on, in document order. Hidden things (display none,
-// visibility hidden, aria-hidden, inert, opacity 0, zero size, covered by something on top) and anything
-// outside the viewport are left out. Elements are kept in a page-side list so a ref can find them again;
-// nothing is written into the page's markup.
-function extractOutline() {
+// Passed to page.evaluate, so it must stay self-contained.
+//
+// mode "outline": what a person at the screen can see and act on, in document order. Hidden things (display
+// none, visibility hidden, aria-hidden, inert, opacity 0, visually hidden "sr-only" patterns, zero size,
+// covered by something on top) and anything outside the viewport are left out. A control's name is its
+// VISIBLE text (or a visible label for a field); what is only announced (aria-label, title, hidden text,
+// alt) is reported separately. Elements are kept in a page-side list so a ref can find them again; nothing
+// is written into the page's markup.
+// mode "done": the doneWhen text and selector, against what is visible on the page (not only the viewport).
+function probe(arg) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const squash = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   const trunc = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  const CV = { checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true };
   const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'HEAD', 'IFRAME', 'OBJECT', 'EMBED']);
+  const FIELD = new Set(['INPUT', 'SELECT', 'TEXTAREA']);
   const WIDGETS = new Set([
     'link', 'button', 'checkbox', 'radio', 'switch', 'textbox', 'searchbox', 'combobox', 'listbox', 'slider',
     'spinbutton', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'treeitem',
@@ -144,6 +154,56 @@ function extractOutline() {
   const OTHER = new Set(['heading', 'status', 'alert', 'log', 'dialog', 'alertdialog']);
   const INNER = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=switch],[role=tab],[role=menuitem],[tabindex]';
 
+  // ---- what is visible ----
+  const ownHidden = (el, cs) => {
+    if (cs.display === 'none' || parseFloat(cs.opacity) === 0 || el.getAttribute('aria-hidden') === 'true' || el.inert) return true;
+    const r = el.getBoundingClientRect();
+    if (cs.clip && /^rect\((0(px)?[,\s]*){4}\)$/.test(cs.clip)) return true;
+    if (cs.clipPath && /^inset\((50|100)%/.test(cs.clipPath)) return true;
+    if ((cs.overflowX !== 'visible' || cs.overflowY !== 'visible') && r.width <= 1 && r.height <= 1) return true;
+    if ((cs.position === 'absolute' || cs.position === 'fixed') && (r.right + window.scrollX <= 0 || r.bottom + window.scrollY <= 0)) return true;
+    return false;
+  };
+  const memo = new Map();
+  const hiddenOf = (el) => {
+    if (!el || el === document.documentElement) return false;
+    if (memo.has(el)) return memo.get(el);
+    const h = ownHidden(el, getComputedStyle(el)) || hiddenOf(el.parentElement);
+    memo.set(el, h);
+    return h;
+  };
+  const range = document.createRange();
+  const textRects = (node) => {
+    range.selectNodeContents(node);
+    return [...range.getClientRects()].filter((r) => r.width >= 1 && r.height >= 1);
+  };
+  const textVisible = (node) => {
+    const p = node.parentElement;
+    if (!p || SKIP.has(p.tagName) || hiddenOf(p) || !p.checkVisibility(CV)) return false;
+    return textRects(node).length > 0;
+  };
+  const elVisible = (el) => {
+    if (hiddenOf(el) || !el.checkVisibility(CV)) return false;
+    const r = el.getBoundingClientRect();
+    return r.width >= 1 && r.height >= 1;
+  };
+  const textNodes = (fn) => {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim()) fn(n);
+  };
+
+  if (arg.mode === 'done') {
+    const out = {};
+    if (arg.text !== undefined) {
+      let all = '';
+      if (document.body) textNodes((n) => { if (textVisible(n)) all += n.nodeValue + ' '; });
+      out.text = squash(all).includes(squash(arg.text));
+    }
+    if (arg.selector !== undefined) out.selector = [...document.querySelectorAll(arg.selector)].some(elVisible);
+    return out;
+  }
+
+  // ---- outline ----
   const roleOf = (el) => {
     const explicit = squash(el.getAttribute('role')).split(' ')[0].toLowerCase();
     if (explicit && (WIDGETS.has(explicit) || OTHER.has(explicit))) return explicit;
@@ -169,6 +229,45 @@ function extractOutline() {
     return null;
   };
 
+  // The text a sighted person reads inside an element.
+  const vtext = (el) => {
+    let s = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) {
+        if (!n.nodeValue.trim()) s += ' ';
+        else if (textVisible(n)) s += n.nodeValue;
+      } else if (n.nodeType === 1) {
+        if (SKIP.has(n.tagName) || FIELD.has(n.tagName)) continue;
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || hiddenOf(n)) continue;
+        const part = vtext(n);
+        s += cs.display.startsWith('inline') ? part : ' ' + part + ' ';
+      }
+    }
+    return s;
+  };
+
+  // What a sighted person reads as the control's label: its visible text, or a visible label for a field.
+  const visibleName = (el) => {
+    const tag = el.tagName;
+    if (tag === 'INPUT') {
+      const t = (el.getAttribute('type') || 'text').toLowerCase();
+      if (t === 'submit' || t === 'button' || t === 'reset') return squash(el.value) || (t === 'submit' ? 'Submit' : t === 'reset' ? 'Reset' : '');
+      if (t === 'image') return '';
+    }
+    if (FIELD.has(tag)) {
+      let t = squash([...(el.labels || [])].filter((l) => !hiddenOf(l)).map(vtext).join(' '));
+      const lb = el.getAttribute('aria-labelledby');
+      if (!t && lb) {
+        t = squash(lb.split(/\s+/).map((id) => document.getElementById(id)).filter((n) => n && !hiddenOf(n)).map(vtext).join(' '));
+      }
+      if (!t && el.value === '') t = squash(el.getAttribute('placeholder'));
+      return t;
+    }
+    return squash(vtext(el));
+  };
+
+  // What a screen reader announces. Only used to say that a control has no visible label but is announced.
   const contentText = (el) => {
     let s = '';
     for (const n of el.childNodes) {
@@ -186,14 +285,13 @@ function extractOutline() {
       else if (n.tagName.toLowerCase() === 'svg') {
         const t = n.querySelector(':scope > title');
         part = t ? t.textContent : '';
-      } else if (n.tagName === 'INPUT' || n.tagName === 'SELECT' || n.tagName === 'TEXTAREA') part = '';
+      } else if (FIELD.has(n.tagName)) part = '';
       else part = contentText(n);
       s += cs.display.startsWith('inline') ? part : ' ' + part + ' ';
     }
     return s;
   };
-
-  const nameOf = (el) => {
+  const announcedName = (el) => {
     const lb = el.getAttribute('aria-labelledby');
     if (lb) {
       const t = squash(lb.split(/\s+/).map((id) => document.getElementById(id)).filter(Boolean).map((n) => n.textContent).join(' '));
@@ -204,12 +302,6 @@ function extractOutline() {
     const tag = el.tagName;
     if (tag === 'INPUT') {
       const t = (el.getAttribute('type') || 'text').toLowerCase();
-      if (t === 'submit' || t === 'button' || t === 'reset') {
-        const v = squash(el.value);
-        if (v) return v;
-        if (t === 'submit') return 'Submit';
-        if (t === 'reset') return 'Reset';
-      }
       if (t === 'image') {
         const alt = squash(el.getAttribute('alt'));
         if (alt) return alt;
@@ -219,9 +311,7 @@ function extractOutline() {
       const t = squash([...el.labels].map(contentText).join(' '));
       if (t) return t;
     }
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
-      return squash(el.getAttribute('title')) || squash(el.getAttribute('placeholder'));
-    }
+    if (FIELD.has(tag)) return squash(el.getAttribute('title')) || squash(el.getAttribute('placeholder'));
     return squash(contentText(el)) || squash(el.getAttribute('title'));
   };
 
@@ -260,7 +350,7 @@ function extractOutline() {
   const els = [];
 
   const onScreen = (el) => {
-    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) return false;
+    if (hiddenOf(el) || !el.checkVisibility(CV)) return false;
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return false;
@@ -278,21 +368,23 @@ function extractOutline() {
     const role = roleOf(el);
     if (role === 'heading') {
       if (onScreen(el)) {
-        const name = nameOf(el);
+        const name = squash(vtext(el));
         const level = Number(el.getAttribute('aria-level')) || (/^H[1-6]$/.test(el.tagName) ? Number(el.tagName[1]) : 2);
         if (name) items.push({ kind: 'heading', level, name: trunc(name, 100) });
       }
     } else if (role === 'status' || role === 'alert' || role === 'log') {
       if (el.getAttribute('aria-live') !== 'off' && onScreen(el)) {
-        const text = squash(contentText(el));
+        const text = squash(vtext(el));
         if (text) items.push({ kind: 'status', role, name: trunc(text, 200) });
       }
     } else if (role === 'dialog' || role === 'alertdialog') {
-      if (onScreen(el)) items.push({ kind: 'dialog', role, name: trunc(nameOf(el), 100) });
+      if (onScreen(el)) items.push({ kind: 'dialog', role, name: '' });
     } else if (role && WIDGETS.has(role)) {
       if (!inside && onScreen(el)) {
         const { states, nativeDisabled } = statesOf(el, role);
-        items.push({ kind: 'widget', role, name: trunc(nameOf(el), 100), states, nativeDisabled, idx: els.length });
+        const name = trunc(visibleName(el), 100);
+        const announced = name ? '' : trunc(announcedName(el), 100);
+        items.push({ kind: 'widget', role, name, announced, states, nativeDisabled, idx: els.length });
         els.push(el);
       }
       childInside = true;
@@ -301,7 +393,9 @@ function extractOutline() {
       const parentPointer = parent && getComputedStyle(parent).cursor === 'pointer';
       if (!parentPointer && !el.querySelector(INNER) && onScreen(el)) {
         const { states, nativeDisabled } = statesOf(el, 'clickable');
-        items.push({ kind: 'widget', role: 'clickable', name: trunc(nameOf(el), 100), states, nativeDisabled, idx: els.length });
+        const name = trunc(squash(vtext(el)), 100);
+        const announced = name ? '' : trunc(announcedName(el), 100);
+        items.push({ kind: 'widget', role: 'clickable', name, announced, states, nativeDisabled, idx: els.length });
         els.push(el);
         childInside = true;
       }
@@ -310,8 +404,25 @@ function extractOutline() {
   };
 
   if (document.body) visit(document.body, false);
+
+  // The text on screen right now, for telling whether the page changed.
+  let viewText = '';
+  if (document.body) {
+    textNodes((n) => {
+      if (!textVisible(n)) return;
+      if (textRects(n).some((r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)) viewText += squash(n.nodeValue) + '\n';
+    });
+  }
+
+  const ae = document.activeElement;
+  const focusIdx = ae ? els.indexOf(ae) : -1;
+  if (focusIdx >= 0) {
+    const it = items.find((i) => i.idx === focusIdx);
+    if (it) it.states.push('focused');
+  }
+  const focusNone = !ae || ae === document.body || ae === document.documentElement;
   Object.defineProperty(window, '__atelierWalkEls', { value: els, configurable: true, writable: true, enumerable: false });
-  return items;
+  return { items, viewText, focusIdx, focusNone };
 }
 
 // Resolves once the page has had no DOM change for a short quiet window, or at the cap.
@@ -336,31 +447,33 @@ function quietWindow() {
   });
 }
 
-// doneWhen text and selector, evaluated in the page. Visible means rendered text for text, a visible box for
-// a selector. A bad selector throws, which the caller turns into an error.
-function checkDoneInPage(arg) {
-  const out = {};
-  if (arg.text !== undefined) out.text = !!document.body && document.body.innerText.includes(arg.text);
-  if (arg.selector !== undefined) {
-    out.selector = [...document.querySelectorAll(arg.selector)].some((el) => {
-      if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    });
-  }
-  return out;
-}
-
-// Links that would open a new tab stay in this one, and window.open does the same: the walk shows one tab.
+// Links and forms that would open a new tab stay in this one, and window.open does the same: the walk shows
+// one tab.
 const INIT_SCRIPT = `(() => {
   document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[target]') : null;
     if (a && a.target && a.target !== '_self') a.target = '_self';
   }, true);
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f && f.target && f.target !== '_self') f.target = '_self';
+    const s = e.submitter;
+    if (s && s.formTarget && s.formTarget !== '_self') s.formTarget = '_self';
+  }, true);
   window.open = (u) => { if (u) window.location.href = String(u); return null; };
 })();`;
 
 // ---- helpers ----
+
+class HangError extends Error {}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function withTimeout(promise, ms) {
+  let t;
+  const timer = new Promise((_, reject) => {
+    t = setTimeout(() => reject(new HangError('the page stopped responding')), ms);
+  });
+  return Promise.race([promise, timer]).finally(() => clearTimeout(t));
+}
 
 const iso = () => new Date().toISOString();
 const sha = (s) => createHash('sha1').update(s).digest('hex');
@@ -368,8 +481,19 @@ const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
 const pad = (n) => String(n).padStart(2, '0');
 const ok = (text, png = null) => ({ isError: false, text, png });
 const failed = (text, png = null) => ({ isError: true, text, png });
-// A call turned away before anything happened: not a step, not in the log.
-const rejected = (text) => ({ isError: true, rejected: true, text, png: null });
+const rejectedResult = (text) => ({ isError: true, rejected: true, text, png: null });
+const diag = (msg) => process.stderr.write(`walk: ${msg}\n`);
+
+// A same-origin response that redirects somewhere else. Returns the place it would go, or null.
+export function redirectLeaves(status, location, from, origin) {
+  if (!(status >= 300 && status < 400) || !location) return null;
+  try {
+    const to = new URL(location, from);
+    return to.origin === origin ? null : to.href;
+  } catch {
+    return null;
+  }
+}
 
 async function refuseSymlink(p) {
   let st;
@@ -393,19 +517,49 @@ async function cleanSlugDir(slugDir) {
   }
 }
 
-const pathOf = (url) => {
+const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+};
+
+// One walk per <out>/<slug> at a time. The lock holds the pid and is stale when that process is gone.
+async function acquireLock(slugDir) {
+  const file = path.join(slugDir, 'walk.lock');
+  for (let i = 0; i < 2; i++) {
+    try {
+      await writeFile(file, String(process.pid), { flag: 'wx' });
+      return file;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      let pid = NaN;
+      try {
+        pid = Number((await readFile(file, 'utf8')).trim());
+      } catch {}
+      if (pidAlive(pid)) throw new UnreachableError(`Another walk is already using ${slugDir} (pid ${pid}). Wait for it to end or use another slug.`);
+      await rm(file, { force: true });
+    }
+  }
+  throw new UnreachableError(`Could not take the walk lock in ${slugDir}`);
+}
+
+const urlParts = (url) => {
   try {
     const u = new URL(url);
-    return u.pathname + u.search + u.hash;
+    return { urlPath: u.pathname + u.search + u.hash, urlPS: u.pathname + u.search };
   } catch {
-    return String(url);
+    return { urlPath: String(url), urlPS: String(url) };
   }
 };
 
 // What the agent is told when an action fails. Playwright's own messages can quote markup, so they never
 // pass through; the raw one goes to stderr when ATELIER_WALK_DEBUG is set.
 function friendly(err, what) {
-  if (process.env.ATELIER_WALK_DEBUG) process.stderr.write(`walk debug (${what}): ${String(err && err.message).split('\n')[0]}\n`);
+  if (process.env.ATELIER_WALK_DEBUG) diag(`debug (${what}): ${String(err && err.message).split('\n')[0]}`);
   const msg = String((err && err.message) || '');
   if (/closed|crash|Target page/i.test(msg)) return 'The browser page is gone, so nothing could be done.';
   if (what === 'type') {
@@ -417,32 +571,47 @@ function friendly(err, what) {
   return 'The click did not work.';
 }
 
+const STOPPED = 'The page stopped responding after that action, so it was reloaded at the address it was on.';
+
 // ---- the walk ----
 
 export class Walk {
   #plan;
   #slugDir;
+  #lockFile;
+  #origin;
+  #onWarn;
   #browser = null;
   #context = null;
   #page = null;
+  #openingPage = false;
   #tail = Promise.resolve();
+  #startP = null;
   #inflight = 0;
+  #navPending = new Set();
   #notes = [];
   #steps = [];
+  #rejected = [];
   #seen = new Set();
+  #visited = new Set();
   #current = null; // the latest state
+  #lastGood = null; // the last same-origin URL the page was on
   #refs = new Map();
   #taskPending = true;
   #outcome = 'abandoned';
   #note = '';
-  #met = null;
+  #done = { atStart: null, atStep: null, now: null, invalid: false };
   #ended = false;
+  #closing = false;
   #startedAt = iso();
   #blocked = [];
 
-  constructor(plan, slugDir) {
+  constructor(plan, slugDir, lockFile, { onWarn = diag } = {}) {
     this.#plan = plan;
     this.#slugDir = slugDir;
+    this.#lockFile = lockFile;
+    this.#origin = new URL(plan.baseUrl).origin;
+    this.#onWarn = onWarn;
   }
 
   get slugDir() { return this.#slugDir; }
@@ -453,19 +622,36 @@ export class Walk {
   get blocked() { return this.#blocked; }
   get context() { return this.#context; }
   get refs() { return this.#refs; }
+  get rejectedCalls() { return this.#rejected; }
 
   // ---- start up ----
 
-  async init() {
+  // Opens the browser and the first page. Idempotent: the work is done once and the outcome is remembered.
+  begin() {
+    if (!this.#startP) this.#startP = this.#init();
+    return this.#startP;
+  }
+
+  async #init() {
     const plan = this.#plan;
-    this.#browser = await chromium.launch();
+    if (plan.fixturesDir) {
+      let st = null;
+      try {
+        st = await stat(path.resolve(plan.fixturesDir));
+      } catch {}
+      if (!st || !st.isDirectory()) throw new PlanError(`Invalid walk plan: "fixturesDir" is not a folder: ${plan.fixturesDir}`);
+    } else {
+      await probeBase(plan.baseUrl);
+    }
+    // The signals are the server's to handle (walk-mcp.mjs shuts down in order); Playwright's own handlers would
+    // close the browser under an action in flight and exit at once.
+    this.#browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
     this.#context = await this.#browser.newContext({ viewport: plan.viewport, serviceWorkers: 'block' });
     const context = this.#context;
     if (plan.fixturesDir) await installFixtureRoutes(context, plan.baseUrl, path.resolve(plan.fixturesDir));
-    // Registered last, so it runs first: other origins are refused here and recorded, the rest goes on to the
-    // fixture routes or to the network.
-    const origin = new URL(plan.baseUrl).origin;
-    await context.route('**/*', (route) => {
+    // Registered after the fixture routes, so it runs first: other origins are refused here and recorded, the
+    // rest goes on to the fixture routes or to the network.
+    await context.route('**/*', async (route) => {
       const req = route.request();
       let u;
       try {
@@ -473,15 +659,30 @@ export class Walk {
       } catch {
         return route.abort();
       }
-      if (u.origin === origin) return route.fallback();
       let nav = false;
       try {
         nav = req.isNavigationRequest() && req.frame() === this.#page.mainFrame();
       } catch {}
-      this.#blocked.push({ url: req.url(), nav });
-      // A page navigation is answered with 204 No Content, which leaves the current page where it is (an
-      // abort would replace it with a browser error page). Anything else is simply refused.
-      return nav ? route.fulfill({ status: 204 }) : route.abort();
+      const refuse = (url) => {
+        this.#blocked.push({ url, nav });
+        // A page navigation is answered with 204 No Content, which leaves the current page where it is (an
+        // abort would replace it with a browser error page). Anything else is simply refused.
+        return nav ? route.fulfill({ status: 204 }) : route.abort();
+      };
+      if (u.origin !== this.#origin) return refuse(req.url());
+      if (!plan.fixturesDir && req.resourceType() === 'document') {
+        // Live mode: fetch the document with redirects off, so a Location that leaves the origin is refused.
+        let res;
+        try {
+          res = await route.fetch({ maxRedirects: 0 });
+        } catch {
+          return route.abort();
+        }
+        const leaves = redirectLeaves(res.status(), res.headers().location, req.url(), this.#origin);
+        if (leaves) return refuse(leaves);
+        return route.fulfill({ response: res });
+      }
+      return route.fallback();
     });
     const host = new URL(plan.baseUrl).host;
     await context.routeWebSocket(/.*/, (ws) => {
@@ -494,18 +695,32 @@ export class Walk {
       return ws.close({ code: 1008 });
     });
     await context.addInitScript(INIT_SCRIPT);
-    context.on('request', () => { this.#inflight++; });
-    context.on('requestfinished', () => { this.#inflight = Math.max(0, this.#inflight - 1); });
-    context.on('requestfailed', () => { this.#inflight = Math.max(0, this.#inflight - 1); });
-
-    this.#page = await context.newPage();
+    const isMainNav = (req) => {
+      try {
+        return req.isNavigationRequest() && req.frame() === this.#page.mainFrame();
+      } catch {
+        return false;
+      }
+    };
+    context.on('request', (req) => {
+      this.#inflight++;
+      if (isMainNav(req)) this.#navPending.add(req);
+    });
+    const finished = (req) => {
+      this.#inflight = Math.max(0, this.#inflight - 1);
+      this.#navPending.delete(req);
+    };
+    context.on('requestfinished', finished);
+    context.on('requestfailed', (req) => {
+      if (isMainNav(req)) this.#lastFailedNav = req.url();
+      finished(req);
+    });
     // Any other tab is closed at once; the walk shows one page.
-    context.on('page', (p) => { p.close().catch(() => {}); });
-    this.#page.on('dialog', (d) => {
-      this.#notes.push(`A browser ${d.type()} said "${oneLine(d.message()).slice(0, 200)}" and was accepted.`);
-      d.accept().catch(() => {});
+    context.on('page', (p) => {
+      if (!this.#openingPage) p.close().catch(() => {});
     });
 
+    await this.#openPage();
     const startUrl = new URL(plan.start, plan.baseUrl).href;
     let response;
     try {
@@ -524,18 +739,62 @@ export class Walk {
     await this.#settle();
     const state = await this.#capture();
     this.#seen.add(state.key);
+    this.#visited.add(state.urlPS);
     await writeFile(path.join(this.#slugDir, 'step-00.png'), state.png);
-    this.#met = await this.#checkDone();
+    if (plan.doneWhen) {
+      const d = await this.#checkDone();
+      this.#done.atStart = d === true;
+      this.#done.now = d;
+      if (d === true) {
+        this.#done.invalid = true;
+        this.#onWarn('doneWhen already held before the first step, so it cannot measure this walk (met will be null). Pick a doneWhen that only becomes true when the task is done.');
+      }
+    }
     await this.#writeLog();
+  }
+
+  async #openPage() {
+    this.#openingPage = true;
+    try {
+      this.#page = await this.#context.newPage();
+    } finally {
+      this.#openingPage = false;
+    }
+    this.#page.on('dialog', (d) => {
+      this.#notes.push(`A browser ${d.type()} said "${oneLine(d.message()).slice(0, 200)}" and was accepted.`);
+      d.accept().catch(() => {});
+    });
+    this.#inflight = 0;
+    this.#navPending.clear();
+  }
+
+  // A page that stopped responding is replaced by a fresh one at the last same-origin address.
+  async #recoverPage() {
+    const old = this.#page;
+    try {
+      await withTimeout(old.close({ runBeforeUnload: false }), 3000);
+    } catch {}
+    await withTimeout(this.#openPage(), 5000);
+    await this.#page.goto(this.#lastGood || new URL(this.#plan.start, this.#plan.baseUrl).href, { waitUntil: 'load', timeout: 10000 });
+    await this.#settle().catch(() => {});
   }
 
   // ---- public tools. Each returns { isError, text, png, rejected? } ----
 
   look() {
     return this.#queue(async () => {
-      if (this.#ended) return this.#over();
-      const state = await this.#capture();
-      return ok(this.#stateText(state), state.png);
+      if (this.#ended) return this.#reject('look', this.#overText());
+      const gate = await this.#ready();
+      if (gate) return gate;
+      let state;
+      let recovered = false;
+      try {
+        ({ state, recovered } = await this.#captureOrRecover());
+      } catch {
+        return this.#fatal();
+      }
+      if (this.#closing) return failed('The walk was closed.');
+      return recovered ? failed(this.#stateText(state, [STOPPED]), state.png) : ok(this.#stateText(state), state.png);
     });
   }
 
@@ -547,9 +806,9 @@ export class Walk {
 
   finish(args = {}) {
     return this.#queue(async () => {
-      if (this.#ended) return this.#over();
-      if (args.outcome !== 'done' && args.outcome !== 'stuck') return rejected('finish needs outcome "done" or "stuck".');
-      if (args.note !== undefined && typeof args.note !== 'string') return rejected('note must be a string.');
+      if (this.#ended) return this.#reject('finish', this.#overText());
+      if (args.outcome !== 'done' && args.outcome !== 'stuck') return this.#reject('finish', 'finish needs outcome "done" or "stuck".');
+      if (args.note !== undefined && typeof args.note !== 'string') return this.#reject('finish', 'note must be a string.');
       this.#outcome = args.outcome;
       this.#note = oneLine(args.note || '').slice(0, NOTE_MAX);
       await this.#end();
@@ -557,11 +816,12 @@ export class Walk {
     });
   }
 
-  // Process end with no finish call: the log stays "abandoned", with the steps so far and a fresh doneWhen check.
-  close() {
-    return this.#queue(async () => {
-      if (!this.#ended) await this.#end();
-    });
+  // Process end with no finish call: the log stays "abandoned", with the steps so far and a fresh doneWhen
+  // check. An action still in flight gets a few seconds, then the browser is closed under it.
+  async close() {
+    await Promise.race([this.#tail.catch(() => {}), sleep(CLOSE_WAIT)]);
+    this.#closing = true;
+    if (!this.#ended) await this.#end();
   }
 
   // For scripted walks: the first listed control matching { name, role? } (case-insensitive, whole name).
@@ -582,32 +842,92 @@ export class Walk {
     return run;
   }
 
-  #over() {
-    return rejected(`The walk is over (outcome: ${this.#outcome}). No more actions are possible.`);
+  #overText() {
+    return `The walk is over (outcome: ${this.#outcome}). No more actions are possible.`;
+  }
+
+  // The browser starts on first use. A failure is reported to the agent in plain words; the cause goes to stderr.
+  async #ready() {
+    try {
+      await this.begin();
+      return null;
+    } catch (err) {
+      if (!this.#startFailureShown) {
+        this.#startFailureShown = true;
+        diag(`could not start: ${String((err && err.message) || err).split('\n')[0]}`);
+      }
+      return failed('The prototype could not be opened, so there is nothing to walk.');
+    }
+  }
+  #startFailureShown = false;
+  #lastFailedNav = null;
+
+  // A call turned away before anything happened: not a step, but it is logged and it counts toward the cap.
+  async #reject(tool, reason) {
+    if (this.#rejected.length < REJECTED_KEEP) this.#rejected.push({ afterStep: this.#steps.length, tool, reason });
+    let text = reason;
+    if (!this.#ended && this.#rejected.length >= this.#plan.maxSteps) {
+      this.#outcome = 'step-cap';
+      this.#note = `The cap was reached by rejected calls: ${this.#rejected.length} rejected, ${this.#steps.length} steps taken.`;
+      text += '\nThat was the last call allowed. The walk is over.';
+      await this.#end();
+    } else {
+      await this.#writeLog();
+    }
+    return rejectedResult(text);
+  }
+
+  async #fatal() {
+    if (!this.#ended) {
+      this.#outcome = 'stuck';
+      this.#note = 'The page stopped responding and could not be brought back.';
+      await this.#end();
+    }
+    return failed('The page stopped responding and could not be brought back. The walk is over.');
   }
 
   async #end() {
     this.#ended = true;
-    try {
-      this.#met = await this.#checkDone();
-    } catch {}
+    if (this.#plan.doneWhen && this.#page) {
+      const d = await this.#checkDone();
+      if (d !== null) this.#done.now = d;
+    }
     await this.#writeLog();
     const browser = this.#browser;
     this.#browser = null;
-    if (browser) await browser.close().catch(() => {});
+    if (browser) await Promise.race([browser.close().catch(() => {}), sleep(CLOSE_WAIT)]);
+    if (this.#lockFile) {
+      const f = this.#lockFile;
+      this.#lockFile = null;
+      try {
+        if ((await readFile(f, 'utf8')).trim() === String(process.pid)) await rm(f, { force: true });
+      } catch {}
+    }
+  }
+
+  // Every call into the page races a timer, so a page stuck in a script cannot freeze the walk.
+  #g(fn, ms = HANG_MS) {
+    return withTimeout(Promise.resolve().then(fn), ms);
   }
 
   async #settle() {
     const page = this.#page;
-    await page.waitForLoadState('load', { timeout: 2000 }).catch(() => {});
-    const until = Date.now() + 1000;
-    while (this.#inflight > 0 && Date.now() < until) await page.waitForTimeout(50);
+    const until = Date.now() + NAV_WAIT;
+    // Give a navigation the click started a moment to be seen, then wait for it here, not inside the click.
+    await sleep(150);
+    while (this.#navPending.size > 0 && Date.now() < until) await sleep(50);
+    await page.waitForLoadState('load', { timeout: 3000 }).catch(() => {});
+    const idle = Date.now() + 1000;
+    while (this.#inflight > 0 && Date.now() < idle) await sleep(50);
     try {
-      await page.evaluate(quietWindow);
-    } catch {
+      await this.#g(() => page.evaluate(quietWindow), 3000);
+    } catch (err) {
+      if (err instanceof HangError) throw err;
       // The page navigated under us. Let the new one load, then try once more.
       await page.waitForLoadState('load', { timeout: 2000 }).catch(() => {});
-      await page.evaluate(quietWindow).catch(() => {});
+      await this.#g(() => page.evaluate(quietWindow), 3000).catch((e) => {
+        if (e instanceof HangError) throw e;
+      });
     }
   }
 
@@ -615,8 +935,9 @@ export class Walk {
     let last;
     for (let i = 0; i < 3; i++) {
       try {
-        return await this.#page.evaluate(fn, arg);
+        return await this.#g(() => this.#page.evaluate(fn, arg), 3000);
       } catch (err) {
+        if (err instanceof HangError) throw err;
         last = err;
         await this.#page.waitForLoadState('load', { timeout: 2000 }).catch(() => {});
       }
@@ -626,13 +947,15 @@ export class Walk {
 
   // Outline + screenshot of the page as it is now. Replaces the refs.
   async #capture() {
-    const raw = await this.#evalRetry(extractOutline);
-    const shown = raw.slice(0, OUTLINE_CAP);
-    const cut = raw.length > OUTLINE_CAP;
+    const raw = await this.#evalRetry(probe, { mode: 'outline' });
+    const shown = raw.items.slice(0, OUTLINE_CAP);
+    const cut = raw.items.length > OUTLINE_CAP;
     this.#refs = new Map();
     let n = 0;
     const lines = [];
     const plain = [];
+    let focusLine = raw.focusNone ? 'Focus: nowhere in particular.' : 'Focus: on something that is not listed.';
+    let focusSig = 'none';
     for (const it of shown) {
       if (it.kind === 'heading') {
         lines.push(`heading level ${it.level} "${it.name.replace(/"/g, "'")}"`);
@@ -643,19 +966,47 @@ export class Walk {
         plain.push(lines[lines.length - 1]);
       } else {
         const ref = `e${++n}`;
-        const name = it.name ? `"${it.name.replace(/"/g, "'")}"` : '(no name)';
-        const body = `${it.role} ${name}${it.states.length ? ` (${it.states.join(', ')})` : ''}`;
-        lines.push(`[${ref}] ${body}`);
-        plain.push(body);
-        this.#refs.set(ref, { idx: it.idx, role: it.role, name: it.name, states: it.states, nativeDisabled: it.nativeDisabled });
+        const shownName = it.name
+          ? `"${it.name.replace(/"/g, "'")}"`
+          : it.announced
+            ? `(no visible label) announced as "${it.announced.replace(/"/g, "'")}"`
+            : '(no name)';
+        const body = (states) => `${it.role} ${shownName}${states.length ? ` (${states.join(', ')})` : ''}`;
+        lines.push(`[${ref}] ${body(it.states)}`);
+        plain.push(body(it.states.filter((s) => s !== 'focused')));
+        this.#refs.set(ref, {
+          idx: it.idx,
+          role: it.role,
+          name: it.name || it.announced,
+          visible: !!it.name,
+          states: it.states,
+          nativeDisabled: it.nativeDisabled,
+        });
+        if (it.states.includes('focused')) {
+          focusLine = `Focus: [${ref}] ${body(it.states.filter((s) => s !== 'focused'))}`;
+          focusSig = ref;
+        }
       }
     }
-    const urlPath = pathOf(this.#page.url());
-    const title = oneLine(await this.#page.title().catch(() => ''));
-    const png = await this.#page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' });
-    const state = { urlPath, title, lines, cut, png, key: `${urlPath}\n${sha(plain.join('\n'))}` };
+    const { urlPath, urlPS } = urlParts(this.#page.url());
+    const title = oneLine(await this.#g(() => this.#page.title(), 3000));
+    const png = await this.#g(() => this.#page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }), 5000);
+    try {
+      if (new URL(this.#page.url()).origin === this.#origin) this.#lastGood = this.#page.url();
+    } catch {}
+    // The key says whether the state is the same one: address, outline and the text on screen. Focus is not in it.
+    const key = `${urlPath}\n${sha(plain.join('\n'))}\n${sha(raw.viewText)}`;
+    const state = { urlPath, urlPS, title, lines, cut, png, key, focusLine, focusSig };
     this.#current = state;
     return state;
+  }
+
+  async #captureOrRecover() {
+    try {
+      return { state: await this.#capture(), recovered: false };
+    } catch {}
+    await this.#recoverPage();
+    return { state: await this.#capture(), recovered: true };
   }
 
   #stateText(state, lead = []) {
@@ -668,7 +1019,7 @@ export class Walk {
     }
     for (const l of lead) out.push(l);
     if (lead.length) out.push('');
-    out.push(`Page: ${state.urlPath}`, `Title: ${state.title || '(none)'}`, `Step ${used} of ${this.#plan.maxSteps}, ${left} left.`, '');
+    out.push(`Page: ${state.urlPath}`, `Title: ${state.title || '(none)'}`, `Step ${used} of ${this.#plan.maxSteps}, ${left} left.`, state.focusLine, '');
     out.push('On screen:');
     if (state.lines.length === 0) out.push('(nothing listed)');
     else out.push(...state.lines);
@@ -678,20 +1029,37 @@ export class Walk {
 
   async #handleFor(entry) {
     try {
-      const handle = await this.#page.evaluateHandle((i) => (window.__atelierWalkEls ? window.__atelierWalkEls[i] : undefined), entry.idx);
+      const handle = await this.#g(() => this.#page.evaluateHandle((i) => (window.__atelierWalkEls ? window.__atelierWalkEls[i] : undefined), entry.idx), 3000);
       const el = handle.asElement();
-      if (el && (await el.evaluate((e) => e.isConnected))) return el;
+      if (el && (await this.#g(() => el.evaluate((e) => e.isConnected), 3000))) return el;
     } catch {}
     return null;
   }
 
+  // A navigation that left the origin (a redirect that got past the route, say) is undone.
+  async #ensureOrigin() {
+    let url = '';
+    try {
+      url = this.#page.url();
+      if (new URL(url).origin === this.#origin) return null;
+    } catch {}
+    // A page the browser could not load (a redirect that went off to another origin) shows as chrome-error:
+    // say where it was trying to go.
+    const where = /^chrome-error:/.test(url) && this.#lastFailedNav ? this.#lastFailedNav : url;
+    this.#blocked.push({ url: where || '(unknown)', nav: true });
+    if (this.#lastGood) await this.#page.goto(this.#lastGood, { waitUntil: 'load', timeout: 10000 }).catch(() => {});
+    return url;
+  }
+
   async #act(tool, args) {
-    if (this.#ended) return this.#over();
+    if (this.#ended) return this.#reject(tool, this.#overText());
     // 1. The hesitation record. Required on every acting tool.
-    if (typeof args.why !== 'string' || !args.why.trim()) return rejected(`${tool} needs "why": one short line on what you expect this to do for the task.`);
-    if (args.sure !== 'yes' && args.sure !== 'unsure') return rejected(`${tool} needs "sure": "yes" or "unsure".`);
+    if (typeof args.why !== 'string' || !args.why.trim()) return this.#reject(tool, `${tool} needs "why": one short line on what you expect this to do for the task.`);
+    if (args.sure !== 'yes' && args.sure !== 'unsure') return this.#reject(tool, `${tool} needs "sure": "yes" or "unsure".`);
     const why = oneLine(args.why).slice(0, WHY_MAX);
     const sure = args.sure;
+    const gate = await this.#ready();
+    if (gate) return gate;
 
     // 2. Arguments and target. Nothing here costs a step.
     let entry = null;
@@ -699,24 +1067,24 @@ export class Walk {
     let target = null;
     const record = {};
     if (tool === 'click' || tool === 'type') {
-      if (typeof args.ref !== 'string' || !args.ref) return rejected(`${tool} needs "ref", such as "e3", from the latest view.`);
+      if (typeof args.ref !== 'string' || !args.ref) return this.#reject(tool, `${tool} needs "ref", such as "e3", from the latest view.`);
       entry = this.#refs.get(args.ref);
-      if (!entry) return rejected(`Unknown ref "${args.ref}". Refs only last until the next action. Call look to get the current ones.`);
+      if (!entry) return this.#reject(tool, `Unknown ref "${args.ref}". Refs only last until the next action. Call look to get the current ones.`);
       if (tool === 'type') {
-        if (typeof args.text !== 'string') return rejected('type needs "text", a string.');
-        if (args.text.length > TYPED_MAX) return rejected(`type text is over ${TYPED_MAX} characters.`);
-        if (args.submit !== undefined && typeof args.submit !== 'boolean') return rejected('submit must be true or false.');
+        if (typeof args.text !== 'string') return this.#reject(tool, 'type needs "text", a string.');
+        if (args.text.length > TYPED_MAX) return this.#reject(tool, `type text is over ${TYPED_MAX} characters.`);
+        if (args.submit !== undefined && typeof args.submit !== 'boolean') return this.#reject(tool, 'submit must be true or false.');
         record.text = args.text;
       }
       handle = await this.#handleFor(entry);
-      if (!handle) return rejected(`The ref "${args.ref}" is stale: that element is gone from the page. Call look to get the current ones.`);
-      target = { role: entry.role, name: entry.name };
+      if (!handle) return this.#reject(tool, `The ref "${args.ref}" is stale: that element is gone from the page. Call look to get the current ones.`);
+      target = { role: entry.role, name: entry.name, visibleLabel: entry.visible };
     } else if (tool === 'press') {
       const key = KEYS.find((k) => typeof args.key === 'string' && k.toLowerCase() === args.key.toLowerCase());
-      if (!key) return rejected(`press needs "key", one of: ${KEYS.join(', ')}.`);
+      if (!key) return this.#reject(tool, `press needs "key", one of: ${KEYS.join(', ')}.`);
       record.key = key;
     } else if (tool === 'scroll') {
-      if (args.direction !== 'down' && args.direction !== 'up') return rejected('scroll needs "direction": "down" or "up".');
+      if (args.direction !== 'down' && args.direction !== 'up') return this.#reject(tool, 'scroll needs "direction": "down" or "up".');
       record.direction = args.direction;
     }
 
@@ -733,26 +1101,30 @@ export class Walk {
       if (tool === 'click') {
         lead = `Clicked ${label}.`;
         if (entry.nativeDisabled) error = 'That control is disabled, so nothing happened.';
-        else await handle.click({ timeout: CLICK_TIMEOUT });
+        // No waiting for a navigation here: the settle step below does that, however slow the page is.
+        else await handle.click({ timeout: CLICK_TIMEOUT, noWaitAfter: true });
       } else if (tool === 'type') {
         lead = `Typed into ${label}.`;
-        const isSelect = (await handle.evaluate((e) => e.tagName)) === 'SELECT';
+        const isSelect = (await this.#g(() => handle.evaluate((e) => e.tagName), 3000)) === 'SELECT';
         if (isSelect) {
           await handle.selectOption({ label: args.text }, { timeout: CLICK_TIMEOUT });
           lead = `Chose "${args.text}" in ${label}.`;
         } else {
           await handle.fill(args.text, { timeout: CLICK_TIMEOUT });
-          if (args.submit === true) await handle.press('Enter');
+          if (args.submit === true) await handle.press('Enter', { noWaitAfter: true });
         }
       } else if (tool === 'press') {
         lead = `Pressed ${record.key}.`;
         await page.keyboard.press(record.key === 'Space' ? ' ' : record.key);
       } else if (tool === 'scroll') {
         lead = `Scrolled ${record.direction}.`;
-        await page.evaluate((dir) => {
+        const moved = await this.#g(() => page.evaluate((dir) => {
           const step = Math.max(100, window.innerHeight - 100);
+          const was = window.scrollY;
           window.scrollBy({ top: dir === 'down' ? step : -step, left: 0, behavior: 'instant' });
-        }, record.direction);
+          return window.scrollY !== was;
+        }, record.direction), 3000);
+        if (!moved) this.#notes.push(`The page cannot scroll any further ${record.direction}.`);
       } else if (tool === 'back') {
         lead = 'Went back.';
         await page.goBack({ waitUntil: 'load', timeout: 4000 });
@@ -760,23 +1132,39 @@ export class Walk {
     } catch (err) {
       error = friendly(err, tool === 'type' ? 'type' : tool);
     }
-    await this.#settle();
-    let after;
+    let after = null;
+    let recovered = false;
     try {
+      await this.#settle();
+      const left = await this.#ensureOrigin();
+      if (left !== null) await this.#settle();
       after = await this.#capture();
-    } catch (err) {
-      error = error || friendly(err, tool);
-      after = before;
+    } catch {
+      try {
+        ({ state: after } = await this.#captureOrRecover());
+        recovered = true;
+        error = STOPPED;
+      } catch {
+        // The page could not be brought back. The step is logged with the last good screenshot, then the walk ends.
+        error = 'The page stopped responding and could not be brought back.';
+        after = before;
+        this.#outcome = 'stuck';
+        this.#note = error;
+      }
     }
+    if (this.#closing) return failed('The walk was closed.');
 
     // 4. What happened.
     const newBlocked = this.#blocked.slice(blockedMark).filter((b) => b.nav).map((b) => b.url);
     if (newBlocked.length && !error) {
       error = `That tried to leave the prototype for another site (${newBlocked[0].slice(0, 120)}). This walk never visits other sites, so it was blocked and nothing loaded.`;
     }
-    const changed = after.key !== before.key;
-    const revisit = changed && this.#seen.has(after.key);
+    // Focus moving is a change only for a key press; a click that does nothing else is not one.
+    const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig);
+    const revisit = after.key !== before.key && this.#seen.has(after.key);
+    const backtrack = tool === 'back' || (after.urlPS !== before.urlPS && this.#visited.has(after.urlPS));
     this.#seen.add(after.key);
+    this.#visited.add(after.urlPS);
     const shot = `step-${pad(n)}.png`;
     await writeFile(path.join(this.#slugDir, shot), after.png);
     const step = {
@@ -792,14 +1180,22 @@ export class Walk {
       urlAfter: after.urlPath,
       changed,
       revisit,
+      backtrack,
       screenshot: shot,
       ...(error ? { error } : {}),
       ...(newBlocked.length ? { blocked: newBlocked } : {}),
       ...(this.#notes.length ? { notes: [...this.#notes] } : {}),
     };
     this.#steps.push(step);
-    this.#met = await this.#checkDone();
-    const capped = n >= this.#plan.maxSteps;
+    if (this.#plan.doneWhen && !this.#ended && this.#outcome !== 'stuck') {
+      const d = await this.#checkDone();
+      if (d !== null) {
+        this.#done.now = d;
+        if (d && this.#done.atStep === null) this.#done.atStep = n;
+      }
+    }
+    const fatalEnd = this.#outcome === 'stuck';
+    const capped = !fatalEnd && n >= this.#plan.maxSteps;
     if (capped) this.#outcome = 'step-cap';
     // The log is written before the result is returned, so a walk that dies right after still has it.
     await this.#writeLog();
@@ -809,24 +1205,40 @@ export class Walk {
     else if (!changed) leadLines.push('Nothing on the page seemed to change.');
     leadLines.push(...this.#notes);
     if (capped) leadLines.push('That was the last step you were allowed. The walk is over.');
+    if (fatalEnd) leadLines.push('The walk is over.');
     const text = this.#stateText(after, leadLines);
-    if (capped) await this.#end();
+    if (capped || fatalEnd) await this.#end();
     return error ? failed(text, after.png) : ok(text, after.png);
   }
 
+  // true or false, or null when the page could not be asked.
   async #checkDone() {
     const d = this.#plan.doneWhen;
     if (!d) return null;
-    if (!this.#page || this.#page.isClosed()) return this.#met;
+    if (!this.#page || this.#page.isClosed()) return null;
     try {
-      const inPage = await this.#evalRetry(checkDoneInPage, { text: d.text, selector: d.selector });
+      const inPage = await this.#evalRetry(probe, { mode: 'done', text: d.text, selector: d.selector });
       if (d.text !== undefined && !inPage.text) return false;
       if (d.selector !== undefined && !inPage.selector) return false;
       if (d.urlPath !== undefined && new URL(this.#page.url()).pathname !== d.urlPath) return false;
       return true;
     } catch {
-      return this.#met === null ? false : this.#met;
+      return null;
     }
+  }
+
+  #doneWhenLog() {
+    if (!this.#plan.doneWhen) return { given: false, metAtStart: null, metAtStep: null, metAtEnd: null, met: null };
+    const started = this.#done.atStart !== null;
+    const invalid = this.#done.invalid;
+    return {
+      given: true,
+      metAtStart: this.#done.atStart,
+      metAtStep: started ? this.#done.atStep : null,
+      metAtEnd: this.#done.now,
+      met: !started || invalid ? null : this.#done.atStep !== null,
+      ...(invalid ? { invalid: 'held before the first step' } : {}),
+    };
   }
 
   #logObject() {
@@ -840,14 +1252,16 @@ export class Walk {
       endedAt: iso(),
       outcome: this.#outcome,
       note: this.#note,
-      doneWhen: { given: !!this.#plan.doneWhen, met: this.#plan.doneWhen ? this.#met : null },
+      doneWhen: this.#doneWhenLog(),
       steps,
+      rejected: this.#rejected,
       summary: {
         steps: steps.length,
         unsure: steps.filter((s) => s.sure === 'unsure').length,
-        backtracks: steps.filter((s) => s.tool === 'back' || s.revisit).length,
+        backtracks: steps.filter((s) => s.backtrack).length,
         deadEnds: steps.filter((s) => !s.changed || s.error).length,
         errors: steps.filter((s) => s.error).length,
+        rejected: this.#rejected.length,
       },
     };
   }
@@ -858,29 +1272,38 @@ export class Walk {
     await writeFile(tmp, JSON.stringify(this.#logObject(), null, 2) + '\n');
     await rename(tmp, this.logPath);
   }
+
+  async writeInitialLog() {
+    await this.#writeLog();
+  }
 }
 
-// Validates the plan, reaches (or serves) the prototype, opens the browser, writes step-00 and the first log.
-export async function startWalk(rawPlan, { allowOutside = false } = {}) {
+// Validates the plan, takes the lock for <out>/<slug>, clears that folder's old outputs and writes the first log
+// (abandoned, no steps). The browser is not opened yet: that happens on first use, or with walk.begin().
+export async function prepareWalk(rawPlan, { allowOutside = false, onWarn } = {}) {
   const plan = validateWalkPlan(rawPlan, { allowOutside });
-  if (plan.fixturesDir) {
-    let st = null;
-    try {
-      st = await stat(path.resolve(plan.fixturesDir));
-    } catch {}
-    if (!st || !st.isDirectory()) throw new PlanError(`Invalid walk plan: "fixturesDir" is not a folder: ${plan.fixturesDir}`);
-  } else {
-    await probe(plan.baseUrl);
-  }
   const outDir = path.resolve(plan.out);
   const slugDir = path.join(outDir, plan.slug);
   await refuseSymlink(outDir);
   await refuseSymlink(slugDir);
   await mkdir(slugDir, { recursive: true });
-  await cleanSlugDir(slugDir);
-  const walk = new Walk(plan, slugDir);
+  const lock = await acquireLock(slugDir);
+  const walk = new Walk(plan, slugDir, lock, { onWarn });
   try {
-    await walk.init();
+    await cleanSlugDir(slugDir);
+    await walk.writeInitialLog();
+  } catch (err) {
+    await walk.close().catch(() => {});
+    throw err;
+  }
+  return walk;
+}
+
+// prepareWalk, then open the browser and write step-00 now.
+export async function startWalk(rawPlan, opts = {}) {
+  const walk = await prepareWalk(rawPlan, opts);
+  try {
+    await walk.begin();
   } catch (err) {
     await walk.close().catch(() => {});
     throw err;

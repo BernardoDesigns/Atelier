@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hidden text probe</title>
+<style>
+  body { margin: 0; padding: 24px; font: 15px system-ui, sans-serif; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<h1>Hidden text probe</h1>
+<span hidden>All finished</span>
+<p aria-hidden="true">All finished</p>
+<span class="sr">All finished</span>
+<p style="opacity: 0">All finished</p>
+<p style="visibility: hidden">All finished</p>
+<p style="position: absolute; left: -9999px">All finished</p>
+<p style="display: none">All finished</p>
+<div style="width: 0; height: 0; overflow: hidden">All finished</div>
+<div id="shown">Marker text</div>
+<div id="hidden-box" style="display: none">Box</div>
+<p><button type="button" id="reveal">Reveal</button> <button type="button">Nothing</button></p>
+<p id="message"></p>
+<script>
+  document.getElementById('reveal').addEventListener('click', function () {
+    document.getElementById('message').textContent = 'All finished';
+  });
+</script>
+</body>
+</html>

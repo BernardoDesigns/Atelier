@@ -1,17 +1,21 @@
-// Save keeps the page's switches and fields as they were last saved. It says "Saved" when something
-// changed and "Nothing to save" when nothing did.
+// Save always says what the page now holds. On a page with overdue alert switches the confirmation names
+// the channels that are on, so "Saved. Overdue alerts: email only." is only true when text messages are off.
 (function () {
-  var saved = {};
-  var tracked = document.querySelectorAll('[data-track]');
-  function read(el) { return el.type === 'checkbox' ? String(el.checked) : el.value; }
-  tracked.forEach(function (el, i) { saved[i] = read(el); });
   var save = document.querySelector('[data-save]');
   var status = document.querySelector('.status');
   if (save && status) {
     save.addEventListener('click', function () {
-      var dirty = false;
-      tracked.forEach(function (el, i) { if (read(el) !== saved[i]) { dirty = true; saved[i] = read(el); } });
-      status.textContent = dirty ? 'Saved' : 'Nothing to save';
+      var overdue = document.querySelectorAll('[data-overdue]');
+      if (!overdue.length) {
+        status.textContent = 'Saved.';
+        return;
+      }
+      var on = [];
+      overdue.forEach(function (el) {
+        if (el.checked) on.push(el.getAttribute('data-overdue') === 'text' ? 'text messages' : 'email');
+      });
+      var said = on.length === 0 ? 'none' : on.length === 2 ? on[0] + ' and ' + on[1] : on[0] + ' only';
+      status.textContent = 'Saved. Overdue alerts: ' + said + '.';
     });
   }
   document.querySelectorAll('[data-checkin]').forEach(function (b) {

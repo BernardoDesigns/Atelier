@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { execFile, spawn } from 'node:child_process';
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkTmp, cleanupTmp } from './helpers.mjs';
-import { startWalk, runScript, validateWalkPlan, loadWalkPlan, PlanError } from '../src/walk.mjs';
+import { startWalk, prepareWalk, runScript, validateWalkPlan, loadWalkPlan, redirectLeaves, PlanError } from '../src/walk.mjs';
 
 test.afterAll(cleanupTmp);
 test.setTimeout(90000);
@@ -33,6 +33,18 @@ const exists = (f) => access(f).then(() => true, () => false);
 const isPng = (buf) => buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 const stripTimes = (log) => ({ ...log, startedAt: 'T', endedAt: 'T' });
 const refOf = (text, role, name) => new RegExp(`\\[(e\\d+)\\] ${role} "${name}"`).exec(text)?.[1];
+const DONE_TEXT = 'Saved. Overdue alerts: email only.';
+// One acting step on a control picked by role and name from the latest view.
+const act = (walk, tool, role, name, extra = {}) => {
+  const hit = walk.find({ role, name });
+  if (!hit) throw new Error(`nothing on screen matches ${role} "${name}"`);
+  return walk[tool]({ ref: hit.ref, why: 'test', sure: 'yes', ...extra });
+};
+const click = (walk, role, name, extra) => act(walk, 'click', role, name, extra);
+const toNotifications = async (walk) => {
+  await click(walk, 'link', 'Settings');
+  await click(walk, 'link', 'Notifications');
+};
 
 // 1. plan validation
 test.describe('plan validation', () => {
@@ -45,6 +57,10 @@ test.describe('plan validation', () => {
   test('a minimal plan gets the defaults', () => {
     const p = validateWalkPlan(good);
     expect(p).toMatchObject({ start: '/', maxSteps: 30, viewport: { width: 1280, height: 800 }, out: '.atelier/walk', doneWhen: null, fixturesDir: null });
+  });
+  test('a normalised plan validates again unchanged (the server validates twice)', () => {
+    const once = validateWalkPlan(good);
+    expect(validateWalkPlan(once)).toEqual(once);
   });
   test('each required field', () => {
     for (const k of ['slug', 'baseUrl', 'task']) {
@@ -102,10 +118,11 @@ test('clean walk reaches doneWhen with no dead ends and one PNG per step', async
   await runScript(walk, await json(W('clean.script.json')));
   const log = await readLog(slugDir);
   expect(log.outcome).toBe('done');
-  expect(log.doneWhen).toEqual({ given: true, met: true });
-  expect(log.summary).toEqual({ steps: 4, unsure: 0, backtracks: 0, deadEnds: 0, errors: 0 });
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 4, metAtEnd: true, met: true });
+  expect(log.summary).toEqual({ steps: 4, unsure: 0, backtracks: 0, deadEnds: 0, errors: 0, rejected: 0 });
+  expect(log.rejected).toEqual([]);
   expect(log.steps.map((s) => s.tool)).toEqual(['click', 'click', 'click', 'click']);
-  expect(log.steps[0].target).toEqual({ role: 'link', name: 'Settings' });
+  expect(log.steps[0].target).toEqual({ role: 'link', name: 'Settings', visibleLabel: true });
   expect(log.steps[3].urlAfter).toBe('/notifications.html');
   for (const f of ['step-00.png', ...log.steps.map((s) => s.screenshot)]) {
     expect(isPng(await readFile(path.join(slugDir, f))), f).toBe(true);
@@ -121,16 +138,14 @@ test('flawed walk down the obvious path ends in a dead end and a false done', as
   await runScript(walk, await json(W('flawed.script.json')));
   const log = await readLog(slugDir);
   expect(log.outcome).toBe('done');
-  expect(log.doneWhen).toEqual({ given: true, met: false });
-  const scroll = log.steps.find((s) => s.tool === 'scroll');
-  expect(scroll.changed).toBe(false);
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: null, metAtEnd: false, met: false });
+  expect(log.steps.map((s) => s.tool)).toEqual(['click', 'click', 'scroll', 'back']);
+  const scroll = log.steps[2];
+  expect(scroll).toMatchObject({ changed: false, notes: ['The page cannot scroll any further down.'] });
   expect(log.steps[1].urlAfter).toBe('/notifications.html');
-  expect(log.summary.backtracks).toBeGreaterThanOrEqual(1);
-  expect(log.summary.deadEnds).toBeGreaterThanOrEqual(1);
-  expect(log.summary.unsure).toBe(2);
-  const back = log.steps.find((s) => s.tool === 'back');
-  expect(back.urlAfter).toBe('/settings.html');
-  expect(back.revisit).toBe(true);
+  expect(log.summary).toEqual({ steps: 4, unsure: 2, backtracks: 1, deadEnds: 1, errors: 0, rejected: 0 });
+  const back = log.steps[3];
+  expect(back).toMatchObject({ urlAfter: '/settings.html', revisit: true, backtrack: true });
   await walk.close();
 });
 
@@ -139,8 +154,8 @@ test('the flawed prototype can still be finished by the non-obvious route', asyn
   const walk = await open(plan);
   await runScript(walk, await json(W('flawed-detour.script.json')));
   const log = await readLog(slugDir);
-  expect(log.doneWhen).toEqual({ given: true, met: true });
-  expect(log.summary.unsure).toBe(1);
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 4, metAtEnd: true, met: true });
+  expect(log.summary).toEqual({ steps: 4, unsure: 1, backtracks: 0, deadEnds: 0, errors: 0, rejected: 0 });
   await walk.close();
 });
 
@@ -163,11 +178,44 @@ test('the outline lists what a person sees and nothing else', async () => {
   for (const leak of ['testid', 'data-', 'primary-btn', 'save-btn', 'icon-only', 'clicky', '<', 'class=']) expect(t, leak).not.toContain(leak);
   expect(isPng(r.png)).toBe(true);
   // The element below the fold shows up once the page is scrolled to it.
-  await walk.scroll({ direction: 'down', why: 'see the rest', sure: 'yes' });
-  await walk.scroll({ direction: 'down', why: 'see the rest', sure: 'yes' });
-  const r2 = await walk.look();
+  let r2;
+  for (let i = 0; i < 4 && !(r2 && r2.text.includes('Far below')); i++) {
+    r2 = await walk.scroll({ direction: 'down', why: 'see the rest', sure: 'yes' });
+  }
   expect(r2.text).toContain('button "Far below"');
   expect(r2.text).not.toContain('Task:');
+  await walk.close();
+});
+
+// 8. names are what a sighted person reads
+test('a control is named by its visible text; what is only announced is said so', async () => {
+  const { plan } = await probePlan('outline');
+  const walk = await open(plan);
+  const t = (await walk.look()).text;
+  // aria-label, title, an sr-only span and a hidden labelledby target are not names
+  expect(t).toMatch(/\[e\d+\] button \(no visible label\) announced as "Close panel"/);
+  expect(t).toMatch(/\[e\d+\] button \(no visible label\) announced as "Help"/);
+  expect(t).toMatch(/\[e\d+\] button \(no visible label\) announced as "Delete item"/);
+  expect(t).toMatch(/\[e\d+\] button \(no visible label\) announced as "Hidden target"/);
+  expect(t).toMatch(/\[e\d+\] link \(no visible label\) announced as "Logo only"/);
+  expect(t).toMatch(/\[e\d+\] textbox \(no visible label\) announced as "Quiet field"/);
+  // visible text wins, and the aria-label or sr-only part is not mixed in
+  expect(t).toContain('button "Save draft"');
+  expect(t).not.toContain('Persist');
+  expect(t).toContain('button "Open"');
+  expect(t).not.toContain('the menu');
+  expect(t).toMatch(/\[e\d+\] textbox "Labelled field"/);
+  // no accessible name at all
+  expect(t).toMatch(/\[e\d+\] button \(no name\)/);
+  // the log says when the agent had to act on an unlabelled control
+  const close = await act(walk, 'click', 'button', 'Close panel');
+  expect(close.isError).toBe(false);
+  const go = await act(walk, 'click', 'button', 'Go');
+  expect(go.isError).toBe(false);
+  expect(walk.steps.map((s) => s.target)).toEqual([
+    { role: 'button', name: 'Close panel', visibleLabel: false },
+    { role: 'button', name: 'Go', visibleLabel: true },
+  ]);
   await walk.close();
 });
 
@@ -197,7 +245,32 @@ test('stale refs, missing why or sure, and actions after finish are rejected wit
   const log = await readLog(slugDir);
   expect(log).toMatchObject({ outcome: 'stuck', note: 'gave up' });
   expect(log.steps).toEqual([]);
-  expect(log.doneWhen).toEqual({ given: true, met: false });
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: null, metAtEnd: false, met: false });
+  // Every turned-away call is in the log, in order, with no screenshot, and is counted.
+  expect(log.rejected.map((r) => r.tool)).toEqual(['click', 'click', 'click', 'press', 'type', 'finish', 'look', 'click', 'finish']);
+  expect(log.rejected.every((r) => r.afterStep === 0 && typeof r.reason === 'string' && !('screenshot' in r))).toBe(true);
+  expect(log.rejected[0].reason).toContain('Unknown ref');
+  expect(log.rejected[7].reason).toContain('The walk is over');
+  expect(log.summary).toEqual({ steps: 0, unsure: 0, backtracks: 0, deadEnds: 0, errors: 0, rejected: 9 });
+});
+
+test('rejected calls count toward the cap and end the walk as step-cap', async () => {
+  const { plan, slugDir } = await planFor('clean', { maxSteps: 3 });
+  const walk = await open(plan);
+  await walk.look();
+  const a = await walk.click({ ref: 'e99', why: 'x', sure: 'yes' });
+  const b = await walk.click({ ref: 'e1', sure: 'yes' });
+  expect(a.text).not.toContain('The walk is over');
+  expect(b.text).not.toContain('The walk is over');
+  const c = await walk.press({ key: 'F13', why: 'x', sure: 'yes' });
+  expect(c.text).toContain('The walk is over');
+  expect(walk.ended).toBe(true);
+  const log = await readLog(slugDir);
+  expect(log.outcome).toBe('step-cap');
+  expect(log.note).toContain('rejected calls');
+  expect(log.steps).toEqual([]);
+  expect(log.rejected.length).toBe(3);
+  expect(log.summary.rejected).toBe(3);
 });
 
 test('typing into a field and a disabled control are logged as steps', async () => {
@@ -216,7 +289,7 @@ test('typing into a field and a disabled control are logged as steps', async () 
   const log = await readLog(slugDir);
   expect(log.steps[0]).toMatchObject({ tool: 'type', text: 'Grace', changed: true });
   expect(log.steps[2]).toMatchObject({ changed: false, error: expect.stringContaining('disabled') });
-  expect(log.summary).toMatchObject({ steps: 3, unsure: 2, deadEnds: 1, errors: 1 });
+  expect(log.summary).toEqual({ steps: 3, unsure: 2, backtracks: 0, deadEnds: 1, errors: 1, rejected: 0 });
 });
 
 // 6. other origins
@@ -241,7 +314,7 @@ test('a link to another origin is blocked and reported, and nothing is fetched',
   const log = await readLog(slugDir);
   expect(log.steps[0]).toMatchObject({ changed: false, blocked: ['https://other.example/page.html'], urlAfter: '/' });
   expect(log.steps[0].error).toContain('another site');
-  expect(log.summary.deadEnds).toBe(1);
+  expect(log.summary).toMatchObject({ steps: 2, deadEnds: 1, errors: 1, backtracks: 0 });
 });
 
 // 7. step cap
@@ -259,7 +332,7 @@ test('the step cap ends the walk as step-cap', async () => {
   const log = await readLog(slugDir);
   expect(log.outcome).toBe('step-cap');
   expect(log.steps.length).toBe(2);
-  expect(log.doneWhen).toEqual({ given: true, met: false });
+  expect(log.doneWhen).toMatchObject({ given: true, met: false });
 });
 
 // 9. MCP server
@@ -307,6 +380,11 @@ async function planFile(name, over) {
   return { ...p, file };
 }
 const text = (res) => res.result.content.find((c) => c.type === 'text').text;
+async function planFileFrom(plan, dir) {
+  const file = path.join(dir, 'plan.json');
+  await writeFile(file, JSON.stringify(plan));
+  return file;
+}
 
 test('MCP server: handshake, tools, a look and a click, errors, and a clean shutdown', async () => {
   const { file, slugDir } = await planFile('clean');
@@ -366,7 +444,11 @@ test('MCP server: handshake, tools, a look and a click, errors, and a clean shut
   const log = await readLog(slugDir);
   expect(log.outcome).toBe('abandoned');
   expect(log.steps.length).toBe(1);
-  expect(log.doneWhen).toEqual({ given: true, met: false });
+  expect(log.doneWhen).toMatchObject({ given: true, met: false });
+  // No result the agent saw carries a path, the slug or the plan's folder names.
+  for (const t of [text(look), text(bare), text(click)]) {
+    for (const leak of [slugDir, path.dirname(slugDir), 'gear-desk-clean', 'fixtures', 'walk.lock']) expect(t, leak).not.toContain(leak);
+  }
 });
 
 test('MCP server: a bad plan stops it before it speaks, a bad line gets a parse error', async () => {
@@ -422,6 +504,7 @@ for (const [name, met] of [['clean', true], ['flawed', false]]) {
     expect(res.code, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout);
     expect(out).toMatchObject({ outcome: 'done', doneWhen: { given: true, met } });
+    expect(res.stderr).toBe('');
     expect((await readLog(slugDir)).doneWhen.met).toBe(met);
   });
 }
@@ -454,6 +537,336 @@ test('the same scripted walk twice gives the same log apart from timestamps', as
     logs.push(stripTimes(await readLog(slugDir)));
   }
   expect(logs[0]).toEqual(logs[1]);
+});
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- doneWhen ----
+test('doneWhen that already holds at the start measures nothing: met null, invalid, and a warning', async () => {
+  const { plan, slugDir } = await planFor('clean', { doneWhen: { text: 'Gear Desk' } });
+  const warnings = [];
+  const walk = await startWalk(plan, { allowOutside: true, onWarn: (m) => warnings.push(m) });
+  await runScript(walk, await json(W('clean.script.json')));
+  const log = await readLog(slugDir);
+  expect(log.outcome).toBe('done');
+  expect(log.doneWhen).toMatchObject({ given: true, metAtStart: true, met: null, invalid: 'held before the first step' });
+  expect(warnings.length).toBe(1);
+  expect(warnings[0]).toContain('already held');
+});
+
+test('CLI says on stderr when doneWhen held before the first step, and the walk still runs', async () => {
+  const { plan, dir } = await planFor('clean', { doneWhen: { text: 'Gear Desk' } });
+  const planPath = await planFileFrom(plan, dir);
+  const res = await runWalkCli(['--plan', planPath, '--script', W('clean.script.json'), '--allow-outside']);
+  expect(res.code, res.stderr).toBe(0);
+  expect(res.stderr).toContain('doneWhen already held');
+  expect(JSON.parse(res.stdout)).toMatchObject({ outcome: 'done', doneWhen: { met: null, invalid: 'held before the first step' } });
+});
+
+test('text that is not visible does not count, and a paragraph-only change is a change', async () => {
+  const { plan, slugDir } = await probePlan('hidden-done', { doneWhen: { text: 'All finished' } });
+  const walk = await open(plan);
+  await walk.look();
+  const nothing = await click(walk, 'button', 'Nothing');
+  expect(nothing.text).toContain('Nothing on the page seemed to change.');
+  const reveal = await click(walk, 'button', 'Reveal');
+  expect(reveal.isError).toBe(false);
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  // hidden, aria-hidden, sr-only, opacity 0, visibility hidden, off-screen, display none and zero-size copies
+  // of the text were on the page from the start and none of them counted
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 2, metAtEnd: true, met: true });
+  expect(log.steps.map((s) => s.changed)).toEqual([false, true]);
+  expect(log.summary).toMatchObject({ steps: 2, deadEnds: 1 });
+});
+
+for (const [selector, heldAtStart] of [['.sr', false], ['#hidden-box', false], ['#shown', true]]) {
+  test(`doneWhen selector ${selector} means a visible element`, async () => {
+    const { plan, slugDir } = await probePlan('hidden-done', { doneWhen: { selector } });
+    const walk = await open(plan);
+    await walk.look();
+    await walk.finish({ outcome: 'done' });
+    const log = await readLog(slugDir);
+    expect(log.doneWhen.metAtStart).toBe(heldAtStart);
+    expect(log.doneWhen.met).toBe(heldAtStart ? null : false);
+  });
+}
+
+test('saving then leaving the page is still done', async () => {
+  const { plan, slugDir } = await planFor('clean');
+  const walk = await open(plan);
+  const script = (await json(W('clean.script.json'))).slice(0, -1);
+  script.push({ tool: 'click', find: { role: 'link', name: 'Inventory' }, why: 'leave', sure: 'yes' }, { tool: 'finish', outcome: 'done' });
+  await runScript(walk, script);
+  const log = await readLog(slugDir);
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 4, metAtEnd: false, met: true });
+  expect(log.summary.steps).toBe(5);
+});
+
+test('saving something other than the task is not done', async () => {
+  const flawed = await planFor('flawed');
+  const w1 = await open(flawed.plan);
+  await w1.look();
+  await click(w1, 'link', 'Settings');
+  await click(w1, 'link', 'Desk rules');
+  await act(w1, 'type', 'spinbutton', 'Grace days before a late fee', { text: '5' });
+  const saved = await click(w1, 'button', 'Save');
+  expect(saved.text).toContain('status "Saved. Overdue alerts: text messages and email."');
+  await w1.finish({ outcome: 'done' });
+  expect(await readLog(flawed.slugDir)).toMatchObject({ doneWhen: { metAtStep: null, met: false } });
+
+  const clean = await planFor('clean');
+  const w2 = await open(clean.plan);
+  await w2.look();
+  await toNotifications(w2);
+  await click(w2, 'switch', 'Email');
+  const saved2 = await click(w2, 'button', 'Save');
+  expect(saved2.text).toContain('status "Saved. Overdue alerts: text messages only."');
+  await w2.finish({ outcome: 'done' });
+  expect(await readLog(clean.slugDir)).toMatchObject({ doneWhen: { metAtStep: null, met: false } });
+});
+
+test('the clean confirmation names the result', async () => {
+  const { plan } = await planFor('clean');
+  const walk = await open(plan);
+  await walk.look();
+  await toNotifications(walk);
+  await click(walk, 'switch', 'Text messages');
+  const saved = await click(walk, 'button', 'Save');
+  expect(saved.text).toContain(`status "${DONE_TEXT}"`);
+  await walk.close();
+});
+
+// ---- focus, changed, backtracks ----
+test('Tab is not a dead end and the outline shows where focus is', async () => {
+  const { plan, slugDir } = await planFor('clean');
+  const walk = await open(plan);
+  expect((await walk.look()).text).toContain('Focus: nowhere in particular.');
+  const r = await walk.press({ key: 'Tab', why: 'move on', sure: 'yes' });
+  expect(r.text).toContain('Focus: [e1] link "Inventory" (current)');
+  expect(r.text).toContain('[e1] link "Inventory" (current, focused)');
+  const r2 = await walk.press({ key: 'Tab', why: 'move on', sure: 'yes' });
+  expect(r2.text).toContain('Focus: [e2] link "Settings"');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => s.changed)).toEqual([true, true]);
+  expect(log.summary).toMatchObject({ steps: 2, deadEnds: 0, backtracks: 0 });
+});
+
+test('scrolling down then up is no backtrack, and a scroll that cannot move is a dead end that says so', async () => {
+  const { plan, slugDir } = await probePlan('outline');
+  const walk = await open(plan);
+  await walk.look();
+  await walk.scroll({ direction: 'down', why: 'more', sure: 'yes' });
+  await walk.scroll({ direction: 'up', why: 'back to the top', sure: 'yes' });
+  const stuck = await walk.scroll({ direction: 'up', why: 'again', sure: 'unsure' });
+  expect(stuck.text).toContain('The page cannot scroll any further up.');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => s.changed)).toEqual([true, true, false]);
+  expect(log.steps[1]).toMatchObject({ revisit: true, backtrack: false });
+  expect(log.summary).toEqual({ steps: 3, unsure: 1, backtracks: 0, deadEnds: 1, errors: 0, rejected: 0 });
+});
+
+test('a switch on then off is no backtrack', async () => {
+  const { plan, slugDir } = await planFor('clean');
+  const walk = await open(plan);
+  await walk.look();
+  await toNotifications(walk);
+  await click(walk, 'switch', 'Text messages');
+  await click(walk, 'switch', 'Text messages');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps[3]).toMatchObject({ changed: true, revisit: true, backtrack: false });
+  expect(log.summary).toEqual({ steps: 4, unsure: 0, backtracks: 0, deadEnds: 0, errors: 0, rejected: 0 });
+});
+
+test('Settings, Notifications, then Settings again by its link is one backtrack', async () => {
+  const { plan, slugDir } = await planFor('clean');
+  const walk = await open(plan);
+  await walk.look();
+  await toNotifications(walk);
+  await click(walk, 'link', 'Settings');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => s.backtrack)).toEqual([false, false, true]);
+  expect(log.steps[2]).toMatchObject({ tool: 'click', urlAfter: '/settings.html' });
+  expect(log.summary).toMatchObject({ steps: 3, backtracks: 1, deadEnds: 0 });
+});
+
+// ---- hangs ----
+test('a page that stops responding is logged as a step error and the walk goes on', async () => {
+  const { plan, slugDir } = await probePlan('busy');
+  const walk = await open(plan);
+  await walk.look();
+  const r = await click(walk, 'button', 'Freeze');
+  expect(r.isError).toBe(true);
+  expect(r.text).toContain('stopped responding');
+  expect(r.text).toContain('button "Freeze"');
+  const next = await click(walk, 'link', 'Next page');
+  expect(next.isError).toBe(false);
+  expect(next.text).toContain('Page: /next.html');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps[0].error).toContain('stopped responding');
+  expect(log.summary).toMatchObject({ steps: 2, errors: 1, deadEnds: 1 });
+});
+
+test('SIGTERM with an action in flight exits within a few seconds and leaves the log', async () => {
+  const p = await probePlan('busy');
+  const file = await planFileFrom(p.plan, p.dir);
+  const s = mcp(file);
+  await s.rpc('initialize', { protocolVersion: '2025-06-18' });
+  const look = await s.call('look', {});
+  const ref = refOf(text(look), 'button', 'Freeze');
+  s.call('click', { ref, why: 'press it', sure: 'yes' });
+  await sleep(500);
+  const t0 = Date.now();
+  s.child.kill('SIGTERM');
+  const { code } = await s.exited;
+  expect(code).toBe(0);
+  expect(Date.now() - t0).toBeLessThan(10000);
+  const log = await readLog(p.slugDir);
+  expect(log.outcome).toBe('abandoned');
+  expect(log.steps).toEqual([]);
+});
+
+// ---- containment ----
+test('window.open and a target=_blank form stay in the one tab, and nothing leaves', async () => {
+  const { plan, slugDir } = await probePlan('escape');
+  const walk = await open(plan);
+  const answered = [];
+  walk.context.on('response', (res) => answered.push({ url: res.url(), status: res.status() }));
+  await walk.look();
+  const w = await click(walk, 'button', 'Open window');
+  expect(w.isError).toBe(true);
+  expect(w.text).toContain('another site');
+  expect(walk.blocked.some((b) => b.nav && b.url === 'https://other.example/w.html')).toBe(true);
+  const f = await click(walk, 'button', 'Send form');
+  expect(f.text).toContain('another site');
+  expect(walk.blocked.some((b) => b.nav && b.url === 'https://other.example/submit')).toBe(true);
+  const same = await click(walk, 'button', 'Send same-site form');
+  expect(same.isError).toBe(false);
+  expect(same.text).toContain('Page: /next.html');
+  await walk.back({ why: 'again', sure: 'yes' });
+  const link = await click(walk, 'link', 'Next in a new tab');
+  expect(link.text).toContain('Page: /next.html');
+  expect(walk.context.pages().length).toBe(1);
+  expect(answered.filter((a) => a.url.includes('other.example') && a.status !== 204)).toEqual([]);
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps[0]).toMatchObject({ changed: false, urlAfter: '/', blocked: ['https://other.example/w.html'] });
+});
+
+test('a service worker registration and a socket to another origin are blocked', async () => {
+  const { plan } = await probePlan('escape');
+  const walk = await open(plan);
+  await expect.poll(async () => (await walk.look()).text, { timeout: 8000 }).toContain('socket closed');
+  const t = (await walk.look()).text;
+  expect(t).toContain('worker blocked');
+  expect(t).not.toContain('socket open');
+  expect(walk.context.serviceWorkers().length).toBe(0);
+  expect(walk.blocked.some((b) => !b.nav && b.url.startsWith('wss://other.example/socket'))).toBe(true);
+  await walk.close();
+});
+
+test('a redirect from the base origin to another origin is refused and the page stays', async () => {
+  const { plan, slugDir } = await probePlan('origin');
+  const walk = await open(plan);
+  await walk.context.route('**/redirect.html', (route) => route.fulfill({ status: 302, headers: { location: 'https://other.example/landing' } }));
+  await walk.look();
+  const r = await click(walk, 'link', 'Redirecting link');
+  expect(r.isError).toBe(true);
+  expect(r.text).toContain('another site');
+  expect(r.text).toContain('Page: /\n');
+  // The fulfilled 302 here stands in for a live server redirecting off the origin: the browser follows it, the
+  // origin check after the action sees the page left, and the walk goes back to where it was.
+  expect(walk.blocked.some((b) => b.nav && b.url.startsWith('https://other.example/landing'))).toBe(true);
+  await walk.close();
+  expect((await readLog(slugDir)).steps[0]).toMatchObject({ changed: false, urlAfter: '/', blocked: [expect.stringContaining('https://other.example/landing')] });
+});
+
+test('redirectLeaves says where a redirect would go only when it leaves the origin', () => {
+  const o = 'http://a.test';
+  expect(redirectLeaves(302, 'https://b.test/x', 'http://a.test/p', o)).toBe('https://b.test/x');
+  expect(redirectLeaves(301, '//b.test/x', 'http://a.test/p', o)).toBe('http://b.test/x');
+  expect(redirectLeaves(302, '/y', 'http://a.test/p', o)).toBe(null);
+  expect(redirectLeaves(200, 'https://b.test/x', 'http://a.test/p', o)).toBe(null);
+  expect(redirectLeaves(302, undefined, 'http://a.test/p', o)).toBe(null);
+});
+
+test('a click that starts a slow navigation is not an error', async () => {
+  const { plan, slugDir } = await probePlan('origin');
+  const walk = await open(plan);
+  await walk.context.route('**/next.html', async (route) => {
+    await sleep(3500);
+    await route.fallback();
+  });
+  await walk.look();
+  const r = await click(walk, 'link', 'Next page');
+  expect(r.isError).toBe(false);
+  expect(r.text).toContain('Page: /next.html');
+  await walk.close();
+  const log = await readLog(slugDir);
+  expect(log.steps[0]).toMatchObject({ urlAfter: '/next.html', changed: true });
+  expect(log.steps[0].error).toBeUndefined();
+});
+
+// ---- the folder: lock, early log, quiet errors ----
+test('a second walk on the same folder refuses and leaves the first alone; a stale lock is taken over', async () => {
+  const { plan, slugDir } = await planFor('clean');
+  const first = await open(plan);
+  await expect(open(plan)).rejects.toThrow(/Another walk is already using/);
+  expect(await exists(path.join(slugDir, 'step-00.png'))).toBe(true);
+  expect((await readLog(slugDir)).outcome).toBe('abandoned');
+  await first.close();
+  expect(await exists(path.join(slugDir, 'walk.lock'))).toBe(false);
+
+  await mkdir(slugDir, { recursive: true });
+  await writeFile(path.join(slugDir, 'walk.lock'), '4194300');
+  const again = await open(plan);
+  expect(again.steps.length).toBe(0);
+  await again.close();
+});
+
+test('the server claims the folder and writes the log before any tool call, and a second server refuses', async () => {
+  const { plan, dir, slugDir } = await planFor('clean', { doneWhen: { text: 'Gear Desk' } });
+  const file = await planFileFrom(plan, dir);
+  const s1 = mcp(file);
+  await expect.poll(() => exists(path.join(slugDir, 'log.json'))).toBe(true);
+  const early = await readLog(slugDir);
+  expect(early).toMatchObject({ outcome: 'abandoned', steps: [], rejected: [] });
+  expect(await exists(path.join(slugDir, 'step-00.png'))).toBe(false);
+  const s2 = mcp(file);
+  const r2 = await s2.exited;
+  expect(r2.code).toBe(2);
+  expect(s2.stderr()).toContain('Another walk is already using');
+  expect((await readLog(slugDir)).outcome).toBe('abandoned');
+  // The browser opens on the first call, and the held doneWhen is said on stderr then.
+  await s1.rpc('initialize', { protocolVersion: '2025-06-18' });
+  await s1.call('look', {});
+  await expect.poll(() => s1.stderr()).toContain('doneWhen already held');
+  s1.end();
+  expect((await s1.exited).code).toBe(0);
+});
+
+test('a start failure reaches the agent as one plain sentence, with the cause on stderr only', async () => {
+  const cases = [
+    [{ doneWhen: { selector: 'div[' } }, 'doneWhen.selector'],
+    [{ baseUrl: 'http://127.0.0.1:1', fixturesDir: undefined }, 'Nothing answering'],
+  ];
+  for (const [over, cause] of cases) {
+    const { plan, dir } = await planFor('clean', over);
+    const file = await planFileFrom(plan, dir);
+    const s = mcp(file);
+    await s.rpc('initialize', { protocolVersion: '2025-06-18' });
+    const r = await s.call('look', {});
+    expect(r.result.isError).toBe(true);
+    expect(text(r)).toBe('The prototype could not be opened, so there is nothing to walk.');
+    await expect.poll(() => s.stderr()).toContain(cause);
+    s.end();
+    expect((await s.exited).code).toBe(0);
+  }
 });
 
 // The walk never opens a port.

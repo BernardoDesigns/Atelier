@@ -6,7 +6,7 @@
 // When stdin closes the browser is shut down and the log is left on disk.
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { loadWalkPlan, startWalk, KEYS, WALK_DEFAULTS, PlanError, UnreachableError } from './src/walk.mjs';
+import { loadWalkPlan, prepareWalk, KEYS, WALK_DEFAULTS } from './src/walk.mjs';
 
 // Anything that prints by habit must not corrupt the protocol stream.
 console.log = (...a) => console.error(...a);
@@ -80,18 +80,14 @@ try {
   process.exit(2);
 }
 
-let walk = null;
-let startError = null;
-async function session() {
-  if (walk) return walk;
-  if (startError) throw startError;
-  try {
-    walk = await startWalk(plan, { allowOutside: args['allow-outside'] });
-  } catch (err) {
-    startError = err;
-    throw err;
-  }
-  return walk;
+// The log folder is claimed and the first log (abandoned, no steps) is written now, before any tool call.
+// A second server on the same <out>/<slug> refuses to start. Details of every failure go to stderr only.
+let walk;
+try {
+  walk = await prepareWalk(plan, { allowOutside: args['allow-outside'] });
+} catch (err) {
+  process.stderr.write(String(err.message).split('\n')[0] + '\n');
+  process.exit(2);
 }
 
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');
@@ -101,11 +97,11 @@ const replyError = (id, code, message) => send({ jsonrpc: '2.0', id, error: { co
 async function callTool(name, toolArgs) {
   let result;
   try {
-    const w = await session();
-    result = await w[name](toolArgs || {});
+    result = await walk[name](toolArgs || {});
   } catch (err) {
-    const msg = err instanceof PlanError || err instanceof UnreachableError ? err.message : `The walk could not run: ${String(err.message).split('\n')[0]}`;
-    return { content: [{ type: 'text', text: msg }], isError: true };
+    // The agent gets no cause: paths, URLs and exception text stay on stderr.
+    process.stderr.write(`walk-mcp: ${name} failed: ${String((err && err.message) || err).split('\n')[0]}\n`);
+    return { content: [{ type: 'text', text: 'The walk could not run that.' }], isError: true };
   }
   const content = [];
   if (result.png) content.push({ type: 'image', data: result.png.toString('base64'), mimeType: 'image/png' });
@@ -172,8 +168,8 @@ let closing = false;
 async function shutdown(code) {
   if (closing) return;
   closing = true;
-  await chain.catch(() => {});
-  if (walk) await walk.close().catch((e) => process.stderr.write(`walk-mcp: close failed: ${e.message}\n`));
+  // An action still in flight gets a few seconds (walk.close waits for it), then the browser is closed under it.
+  await walk.close().catch((e) => process.stderr.write(`walk-mcp: close failed: ${e.message}\n`));
   process.exit(code);
 }
 rl.on('close', () => shutdown(0));
