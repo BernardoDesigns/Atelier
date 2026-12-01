@@ -1,0 +1,21 @@
+# Slash commands that one file may name. Audited: commands/*.md, skills/*/SKILL.md,
+# global/CLAUDE.md and disciplines/*.md. A line for any other file fails.
+# A file naming its own command or skill is not a mention.
+# One line per (file, command): file|/command|count|reason
+# count is the exact number of occurrences in that file. A new mention, or one
+# fewer, fails the check and prints the lines found.
+# A command never invokes another command. The one exception is the router.
+# Naming a command to tell the user what to type is not invoking it.
+commands/design-director.md|/eames|2|router: it routes to the specialist, which is its whole job (the two specialists item and step 4)
+commands/design-director.md|/rand|2|router: it routes to the specialist, which is its whole job (the two specialists item and step 4)
+commands/design-director.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/eames.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/rand.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/build.md|/wrap|1|tells the user what to type next, in the line the report ends with
+skills/taste-review/SKILL.md|/wrap|1|describes where a Source tag comes from ("an item born from a /wrap verdict"), names it and invokes nothing
+global/CLAUDE.md|/build|1|the rule text itself lists Atelier's commands, it invokes nothing
+global/CLAUDE.md|/design-director|1|the rule text itself lists Atelier's commands, it invokes nothing
+global/CLAUDE.md|/eames|2|the rule text lists the commands, and names the router's targets in the exception
+global/CLAUDE.md|/rand|2|the rule text lists the commands, and names the router's targets in the exception
+global/CLAUDE.md|/wrap|2|the rule text lists the commands, and gives "type /wrap next" as the example of not invoking
+disciplines/spec-writing.md|/build|1|says an older SPEC is still a valid input to the command the user types next

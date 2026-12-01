@@ -170,6 +170,22 @@ The only way these files change is a pull request: `/wrap` proposes new items, a
 
 Each entry has the trap, how it shows up, and what to do instead. There are 40 so far, all drafts but one. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
+### Disciplines
+
+A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Three so far:
+
+| File | What it holds |
+|---|---|
+| `disciplines/interview.md` | How to run an interview: one question at a time, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
+| `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
+| `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
+
+The rule: an Atelier command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another Atelier command. It says nothing about shell commands or other tools' commands and skills. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`. The check can only see slash-command names. It cannot see a command invoking another in plain words, so that part of the rule rests on review.
+
+What changes if you use `/eames` or `/rand`: a critique now follows the critique-framing discipline (core tension first, ranked by threat to it, three severity levels). When you pick a direction for a UI build, you are offered the spec interview in one line and it starts only on a yes. Ask for a SPEC outright and it starts straight away.
+
+Disciplines are not skills and have no link of their own. They ride on the `~/.claude/atelier` link to the whole checkout, so a `git pull` is enough and `setup.sh` does not need to run again. `bash disciplines/tests/check.sh` checks that every path the commands name resolves, that no command mentions another one without being on the allowlist, and that an install that only pulled still finds everything.
+
 ---
 
 ## From idea to SPEC
@@ -180,7 +196,7 @@ Each entry has the trap, how it shows up, and what to do instead. There are 40 s
 
 ### `/spec`
 
-The `spec` skill interviews you and writes a `SPEC.md` into the repo you're in. It runs when you type `/spec` or ask for a spec, and not otherwise. It won't write one while acceptance criteria or states are missing, because a spec without those is just a wish.
+The `spec` skill interviews you and writes a `SPEC.md` into the repo you're in. It is a thin entry point: it reads the interview and spec-writing disciplines and follows them. It runs when you type `/spec` or ask for a spec, and not otherwise. Eames and Rand read the same two disciplines and run the interview themselves, in their own voice, when you ask for a SPEC, or say yes to the offer they make after you pick a direction for a UI build. It won't write one while acceptance criteria or states are missing, because a spec without those is just a wish.
 
 ### `/taste-review`
 
@@ -194,7 +210,7 @@ Walks through every draft item in the contract files, one at a time, and records
 bash packaging/build.sh
 ```
 
-Builds `dist/eames.zip`, `dist/rand.zip` and `dist/design-director.zip`, one skill folder in each. Eames and Rand hold `SKILL.md`, `taste.md` and `conventions.md`. Design Director is a router, so it ships `SKILL.md` only. The same input gives the same bytes. The commands are translated for claude.ai, not copied: the Claude Code only parts (`/wrap`, the `~/.claude` paths, the `quality.md` mention) are dropped, and the bundled `taste.md` and `conventions.md` lose the `/taste-review` sentence. The build fails loudly if a translation finds nothing to change. `dist/` is git-ignored; the zips are build output. If you uploaded Eames, Rand or Design Director before 2.0.0, upload the new zips. The zip layout is confirmed: all three uploaded to claude.ai as built.
+Builds `dist/eames.zip`, `dist/rand.zip` and `dist/design-director.zip`, one skill folder in each. Eames and Rand hold `SKILL.md`, `taste.md`, `conventions.md`, `interview.md` and `critique-framing.md`. `spec-writing.md` stays out, because a SPEC needs a repo and the build loop. Design Director is a router, so it ships `SKILL.md` only. The same input gives the same bytes. The commands are translated for claude.ai, not copied: the Claude Code only parts (`/wrap`, the `~/.claude` paths, the `quality.md` mention, the SPEC handoff in the Disciplines section) are dropped, the two bundled disciplines get the same scan for Claude Code only text, and the bundled `taste.md` and `conventions.md` lose the `/taste-review` sentence. The build fails loudly if a translation finds nothing to change. `dist/` is git-ignored; the zips are build output. If you uploaded Eames, Rand or Design Director before 2.0.0, upload the new zips. The zip layout is confirmed: all three uploaded to claude.ai as built.
 
 ---
 
@@ -312,7 +328,8 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
-| `skills/spec/` | `spec` skill: interview that produces a SPEC.md |
+| `disciplines/` | Shared working methods read by path: `interview.md`, `spec-writing.md`, `critique-framing.md`. Tests: `bash disciplines/tests/check.sh` |
+| `skills/spec/` | `spec` skill: thin entry point that reads the interview and spec-writing disciplines and produces a SPEC.md |
 | `skills/taste-review/` | `taste-review` skill: one-item-at-a-time review of the contract files |
 | `taste-review/state.json` | Review state, resumable on any machine |
 | `packaging/build.sh` | Builds the claude.ai skill zips for eames, rand and design-director into `dist/`. Run `bash packaging/build.sh`; the output is not committed |

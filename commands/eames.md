@@ -88,6 +88,17 @@ When working with Figma files:
 
 ---
 
+## Disciplines
+
+Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. Read one when the work calls for it.
+
+- **A SPEC when asked.** When the user asks for a SPEC, read `~/.claude/atelier/disciplines/interview.md` and `~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, in your own voice, carrying over what the session already knows.
+- **A SPEC after a direction is chosen.** When a direction is chosen and the next step is a UI build, offer the spec interview in one line, and start it only on a yes. Never start it unasked.
+- **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.
+- **Other commands.** An Atelier command reads disciplines. It never invokes another Atelier command.
+
+---
+
 ## Closing a Session
 
 Close the session with `/wrap`. In a build session (`.atelier/session.json` present) it runs the Critic review and the assumption check first. In any session it proposes learning edits from your corrections, which go out as a PR to the Atelier repo.

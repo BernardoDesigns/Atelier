@@ -14,6 +14,19 @@ import zipfile
 
 repo, dist = sys.argv[1], sys.argv[2]
 BUNDLED = ("taste.md", "conventions.md")
+# Bundled from disciplines/, flat beside SKILL.md. spec-writing.md is Claude Code only.
+DISCIPLINES = ("interview.md", "critique-framing.md")
+# The bundled disciplines also may not name quality.md or $ARGUMENTS.
+LITERAL_DISCIPLINE = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
+# The Disciplines section as it must read on claude.ai.
+DISCIPLINES_BUILT = (
+    "## Disciplines\n"
+    "\n"
+    "Disciplines are shared working methods. Read one when the work calls for it.\n"
+    "\n"
+    "- **Interviews.** When you interview the user to pin down a brief or a direction, read `interview.md` first.\n"
+    "- **Critique.** When you critique work, read `critique-framing.md` first.\n"
+)
 # None of this exists on claude.ai, so none of it may appear in a built SKILL.md.
 LITERAL_SKILL = ("~/.claude/", "figma-use", "Closing a Session", ".atelier/session.json", "$ARGUMENTS")
 # Bundled files get the same scan, with .atelier/ as a whole.
@@ -95,7 +108,9 @@ for name in ("eames", "rand", "design-director"):
     path = os.path.join(dist, name + ".zip")
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
-        expected = [f"{name}/SKILL.md"] if router else [f"{name}/{f}" for f in ("SKILL.md", "conventions.md", "taste.md")]
+        expected = [f"{name}/SKILL.md"] if router else [
+            f"{name}/{f}" for f in ("SKILL.md", "conventions.md", "critique-framing.md", "interview.md", "taste.md")
+        ]
         check(names == expected, f"{path}: entries {names}, expected {expected}")
         check(all(not i.is_dir() for i in archive.infolist()), f"{name}.zip: directory entry")
         check(all(i.extra == b"" for i in archive.infolist()), f"{name}.zip: extra field")
@@ -115,6 +130,22 @@ for name in ("eames", "rand", "design-director"):
                 check(DRAFT_SENTENCE not in data, f"{member} still has the draft sentence")
                 check("\n\n\n" not in data, f"{member}: blank-line pileup")
                 scan(member, data, LITERAL_BUNDLED)
+        if not router:
+            for discipline in DISCIPLINES:
+                member = f"{name}/{discipline}"
+                check(f"`{discipline}`" in skill, f"{name}/SKILL.md does not name {discipline}")
+                check(member in names, f"{member} not in zip")
+                if member in names:
+                    data = archive.read(member).decode("utf-8")
+                    with open(os.path.join(repo, "disciplines", discipline), encoding="utf-8", newline="") as handle:
+                        check(data == handle.read(), f"{member} is not the source file byte for byte")
+                    scan(member, data, LITERAL_DISCIPLINE)
+            check(DISCIPLINES_BUILT in skill, f"{name}/SKILL.md lacks the exact built Disciplines section")
+            for phrase in ("spec-writing", "disciplines/", "another command", "Atelier command", "SPEC when asked", "SPEC after a direction", "offer the spec interview", "unasked", "spec interview"):
+                check(phrase not in skill, f"{name}/SKILL.md still has {phrase!r}")
+            check(not any(n.endswith("/spec-writing.md") for n in names), f"{name}.zip bundles spec-writing.md")
+        else:
+            check("Disciplines" not in skill and "interview.md" not in skill, f"{name}/SKILL.md has discipline text")
         check(not any(n.endswith("/quality.md") for n in names), f"{name}.zip bundles quality.md")
         check("quality.md" not in skill, f"{name}/SKILL.md mentions quality.md")
         if router:
@@ -149,4 +180,4 @@ if failures:
         print(f"FAIL {message}")
     print(f"{len(failures)} assertion failure(s)")
     sys.exit(1)
-print(f"ok   eames.zip, rand.zip: {', '.join(BUNDLED)} plus SKILL.md; design-director.zip: SKILL.md only; translation clean")
+print(f"ok   eames.zip, rand.zip: {', '.join(BUNDLED + DISCIPLINES)} plus SKILL.md; design-director.zip: SKILL.md only; translation clean")
