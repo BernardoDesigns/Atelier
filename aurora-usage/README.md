@@ -75,16 +75,18 @@ aurora profile default     # back to the everyday lines
 | Profile | 5h heads-up | 5h pause | 7d heads-up | 7d pause | Note |
 | --- | --- | --- | --- | --- | --- |
 | `default` | 75% | none | 90% | none | |
-| `fable-run` | 70% | 85% | 45% | 75% | 7d: `Fable cap may be near: check /usage` |
+| `fable-run` | 70% | 85% | 45% | 90% | 7d: `Fable cap may be near: check /usage` |
 
 The usage data has no separate Fable gauge: every response reports one 5-hour and one weekly window, account-wide. Fable's allowance caps at 50% of weekly, so `fable-run` warns on 7d at 45% to land before that cap, and the note points you at `/usage` for the real per-model split.
 
 Switching writes the lines into the shared file and clears any snoozes. Both pieces pick it up within 30 seconds. A `/billboard show` or HUD menu change still adjusts a single line on top of the profile.
 
+`profiles.json` is the only place these numbers are set. After editing it, run `aurora profile <name>` again to apply the new numbers, since the shared file keeps the ones from the last switch. The billboard tests read a generated copy, so also run `bash tests/aurora-profiles/check.sh --write` from the repo root.
+
 **Pause points** mean stop, not look. At one:
 
-- The band leads with `⏸ Time to stop · 7d hit 75%` in bold, ahead of everything else
-- The HUD comes up, its border glows hot, and the footer says the same thing in words. Collapsed, the pill reads `⏸ Stop · 7d 76%`
+- The band leads with `⏸ Time to stop · 7d hit 90%` in bold, ahead of everything else
+- The HUD comes up, its border glows hot, and the footer says the same thing in words. Collapsed, the pill reads `⏸ Stop · 7d 91%`
 - A `⏸ Pause point` toast fires once per window
 - A snooze or an Off line can't hide it, and `/billboard hide` explains why. It clears at the reset, or when you switch profiles
 

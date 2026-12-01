@@ -469,7 +469,7 @@ final class HUDView: NSView {
         return LimitKind.allCases.filter { Gate.isPaused($0, $0.reading(usage)) }
     }
 
-    /// "⏸ Time to stop · 7d hit 75%": the pause point in words, not just color.
+    /// "⏸ Time to stop · 7d hit 90%": the pause point in words, not just color.
     func stopLine() -> String? {
         let stop = pausedLimits()
         guard !stop.isEmpty else { return nil }
