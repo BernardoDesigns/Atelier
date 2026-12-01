@@ -1,0 +1,9 @@
+{
+  "slug": "gear-desk-flawed",
+  "baseUrl": "http://fixture.test",
+  "fixturesDir": "tests/fixtures/walk/flawed",
+  "start": "/",
+  "task": "Turn off text messages for overdue alerts, then save.",
+  "doneWhen": { "text": "Saved" },
+  "maxSteps": 20
+}

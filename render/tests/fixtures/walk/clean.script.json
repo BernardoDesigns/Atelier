@@ -1,0 +1,8 @@
+[
+  { "tool": "look" },
+  { "tool": "click", "find": { "role": "link", "name": "Settings" }, "why": "Settings is where preferences usually live", "sure": "yes" },
+  { "tool": "click", "find": { "role": "link", "name": "Notifications" }, "why": "Alerts are a kind of notification", "sure": "yes" },
+  { "tool": "click", "find": { "role": "switch", "name": "Text messages" }, "why": "This is the text message switch under overdue alerts", "sure": "yes" },
+  { "tool": "click", "find": { "role": "button", "name": "Save" }, "why": "Save the change", "sure": "yes" },
+  { "tool": "finish", "outcome": "done", "note": "Text messages for overdue alerts are off and saved." }
+]

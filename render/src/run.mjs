@@ -28,7 +28,7 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
-async function probe(baseUrl) {
+export async function probe(baseUrl) {
   try {
     await fetch(baseUrl, { method: 'GET', signal: AbortSignal.timeout(5000), redirect: 'manual' });
   } catch (err) {
@@ -39,7 +39,7 @@ async function probe(baseUrl) {
 
 // Serve baseUrl from a folder via route interception (no port is opened).
 // Anything outside baseUrl's origin is blocked so runs stay hermetic.
-async function installFixtureRoutes(context, baseUrl, fixturesDir) {
+export async function installFixtureRoutes(context, baseUrl, fixturesDir) {
   const origin = new URL(baseUrl).origin;
   const root = path.resolve(fixturesDir);
   // Optional test aid: <fixturesDir>/_headers.json maps a pathname to response headers.

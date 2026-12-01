@@ -1,0 +1,8 @@
+[
+  { "tool": "look" },
+  { "tool": "click", "find": { "role": "link", "name": "Settings" }, "why": "Settings is where preferences usually live", "sure": "yes" },
+  { "tool": "click", "find": { "role": "link", "name": "Desk rules" }, "why": "Notifications was empty, so try the other entry", "sure": "unsure" },
+  { "tool": "click", "find": { "role": "switch", "name": "Text messages" }, "why": "This is the text message switch under overdue alerts", "sure": "yes" },
+  { "tool": "click", "find": { "role": "button", "name": "Save" }, "why": "Save the change", "sure": "yes" },
+  { "tool": "finish", "outcome": "done", "note": "Found it under Desk rules." }
+]

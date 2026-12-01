@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outline probe</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; }
+  main { padding: 24px; }
+  .gap { height: 1400px; }
+  .clicky { cursor: pointer; display: inline-block; padding: 6px; border: 1px solid #999; }
+  .vh { visibility: hidden; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Probe page</h1>
+  <h2 style="display:none">Hidden heading</h2>
+  <div style="display:none"><button type="button">Secret</button></div>
+  <button type="button" class="vh">Ghost</button>
+  <a href="/other.html" aria-hidden="true">Aria hidden link</a>
+  <button type="button" style="opacity:0">Invisible</button>
+  <button type="button" data-testid="save-btn" class="primary-btn">Go</button>
+  <button type="button" id="icon-only"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"></circle></svg></button>
+  <button type="button" disabled>Disabled thing</button>
+  <label>Your name <input type="text" value="Ada" data-testid="name-field"></label>
+  <label>Pick one <select><option>Alpha</option><option selected>Beta</option></select></label>
+  <div class="clicky" data-testid="clicky">Edit details</div>
+  <p role="status">Heads up, all good</p>
+  <div class="gap"></div>
+  <button type="button">Far below</button>
+</main>
+</body>
+</html>
