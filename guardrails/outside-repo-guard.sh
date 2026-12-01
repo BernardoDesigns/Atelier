@@ -7,13 +7,11 @@
 # file, which git reads itself).
 #
 # Stays silent, so the normal permission flow applies (git can recover tracked
-# files), when the file is:
-#   - under the session's own repo or worktree root, or
-#   - in a git work tree and the session started outside any repo, or
-#   - in a git work tree of the same repository as the session (the main
-#     checkout and its linked worktrees count as one repository).
+# files), when the file is in a git work tree: any repo or linked worktree,
+# wherever the session started. A file under the session's own repo root is
+# silent too, as it always was.
 # Asks first, and shows the full resolved path, when the file is in no git work
-# tree at all, or in a different repository from the one the session started in.
+# tree at all.
 # Claude's own scratchpad (/private/tmp/claude-<uid>/) is exempt.
 # Any path with a '..' segment asks, so it can't be used to step out of the repo.
 #
@@ -41,16 +39,6 @@ toplevel() { # <existing dir>
     r=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
     [ -n "$r" ] || return 1
     (cd "$r" 2>/dev/null && pwd -P)
-}
-
-# The repository's shared git dir. A linked worktree reports the main checkout's
-# .git here, which is how the two are recognised as the same repository.
-common_dir() { # <existing dir>
-    local d
-    d=$(git -C "$1" rev-parse --git-common-dir 2>/dev/null) || return 1
-    [ -n "$d" ] || return 1
-    [[ "$d" = /* ]] || d="$1/$d"
-    (cd "$d" 2>/dev/null && pwd -P)
 }
 
 input=$(cat)
@@ -111,18 +99,7 @@ if [ -z "$target_root" ]; then
     ask "Guardrail: not in a git repo, so this write isn't recoverable with git. Target: $resolved"
 fi
 case "$resolved" in
-    "$target_root"/*) ;;
-    *) ask "Guardrail: couldn't place this file in a git repo, confirm this write. Target: $resolved" ;;
+    "$target_root"/*) exit 0 ;;
 esac
 
-# No session repo to compare with: being in a git work tree is enough.
-[ -n "$session_root" ] || exit 0
-
-# Same repository as the session (main checkout and its worktrees): fine.
-session_common=$(common_dir "$sdir")
-target_common=$(common_dir "$probe")
-if [ -n "$session_common" ] && [ "$session_common" = "$target_common" ]; then
-    exit 0
-fi
-
-ask "Guardrail: write outside the repo ($session_root). It lands in another repo ($target_root). Target: $resolved"
+ask "Guardrail: couldn't place this file in a git repo, confirm this write. Target: $resolved"

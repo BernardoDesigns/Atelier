@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `guardrails/outside-repo-guard.sh` asked "not in a git repo" for files that were in one. It asked git about the folder the session started in, never about the file, so a session started outside a repo (the home folder, say) was prompted on every write into a checkout or a `.claude/worktrees/` worktree. It now asks git about the file's nearest existing parent folder. A write is silent when the file is under the session's repo, in any git work tree when the session has no repo, or in the same repository as the session (main checkout and linked worktrees count as one). A file in no repo still asks, and so does a write from one repo into a different one.
+- `guardrails/outside-repo-guard.sh` asked "not in a git repo" for files that were in one. It asked git about the folder the session started in, never about the file, so a session started outside a repo (the home folder, say) was prompted on every write into a checkout or a `.claude/worktrees/` worktree. It now asks git about the file's nearest existing parent folder. A write is silent when the file is in any git repo or linked worktree, wherever the session started. That includes a write from one repo into a different one, which used to ask. A file in no repo still asks.
 
 ### Removed
 
