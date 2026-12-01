@@ -22,6 +22,7 @@
 #                transitions the SPEC names, and the build added no new motion failure.
 #                SPEC CROSS-CHECK. The SPEC named in session.json ("spec", resolved against the
 #                repo root unless absolute or ~/) is read for its "## Motion to cover" block.
+#                With no session.json at all the cross-check is skipped (there is no SPEC to read).
 #                No such heading (an older SPEC) or the literal "none, no motion": no
 #                cross-check, and with no motion in any manifest nothing is printed. A SPEC
 #                that can't be read, or a heading that is empty or has a line that isn't
@@ -351,7 +352,9 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
         "~/"*) specp="$HOME/${spec#\~/}" ;;
         *) specp="$top/$spec" ;;
     esac
-    if [ -z "$specp" ] || [ ! -f "$specp" ] || [ ! -r "$specp" ]; then
+    if [ ! -f "$a/session.json" ]; then
+        : # no build marker (dod_missing called on an archived or closed build): no SPEC to read
+    elif [ -z "$specp" ] || [ ! -f "$specp" ] || [ ! -r "$specp" ]; then
         dod_motion_add "- motion: the SPEC named in .atelier/session.json (${spec:-none}) can't be read, so the gate can't tell whether motion was promised. Put the SPEC at that path, or ask the user to fix the marker."
     else
         srows=$(awk "$DOD_SPEC_AWK" "$specp" 2>/dev/null) || srows="BAD${US}the SPEC could not be parsed"
