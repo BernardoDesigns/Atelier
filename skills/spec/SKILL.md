@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Interviews the user, then writes a complete SPEC.md for a UI build into the current repo. Use only when the user types /spec, explicitly asks to write or draft a spec ("write a spec", "spec this out"). Do not use it on your own initiative for a vague idea or a general design question.
+description: Interviews the user, then writes a complete SPEC.md for a UI build into the current repo. Use only when the user types /spec or explicitly asks to write or draft a spec ("write a spec", "spec this out"). Do not use it on your own initiative for a vague idea or a general design question.
 ---
 
 # Spec interview
