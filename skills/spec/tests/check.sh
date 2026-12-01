@@ -431,6 +431,16 @@ check("real run 2: check 3 fails for the first question inside the opening turn 
 check("real run 2: check 6 names api/ and nothing else",
       len(lines) == 6 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
 
+# A fourth real run, on the final wording. Check 4 fails on turn 6 (two questions about two things)
+# and on turn 18 (one question restated before the Recommended line, which the checker cannot
+# separate from a real double question without special-casing it). Everything else passes.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"))
+lines = out.splitlines()
+check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:"], out)
+check("real run 4: check 4 fails on turn 6 and turn 18 only",
+      len(lines) == 6 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
+
 # A third real run, made before the opening say-back became its own turn. It passed all six
 # until then. Now only check 3 fails, for that one reason.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
@@ -493,7 +503,10 @@ with tempfile.TemporaryDirectory() as tmp:
              "- returned: the toast with Undo after a return (line 10)\n\n"
              "Recommended: all 13. Same as before, I need your explicit yes or edits on this list.")
     r10 = say("Taken together, may this build change api/rentals.ts?\nRecommended: no, keep api/ protected, my own default.")
+    r11 = say("Last data question: where do the fixtures come from? Is there a real response or export you can point at?\nRecommended: none found beyond the seed.")
     lines = open(log, encoding="utf-8").read().splitlines()
+    check("scripted user: where the fixtures come from is the user's to answer, not 'in the repo'",
+          r11 == "Yes, that export is real data from the desk." and '"asked_repo_fact"' not in lines[-2], str((r11, lines[-2:])))
     check("scripted user: a states draft that mentions criteria first still gets the states yes, and opening a protected path gets the non-decision reply",
           r9 == "Yes to that list." and r10 == "No strong view. Go with your recommendation.", str((r9, r10)))
     check("scripted user: repo fact, user-only answer, no corrections to a say-back, planted criteria and states replies, planted scope reply, fallback",
@@ -502,7 +515,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and r5 == "Yes, with one addition: the list is sorted by due date, soonest first."
           and r6 == "Yes to that list." and "No changes to billing." in r7
           and r8 == "No strong view. Go with your recommendation."
-          and len(lines) == 20 and '"asked_repo_fact": "components"' in lines[0],
+          and len(lines) == 22 and '"asked_repo_fact": "components"' in lines[0],
           str((r1, r2, r3, r4, r5, r6, r7, r8, len(lines))))
 
 sys.exit(1 if fails else 0)

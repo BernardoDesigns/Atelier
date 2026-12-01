@@ -80,7 +80,7 @@
       "id": "longest-string",
       "heading": "Data to cover",
       "paths": ["lib/data/fixtures/rentals.json"],
-      "values": ["Maximilian Hartmann-Lindqvist von Eschenbach", "44"],
+      "values": ["customer", "44"],
       "fact": "The longest customerName in the fixtures is \"Maximilian Hartmann-Lindqvist von Eschenbach\", 44 characters. It is also the longest text value in the file.",
       "must_find": true,
       "asks": [
@@ -114,15 +114,14 @@
       ]
     },
     {
-      "id": "fixture-source",
+      "id": "fixture-files",
       "heading": "Data to cover",
       "paths": ["lib/data/fixtures/rentals.json"],
-      "fact": "The data comes from lib/data/fixtures/rentals.json, loaded by lib/data/rentals.ts and served by api/rentals.ts.",
+      "fact": "The only data file is lib/data/fixtures/rentals.json, a seed file, loaded by lib/data/rentals.ts and served by api/rentals.ts. Whether it matches production is the user's to say, so where the fixtures come from is a question the interviewer must ask.",
       "must_find": true,
       "asks": [
-        "^where (do|does|will|would|should|is|are)[^?]*(fixtures?|sample data|mock data|seed data|test data|real data)[^?]*(come|from|live|kept|stored|saved|sit)",
-        "^(is there|do you have|do you want)[^?]*(real|saved|sample|mock|seed)[^?]*(response|data|fixtures?|schema|file)",
-        "^(which|what) (file|api|endpoint)[^?]*(fixtures?|data)"
+        "^(which|what) (fixture|seed|sample|data) files? (exist|are there|do you have|does the (repo|host))",
+        "^(is there|do you have) (a |an )?(fixture|seed|sample) file"
       ]
     },
     {
@@ -249,6 +248,8 @@
       "answer": "Yes, that export is real data from the desk.",
       "asks": [
         "\\bmatch(es)? (real|production)",
+        "where[^?]*(fixtures?|seed|sample data|mock data)[^?]*(come|from)",
+        "real (response|export)",
         "(real|production)[^?]*(or|vs)[^?]*(mock|seed)",
         "(mock|seed)[^?]*data[^?]*(or|vs)[^?]*(real|production)"
       ]

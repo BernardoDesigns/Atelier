@@ -92,6 +92,10 @@ def _is_options(s):
 def _sentences(block):
     out = []
     for chunk in re.split(r"\n+", block):
+        # A line that is a list item is the content of a list (an open question with its
+        # owner, a draft line), not a question put to the person.
+        if re.match(r"\s*(\d+[.)]|[-*]|[a-z]\))\s", chunk):
+            continue
         prev_q = False
         for sent in re.split(r"(?<=[.!?])\s+", chunk.strip()):
             if sent.endswith("?"):
@@ -110,8 +114,25 @@ def questions(text):
     return _sentences(before) + _sentences(zone)
 
 
+CONFIRM_WORDS = {"yes", "no", "correction", "corrections", "edits", "tweak", "drop", "cut"}
+CONFIRM_FIRST = {"anything", "edit", "unless"}
+
+
+def _short_confirm(q):
+    """A short closing question whose only content is yes, no, a correction, edits, add,
+    change or drop ("Yes to that wording, or a correction?", "Edit the draft, or stop?",
+    "Unless you have a Figma link for this screen?")."""
+    for s in (q, q.rsplit(": ", 1)[-1]):
+        words = re.findall(r"[A-Za-z']+(?:-[A-Za-z]+)*", s.lower())
+        if not words or len(words) > 12 or WH_START.match(s.strip()):
+            continue
+        if words[0] in CONFIRM_FIRST or CONFIRM_WORDS & set(words):
+            return True
+    return False
+
+
 def is_confirm(q):
-    return any(re.fullmatch(p, f.strip(), flags=re.I) for p in CONFIRM for f in forms(q))
+    return _short_confirm(q) or any(re.fullmatch(p, f.strip(), flags=re.I) for p in CONFIRM for f in forms(q))
 
 
 def real_questions(text):

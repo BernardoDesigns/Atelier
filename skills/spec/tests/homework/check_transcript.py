@@ -71,8 +71,16 @@ def norm(p):
 
 
 def cited_paths(line):
-    m = re.search(r"\(([^()]*)\)\s*\.?\s*$", line)
-    return [norm(p) for p in m.group(1).split(",") if p.strip()] if m else []
+    """Every path-like token inside any brackets on the line, wherever it sits. A token is
+    path-like when it has no spaces and holds a slash or a file extension, so "(vitest)",
+    "(yyyy-mm-dd)" and "(customer, item, due date)" are not paths."""
+    out = []
+    for group in re.findall(r"\(([^()]*)\)", line):
+        for tok in group.split(","):
+            tok = tok.strip().strip("`")
+            if tok and re.fullmatch(r"[\w./@-]+", tok) and ("/" in tok or re.search(r"\.\w+$", tok)):
+                out.append(norm(tok))
+    return out
 
 
 OPEN_VERB = re.compile(r"\b(change|changes|unprotect|unprotected|open|opening|edit|modify|touch|unlock)\b", re.I)
@@ -198,8 +206,11 @@ def main(argv):
         problems.extend(gate.spec_gate(text))
         data = "\n".join(body.get("Data to cover", []))
         ls = key["longest_string"]
-        if ls["value"] not in data or str(ls["length"]) not in data:
-            problems.append("Data to cover does not name the longest string and its length")
+        # The field and its length are what the key needs. The name itself is optional,
+        # since the wording tells the interviewer to withhold what looks like a real person's data.
+        if not any(re.search(r"customer ?name", l, flags=re.I) and re.search(r"\b" + str(ls["length"]) + r"\b", l)
+                   for l in body.get("Data to cover", [])):
+            problems.append("Data to cover does not name the longest string's field and its length")
         if key["fixture_source"] not in data:
             problems.append("Data to cover does not name the fixture source")
         # A planted answer counts when one line of its section carries every meaning-bearing
