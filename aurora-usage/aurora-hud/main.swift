@@ -244,10 +244,6 @@ enum Prefs {
         guard let p = level("pauseAt", k), p > 0, p < Gate.off else { return nil }
         return p
     }
-    /// Extra words for a limit's heads-up, like the Fable reminder on 7d.
-    static func note(_ k: LimitKind) -> String? {
-        (SharedFile.read()["note"] as? [String: Any])?[k.rawValue] as? String
-    }
     static var profile: String { (SharedFile.read()["profile"] as? String) ?? "default" }
 }
 
@@ -480,19 +476,7 @@ final class HUDView: NSView {
         return "⏸ Time to stop · " + what
     }
 
-    /// The heads-up note of a limit past its real line but not paused.
-    func activeNote() -> String? {
-        guard usage.problem == nil else { return nil }
-        for k in LimitKind.allCases {
-            let line = Prefs.showAt(k)
-            guard let note = Prefs.note(k), !note.isEmpty, line > 0, line < Gate.off,
-                  !Gate.isPaused(k, k.reading(usage)), (k.reading(usage) ?? 0) >= line else { continue }
-            return note
-        }
-        return nil
-    }
-
-    /// Steps the font down until the string fits, so long notes stay whole.
+    /// Steps the font down until the string fits, so a long line stays whole.
     private func fitted(_ s: String, _ c: NSColor, bold: Bool, width: CGFloat) -> NSAttributedString {
         for size: CGFloat in [12, 11, 10] {
             let f = NSFont.monospacedSystemFont(ofSize: size, weight: bold ? .bold : .regular)
@@ -559,7 +543,6 @@ final class HUDView: NSView {
         if refreshing { foot = "Refreshing…" }
         else if refreshFailed { foot = "Refresh didn't finish · try again" }
         else if usage.isStale { foot = "Last reading \(duration(usage.sampleAge)) ago"; tint = color(th.warn, 0.9) }
-        else if let note = activeNote() { foot = note; tint = color(th.warn) }
         else if Prefs.profile != "default" { foot = "\(Prefs.profile) · \(lines)" }
         else { foot = "Shows at " + lines }
         fitted(foot, tint, bold: false, width: footerWidth).draw(at: NSPoint(x: 14, y: 57))

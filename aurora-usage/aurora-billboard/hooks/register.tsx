@@ -15,7 +15,6 @@ import {
   isRaised,
   levelLabel,
   lineOf,
-  noteFor,
   parseLevel,
   pauseOf,
   pausedLimits,
@@ -117,7 +116,6 @@ async function syncGate($: EngineInterface): Promise<Gate> {
   const g: Gate = {
     showAt: shared.showAt ?? {},
     pauseAt: shared.pauseAt ?? {},
-    note: shared.note ?? {},
     snooze: shared.snooze ?? {},
   }
   const r = readings(shared.fiveHour, shared.sevenDay, await $.clock.now())
@@ -200,8 +198,7 @@ export const register: Register = on => {
         once(pause, `⏸ Pause point: ${label} limit at ${Math.round(lim.percent)}%. Time to stop.`)
       }
       for (const t of toastLevels(line, pause)) {
-        const note = t === line && !(pause !== undefined && lim.percent >= pause) ? g.note?.[key] : undefined
-        once(t, `Heads up: ${label} limit at ${Math.round(lim.percent)}%${note ? `. ${note}` : ''}`)
+        once(t, `Heads up: ${label} limit at ${Math.round(lim.percent)}%`)
       }
     }
     return next(e)
@@ -324,7 +321,7 @@ export const register: Register = on => {
       </Text>
     )
 
-    const segment = (label: LimitKey, lim: Limit, dim: boolean, note?: string) => {
+    const segment = (label: LimitKey, lim: Limit, dim: boolean) => {
       const left = lim.resetsAt ? Date.parse(lim.resetsAt) - t : NaN
       return (
         <Text>
@@ -334,7 +331,6 @@ export const register: Register = on => {
               {' '}⏰{fmtDuration(left)}
             </Text>
           )}
-          {note && <Text color={th.warn}> · {note}</Text>}
         </Text>
       )
     }
@@ -360,8 +356,8 @@ export const register: Register = on => {
       )
     }
     if (isRaised(g, r)) {
-      if (fiveHour) parts.push(segment('5h', fiveHour, !isPast(g, '5h', r), noteFor(g, '5h', r)))
-      if (sevenDay) parts.push(segment('7d', sevenDay, !isPast(g, '7d', r), noteFor(g, '7d', r)))
+      if (fiveHour) parts.push(segment('5h', fiveHour, !isPast(g, '5h', r)))
+      if (sevenDay) parts.push(segment('7d', sevenDay, !isPast(g, '7d', r)))
     }
     // Past 100% on either window, Max keeps going on usage credits. That's money,
     // so it shows even when the limit is snoozed or off.

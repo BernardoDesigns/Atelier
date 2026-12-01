@@ -343,10 +343,9 @@ test('a limit set to off never toasts or raises, but credits still show', async 
 // fails if the copy is out of step.
 const PROFILES = PROFILES_JSON as Record<
   'default' | 'fable-run',
-  { showAt: Record<string, number>; pauseAt: Record<string, number>; note: Record<string, string> }
+  { showAt: Record<string, number>; pauseAt: Record<string, number> }
 >
 const FABLE = { profile: 'fable-run', ...PROFILES['fable-run'], snooze: {} }
-const NOTE = 'Fable cap may be near: check /usage'
 const PAUSE_5H = FABLE.pauseAt['5h']
 const PAUSE_7D = FABLE.pauseAt['7d']
 
@@ -367,12 +366,13 @@ test('fable-run pauses 7d at 90%, and 5h stays at 85%', async ($, on) => {
   await ui.unmount()
 })
 
-test('fable-run: 7d raises at 45% with the Fable note, 5h stays quiet below 70', async ($, on) => {
-  stubEngine(on, usageAt(40, 46), seeded(FABLE))
+test('fable-run: 7d raises at 45% with its bar and percent, and no extra words', async ($, on) => {
+  // A note left in the shared file by an older `aurora profile` switch is ignored.
+  stubEngine(on, usageAt(40, 46), seeded({ ...FABLE, note: { '7d': 'Fable cap may be near: check /usage' } }))
   await start($)
   const ui = await mountBand($)
   expect(await ui.find({ type: 'Text', text: /46%/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: new RegExp(NOTE) })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Fable cap/ })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
   await ui.unmount()
 })
@@ -386,7 +386,7 @@ test('fable-run: under both heads-up lines nothing shows', async ($, on) => {
   await ui.unmount()
 })
 
-test('a pause point leads the band in words and swaps out the note', async ($, on) => {
+test('a pause point leads the band in words', async ($, on) => {
   stubEngine(on, usageAt(40, PAUSE_7D + 1), seeded(FABLE))
   await start($)
   const ui = await mountBand($)
@@ -395,7 +395,6 @@ test('a pause point leads the band in words and swaps out the note', async ($, o
     (x: any) => x.props.weight,
   )
   expect(stop?.props.weight).toBe('bold')
-  expect(await ui.find({ type: 'Text', text: new RegExp(NOTE) })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -423,7 +422,7 @@ test('hide waits for the pause point first, and a paused limit can\'t be hidden'
   await ui.unmount()
 })
 
-test('fable-run toasts: heads-up with the note, then a stop toast at the pause point, once each', async ($, on) => {
+test('fable-run toasts: a heads-up, then a stop toast at the pause point, once each', async ($, on) => {
   const toasts: string[] = []
   stubEngine(on, usageAt(10, 10), seeded(FABLE), toasts)
   await start($)
@@ -432,20 +431,20 @@ test('fable-run toasts: heads-up with the note, then a stop toast at the pause p
   expect(toasts).toHaveLength(0)
   await measure($, usageAt(10, 46))
   await measure($, usageAt(10, 50))
-  expect(toasts).toEqual([`Heads up: weekly limit at 46%. ${NOTE}`])
+  expect(toasts).toEqual(['Heads up: weekly limit at 46%'])
   // Past the old 75% line but under the pause point: no stop toast yet.
   await measure($, usageAt(10, PAUSE_7D - 1))
-  expect(toasts).toEqual([`Heads up: weekly limit at 46%. ${NOTE}`])
+  expect(toasts).toEqual(['Heads up: weekly limit at 46%'])
   await measure($, usageAt(PAUSE_5H + 1, PAUSE_7D + 1))
   expect(toasts).toEqual([
-    `Heads up: weekly limit at 46%. ${NOTE}`,
+    'Heads up: weekly limit at 46%',
     `⏸ Pause point: 5-hour limit at ${PAUSE_5H + 1}%. Time to stop.`,
     `Heads up: 5-hour limit at ${PAUSE_5H + 1}%`,
     `⏸ Pause point: weekly limit at ${PAUSE_7D + 1}%. Time to stop.`,
   ])
 })
 
-test('jumping straight past heads-up and pause leads with stop and drops the note', async ($, on) => {
+test('jumping straight past heads-up and pause leads with stop', async ($, on) => {
   const toasts: string[] = []
   stubEngine(on, usageAt(10, 10), seeded(FABLE), toasts)
   await start($)

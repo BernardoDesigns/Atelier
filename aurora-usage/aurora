@@ -6,8 +6,8 @@
 #   aurora profile default     back to the everyday lines
 #
 # Profiles live in profiles.json next to this script. Applying one writes its
-# heads-up lines (showAt), pause points (pauseAt) and heads-up notes into the
-# shared file ~/.claude/aurora-usage.json and clears any snoozes. The billboard and the HUD
+# heads-up lines (showAt) and pause points (pauseAt) into the shared file
+# ~/.claude/aurora-usage.json and clears any snoozes. The billboard and the HUD
 # both pick it up within 30 seconds. Every other key in the file stays.
 # No network, no tokens: this only touches that one file.
 
@@ -31,7 +31,6 @@ describe() {
     else
         printf '  pause     5h %-6s 7d %s\n' "$(lvl "$pause" 5h)" "$(lvl "$pause" 7d)"
     fi
-    jq -r '.note // {} | to_entries[] | "  note      \(.key): \(.value)"' <<<"$p"
 }
 
 list() {
@@ -54,9 +53,12 @@ apply() {
     local current='{}'
     [ -s "$SHARED" ] && current=$(jq -c . "$SHARED" 2>/dev/null || echo '{}')
     local next
+    # del(.note): profiles used to carry a heads-up note. Drop one an older
+    # switch left behind, so a HUD built before the change stops showing it.
     next=$(jq --arg n "$name" --slurpfile p "$PROFILES" '
-        . + { v: 1, profile: $n, showAt: $p[0][$n].showAt, pauseAt: ($p[0][$n].pauseAt // {}),
-              note: ($p[0][$n].note // {}), snooze: {} }
+        del(.note)
+        + { v: 1, profile: $n, showAt: $p[0][$n].showAt, pauseAt: ($p[0][$n].pauseAt // {}),
+            snooze: {} }
     ' <<<"$current")
     # Temp file + rename in the same folder, so a reader never sees half a file.
     local tmp="$SHARED.tmp.$$"

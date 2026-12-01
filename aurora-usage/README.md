@@ -64,7 +64,7 @@ The 5h and 7d limits work like a low-fuel light, in both the band and the HUD. T
 | 5h | 75% | Burns fast, so you want the early warning |
 | 7d | 90% | Climbs slowly, and a lower line would keep the HUD up for days |
 
-**Profiles.** A profile swaps in a whole set of lines at once, plus optional pause points and notes. They live in [`profiles.json`](profiles.json), and `setup.sh` puts the `aurora` command on your PATH:
+**Profiles.** A profile swaps in a whole set of lines at once, plus optional pause points. They live in [`profiles.json`](profiles.json), and `setup.sh` puts the `aurora` command on your PATH:
 
 ```bash
 aurora profile             # list profiles, mark the active one
@@ -72,12 +72,12 @@ aurora profile fable-run   # switch
 aurora profile default     # back to the everyday lines
 ```
 
-| Profile | 5h heads-up | 5h pause | 7d heads-up | 7d pause | Note |
-| --- | --- | --- | --- | --- | --- |
-| `default` | 75% | none | 90% | none | |
-| `fable-run` | 70% | 85% | 45% | 90% | 7d: `Fable cap may be near: check /usage` |
+| Profile | 5h heads-up | 5h pause | 7d heads-up | 7d pause |
+| --- | --- | --- | --- | --- |
+| `default` | 75% | none | 90% | none |
+| `fable-run` | 70% | 85% | 45% | 90% |
 
-The usage data has no separate Fable gauge: every response reports one 5-hour and one weekly window, account-wide. Fable's allowance caps at 50% of weekly, so `fable-run` warns on 7d at 45% to land before that cap, and the note points you at `/usage` for the real per-model split.
+The usage data has no separate Fable gauge: every response reports one 5-hour and one weekly window, account-wide. Fable's allowance caps at 50% of weekly, so `fable-run` warns on 7d at 45% to land before that cap. `/usage` has the real per-model split.
 
 Switching writes the lines into the shared file and clears any snoozes. Both pieces pick it up within 30 seconds. A `/billboard show` or HUD menu change still adjusts a single line on top of the profile.
 

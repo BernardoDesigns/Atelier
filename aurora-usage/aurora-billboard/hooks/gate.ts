@@ -59,14 +59,6 @@ export function isPast(g: Gate, k: LimitKey, r: Readings): boolean {
   return line <= 0 || (r[k] ?? 0) >= line || isPaused(g, k, r)
 }
 
-// The heads-up note for a limit that's past its real line but not yet paused.
-export function noteFor(g: Gate, k: LimitKey, r: Readings): string | undefined {
-  const line = lineOf(g, k)
-  const note = g.note?.[k]
-  if (!note || line <= 0 || line >= OFF || isPaused(g, k, r)) return undefined
-  return (r[k] ?? 0) >= line ? note : undefined
-}
-
 // A snooze waits for the pause point first, when there is one, then 90 and 95.
 export function nextStep(peak: number, showAt: number, pauseAt?: number): number {
   const steps = [...(pauseAt !== undefined ? [pauseAt] : []), ...STEPS].sort((a, b) => a - b)
