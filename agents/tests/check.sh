@@ -76,12 +76,13 @@ validate_critique() {
     sec == "Findings" && /^[0-9]+\. / {
       if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
       nf++; lastf = nf; open = 1
-      if ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) heavy = 1
+      curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
+      if (curheavy) heavy = 1
       next
     }
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; next }
-    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; next }
+    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
     sec == "Rubric scores" && /^\| G[0-9]+ / {
       g++; s = cell($0)
       split($0, ra, "|"); split(trim(ra[2]), rw, " "); gid = rw[1]
@@ -93,18 +94,24 @@ validate_critique() {
       next
     }
     sec == "Motion" && /^\|/ {
-      split($0, ma, "|")
+      mcells = split($0, ma, "|")
       c1 = trim(ma[2])
       if (c1 == "Transition" || c1 ~ /^-+$/) next
       mrows++
-      if (length(ma) != 9) { fail("motion row needs 7 cells: " $0); next }
+      if (mcells != 9) { fail("motion row needs 7 cells: " $0); next }
       rowfail = 0
       for (k = 3; k <= 6; k++) {
         v = trim(ma[k])
         if (v !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
-        if (v == "fail") { anyfail = 1; rowfail = 1 }
+        if (v == "fail") rowfail = 1
       }
-      if (rowfail && trim(ma[8]) ~ /pre-existing/) preex = 1
+      # Counted per row, so a pre-existing mark on one transition cannot excuse a new failure on another.
+      # A failed row with "no frame file" in its last cell has nothing to cite: the failure is reported in
+      # the table and in Spec drift, and no Frames finding is asked for.
+      if (rowfail && trim(ma[8]) !~ /no frame file/) {
+        citerows++
+        if (trim(ma[8]) !~ /pre-existing/) newrows++
+      }
       if (trim(ma[7]) !~ /^(true|false|null)$/) fail("motion Deterministic must be true, false or null: " $0)
       if (trim(ma[8]) == "") fail("motion Not inspected cell is empty (say none): " $0)
       next
@@ -132,8 +139,8 @@ validate_critique() {
       if (motion && g != 11) fail("a Motion section needs the G11 row")
       if (motion && g11na && mrows > 0) fail("G11 is n/a but the Motion section has transition rows")
       if (motion && g == 11 && !g11na && mrows < 1) fail("G11 is scored but the Motion section has no transition rows")
-      if (anyfail && frames < 1) fail("a failed motion check needs a finding with a Frames line")
-      if (anyfail && !heavy && !preex) fail("a failed motion check is at least major unless the row says pre-existing: add a major or blocker finding, or mark the old failure pre-existing")
+      if (citerows > 0 && frames < 1) fail("a failed motion check needs a finding with a Frames line")
+      if (newrows > 0 && heavyframes < 1) fail("a failed motion check is at least major unless the row says pre-existing: add a major or blocker finding with a Frames line, or mark the old failure pre-existing")
       if (p != 5) fail("expected 5 principle rows, found " p + 0)
       if (v != 1) fail("expected exactly one Verdict line, found " v + 0)
       if (lowp && verdict != "revise") fail("a principle below 3 requires Verdict: revise")
@@ -680,6 +687,10 @@ check "fixture: a failed motion check with no Frames finding is rejected" \
   rejects_with critique-bad-motion-fail-no-frames.md "needs a finding with a Frames line"
 check "fixture: a failed motion check with only a minor finding is rejected" \
   rejects_with critique-bad-motion-fail-minor.md "unless the row says pre-existing"
+check "fixture: a pre-existing mark on one transition, and a major finding about something else, do not excuse a new failure on another" \
+  rejects_with critique-bad-motion-preexisting-covers-new.md "unless the row says pre-existing"
+check "fixture: a failed check on a transition with no frame file validates with no Frames finding, the row saying so" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "no frame file" "$1" && ! grep -Fq "Frames:" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-no-frame-file.md"
 check "fixture: a motion check cell that is not pass, fail or not-checked is rejected" \
   rejects_with critique-bad-motion-cell.md "motion check must be pass, fail or not-checked"
 check "fixture: the old two-evidence fixture is still rejected" \

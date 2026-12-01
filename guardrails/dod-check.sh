@@ -228,7 +228,18 @@ BEGIN { US = sprintf("%c", 31); inc = 0; inb = 0; found = 0; nt = 0; nn = 0; nb 
     else { i = index(line, "<!--"); if (i == 0) { out = out line; line = "" } else { out = out substr(line, 1, i - 1); line = substr(line, i + 4); inc = 1 } }
   }
   line = out
-  if (line ~ /^## /) { inb = (line ~ /^## Motion to cover[ \t]*$/); if (inb) found = 1; next }
+  # A SPEC saved with CRLF endings: drop the CR first, or the heading below never matches and the
+  # whole block would read as "no such heading".
+  sub(/\r$/, "", line)
+  if (line ~ /^## /) {
+    inb = (line ~ /^## Motion to cover[ \t]*$/)
+    if (inb) found = 1
+    # A heading that is nearly right (other capitals, extra words) must not read as "no heading".
+    else if (tolower(line) ~ /motion to cover/) { print "BAD" US line; nb++; found = 1 }
+    next
+  }
+  # The same for a heading that is indented or has the wrong number of #.
+  if (line ~ /^[ \t]*#+[ \t]*/ && tolower(line) ~ /^[ \t]*#+[ \t]*motion to cover/) { print "BAD" US line; nb++; found = 1; inb = 0; next }
   if (!inb) next
   gsub(/^[ \t]+|[ \t\r]+$/, "", line)
   if (line == "" || line == "-") next
@@ -241,7 +252,9 @@ BEGIN { US = sprintf("%c", 31); inc = 0; inb = 0; found = 0; nt = 0; nn = 0; nb 
   nt++
 }
 END {
-  if (!found) print "NOHEAD"
+  # An HTML comment that never closes swallows everything after it, the heading included.
+  if (inc) print "BAD" US "an HTML comment (<!--) is never closed, so the rest of the SPEC cannot be read"
+  else if (!found) print "NOHEAD"
   else if (nt == 0 && nb == 0) print (nn ? "NONE" : "EMPTY")
 }
 '
