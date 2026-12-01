@@ -69,7 +69,7 @@ validate_critique() {
       if (name == "Ranking") { sec = "Ranking"; next }
       if (name == "Trace") {
         trace++; sec = "Trace"
-        if (prev != "Spec drift") fail("the Trace section must come right after Spec drift")
+        if (prev != "Spec drift" && prev != "Trace") fail("the Trace section must come right after Spec drift")
         if (v > 0) fail("the Trace section must come before the Verdict line")
         prev = "Trace"
         next
@@ -92,15 +92,16 @@ validate_critique() {
       next
     }
     sec == "Trace" && /^\|/ {
-      tcells = split($0, ta, "|")
+      trowtext = $0; gsub(/\\\|/, "\001", trowtext)
+      tcells = split(trowtext, ta, "|")
       t1 = trim(ta[2])
       if (t1 == "Change" || t1 ~ /^-+$/) next
       trows++
       if (tcells != 6) { fail("trace row needs 4 cells: " $0); next }
       twhere = trim(ta[3]); tto = trim(ta[4])
-      if (twhere !~ /^[^ :|]+:[0-9]+$/) fail("trace row has no <file>:<line> location: " $0)
+      if (twhere !~ /^[^ :|]+:[0-9]+(-[0-9]+)?$/) fail("trace row has no <file>:<line> location: " $0)
       if (tto !~ /^(AC[0-9]+|scope creep|spec gap)$/) fail("trace row Traces to must be AC<n>, scope creep or spec gap: " $0)
-      tfile = twhere; sub(/:[0-9]+$/, "", tfile)
+      tfile = twhere; sub(/:[0-9]+(-[0-9]+)?$/, "", tfile)
       if (tto == "scope creep") { nsc++; scfile[nsc] = tfile; scrow[nsc] = $0 }
       if (tto == "spec gap") { nsg++; sgloc[nsg] = twhere; sgrow[nsg] = $0 }
       next
@@ -137,9 +138,9 @@ validate_critique() {
       if (mcells != 9) { fail("motion row needs 7 cells: " $0); next }
       rowfail = 0
       for (k = 3; k <= 6; k++) {
-        v = trim(ma[k])
-        if (v !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
-        if (v == "fail") rowfail = 1
+        mv = trim(ma[k])
+        if (mv !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
+        if (mv == "fail") rowfail = 1
       }
       # Counted per row, so a pre-existing mark on one transition cannot excuse a new failure on another.
       # A failed row with "no frame file" in its last cell has nothing to cite: the failure is reported in
@@ -178,6 +179,8 @@ validate_critique() {
           if (!tcrit) fail("the Trace section has no Criteria with no change line")
           if (!tnot) fail("the Trace section has no Not traced line")
         }
+        # The match is by file only. It cannot tell whether the finding is really about scope creep,
+        # or about the change in the row: any finding on the same file (or naming it) satisfies the row.
         for (i = 1; i <= nsc; i++) {
           found = 0
           for (j = 1; j <= nf; j++) if (scfile[i] != "" && (fdfile[j] == scfile[i] || index(freason[j], scfile[i]) > 0)) found = 1
@@ -771,8 +774,24 @@ check "fixture: a spec gap row that is also a scope creep finding is rejected" \
   rejects_with critique-bad-trace-gap-is-scope-creep.md "is also a scope creep finding"
 check "fixture: a spec gap row not named under Spec drift is rejected" \
   rejects_with critique-bad-trace-gap-not-in-drift.md "is not named under Spec drift"
+check "fixture: a Trace row without 4 cells is rejected" \
+  rejects_with critique-bad-trace-row-cells.md "trace row needs 4 cells"
+check "fixture: a Trace section with no Not traced line is rejected" \
+  rejects_with critique-bad-trace-no-not-traced-line.md "has no Not traced line"
+check "fixture: a malformed Criteria with no change line is rejected" \
+  rejects_with critique-bad-trace-criteria-malformed.md "bad Criteria with no change line"
+check "fixture: a malformed Not traced line is rejected" \
+  rejects_with critique-bad-trace-not-traced-malformed.md "bad Not traced line"
+check "fixture: two Trace sections are rejected" \
+  rejects_with critique-bad-trace-two-sections.md "more than one Trace section"
+check "fixture: the no-diff literal followed by table rows is rejected" \
+  rejects_with critique-bad-trace-no-diff-with-rows.md "says no diff was given but has table rows"
+check "fixture: a Trace section after the Verdict line is rejected" \
+  rejects_with critique-bad-trace-after-verdict.md "must come before the Verdict line"
+check "fixture: a line range in Where, an escaped pipe in a note and parentheses in a path validate" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq ":18-30" "$1" && grep -Fq "\\|" "$1" && grep -Fq "app/(desk)/inventory/page.tsx:25" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-range-pipe-parens.md"
 check "fixture: each bad Trace fixture fails for exactly one reason" \
-  bash -c 'for f in free-text scope-no-finding before-drift no-criteria-line no-location gap-is-scope-creep gap-not-in-drift; do [ "$(bash "$0" --validate-critique "$1/critique-bad-trace-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
+  bash -c 'for f in free-text scope-no-finding before-drift no-criteria-line no-location gap-is-scope-creep gap-not-in-drift row-cells no-not-traced-line criteria-malformed not-traced-malformed two-sections no-diff-with-rows after-verdict; do [ "$(bash "$0" --validate-critique "$1/critique-bad-trace-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
 critic_trace_duties() {
   has "$CRITIC" '## Trace' && has "$CRITIC" 'Number the SPEC'"'"'s acceptance criteria in the order they appear' \
     && has "$CRITIC" 'Go through the diff by change, not by line' \

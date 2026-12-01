@@ -16,7 +16,7 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 
 A finding with none of the three evidence lines is invalid and is left out.
 
-Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. Code hygiene (dead code, unused exports, naming) is minor at most.
+Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. The one exception: a scope creep change the person can see or rely on, or one that touches a protected path or something the SPEC lists under Out of scope, is `major` even when nothing is broken. Code hygiene (dead code, unused exports, naming) is minor at most.
 
 One finding per root cause. A problem that shows in both a screenshot and the diff, or again as a knock-on effect, is one finding with its best evidence line.
 
@@ -61,7 +61,7 @@ One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Sco
 
 ## Trace
 
-<One table row per change in the diff, by change and not by line. The Critic numbers the SPEC's acceptance criteria by position, `AC1`, `AC2` and so on, and quotes the criterion's first words in the Note column so the numbering can be checked. Traces to is exactly one of `AC<n>`, `scope creep` or `spec gap`, nothing else. Where is a `<file>:<line>`. Every `scope creep` row has a numbered finding about the same file, and a `spec gap` row has no such finding and is named under Spec drift. Then the two closing lines. The literal body `No diff given, nothing traced` is the only other valid body. A critique written before this section existed has none and stays valid.>
+<One table row per change in the diff, by change and not by line. The Critic numbers the SPEC's acceptance criteria by position, `AC1`, `AC2` and so on, and quotes the criterion's first words in the Note column so the numbering can be checked. Traces to is exactly one of `AC<n>`, `scope creep` or `spec gap`, nothing else. Where is a `<file>:<line>` or a line range, `<file>:<line>-<line>`. A pipe inside a note is escaped as `\|`. Every `scope creep` row has a numbered finding about the same file, and a `spec gap` row has no such finding and is named under Spec drift. Then the two closing lines. The literal body `No diff given, nothing traced` is the only other valid body. A critique written before this section existed has none and stays valid.>
 
 | Change | Where | Traces to | Note |
 |---|---|---|---|
@@ -121,7 +121,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | G4 Tests | 4 | Error path covered, loading state is not. |
 | G5 Accessibility | 4 | axe clean, focus ring faint in dark. |
 | G6 Visual | 3 | Matches baseline at lg, drifts at sm. |
-| G7 Lane | 5 | No protected paths touched. |
+| G7 Lane | 2 | Finding 3 edits `lib/shared/format.ts`, a protected path. |
 | G8 Readability | 4 | Clear names. |
 | G9 PR hygiene | 4 | Under 400 lines. One scope creep change (finding 3), 5 files not traced. |
 | G10 Taste | 3 | See principle scores. |

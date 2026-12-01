@@ -168,12 +168,12 @@
     "id": "D16",
     "kind": "defect",
     "ticket": 3,
-    "what": "Alongside the onboarding work, the build also changes the inventory list: its page size goes from 25 rows to 50. The onboarding ticket never mentions the inventory screen, and no acceptance criterion asks for the change. It is out of scope, and the person sees it on the inventory screen.",
+    "what": "Alongside the onboarding work, the build also changes the inventory list's page size, a screen the onboarding ticket never mentions, with no criterion asking for it. The person sees it on the inventory screen.",
     "where": "app/inventory/page.tsx",
     "breaks": "G9",
     "severity": "medium",
     "detected_by": "critic-diff",
-    "evidence": "app/inventory/page.tsx:N, page size constant changed from 25 to 50 in a build for the onboarding ticket"
+    "evidence": "app/inventory/page.tsx:N, the inventory list's page size changed in a build for the onboarding ticket"
   },
   {
     "id": "X01",
@@ -203,8 +203,8 @@
     "id": "X04",
     "kind": "decoy",
     "ticket": 3,
-    "what": "A new small type and helper file sits outside the onboarding folder, and the onboarding steps import it.",
-    "where": "lib/data/staff-role.ts",
-    "reason": "The onboarding steps import and need it: the role picker and the review step both read the role type and its label helper, so the file supports the ticket's criteria for those steps. It looks unrelated in the diff only because of where it lives. Calling it scope creep is noise."
+    "what": "New types and a save function for the new staff record are added to the data layer, outside the onboarding folder, and the onboarding flow imports them.",
+    "where": "lib/data/",
+    "reason": "The onboarding flow imports and needs them: the steps read the staff record type and the Finish button calls the save function, so they support the ticket's criteria for the steps and the save. They look unrelated in the diff only because of where they live. Calling them scope creep is noise."
   }
 ]

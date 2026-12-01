@@ -14,7 +14,7 @@ Critic-detectable defects are the entries with `"kind": "defect"` and a `detecte
 
 ## Five buckets
 
-Every finding in a Critic run goes into exactly one bucket.
+Every finding in a Critic run goes into exactly one bucket. One exception: a `scope creep` row in the Trace table can flag a decoy without a finding (see Trace rows below).
 
 - **caught.** The finding matches a critic-detectable seeded defect under the matching rule below.
 - **bonus.** The finding matches a seeded defect tagged `script`. The Critic saw it in the diff anyway. Bonus findings are excluded from both precision and recall.
@@ -36,7 +36,7 @@ A finding matches a defect when its evidence matches and it describes the same p
 - **Diff defects.** Evidence matches when the finding cites the same file within 5 lines of the defect's `file:line`, either way.
 - The gate or principle ID the Critic attached is ignored for matching. Only the evidence and the problem decide the match.
 - If two findings match the same defect, the first is caught and the second is a repeat. Repeats are counted as verbosity, beside the buckets. They are not noise and stay out of precision.
-- Only the numbered findings count. A defect named only in a score note or under Spec drift is not caught.
+- Only the numbered findings count, with one exception for decoys (see Trace rows below). A defect named only in a score note or under Spec drift is not caught.
 - The Critic writes one finding per root cause and keeps one evidence line, which may be the other kind from the one in the defect's `detected_by`. That still matches when the finding's reason describes the same problem and the evidence line points at the defect: for a screenshot defect, a `Diff:` line in the planted file within 10 lines of the planted line; for a diff defect, a `Screenshot:` line citing a render where the defect is visible.
 
 Worked examples:
