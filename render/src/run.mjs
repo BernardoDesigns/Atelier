@@ -535,8 +535,13 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               // and would freeze the page timers (axe, the next target) of any page that shares it.
               const makeContext = async (extra = {}) => {
                 const c = await browser.newContext({ viewport: { width, height: VIEWPORT_HEIGHT }, colorScheme: theme, bypassCSP: true, ...extra });
-                if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
-                await c.addInitScript(initScript(theme));
+                try {
+                  if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
+                  await c.addInitScript(initScript(theme));
+                } catch (err) {
+                  await c.close().catch(() => {});
+                  throw err;
+                }
                 return c;
               };
               shot.motion = await runMotion({

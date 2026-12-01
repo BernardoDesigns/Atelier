@@ -34,6 +34,21 @@ const USABLE_OPACITY = 0.9;
 // Elements sampled per page (pseudo-elements count). Overridable so a test can reach the cap cheaply.
 const ELEMENT_CAP = Number(process.env.ATELIER_RENDER_MOTION_ELEMENT_CAP) || 2000;
 export const CHECKS = ['tokens', 'reduced-motion', 'layout-shift', 'load-budget'];
+// The hold, one rule per selector so a pseudo-element a browser does not know only drops its own rule.
+// Chromium accepts all of these (checked): ::backdrop, ::marker and the ::view-transition family.
+const HOLD_CSS = [
+  '*,*::before,*::after', '*::backdrop', '*::marker', '*::view-transition', '*::view-transition-group(*)',
+  '*::view-transition-image-pair(*)', '*::view-transition-old(*)', '*::view-transition-new(*)',
+].map((s) => `${s}{animation-play-state:paused!important}`).join('\n');
+// Allowed to animate under prefers-reduced-motion: opacity, colours that cannot change geometry, visibility.
+// box-shadow is not allowed (its spread changes geometry), nor is anything unknown.
+export const REDUCED_ALLOWED = new Set([
+  'opacity', 'visibility', 'color', 'background-color', 'border-color', 'border-top-color', 'border-right-color',
+  'border-bottom-color', 'border-left-color', 'outline-color', 'text-decoration-color', 'fill', 'stroke',
+]);
+// Durations at or under this are the reduced-motion reset idiom (animation-duration: 0.01ms) and count as none.
+const NEGLIGIBLE_MS = 1;
+const CAPTURE_TIMEOUT = Number(process.env.ATELIER_RENDER_MOTION_CAPTURE_TIMEOUT_MS) || 60000;
 
 // ---------------------------------------------------------------------------------------------------------
 // Page side. String.raw keeps the backslashes of the regular expressions as written.
@@ -62,11 +77,13 @@ const PAGE_INIT = String.raw`(() => {
   };
   const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'TITLE']);
   const CAP = ${ELEMENT_CAP};
+  const HOLD_CSS = ${JSON.stringify(HOLD_CSS)};
   const M = (window.__atelierMotion = {
     ids: new WeakMap(), ords: new WeakMap(), nextId: 1, nextOrd: 1,
     pre: new WeakSet(), born: new WeakMap(), done: new WeakSet(), skip: new WeakSet(),
     held: new WeakSet(), recs: new WeakMap(), pageState: new WeakMap(),
-    animatedIds: new Set(), observed: [], scrollDriven: [], stepErrors: 0,
+    animatedIds: new Set(), animProps: {}, observed: [], scrollDriven: [], stepErrors: 0,
+    preLeft: new WeakSet(), pos: new WeakMap(), lastT: new WeakMap(), errored: new WeakSet(),
     descs: {}, newDescs: {}, shifts: [], drained: 0, cur: 0, shiftSupported: false, obs: null,
   });
   const idOf = (el) => {
@@ -115,7 +132,7 @@ const PAGE_INIT = String.raw`(() => {
 
   // The hold: CSS animations stay on their first frame from the start.
   const hold = document.createElement('style');
-  hold.textContent = '*,*::before,*::after{animation-play-state:paused!important}';
+  hold.textContent = HOLD_CSS;
   const add = () => document.documentElement.appendChild(hold);
   if (document.documentElement) add();
   else new MutationObserver((m, mo) => { if (document.documentElement) { mo.disconnect(); add(); } }).observe(document, { childList: true });
@@ -124,12 +141,37 @@ const PAGE_INIT = String.raw`(() => {
   // what runs inside them, a page rule does not reach into them, and transition events do not leave them. Each
   // root gets its own hold (an adopted sheet, so a component that rewrites its innerHTML keeps it) and its own
   // transitionrun listener.
+  // Roots made with attachShadow are caught there (closed ones too). Declarative ones (<template
+  // shadowrootmode>) have no call to wrap, so open roots are also found by walking for el.shadowRoot: from a
+  // mutation observer (early, before their animations get going) and again at every step.
   M.roots = new Set();
   M.holdSheets = [];
+  M.closedRoots = 0;
   const holdTransitions = () => {
     for (const a of allAnims()) if (a instanceof CSSTransition && a.playState === 'running') { try { nativePause.call(a); } catch {} }
   };
+  const adoptRoot = (root, mode) => {
+    if (M.roots.has(root)) return;
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(HOLD_CSS);
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      M.holdSheets.push(sheet);
+      root.addEventListener('transitionrun', holdTransitions, true);
+      M.roots.add(root);
+      if (mode === 'closed') M.closedRoots++;
+    } catch {}
+  };
+  const refreshRoots = () => {
+    const walk = (scope) => {
+      for (const el of scope.querySelectorAll('*')) {
+        if (el.shadowRoot) { adoptRoot(el.shadowRoot, 'open'); walk(el.shadowRoot); }
+      }
+    };
+    try { walk(document); } catch {}
+  };
   const allAnims = () => {
+    refreshRoots();
     const out = new Set(document.getAnimations());
     for (const r of M.roots) { try { for (const a of r.getAnimations()) out.add(a); } catch {} }
     return [...out];
@@ -137,16 +179,10 @@ const PAGE_INIT = String.raw`(() => {
   const nativeAttachShadow = Element.prototype.attachShadow;
   Element.prototype.attachShadow = function (init) {
     const root = nativeAttachShadow.call(this, init);
-    try {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync('*,*::before,*::after{animation-play-state:paused!important}');
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
-      M.holdSheets.push(sheet);
-      root.addEventListener('transitionrun', holdTransitions, true);
-      M.roots.add(root);
-    } catch {}
+    adoptRoot(root, init && init.mode);
     return root;
   };
+  new MutationObserver(() => refreshRoots()).observe(document, { childList: true, subtree: true });
   // Hold CSS transitions the moment they exist, and script-created animations at creation.
   document.addEventListener('transitionrun', holdTransitions, true);
   Element.prototype.animate = function (...args) {
@@ -158,33 +194,44 @@ const PAGE_INIT = String.raw`(() => {
   // Does the page itself want this animation running? A CSS animation: the page's own animation-play-state,
   // read with the hold switched off for one style read. Anything the page paused or played through the
   // Animation API: what it last asked for. Everything else: yes.
-  const wantsRunning = (a) => {
-    const asked = M.pageState.get(a);
-    if (asked) return asked === 'running';
-    if (!(a instanceof CSSAnimation)) return true;
-    const el = a.effect && a.effect.target;
-    if (!el) return true;
-    const pseudo = (a.effect && a.effect.pseudoElement) || null;
+  // One switch-off of the hold reads the intent of every CSS animation in the list at once.
+  const readIntents = (list) => {
+    const out = new Map();
+    const css = list.filter((a) => a instanceof CSSAnimation && a.effect && a.effect.target);
+    if (!css.length) return out;
     const sheets = [hold.sheet, ...M.holdSheets].filter(Boolean);
-    let names = [], states = [];
     try {
       for (const s of sheets) s.disabled = true;
-      const cs = getComputedStyle(el, pseudo);
-      names = cs.animationName.split(',').map((s) => s.trim());
-      states = cs.animationPlayState.split(',').map((s) => s.trim());
+      for (const a of css) {
+        const cs = getComputedStyle(a.effect.target, a.effect.pseudoElement || null);
+        const names = cs.animationName.split(',').map((s) => s.trim());
+        const states = cs.animationPlayState.split(',').map((s) => s.trim());
+        const i = names.indexOf(a.animationName);
+        out.set(a, i < 0 || !states.length ? true : states[i % states.length] !== 'paused');
+      }
     } finally {
       for (const s of sheets) s.disabled = false;
-      try { getComputedStyle(el, pseudo).animationPlayState; } catch {}
+      // Flush style so the hold is back in force before anything else looks.
+      try { getComputedStyle(document.documentElement).animationPlayState; } catch {}
     }
-    const i = names.indexOf(a.animationName);
-    if (i < 0 || !states.length) return true;
-    return states[i % states.length] !== 'paused';
+    return out;
+  };
+  const wantsRunning = (a, intents) => {
+    const asked = M.pageState.get(a);
+    if (asked) return asked === 'running';
+    return intents ? intents.get(a) !== false : true;
   };
 
   // Jump every animation to its end state; infinite ones to their first frame (as the still shots do).
+  // An animation the page itself keeps paused (CSS play-state or Animation.pause()) is left alone: it is not
+  // finished, and M.preLeft remembers it so that a later play() by the transition's trigger is noticed.
   M.settle = () => {
-    for (const a of allAnims()) {
-      const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+    const list = allAnims();
+    const intents = readIntents(list);
+    for (const a of list) {
+      if (!a.effect) continue;
+      if (!wantsRunning(a, intents)) { M.preLeft.add(a); continue; }
+      const t = a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
       if (t && t.endTime === Infinity) { nativePause.call(a); a.currentTime = 0; }
       else { try { a.finish(); } catch { nativePause.call(a); } }
     }
@@ -214,7 +261,22 @@ const PAGE_INIT = String.raw`(() => {
         property = [...keys].join('+') || a.id || 'animation';
       } catch { property = a.id || 'animation'; }
     }
-    if (target) M.animatedIds.add(String(idOf(target)) + pseudoKey(pseudo));
+    // The properties this animation animates, in hyphenated form ("translate", "background-color").
+    const props = new Set();
+    if (type === 'transition') props.add(String(a.transitionProperty));
+    else {
+      try {
+        for (const k of eff.getKeyframes()) for (const p of Object.keys(k)) {
+          if (!['offset', 'easing', 'composite', 'computedOffset'].includes(p)) props.add(p === 'cssFloat' ? 'float' : p.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()));
+        }
+      } catch {}
+    }
+    if (target) {
+      const key = String(idOf(target)) + pseudoKey(pseudo);
+      M.animatedIds.add(key);
+      const have = M.animProps[key] || (M.animProps[key] = []);
+      for (const p of props) if (!have.includes(p)) have.push(p);
+    }
     // Where the easing lives: a CSS animation's animation-timing-function is applied to each keyframe (the
     // effect's own easing stays linear); a transition's timing function is the effect easing; a script
     // animation can use either. Keyframe easings count except on the last keyframe, which is never used. An
@@ -234,6 +296,7 @@ const PAGE_INIT = String.raw`(() => {
       element: target ? descOf(target) + pseudo : '(no target)',
       duration: typeof timing.duration === 'number' ? timing.duration : 0,
       easings: [...easings],
+      props: [...props],
       infinite: timing.iterations === Infinity,
       pagePaused: false,
     };
@@ -245,36 +308,56 @@ const PAGE_INIT = String.raw`(() => {
   M.step = (t) => {
     M.cur = t;
     let finishedAny = false;
-    for (const a of allAnims()) {
-      if (M.pre.has(a) || !a.effect) continue;
-      let b = M.born.get(a);
-      if (b === undefined) {
-        b = t;
+    const list = allAnims();
+    const intents = readIntents(list);
+    const plain = (a) => a instanceof CSSAnimation || a instanceof CSSTransition;
+    for (const a of list) {
+      if (!a.effect) continue;
+      if (M.pre.has(a)) {
+        // Left alone at settle because the page keeps it paused: the trigger may start it (play(), a class).
+        if (!M.preLeft.has(a) || !wantsRunning(a, intents)) continue;
+        M.pre.delete(a);
+        M.preLeft.delete(a);
+      }
+      if (!M.born.has(a)) {
         M.born.set(a, t);
         const rec = record(a);
+        M.lastT.set(a, t);
+        M.pos.set(a, plain(a) ? 0 : Number(a.currentTime) || 0);
         if (!(a.timeline instanceof DocumentTimeline)) {
           // Scroll-driven and other timelines have no time we control.
           M.skip.add(a);
           M.scrollDriven.push(rec.element + ' ' + rec.property);
-        } else if (!wantsRunning(a)) {
+        } else if (!wantsRunning(a, intents)) {
           M.held.add(a);
           rec.pagePaused = true;
         }
-      } else if (M.held.has(a) && wantsRunning(a)) {
-        // The page started it (a scroll-reveal class, play()): it begins now.
+      } else if (M.held.has(a) && wantsRunning(a, intents)) {
+        // The page started it (a scroll-reveal class, play()): it begins now, from where the page left it.
         M.held.delete(a);
-        M.born.set(a, t);
-        b = t;
+        M.lastT.set(a, t);
+        if (!plain(a)) M.pos.set(a, Number(a.currentTime) || 0);
         const rec = M.recs.get(a);
         if (rec) rec.pagePaused = false;
+      } else if (!M.skip.has(a) && !M.held.has(a) && !M.done.has(a) && !wantsRunning(a, intents)) {
+        // The page paused it mid-window: it stays where it was last stepped.
+        M.held.add(a);
       }
       if (M.skip.has(a) || M.held.has(a) || M.done.has(a)) continue;
       try {
-        if (a.playState === 'running') nativePause.call(a);
+        // Time moves by the animation's own playbackRate (a reverse() runs backwards).
+        const rate = a.playbackRate || 1;
+        const pos = (M.pos.get(a) || 0) + (t - M.lastT.get(a)) * rate;
+        M.pos.set(a, pos);
+        M.lastT.set(a, t);
+        // Seeking an animation that is not paused (running, or finished) would restart it in real time.
+        if (a.playState !== 'paused') nativePause.call(a);
         const end = a.effect.getComputedTiming().endTime;
-        if (end !== Infinity && t - b >= end) { a.finish(); M.done.add(a); finishedAny = true; }
-        else a.currentTime = t - b;
-      } catch { M.stepErrors++; }
+        if (end !== Infinity && ((rate > 0 && pos >= end) || (rate < 0 && pos <= 0))) { a.finish(); M.done.add(a); finishedAny = true; }
+        else a.currentTime = pos;
+      } catch {
+        if (!M.errored.has(a)) { M.errored.add(a); M.stepErrors++; }
+      }
     }
     return finishedAny;
   };
@@ -330,6 +413,45 @@ const PAGE_INIT = String.raw`(() => {
       if (clear && ncs.backgroundImage === 'none' && !media) continue;
       return { ok: false, why: 'covered by ' + describe(n) + (ncs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
     }
+    // A curtain painted by a pseudo-element (body::after { position: fixed; inset: 0; ... }): the stack above
+    // names only the element that owns it, so the ::before and ::after of the primary, its ancestors and
+    // every layer above it are read too. Only fixed or absolute ones are layers; a box is rebuilt from the
+    // computed offsets and size (an approximation). Those of the primary and its ancestors must cover all of the
+    // primary, so decoration inside the button does not count.
+    const chain = [];
+    for (let p = el; p; p = parentOf(p)) chain.push(p);
+    const above = stack.slice(0, idx < 0 ? 0 : idx);
+    const vis = { left: Math.max(r.left, 0), top: Math.max(r.top, 0), right: Math.min(r.right, vw), bottom: Math.min(r.bottom, vh) };
+    for (const n of new Set([...above, ...chain])) {
+      for (const ps of ['::before', '::after']) {
+        let pcs;
+        try { pcs = getComputedStyle(n, ps); } catch { continue; }
+        if (pcs.content === 'none' || pcs.content === 'normal') continue;
+        if (pcs.position !== 'fixed' && pcs.position !== 'absolute') continue;
+        if (pcs.visibility !== 'visible') continue;
+        const z = parseInt(pcs.zIndex, 10);
+        if (!Number.isNaN(z) && z < 0) continue;
+        if (opacityOf(n) * parseFloat(pcs.opacity) < 0.5) continue;
+        const bg = pcs.backgroundColor;
+        if ((bg === 'rgba(0, 0, 0, 0)' || /,\s*0\)$/.test(bg)) && pcs.backgroundImage === 'none') continue;
+        const w = parseFloat(pcs.width), h = parseFloat(pcs.height);
+        if (!(w > 0 && h > 0)) continue;
+        let x0, y0;
+        if (pcs.position === 'fixed') { x0 = parseFloat(pcs.left); y0 = parseFloat(pcs.top); }
+        else {
+          let cb = n;
+          while (cb && getComputedStyle(cb).position === 'static') cb = cb.parentElement;
+          const base = cb ? cb.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
+          x0 = base.left + parseFloat(pcs.left);
+          y0 = base.top + parseFloat(pcs.top);
+        }
+        if (!Number.isFinite(x0) || !Number.isFinite(y0)) continue;
+        const box = { left: x0, top: y0, right: x0 + w, bottom: y0 + h };
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+        if (chain.includes(n) && (box.left > vis.left || box.top > vis.top || box.right < vis.right || box.bottom < vis.bottom)) continue;
+        return { ok: false, why: 'covered by ' + describe(n) + ps + (pcs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
+      }
+    }
     return { ok: true, why: '' };
   };
 
@@ -339,6 +461,7 @@ const PAGE_INIT = String.raw`(() => {
     if (M.obs) for (const e of M.obs.takeRecords()) pushShift(e);
     const snap = {};
     let count = 0, truncated = false;
+    const media = { canvas: 0, video: 0 };
     const list = document.body ? [document.body, ...allIn(document.body, [])] : [];
     for (const el of list) {
       if (SKIP.has(el.tagName)) continue;
@@ -348,8 +471,10 @@ const PAGE_INIT = String.raw`(() => {
       descOf(el);
       const pid = parentOf(el) ? idOf(parentOf(el)) : 0;
       const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (el.tagName === 'CANVAS') media.canvas++;
+      else if (el.tagName === 'VIDEO') media.video++;
       snap[id] = [round(r.x), round(r.y), round(r.width), round(r.height), cs.opacity, cs.transform, cs.visibility, cs.color,
-        cs.backgroundColor, el.getAttribute('style') || '', pid, M.ords.get(el)];
+        cs.backgroundColor, el.getAttribute('style') || '', pid, M.ords.get(el), cs.translate, cs.rotate, cs.scale];
       for (const ps of ['::before', '::after']) {
         const pcs = getComputedStyle(el, ps);
         if (pcs.content === 'none' || pcs.content === 'normal') continue;
@@ -357,12 +482,13 @@ const PAGE_INIT = String.raw`(() => {
         count++;
         const key = id + pseudoKey(ps);
         descOf(el, ps, key);
-        snap[key] = [0, 0, 0, 0, pcs.opacity, pcs.transform, pcs.visibility, pcs.color, pcs.backgroundColor, '', id, M.ords.get(el)];
+        snap[key] = [0, 0, 0, 0, pcs.opacity, pcs.transform, pcs.visibility, pcs.color, pcs.backgroundColor, '', id, M.ords.get(el), pcs.translate, pcs.rotate, pcs.scale];
       }
     }
     const out = {
-      snap, newDescs: M.newDescs, animated: [...M.animatedIds], shifts: M.shifts.slice(M.drained),
+      snap, newDescs: M.newDescs, animProps: M.animProps, shifts: M.shifts.slice(M.drained),
       usable: primary ? M.usable(primary) : null, truncated, iframes: document.querySelectorAll('iframe,frame').length,
+      media, closedRoots: M.closedRoots,
     };
     M.newDescs = {};
     M.drained = M.shifts.length;
@@ -423,7 +549,8 @@ export function findMovement(samples) {
         if (Math.abs(c[0] - p[0]) > MOVE_EPSILON || Math.abs(c[1] - p[1]) > MOVE_EPSILON) kinds.push('position');
         if (Math.abs(c[2] - p[2]) > MOVE_EPSILON || Math.abs(c[3] - p[3]) > MOVE_EPSILON) kinds.push('size');
       }
-      if (c[5] !== p[5]) kinds.push('transform');
+      // transform and the individual transform properties (translate, rotate, scale: Tailwind v4 emits them)
+      if ([5, 12, 13, 14].some((k) => c[k] !== p[k])) kinds.push('transform');
       if (!kinds.length) continue;
       const name = descs[id] || `#${id}`;
       const set = moved.get(name) || new Set();
@@ -439,35 +566,49 @@ export function findMovement(samples) {
 }
 
 // Elements that changed with no Animation to explain it: JS-driven motion, or something possibly so.
-// Per property: opacity, transform, background colour and the style attribute count only an Animation on the
-// element itself (an ancestor's fade says nothing about what a script does below it). Colour and visibility
-// inherit, so an Animation on an ancestor covers them. A box change counts unless an Animation is on the
-// element or an ancestor, or an animated element earlier in the document changed size in the same step (a
-// height animation pushing what follows it).
+// Each change is exempt only for a property an Animation on that element animates (the keyframe properties,
+// or the transition property): a fade on #hero says nothing about a script writing #hero's transform.
+// opacity, transform, translate, rotate, scale and background colour need an Animation on the element itself
+// for that property. Colour and visibility inherit, so an Animation on an ancestor covers them. The style
+// attribute is always flagged: Animations never write it, so any change to it is script. A box change is
+// exempt when an Animation of a non-paint property is on the element or an ancestor, an element inside it is
+// animated that way, or an animated element earlier in the document changed size in the same step (a height
+// animation pushing what follows it).
+const PAINT_ONLY = new Set([...REDUCED_ALLOWED, 'background', 'background-image', 'background-position', 'background-size', 'filter', 'box-shadow', 'text-shadow', 'clip-path', 'mask']);
 export function findJsDriven(samples) {
   if (samples.length < 2) return [];
   const descs = mergeDescs(samples);
-  const animated = new Set(samples.flatMap((s) => s.animated));
+  const props = {};
+  for (const s of samples) {
+    for (const [k, list] of Object.entries(s.animProps || {})) {
+      const set = props[k] || (props[k] = new Set());
+      for (const p of list) set.add(p);
+    }
+  }
   const parents = {};
   for (const s of samples) for (const id of Object.keys(s.snap)) parents[id] = String(s.snap[id][10]);
-  const coveredByAncestor = (id) => {
-    for (let p = String(id), n = 0; p && p !== '0' && n < 200; p = parents[p], n++) if (animated.has(p)) return true;
+  const animates = (id, names) => !!props[id] && (props[id].has('all') || names.some((n) => props[id].has(n)));
+  const up = (id, test) => {
+    for (let p = parents[String(id)], n = 0; p && p !== '0' && n < 200; p = parents[p], n++) if (test(p)) return true;
     return false;
   };
-  // Elements with an animated element inside: their box follows it (a height animation grows the parents).
-  const hasAnimatedInside = new Set();
-  for (const id of animated) {
-    for (let p = parents[id], n = 0; p && p !== '0' && n < 200; p = parents[p], n++) hasAnimatedInside.add(p);
+  const boxAnimated = (id) => !!props[id] && [...props[id]].some((p) => !PAINT_ONLY.has(p));
+  // Elements with a box-animated element inside: their box follows it (a height animation grows the parents).
+  const hasBoxInside = new Set();
+  for (const id of Object.keys(props)) {
+    if (boxAnimated(id)) for (let p = parents[id], n = 0; p && p !== '0' && n < 200; p = parents[p], n++) hasBoxInside.add(p);
   }
+  const OWN = [[4, ['opacity']], [5, ['transform']], [12, ['translate']], [13, ['rotate']], [14, ['scale']], [8, ['background-color', 'background']]];
+  const INHERITED = [[6, ['visibility']], [7, ['color']]];
   const changed = new Set();
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1].snap;
     const b = samples[i].snap;
-    // The earliest animated element that changed size in this step: what comes after it may be pushed.
+    // The earliest box-animated element that changed size in this step: what comes after it may be pushed.
     let pushFrom = Infinity;
     for (const id of Object.keys(b)) {
       const p = a[id];
-      if (!p || !animated.has(id)) continue;
+      if (!p || !boxAnimated(id)) continue;
       const c = b[id];
       if (!zeroBox(p) && !zeroBox(c) && (Math.abs(c[2] - p[2]) > MOVE_EPSILON || Math.abs(c[3] - p[3]) > MOVE_EPSILON)) pushFrom = Math.min(pushFrom, c[11]);
     }
@@ -475,12 +616,11 @@ export function findJsDriven(samples) {
       const p = a[id];
       if (!p) continue;
       const c = b[id];
-      const own = animated.has(id);
-      let flag = false;
-      for (const k of [4, 5, 8, 9]) if (c[k] !== p[k] && !own) flag = true;
-      for (const k of [6, 7]) if (c[k] !== p[k] && !own && !coveredByAncestor(id)) flag = true;
-      if (!zeroBox(p) && !zeroBox(c) && !own && !coveredByAncestor(id) && !hasAnimatedInside.has(id) && c[11] <= pushFrom) {
-        if (['0', '1', '2', '3'].some((k) => Math.abs(c[k] - p[k]) > MOVE_EPSILON)) flag = true;
+      let flag = c[9] !== p[9];
+      for (const [k, names] of OWN) if (c[k] !== p[k] && !animates(id, names)) flag = true;
+      for (const [k, names] of INHERITED) if (c[k] !== p[k] && !animates(id, names) && !up(id, (x) => animates(x, names))) flag = true;
+      if (!zeroBox(p) && !zeroBox(c) && !boxAnimated(id) && !up(id, boxAnimated) && !hasBoxInside.has(id) && c[11] <= pushFrom) {
+        if ([0, 1, 2, 3].some((k) => Math.abs(c[k] - p[k]) > MOVE_EPSILON)) flag = true;
       }
       if (flag) changed.add(id);
     }
@@ -496,6 +636,8 @@ function uncheckedOf(cap) {
   if (cap.jsDriven.length) u.jsDriven = { count: cap.jsDriven.length, elements: cap.jsDriven.slice(0, 10) };
   if (cap.scrollDriven.length) u.scrollDriven = cap.scrollDriven.slice(0, 10);
   if (cap.iframes > 0) u.iframes = cap.iframes;
+  if (cap.media.canvas + cap.media.video > 0) u.media = { canvas: cap.media.canvas, video: cap.media.video, note: 'pixels are not inspected' };
+  if (cap.closedRoots > 0) u.closedShadowRoots = cap.closedRoots;
   if (cap.truncated) u.truncated = { elementCap: ELEMENT_CAP, note: 'more elements than the cap, so JS-driven and movement coverage is partial' };
   return u;
 }
@@ -547,21 +689,38 @@ export function checkTokens(tokens, cap) {
   return withUnchecked(result, cap, keys);
 }
 
+// Animation objects first: an Animation (CSS animation, transition, Web Animation; element or pseudo-element)
+// that animates anything outside REDUCED_ALLOWED, for longer than NEGLIGIBLE_MS, is motion. The samples are the
+// second net, for what has no Animation object.
+function animatedMotion(cap) {
+  const out = [];
+  for (const o of cap.observed) {
+    if (!(o.duration > NEGLIGIBLE_MS)) continue;
+    const bad = (o.props.length ? o.props : ['(unknown)']).filter((p) => !REDUCED_ALLOWED.has(p));
+    for (const property of bad) out.push({ element: o.element, property, value: `${o.duration}ms` });
+  }
+  return out;
+}
+
 export function checkReducedMotion(normal, reduced) {
-  const keys = ['scrollDriven', 'iframes'];
+  const keys = ['scrollDriven', 'iframes', 'media', 'closedShadowRoots'];
   if (!reduced) return { status: 'not-checked', reason: `the reduced-motion run did not complete${normal.reducedError ? `: ${normal.reducedError}` : ''}` };
   if (normal.truncated || reduced.truncated) {
     return withUnchecked({ status: 'not-checked', reason: `more than ${ELEMENT_CAP} elements on the page: movement coverage would be incomplete, so it is not judged` }, normal, [...keys, 'truncated']);
   }
-  if (normal.movement.length === 0) {
+  const normalAnimated = animatedMotion(normal);
+  if (normal.movement.length === 0 && normalAnimated.length === 0) {
     return withUnchecked({ status: 'not-checked', reason: 'the normal run has no movement (only opacity or colour changes), so there is nothing to remove under reduced motion' }, normal, keys);
   }
-  if (reduced.movement.length > 0) {
-    const violations = reduced.movement.map((m) => ({ key: stableKey(m.element, 'movement', m.kinds.join('+')), element: m.element, property: 'movement', value: m.kinds.join('+') }));
+  const violations = [
+    ...animatedMotion(reduced).map((m) => ({ key: stableKey(m.element, m.property, m.value), kind: 'animation', ...m })),
+    ...reduced.movement.map((m) => ({ key: stableKey(m.element, 'movement', m.kinds.join('+')), kind: 'movement', element: m.element, property: 'movement', value: m.kinds.join('+') })),
+  ];
+  if (violations.length > 0) {
     return withUnchecked({
       status: 'fail',
-      reason: `${violations.length} element(s) still move with prefers-reduced-motion: reduce`,
-      details: { normalMovingElements: normal.movement.length, violations },
+      reason: `${violations.length} animation(s) or moving element(s) remain with prefers-reduced-motion: reduce`,
+      details: { normalMovingElements: normal.movement.length, normalAnimations: normalAnimated.length, violations },
     }, normal, keys);
   }
   const have = new Set(reduced.content);
@@ -608,21 +767,45 @@ export function checkLoadBudget(tokens, transition, primary, cap) {
   const budget = tokens ? tokens.loadBudgetMs : TOKEN_DEFAULTS.loadBudgetMs;
   const bad = cap.samples.find((s) => s.usable && s.usable.invalid);
   if (bad) return { status: 'not-checked', reason: `primary is not a valid CSS selector: ${bad.usable.why}`, details: { primary } };
-  const first = cap.samples.find((s) => s.usable && s.usable.ok);
-  const last = cap.samples[cap.samples.length - 1];
-  if (!first) {
-    const why = last && last.usable ? last.usable.why : 'unknown';
+  // The moment that counts is the start of the last unbroken run of usable samples that lasts to the end of the
+  // scan, not the first usable sample: a primary that is usable at load and then covered (a modal, a late
+  // overlay) is not usable. Flip-flops are reported.
+  const rows = cap.samples.filter((s) => s.usable);
+  const last = rows[rows.length - 1];
+  const firstOk = rows.find((s) => s.usable.ok);
+  let flipFlops = 0;
+  for (let i = 1; i < rows.length; i++) if (rows[i - 1].usable.ok && !rows[i].usable.ok) flipFlops++;
+  const base = { primary, budgetMs: budget, measuredFrom: 'load event', resolutionMs: 25, firstUsableMs: firstOk ? firstOk.t : null, flipFlops };
+  if (!last || !last.usable.ok) {
+    const why = last ? last.usable.why : 'unknown';
+    const earlier = firstOk ? ` (usable at ${firstOk.t}ms, then lost again)` : '';
     return {
       status: 'fail',
-      reason: `${primary} was never usable in the ${last ? last.t : 0}ms after the load event that were scanned (last blocker: ${why}), budget ${budget}ms`,
-      details: { primary, budgetMs: budget, measuredMs: null, measuredFrom: 'load event', scannedMs: last ? last.t : 0, lastBlocker: why },
+      reason: `${primary} was not usable at the end of the ${last ? last.t : 0}ms after the load event that were scanned${earlier}; last blocker: ${why}; budget ${budget}ms`,
+      details: { ...base, measuredMs: null, scannedMs: last ? last.t : 0, lastBlocker: why },
     };
   }
-  const measuredMs = first.t;
-  const details = { primary, budgetMs: budget, measuredMs, measuredFrom: 'load event', resolutionMs: 25 };
+  let i = rows.length - 1;
+  while (i > 0 && rows[i - 1].usable.ok) i--;
+  const measuredMs = rows[i].t;
+  const details = { ...base, measuredMs };
+  const flips = flipFlops ? `; it flipped between usable and not ${flipFlops} time(s) before then` : '';
   return measuredMs <= budget
-    ? { status: 'pass', reason: `${primary} was usable ${measuredMs}ms after the load event, budget ${budget}ms`, details }
-    : { status: 'fail', reason: `${primary} was usable ${measuredMs}ms after the load event, over the ${budget}ms budget`, details };
+    ? { status: 'pass', reason: `${primary} was usable ${measuredMs}ms after the load event and stayed usable, budget ${budget}ms${flips}`, details }
+    : { status: 'fail', reason: `${primary} was usable ${measuredMs}ms after the load event, over the ${budget}ms budget${flips}`, details };
+}
+
+// A load-budget result is only trusted when a second capture measures the same moment. Real-time work after
+// the load event (a fetch resolving, a MessageChannel callback) lands at an arbitrary sample of the fake clock.
+export function confirmLoadBudget(result, tokens, transition, primary, again) {
+  if (result.status === 'not-checked') return result;
+  const second = checkLoadBudget(tokens, transition, primary, again);
+  if (second.status !== 'not-checked' && second.details.measuredMs === result.details.measuredMs) return result;
+  return {
+    status: 'not-checked',
+    reason: "the moment the primary became usable depends on real time, not on the page's clock",
+    details: { ...result.details, measuredMs: null, runs: [result.details.measuredMs, second.details ? second.details.measuredMs : null] },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -645,12 +828,23 @@ async function applySteps(page, steps) {
 }
 
 // The page's fake clock belongs to its browser context, so every capture gets a context of its own.
+// An overall deadline (ATELIER_RENDER_MOTION_CAPTURE_TIMEOUT_MS, default 60s) ends a capture of a page that
+// stalls the browser (a real-time busy loop): the context is closed and the transition is reported failed.
+// The context is closed on every path, including a failure between creating it and returning.
 export async function capture({ makeContext, url, target, transition, primary, tokens, reduced, reapply }) {
-  const context = await makeContext(reduced ? { reducedMotion: 'reduce' } : {});
+  let context;
+  let timer;
   try {
-    return await captureIn(context, { url, target, transition, primary, tokens, reduced, reapply });
+    context = await makeContext(reduced ? { reducedMotion: 'reduce' } : {});
+    const work = captureIn(context, { url, target, transition, primary, tokens, reduced, reapply });
+    work.catch(() => {}); // once the deadline has won, closing the context rejects it: that is expected
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`capture exceeded the ${CAPTURE_TIMEOUT}ms deadline (the page stalled the browser?)`)), CAPTURE_TIMEOUT);
+    });
+    return await Promise.race([work, deadline]);
   } finally {
-    await context.close();
+    clearTimeout(timer);
+    if (context) await context.close().catch(() => {});
   }
 }
 
@@ -685,8 +879,9 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
 
     const { windowMs, frames: n } = transition;
     const frameTimes = Array.from({ length: n }, (_, i) => Math.round((i * windowMs) / (n - 1)));
-    const scanLoad = isLoad && primary && !reduced;
-    const stepMs = scanLoad ? 25 : 50;
+    // The reduced run scans as long as the normal one, so late content is not compared with a run that ended early.
+    const scanLoad = isLoad && primary;
+    const stepMs = scanLoad && !reduced ? 25 : 50;
     const scanEnd = scanLoad ? Math.max(windowMs, (tokens ? tokens.loadBudgetMs : TOKEN_DEFAULTS.loadBudgetMs) + 500) : windowMs;
     const times = [...new Set([...range(0, scanEnd + TAIL_MS, stepMs), ...frameTimes])].sort((a, b) => a - b);
     const wantFrame = (t) => (reduced ? t === 0 || t === windowMs : frameTimes.includes(t));
@@ -726,6 +921,8 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
+      media: { canvas: Math.max(0, ...samples.map((s) => s.media.canvas)), video: Math.max(0, ...samples.map((s) => s.media.video)) },
+      closedRoots: Math.max(0, ...samples.map((s) => s.closedRoots)),
       movement: findMovement(samples),
       jsDriven: findJsDriven(samples),
     };
@@ -821,19 +1018,31 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
 
       // Determinism: CSS and Web Animation stepping is exact by construction, and the suite asserts it. When
       // anything was flagged as JS-driven, capture again and compare, so the flag is measured.
+      // A load-budget pass or fail also needs the second capture (see confirmLoadBudget), and then the same
+      // comparison measures the flag too.
       const jsDriven = normal.jsDriven.length > 0 || (normal.observed.length === 0 && normal.pixelsDiffer);
-      if (!jsDriven) {
+      const lb = entry.checks['load-budget'];
+      const needsLoadBudgetRun = lb.status === 'pass' || lb.status === 'fail';
+      if (!jsDriven && !needsLoadBudgetRun) {
         entry.deterministic = true;
       } else {
+        let again = null;
         try {
-          const again = await capture({ ...args, reduced: false });
-          entry.deterministic = again.fingerprint === normal.fingerprint;
-          entry.determinismNote = entry.deterministic
-            ? 'JS-driven motion, driven by the fake clock; a second run matched exactly'
-            : 'JS-driven motion; a second run differed, so the page reads real time (document.timeline, network or workers) and these frames are best effort';
+          again = await capture({ ...args, reduced: false });
         } catch (err) {
           entry.deterministic = null;
           entry.determinismNote = `the verification run failed: ${oneLine(err)}`;
+          if (needsLoadBudgetRun) {
+            entry.checks['load-budget'] = { status: 'not-checked', reason: `the confirmation run for the load budget failed: ${oneLine(err)}`, details: lb.details };
+          }
+        }
+        if (again) {
+          entry.deterministic = again.fingerprint === normal.fingerprint;
+          const why = jsDriven ? 'JS-driven motion' : 'a second run to confirm the load budget';
+          entry.determinismNote = entry.deterministic
+            ? `${why}; a second run matched exactly`
+            : `${why}; a second run differed, so the page reads real time (document.timeline, network, workers or a real-time callback) and these frames are best effort`;
+          if (needsLoadBudgetRun) entry.checks['load-budget'] = confirmLoadBudget(lb, tokens, transition, primary, again);
         }
       }
 
