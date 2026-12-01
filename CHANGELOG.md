@@ -7,8 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-01
+
+Contracts and motion. A SPEC now names the awkward data and the motion a build has to cover, the render harness films each transition and checks it, and the definition of done blocks on sideways overflow and on motion failures the build added. `/wrap` can propose turning a repeat mistake into a script, and the first one is shipped: F28 is retired into the overflow check. A minor release: the SPEC template gains two headings, and SPECs written before it still build. It also carries everything merged since 2.1.1.
+
 ### Added
 
+- SPEC heading `## Data to cover`, the ninth, after States to cover: the ugly cases the build has to survive (long names, empty values, large numbers and so on). `/spec` asks for them and turns each into a state, the Builder makes fixtures from them, and the Critic checks the matching shots and cites the shot path.
+- AI output states. `/spec` asks whether the screen shows model output, and if so adds pending, failed, low confidence and overridden. The Critic asks of each: what is this, how sure is it, and how do I override it.
+- SPEC heading `## Motion to cover`, the tenth: one line per transition, `- <name> | state: <state> | starts: <page load|click on X|hover on X> [| primary: <action>]`, or the literal `none, no motion`.
+- Render harness motion mode, opt-in per plan target with a `motion` key. It holds and steps CSS and Web Animations on a fake clock and writes a frame strip and a contact sheet for each transition. Four checks, each `pass`, `fail` or `not-checked`: `tokens` (durations and easings against a committed `atelier.motion.json`, passed with `--motion-tokens`; no file means not-checked, never pass), `reduced-motion`, `layout-shift` and `load-budget` (the named primary action is usable within the budget, 600ms by default). Check results are data in the manifest and never change the exit code. Details and limits are in `render/README.md`.
+- Gate G11 Motion in `quality.md`, draft. It applies only when the SPEC names motion.
+- Critic: a Motion section, a `Frames:` evidence kind that cites a frame strip, and a G11 row scored 1 to 5 or `n/a`. A motion failure the baseline already had is minor.
+- Builder: writes the `motion` blocks from the SPEC and renders a baseline once, on the first pass, into `.atelier/motion-baseline/`.
+- Definition of done, motion: `gh pr create` is blocked when a motion check fails that did not fail in the baseline. Tokens and reduced-motion are compared violation by violation, layout-shift and load-budget by status. It also blocks on a transition the SPEC lists that was not filmed, a page-load transition with no primary action, tokens not-checked while `atelier.motion.json` exists, duplicate transition names, and an errored or frameless strip. If the session marker points at a SPEC that was moved or deleted, the block message names the marker file and the one command that clears it. A marker from another worktree or an older session does not block this one.
+- Definition of done, overflow: a render shot that overflows sideways blocks, with no waiver.
+- `/wrap` "make it a check": a learning proposal can now be a script, quoted as `Proposed check: <kind> | tests: <what it would test> | retires: <F id, or none>`. The kind is a lint rule, a fast-gate or definition-of-done check, or a Critic fixture. A check may only add a requirement. A `failures.md` item is retired only in the same PR that ships the passing check and its test.
+- `retired` status for `failures.md` items and in `taste-review/state.json`. A retired item keeps its number, names the check that replaced it, and is never served by `/taste-review`.
+- `/wrap` runs the claude.ai packaging check in the learning step and commits only when it passes, so a contract line that breaks the packaged skills is caught before `main`.
 - Learning from the first build on an IBM Carbon host: `failures.md` gains F32 (an older result overwrites a newer one) and F33 (code squeezed to fit the size cap); `conventions.md` gains C73 (assumptions at /wrap are grouped, "needs my decision" first). All three are drafts.
 - Learning from Canon's S4b-1a build: `failures.md` gains F34 (estimate taken from a draft), F35 (another system's words shown as ours), F36 (fix brief wider than the finding) and F37 (hidden status left out of date). All four are drafts.
 - Learning from Canon's S4b-1b build: `failures.md` gains F38 (a known miss shown as normal), F39 (deduplicated by wording alone) and F40 (focus moved to a container scrolls the page); `taste.md` gains T39 (a short set of examples prefers variety). All four are drafts.
@@ -18,12 +34,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- F28 (content wider than the screen) is retired from `failures.md` into the overflow check above.
+- `/spec` writes ten headings and will not write a SPEC without the data and motion blocks. `/build` still accepts an older SPEC: without those headings the data and motion steps are skipped.
 - Aurora `fable-run` profile: the 7d pause point moves from 75% to 90%, so `⏸ Time to stop · 7d hit 90%` replaces the 75% one. The 5h pause (85%) and both heads-up lines are unchanged. If `fable-run` is active, run `aurora profile fable-run` again to pick it up. `aurora-usage/profiles.json` stays the only place the number is set: the billboard tests now read a generated copy of it instead of their own hand-typed one, and `bash tests/aurora-profiles/check.sh` fails if that copy is out of step (`--write` regenerates it).
 - The docs now clone into `~/LocalDev/Atelier`, so the checkout folder matches the repo name (README new machine setup, `aurora-usage/README.md`). An existing checkout under the old folder name keeps working. Moving one is a manual job: `setup.sh` only re-points links that already point into the folder it runs from, so it leaves links to the old folder alone.
 
 ### Fixed
 
 - `guardrails/outside-repo-guard.sh` asked "not in a git repo" for files that were in one. It asked git about the folder the session started in, never about the file, so a session started outside a repo (the home folder, say) was prompted on every write into a checkout or a `.claude/worktrees/` worktree. It now asks git about the file's nearest existing parent folder. A write is silent when the file is in any git repo or linked worktree, wherever the session started. That includes a write from one repo into a different one, which used to ask. A file in no repo still asks.
+- Three suites that were failing on `main`: C73 no longer names a slash command, so the claude.ai packaging build runs again; the guardrails backup-label test expects the label `setup.sh` really writes; the installer baseline fixture lists the allow rules added above.
+
+### Known limits
+
+Motion mode was proved on one real site, a page with a script-driven entrance, with the harness and the Critic only. What that showed:
+
+- The reduced-motion list is long on a page that moves by itself. One hero listed 409 entries at 375 wide, 365 of them a chart's day cells. The check cannot tell page behaviour and layout settling from motion that ignores the setting.
+- Manifests are large on such a page (190 KB untouched, 340 KB with two planted defects), and the gate is loud: two root causes printed 20 lines and "and 374 more". The Critic reads long lists in parts; the gate compares every key.
+- Load budget sometimes gives no answer. On a page that is not repeatable, with the primary action usable right at the budget, two captures can disagree and the check returns `not-checked`. In six renders of the untouched hero that was 0 or 1 of 2 shots each time, 3 of 12 in all, with no clear pattern.
+- Script-driven motion (`requestAnimationFrame`, a JS animation library) is filmed and listed, but its durations and easings are not token-checked.
+- A canvas above the primary action whose pixels cannot be read is assumed not to cover it. The pass says so.
+- A cover is found by probing five points, so a small layer between them is missed. A stroke counts wherever its shape is hit, and `color()` and `oklch()` paints read as opaque; both err toward calling it a cover.
+- An element a script keeps exactly in step with a moving ancestor, or one moved to a new parent partway through, is attributed to the ancestor.
+- Violation keys are positional, so a structural change above an element makes its old violations look new. That errs toward blocking.
+- Storybook targets, scroll-driven animations, iframes, video and closed shadow roots are not motion-checked. Each is reported as unchecked.
+- Not run through a full Eames or Rand session yet.
 
 ### Removed
 
@@ -309,6 +343,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.2.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.2.0
 [2.1.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.1
 [2.1.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.0
 [2.0.2]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.0.2
