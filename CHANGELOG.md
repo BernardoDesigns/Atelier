@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The docs now clone into `~/LocalDev/Atelier`, so the checkout folder matches the repo name (README new machine setup, `aurora-usage/README.md`). An existing checkout under the old folder name keeps working. Moving one is a manual job: `setup.sh` only re-points links that already point into the folder it runs from, so it leaves links to the old folder alone.
 
+### Fixed
+
+- `guardrails/outside-repo-guard.sh` asked "not in a git repo" for files that were in one. It asked git about the folder the session started in, never about the file, so a session started outside a repo (the home folder, say) was prompted on every write into a checkout or a `.claude/worktrees/` worktree. It now asks git about the file's nearest existing parent folder. A write is silent when the file is under the session's repo, in any git work tree when the session has no repo, or in the same repository as the session (main checkout and linked worktrees count as one). A file in no repo still asks, and so does a write from one repo into a different one.
+
 ### Removed
 
 - Co-driver (formerly Sketchpad). Retired; re-run setup.sh to drop it from your settings.
