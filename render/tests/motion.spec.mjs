@@ -104,7 +104,9 @@ test('off-token easing: tokens fail, the violation names the element and the val
   const v = c.details.violations;
   expect(v).toHaveLength(1);
   expect(v[0]).toMatchObject({ kind: 'easing', element: 'div.card', property: 'rise', value: 'ease-in' });
-  expect(v[0].key).toBe('div.card|rise|easing ease-in');
+  // The key is built from the element's path, not its short description, so two like-named elements differ.
+  expect(v[0].path).toBe('body>main>div');
+  expect(v[0].key).toBe('body>main>div|rise|easing ease-in');
 });
 
 test('off-token duration: tokens fail, the violation names the element and the value', () => {

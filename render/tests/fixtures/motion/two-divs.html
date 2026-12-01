@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>two plain divs with the same off-token animation</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; display: grid; gap: 12px; }
+  /* No id, no class: both are just "div". Same animation, same off-token easing, and neither has a
+     reduced-motion alternative. A key built from "div" alone would be one key for the two of them. */
+  main > div { width: 120px; height: 40px; background: #2a5bd7; animation: rise 250ms ease-in both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Two cards</h1>
+  <div></div>
+  <div></div>
+</main>
+</body>
+</html>
