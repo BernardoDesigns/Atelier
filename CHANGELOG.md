@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Aurora `fable-run` profile: the 7d pause point moves from 75% to 90%, so `⏸ Time to stop · 7d hit 90%` replaces the 75% one. The 5h pause (85%), both heads-up lines and the Fable note are unchanged. If `fable-run` is active, run `aurora profile fable-run` again to pick it up. `aurora-usage/profiles.json` stays the only place the number is set: the billboard tests now read a generated copy of it instead of their own hand-typed one, and `bash tests/aurora-profiles/check.sh` fails if that copy is out of step (`--write` regenerates it).
 - The docs now clone into `~/LocalDev/Atelier`, so the checkout folder matches the repo name (README new machine setup, `aurora-usage/README.md`). An existing checkout under the old folder name keeps working. Moving one is a manual job: `setup.sh` only re-points links that already point into the folder it runs from, so it leaves links to the old folder alone.
 
 ### Fixed
