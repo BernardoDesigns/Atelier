@@ -34,7 +34,7 @@ State key: `<file>#<id>`, for example `taste.md#T4`, `quality.md#G7`, `failures.
 
 | File | IDs | Main line (the wording Edit and Rewrite change) | Also show |
 |---|---|---|---|
-| `quality.md` | G1 to G10 (gates), P1 to P5 (principles) | The Pass bar cell (gates) or the In short cell (principles) | Gate or principle name, Checked by column |
+| `quality.md` | G1 to G11 (gates), P1 to P5 (principles) | The Pass bar cell (gates) or the In short cell (principles) | Gate or principle name, Checked by column |
 | `taste.md` | T<n> | The one-line judgment under the heading | `Applied as:`, `Source:` |
 | `conventions.md` | C<n> | The one-line rule under the heading | `Check:`, `Source:` |
 | `failures.md` | F<n> | The `Trap:` line | `Name:`, `Shows up as:`, `Instead:`, `Source:` |

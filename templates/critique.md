@@ -12,8 +12,9 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 
 - `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste.
 - `Diff: <file>:<line>` for anything about the code.
+- `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition.
 
-A finding with neither evidence line is invalid and is left out.
+A finding with none of the three evidence lines is invalid and is left out.
 
 Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. Code hygiene (dead code, unused exports, naming) is minor at most.
 
@@ -23,10 +24,12 @@ One finding per root cause. A problem that shows in both a screenshot and the di
    Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png
 2. Severity: <blocker | major | minor>. <One-line reason.>
    Diff: <file>:<line>
+3. Severity: <blocker | major | minor>. <One-line reason: the element, property and value.>
+   Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png
 
 ## Rubric scores
 
-One row per gate, G1 to G10, in the order of `~/.claude/atelier/quality.md`.
+One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Scores are whole numbers from 1 to 5. G11 may instead be the literal `n/a` when the SPEC has no motion, including an older SPEC with no Motion to cover heading. `n/a` is allowed on G11 only. A critique of a build whose SPEC and Critic predate G11 may stop at G10 and carry no Motion section.
 
 | Gate | Score | Note |
 |---|---|---|
@@ -40,6 +43,7 @@ One row per gate, G1 to G10, in the order of `~/.claude/atelier/quality.md`.
 | G8 Readability | <1-5> | <note> |
 | G9 PR hygiene | <1-5> | <note> |
 | G10 Taste | <1-5> | <note> |
+| G11 Motion | <1-5, or n/a> | <note> |
 
 ## Principle scores
 
@@ -53,7 +57,15 @@ One row per gate, G1 to G10, in the order of `~/.claude/atelier/quality.md`.
 
 ## Spec drift
 
-<Where the build departs from the SPEC, each with a screenshot path or a `<file>:<line>` location. "None found" if there is none.>
+<Where the build departs from the SPEC, each with a screenshot path or a `<file>:<line>` location. "None found" if there is none. A transition named under Motion to cover with no frame strip is drift.>
+
+## Motion
+
+<One table row per transition under Motion to cover, then a line or two on what each strip shows against the SPEC: does the transition happen, in the stated order, and does anything block the primary action. Say plainly what was not verified. Never score whether the motion feels right, that stays with the owner. "No motion in the SPEC" is a valid one-line body.>
+
+| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |
+|---|---|---|---|---|---|---|
+| <name> (<state>.<theme>.<bp>) | <pass, fail or not-checked> | <pass, fail or not-checked> | <pass, fail or not-checked> | <pass, fail or not-checked> | <true, false or null> | <unchecked items and not-checked reasons, or none> |
 
 Verdict: <pass | revise>
 
@@ -83,7 +95,9 @@ The user needs to change many settings quickly but must never lose an edit by ac
    Screenshot: .atelier/renders/settings/dirty.dark.md.png
 3. Severity: major. The save handler reads from `lib/shared/` state directly, a protected path.
    Diff: app/settings/save.ts:42
-4. Severity: minor. The helper text is crowded against the input at the narrowest width.
+4. Severity: major. The saved toast slides in with `ease-in` on `div.toast` (animation `rise`), which is not a motion token, so the tokens check fails.
+   Frames: .atelier/renders/settings/saved.light.sm.motion-toast-in.sheet.png
+5. Severity: minor. The helper text is crowded against the input at the narrowest width.
    Screenshot: .atelier/renders/settings/default.light.sm.png
 
 ## Rubric scores
@@ -100,6 +114,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | G8 Readability | 4 | Clear names. |
 | G9 PR hygiene | 4 | Under 400 lines. |
 | G10 Taste | 3 | See principle scores. |
+| G11 Motion | 3 | The toast easing fails the tokens check, the rest passes. |
 
 ## Principle scores
 
@@ -114,5 +129,13 @@ The user needs to change many settings quickly but must never lose an edit by ac
 ## Spec drift
 
 The SPEC lists an empty state for "no connected accounts". It is not rendered. See .atelier/renders/settings/default.light.lg.png for the closest shot.
+
+## Motion
+
+The strip shows the toast sliding up from the bottom edge over about 300ms and settling above the Save button, in the order the SPEC gives (the toast appears after the save, never before). Nothing covers the Save button at any frame. The tokens check failed on the easing, the other three passed. The contact sheet is the only thing read: whether the slide feels right is not scored here.
+
+| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |
+|---|---|---|---|---|---|---|
+| toast-in (saved.light.sm) | fail | pass | pass | not-checked | true | not-checked: only a load-triggered transition has a load budget |
 
 Verdict: revise
