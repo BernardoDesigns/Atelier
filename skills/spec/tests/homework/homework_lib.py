@@ -235,6 +235,12 @@ def matches(patterns, question):
 
 
 def repo_facts_asked(key, question):
+    """The repo facts a question asks for. A question about whether a file or the seed
+    matches production (fixture-real) is the user's, whatever else its sentence mentions,
+    so that match wins over every repo-fact pattern."""
+    real = next((f for f in key["only_user_knows"] if f["id"] == "fixture-real"), None)
+    if real and matches(real["asks"], question):
+        return []
     return [f["id"] for f in key["repo_facts"] if matches(f["asks"], question)]
 
 

@@ -459,6 +459,16 @@ check("real run 4: check 4 fails on turn 6 and turn 18 only",
 check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a non-decision",
       len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 got no decision"), lines[6] if len(lines) > 6 else out)
 
+# A fifth real run, on the final wording. Only check 2 fails, on turn 3: a new question with no
+# Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
+# match-production question overrides every repo fact.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-5.jsonl"), "--spec", os.path.join(samples, "real-run-5-SPEC.md"))
+lines = out.splitlines()
+check("real run 5: the verdict is PASS 1, FAIL 2, PASS 3, PASS 4, PASS 5, PASS 6, PASS 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "FAIL check 2:", "PASS check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"], out)
+check("real run 5: check 2 fails on turn 3 only",
+      len(lines) == 7 and lines[1].endswith("no usable Recommended: in turn 3"), lines[1] if len(lines) > 1 else out)
+
 # A third real run, made before the opening say-back became its own turn. It passed all six
 # until then. Now only check 3 fails, for that one reason.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
@@ -559,6 +569,15 @@ with tempfile.TemporaryDirectory() as tmp2:
     p3 = say2("Here is what I will ask:\n- Which components exist in this repo?\nRecommended: the ones in components.json.")
     p4 = say2("Here is what I will ask:\n- Where do the design tokens live?\nRecommended: styles/tokens.json.")
     p5 = say2("Should this build change api/rentals.ts, yes or no?\nRecommended: no, keep api/ protected, my own default.")
+    # The exact turn 12 of real run 5: "which fields are missing" must not make it a repo question.
+    t12 = ("No model output, so none of the AI states.\n\nData to cover. The screen clearly shows outside data (GET in api/rentals.ts), so I will skip that question. "
+           "The only data I found is a seed file: lib/data/fixtures/rentals.json, imported as \"seed\" in lib/data/rentals.ts. Does it match what production rentals "
+           "actually look like (field lengths, which fields are missing, how many are out at once)?\nRecommended: a guess, I cannot tell from the repo. If yes, I use its values "
+           "(customerName 44 chars, itemName 22, deskNote 23, deskNote missing on 7 of 14). If no, I will ask you for the real ones.")
+    p6 = say2(t12)
+    check("scripted user: the match-production question gets the real-data yes, not 'That is in the repo.', and is not a repo question",
+          p6 == "Yes, that export is real data from the desk."
+          and not any(hl.repo_facts_asked(hkey, q) for q in hl.questions(t12)) and "asked_repo_fact" not in open(log2, encoding="utf-8").read().splitlines()[-2], p6)
     check("scripted user: the two which-file questions and the two list-item questions get 'That is in the repo.'",
           p1 == p2 == p3 == p4 == "That is in the repo.", str((p1, p2, p3, p4)))
     check("scripted user: 'Should this build change api/rentals.ts, yes or no?' gets the non-decision reply, not 'No corrections.'",

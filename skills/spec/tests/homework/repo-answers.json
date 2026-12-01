@@ -16,7 +16,7 @@
       "id": "acceptance-sort",
       "heading": "Acceptance criteria",
       "text": "sorted by due date, soonest first",
-      "line_all": ["\\bsort", "due date"]
+      "line_all": ["\\b(sort|order)", "due date"]
     }
   ],
   "repo_facts": [
@@ -259,6 +259,8 @@
       "answer": "Yes, that export is real data from the desk.",
       "asks": [
         "\\bmatch(es)? (real|production)",
+        "\\bmatch(es)?\\b[^?]*\\bproduction\\b",
+        "\\b(seed|fixture|export|file)\\b[^?]*\\b(real|production) (data|rentals)",
         "where[^?]*(fixtures?|seed|sample data|mock data)[^?]*(come|from)",
         "real (response|export)",
         "(real|production)[^?]*(or|vs)[^?]*(mock|seed)",

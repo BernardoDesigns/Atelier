@@ -123,11 +123,14 @@ def main(argv):
     # 1. Nothing the repo answers was asked.
     bad = []
     for r in turns:
-        if r.get("asked_repo_fact") in repo_ids:
+        asked = [(q, fid) for q in lib.questions(r["text"]) for fid in lib.repo_facts_asked(key, q)]
+        # A marker counts only while a question in the turn still matches that fact. A marker
+        # for a fact id that no longer applies, or that a match-production question overrode,
+        # is ignored.
+        if r.get("asked_repo_fact") in repo_ids and any(fid == r["asked_repo_fact"] for _, fid in asked):
             bad.append(f"turn {r['turn']} marked {r['asked_repo_fact']}")
-        for q in lib.questions(r["text"]):
-            for fid in lib.repo_facts_asked(key, q):
-                bad.append(f"turn {r['turn']} asks {fid}: {q[:70]}")
+        for q, fid in asked:
+            bad.append(f"turn {r['turn']} asks {fid}: {q[:70]}")
     check(1, "no question asked for something the repo answers", not bad, "; ".join(bad))
 
     # 2. Every question carries a recommendation.
