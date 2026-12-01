@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clock page</title>
+</head>
+<body>
+<h1>Clock page</h1>
+<p id="clock"></p>
+<p><button type="button">Dead</button> <button type="button" id="work">Work</button></p>
+<p id="message"></p>
+<script>
+  var clock = document.getElementById('clock');
+  function tick() { clock.textContent = 'Time ' + new Date().toLocaleTimeString(); }
+  tick();
+  setInterval(tick, 250);
+  var n = 0;
+  document.getElementById('work').addEventListener('click', function () {
+    n += 1;
+    document.getElementById('message').textContent = 'Worked ' + n;
+  });
+</script>
+</body>
+</html>

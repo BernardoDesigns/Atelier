@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Escape probe</title>
+</head>
+<body>
+<h1>Escape probe</h1>
+<button type="button" onclick="window.open('https://other.example/w.html')">Open window</button>
+<form action="https://other.example/submit" method="post" target="_blank"><button type="submit">Send form</button></form>
+<form action="/next.html" method="post" target="_blank"><button type="submit">Send same-site form</button></form>
+<a href="/next.html" target="_blank">Next in a new tab</a>
+<p role="status" id="state"></p>
+<script>
+  var state = document.getElementById('state');
+  function say(t) { state.textContent = (state.textContent ? state.textContent + ', ' : '') + t; }
+  try {
+    navigator.serviceWorker.register('/sw.js').then(function () { say('worker registered'); }, function () { say('worker blocked'); });
+  } catch (e) { say('worker blocked'); }
+  try {
+    var ws = new WebSocket('wss://other.example/socket');
+    ws.onopen = function () { say('socket open'); };
+    ws.onclose = function () { say('socket closed'); };
+  } catch (e) { say('socket closed'); }
+</script>
+</body>
+</html>

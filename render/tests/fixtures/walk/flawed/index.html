@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventory - Gear Desk</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Gear Desk</span>
+  <nav aria-label="Main">
+    <a href="/index.html" aria-current="page">Inventory</a>
+    <a href="/settings.html">Settings</a>
+  </nav>
+</header>
+<main>
+  <h1>Inventory</h1>
+  <p class="lede">Everything on the shelves today.</p>
+  <label class="field"><span>Search gear</span><input type="search" placeholder="Tent, stove, rope"></label>
+  <table>
+    <thead><tr><th>Item</th><th>Category</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>Two-person tent</td><td>Shelter</td><td class="state">In</td><td></td></tr>
+      <tr><td>Camp stove</td><td>Cooking</td><td class="state">Out, due Friday</td><td><button type="button" data-checkin aria-label="Check in camp stove">Check in</button></td></tr>
+      <tr><td>50 m climbing rope</td><td>Climbing</td><td class="state">Overdue</td><td><button type="button" data-checkin aria-label="Check in climbing rope">Check in</button></td></tr>
+      <tr><td>Down sleeping bag</td><td>Sleep</td><td class="state">In</td><td></td></tr>
+      <tr><td>Trekking poles (pair)</td><td>Hiking</td><td class="state">In</td><td></td></tr>
+    </tbody>
+  </table>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

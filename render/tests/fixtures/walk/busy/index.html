@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Busy page</title>
+</head>
+<body>
+<h1>Busy page</h1>
+<p>One button here runs a script that never returns.</p>
+<button type="button" id="freeze">Freeze</button>
+<a href="/next.html">Next page</a>
+<script>
+  document.getElementById('freeze').addEventListener('click', function () {
+    while (true) {}
+  });
+</script>
+</body>
+</html>

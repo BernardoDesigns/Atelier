@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outline probe</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; }
+  main { padding: 24px; }
+  .gap { height: 1400px; }
+  .clicky { cursor: pointer; display: inline-block; padding: 6px; border: 1px solid #999; }
+  .vh { visibility: hidden; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Probe page</h1>
+  <h2 style="display:none">Hidden heading</h2>
+  <div style="display:none"><button type="button">Secret</button></div>
+  <button type="button" class="vh">Ghost</button>
+  <a href="/other.html" aria-hidden="true">Aria hidden link</a>
+  <button type="button" style="opacity:0">Invisible</button>
+  <button type="button" data-testid="save-btn" class="primary-btn">Go</button>
+  <button type="button" id="icon-only"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"></circle></svg></button>
+  <button type="button" disabled>Disabled thing</button>
+  <label>Your name <input type="text" value="Ada" data-testid="name-field"></label>
+  <label>Pick one <select><option>Alpha</option><option selected>Beta</option></select></label>
+  <div class="clicky" data-testid="clicky">Edit details</div>
+  <p role="status">Heads up, all good</p>
+  <button type="button" aria-label="Close panel"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" stroke="#000"></path></svg></button>
+  <button type="button" title="Help"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"></circle></svg></button>
+  <button type="button"><span class="sr">Delete item</span><svg width="16" height="16" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10"></rect></svg></button>
+  <button type="button" aria-labelledby="hid-label"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"></circle></svg></button>
+  <span id="hid-label" hidden>Hidden target</span>
+  <button type="button" aria-label="Persist">Save draft</button>
+  <button type="button">Open<span class="sr"> the menu</span></button>
+  <a href="/other.html"><img alt="Logo only" width="24" height="24" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a>
+  <input type="text" aria-label="Quiet field">
+  <label>Labelled field <input type="text"></label>
+  <div class="gap"></div>
+  <button type="button">Far below</button>
+</main>
+</body>
+</html>

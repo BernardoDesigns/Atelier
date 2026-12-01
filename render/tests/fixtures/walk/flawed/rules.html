@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk rules - Gear Desk</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Gear Desk</span>
+  <nav aria-label="Main">
+    <a href="/index.html">Inventory</a>
+    <a href="/settings.html" aria-current="page">Settings</a>
+  </nav>
+</header>
+<main>
+  <h1>Desk rules</h1>
+  <p class="lede">Hold times and late fees.</p>
+  <h2>Late fees</h2>
+  <label class="field"><span>Grace days before a late fee</span><input type="number" value="2"></label>
+  <h2>Overdue alerts</h2>
+  <label class="switch"><span>Text messages</span><input type="checkbox" role="switch" checked data-overdue="text"></label>
+  <label class="switch"><span>Email</span><input type="checkbox" role="switch" checked data-overdue="email"></label>
+  <h2>Reservation reminders</h2>
+  <label class="switch"><span>Email</span><input type="checkbox" role="switch" checked></label>
+  <div class="actions">
+    <button type="button" class="primary" data-save>Save</button>
+    <p class="status" role="status"></p>
+  </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
