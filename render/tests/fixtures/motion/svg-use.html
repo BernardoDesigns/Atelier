@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>an svg that paints over the button through use and image, under fill none</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  h1 { margin: 0 0 16px; font-size: 22px; }
+  #cta { display: block; width: 200px; height: 48px; font: inherit; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  #layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Welcome back</h1>
+  <button id="cta" type="button">Continue</button>
+</main>
+<!-- fill="none" on the root is common in icon sets. The sheet is drawn through <use>: its own fill is on the
+     symbol's rect, so the <use> element itself inherits fill none. It still paints over the whole page. -->
+<svg id="layer" aria-hidden="true" fill="none">
+  <defs><rect id="sheet" x="0" y="0" width="100%" height="100%" fill="#ffffff" /></defs>
+  <use id="drawn" href="#sheet" />
+</svg>
+</body>
+</html>

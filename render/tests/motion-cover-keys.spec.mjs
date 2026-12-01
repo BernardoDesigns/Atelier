@@ -15,6 +15,7 @@ const load = (state, primary) => ({ state, url: `/${state}.html`, motion: { ...(
 const motion = (m, state) => m.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm').motion[0];
 
 let V;
+let W;
 test.beforeAll(async () => {
   test.setTimeout(300000);
   V = await renderMotion('motion-v', [
@@ -25,6 +26,54 @@ test.beforeAll(async () => {
     load('two-divs'),
     load('no-reduced', '#cta'),
   ], { tokens: TOKENS });
+  // A second batch, so neither CLI run nears the helper's 120s limit.
+  W = await renderMotion('motion-w', [
+    load('carried-own'),
+    load('svg-partial', '#cta'),
+    load('svg-use', '#cta'),
+    load('dup-ids'),
+  ], { tokens: TOKENS });
+});
+
+test('an element with motion of its own inside a moving parent is still listed, never carried', () => {
+  // carried-own: the card slides. Inside it one paragraph only rides along, one block spins by its own
+  // animation, one is moved by a script against the card, and one slides by its own animation of left.
+  const m = motion(W.manifest, 'carried-own');
+  const rm = m.checks['reduced-motion'];
+  expect(rm.status).toBe('fail');
+  const moving = rm.details.violations.filter((v) => v.kind === 'movement');
+  const names = moving.map((v) => v.element).sort();
+  expect(names, JSON.stringify(moving)).toEqual(['div#drifter', 'div.card', 'div.slider', 'div.spinner']);
+  expect(moving.find((v) => v.element === 'div.spinner').value).toContain('transform');
+  // The paragraph is the only thing carried.
+  expect(rm.details.carriedElements).toBe(1);
+  // The children's own animations are still seen by the Animation net and by the tokens check.
+  const anim = rm.details.violations.filter((v) => v.kind === 'animation').map((v) => `${v.element} ${v.property}`).sort();
+  expect(anim).toEqual(['div.card transform', 'div.slider left', 'div.spinner transform']);
+  expect(m.checks.tokens.details.animations).toBe(3);
+  // And the script-moved one is named as not explained by any Animation.
+  expect(m.checks.tokens.details.unchecked.jsDriven.elements).toContain('div#drifter');
+});
+
+test('load-budget: an svg painted over part of the primary, missing its centre, still covers it', () => {
+  const c = motion(W.manifest, 'svg-partial').checks['load-budget'];
+  expect(c.status, JSON.stringify(c)).toBe('fail');
+  expect(c.details.measuredMs).toBeNull();
+  expect(c.details.lastBlocker).toContain('covered by rect#block over part of it');
+});
+
+test('load-budget: an svg that paints through use, under an inherited fill none, still covers', () => {
+  const c = motion(W.manifest, 'svg-use').checks['load-budget'];
+  expect(c.status, JSON.stringify(c)).toBe('fail');
+  expect(c.details.lastBlocker).toContain('covered by');
+});
+
+test('violation keys tell apart two blocks that share an id', () => {
+  const easing = motion(W.manifest, 'dup-ids').checks.tokens.details.violations.filter((v) => v.kind === 'easing' && v.property === 'rise');
+  expect(easing.length, JSON.stringify(easing)).toBe(2);
+  expect(new Set(easing.map((v) => v.key)).size).toBe(2);
+  // The repeated id is not used as a root, so the paths run from body and differ by position.
+  expect(easing.map((v) => v.path).sort()).toEqual(['body>main>section[1]>div', 'body>main>section[2]>div']);
 });
 
 test('an element that only rides along with a moving ancestor is counted as carried, not listed', () => {
@@ -50,11 +99,11 @@ test('load-budget: an svg shape painted over the primary still covers it, pointe
   expect(c.details.measuredMs).toBeLessThanOrEqual(1075);
 });
 
-test('load-budget: a full-page canvas that is empty over the primary does not cover it, and the pass says a canvas was not inspected', () => {
+test('load-budget: a full-page canvas that is empty over the primary does not cover it, and the pass says a canvas was not counted', () => {
   const c = motion(V.manifest, 'canvas-overlay').checks['load-budget'];
   expect(c.status, JSON.stringify(c)).toBe('pass');
   expect(c.details.unchecked.canvasAbove.count).toBe(1);
-  expect(c.reason).toContain('canvas layer(s) above it not inspected');
+  expect(c.reason).toContain('canvas layer(s) above it not counted as a cover');
 });
 
 test('load-budget: a canvas painted opaque over the primary covers it until it is cleared', () => {

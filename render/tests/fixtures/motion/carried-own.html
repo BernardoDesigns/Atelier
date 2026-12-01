@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a sliding card with children that also move by themselves</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  /* The card slides in, and has no reduced-motion rule. Everything inside it moves with it. */
+  .card { position: relative; width: 300px; height: 220px; border: 1px solid #888; animation: rise 400ms linear both; }
+  @keyframes rise { from { transform: translateY(40px); } to { transform: none; } }
+  .rider { margin: 12px; }
+  /* This one also spins by itself: its own transform animation, on top of riding the card. */
+  .spinner { width: 24px; height: 24px; margin: 12px; background: #2a5bd7; animation: spin 400ms linear both; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(90deg); } }
+  /* This one is moved by a script, against the card. */
+  #drifter { position: absolute; left: 0; top: 150px; width: 24px; height: 24px; background: #c2410c; }
+  /* And this one changes its own position with a CSS animation of left, against the card. */
+  .slider { position: absolute; top: 185px; width: 24px; height: 24px; background: #15803d; animation: across 400ms linear both; }
+  @keyframes across { from { left: 0; } to { left: 120px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <p class="rider">Rides along</p>
+    <div class="spinner"></div>
+    <div id="drifter"></div>
+    <div class="slider"></div>
+  </div>
+</main>
+<script>
+  const d = document.getElementById('drifter');
+  const start = performance.now();
+  function frame() {
+    const p = Math.min((performance.now() - start) / 400, 1);
+    d.style.left = (p * 120).toFixed(2) + 'px';
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>

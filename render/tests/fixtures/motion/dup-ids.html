@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>two blocks that share an id, each with the same off-token animation</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; display: grid; gap: 12px; }
+  /* Copy-pasted markup: the same id twice. A path that stopped at "#card" would be the same for both inner
+     divs, and so would their keys. */
+  section > div { width: 120px; height: 40px; background: #2a5bd7; animation: rise 250ms ease-in both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Two cards</h1>
+  <section id="card"><div></div></section>
+  <section id="card"><div></div></section>
+</main>
+</body>
+</html>

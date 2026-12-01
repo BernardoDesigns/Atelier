@@ -96,18 +96,39 @@ const PAGE_INIT = String.raw`(() => {
   // nearest ancestor with an id (or from body) down to the element, with a position among same-tag siblings
   // only where there is more than one: "#app>main>div[2]>p". It changes when the structure above the element
   // changes, which makes an old violation look new. That errs toward blocking.
+  // An id roots a path only when it can be trusted to name one element for good: it must be the only element
+  // with that id in its document or shadow root (copy-pasted markup repeats ids), and it must not look
+  // generated at run time (React useId ":r1:", Radix, Headless UI), since those shift when a component is
+  // added. Otherwise the walk goes on. "#shadow" marks a shadow boundary, so a host's light child and its
+  // shadow child differ. A path that had to be cut keeps its LEAF end, where two siblings differ, and starts
+  // with "…>".
+  const rootId = (n) => {
+    const id = typeof n.id === 'string' ? n.id : '';
+    if (!id || /[:]|^radix-|^headlessui-/.test(id)) return '';
+    try {
+      const root = n.getRootNode();
+      if (root.querySelectorAll('#' + CSS.escape(id)).length !== 1) return '';
+    } catch { return ''; }
+    return '#' + id.replace(/[>|]/g, '_');
+  };
   const pathOf = (el) => {
     const parts = [];
-    for (let n = el, depth = 0; n && n.nodeType === 1 && depth < 16; n = parentOf(n), depth++) {
-      if (n.id) { parts.unshift('#' + n.id); break; }
-      const tag = n.tagName.toLowerCase();
+    let cut = false;
+    for (let n = el, depth = 0; n && n.nodeType === 1; n = parentOf(n), depth++) {
+      if (depth >= 40) { cut = true; break; }
+      const rid = rootId(n);
+      if (rid) { parts.unshift(rid); break; }
+      const tag = String(n.localName || 'el');
       if (tag === 'body' || tag === 'html') { parts.unshift(tag); break; }
       const kids = n.parentNode && n.parentNode.children ? n.parentNode.children : [];
       let same = 0, at = 0;
-      for (const k of kids) { if (k.tagName === n.tagName) { same++; if (k === n) at = same; } }
+      for (const k of kids) { if (k.localName === n.localName) { same++; if (k === n) at = same; } }
       parts.unshift(same > 1 ? tag + '[' + at + ']' : tag);
+      if (n.parentNode && n.parentNode.host) parts.unshift('#shadow');
     }
-    return parts.join('>').slice(0, 240);
+    let p = parts.join('>');
+    if (cut) p = '…>' + p;
+    return p.length > 240 ? '…>' + p.slice(-238) : p;
   };
   const descOf = (el, suffix = '', key) => {
     const id = key || String(idOf(el));
@@ -419,11 +440,18 @@ const PAGE_INIT = String.raw`(() => {
     if (!insideOrHost(hit, el)) return { ok: false, why: 'covered by ' + (hit ? describe(hit) : 'nothing') };
     // A layer that paints over the centre but ignores the pointer (an opaque splash with pointer-events: none)
     // is invisible to the hit test above. Look at the stack with pointer-events forced on.
+    // Five points are probed, not one: the centre and four points a quarter of the way in from each corner of
+    // the visible part. A layer painted over part of the primary (the left half of a button, say) misses the
+    // centre and is still a cover. The hit test above stays at the centre.
+    const vl = Math.max(r.left, 0), vr = Math.min(r.right, vw), vt = Math.max(r.top, 0), vb = Math.min(r.bottom, vh);
+    const pts = [[x, y]];
+    for (const fx of [0.25, 0.75]) for (const fy of [0.25, 0.75]) pts.push([vl + (vr - vl) * fx, vt + (vb - vt) * fy]);
     const forced = document.createElement('style');
     forced.textContent = '*,*::before,*::after{pointer-events:auto!important}';
     document.documentElement.appendChild(forced);
-    let stack = [];
-    try { stack = document.elementsFromPoint(x, y); } finally { forced.remove(); }
+    let stacks = [];
+    try { stacks = pts.map((p) => document.elementsFromPoint(p[0], p[1])); } finally { forced.remove(); }
+    const stack = stacks[0] || [];
     const idx = stack.findIndex((n) => insideOrHost(n, el));
     // What counts as painted at this point. A box with a background or a background image is. An image or a
     // video fills its box. An <svg> root and a <canvas> do NOT: a full-page <svg> or <canvas> that draws one
@@ -432,25 +460,29 @@ const PAGE_INIT = String.raw`(() => {
     //   - an <svg> root with no background is skipped; what it draws is in the stack as its own shapes, because
     //     with pointer-events forced to auto an SVG shape is hit only where its fill or stroke is painted;
     //   - an SVG shape counts when that fill or stroke is at least half opaque;
+    //   - an SVG <image> or <use> counts by its box, like an <img>: fill and stroke say nothing about what it
+    //     draws, and under an inherited fill="none" it would otherwise read as empty;
     //   - a <canvas> counts when the pixel under the point can be read and is at least half opaque. When it
-    //     cannot be read (a WebGL buffer already cleared, a tainted canvas) it is NOT treated as a cover, and
-    //     the result says a canvas above was not inspected.
+    //     reads as less than that, or cannot be read (a WebGL buffer already cleared, a tainted canvas), it is
+    //     NOT treated as a cover, and the result says a canvas above was not counted.
     const alphaOf = (c) => {
       if (!c || c === 'none') return 0;
       if (c === 'transparent') return 0;
+      // A gradient or a pattern: something is drawn, whatever fallback colour follows the url().
+      if (/url\(/.test(c)) return 1;
       const m = /rgba?\(([^)]*)\)/.exec(c);
-      if (!m) return 1; // a url(#gradient) or a named paint: something is drawn
+      if (!m) return 1; // a named paint or a colour syntax not parsed here: treat as drawn
       const p = m[1].split(/[,\/ ]+/).filter(Boolean);
       return p.length >= 4 ? parseFloat(p[3]) : 1;
     };
     const shapePainted = (ncs) =>
       alphaOf(ncs.fill) * parseFloat(ncs.fillOpacity || '1') >= 0.5 ||
       (ncs.stroke !== 'none' && parseFloat(ncs.strokeWidth || '0') > 0 && alphaOf(ncs.stroke) * parseFloat(ncs.strokeOpacity || '1') >= 0.5);
-    const canvasAlphaAt = (cv) => {
+    const canvasAlphaAt = (cv, px, py) => {
       try {
         const cr = cv.getBoundingClientRect();
         if (!(cr.width > 0 && cr.height > 0 && cv.width > 0 && cv.height > 0)) return 0;
-        const sx = Math.floor((x - cr.left) * (cv.width / cr.width)), sy = Math.floor((y - cr.top) * (cv.height / cr.height));
+        const sx = Math.floor((px - cr.left) * (cv.width / cr.width)), sy = Math.floor((py - cr.top) * (cv.height / cr.height));
         // Read through a 1x1 scratch canvas. Calling getContext on the page's own canvas could create a context
         // of the wrong kind and break the page.
         const tmp = document.createElement('canvas');
@@ -460,26 +492,32 @@ const PAGE_INIT = String.raw`(() => {
         return ctx.getImageData(0, 0, 1, 1).data[3];
       } catch { return null; }
     };
-    let canvasAbove = 0;
-    for (const n of stack.slice(0, idx < 0 ? 0 : idx)) {
-      if (insideOrHost(n, el) || n.contains(el)) continue;
-      const ncs = getComputedStyle(n);
-      if (ncs.visibility !== 'visible' || opacityOf(n) < 0.5) continue;
-      const bg = ncs.backgroundColor;
-      const clear = bg === 'rgba(0, 0, 0, 0)' || /,\s*0\)$/.test(bg);
-      const tag = n.tagName.toUpperCase();
-      let painted = !(clear && ncs.backgroundImage === 'none');
-      if (!painted) {
-        if (tag === 'IMG' || tag === 'VIDEO') painted = true;
-        else if (tag === 'CANVAS') {
-          const a = canvasAlphaAt(n);
-          if (a === null || a < 128) { if (a === null || a === 0) canvasAbove++; }
-          else painted = true;
-        } else if (tag !== 'SVG' && typeof SVGGraphicsElement !== 'undefined' && n instanceof SVGGraphicsElement) painted = shapePainted(ncs);
+    const dimCanvases = new Set(); // canvases above the primary that were not counted as a cover
+    const byBox = (n) => (typeof SVGImageElement !== 'undefined' && n instanceof SVGImageElement) || (typeof SVGUseElement !== 'undefined' && n instanceof SVGUseElement);
+    for (let k = 0; k < pts.length; k++) {
+      const st = stacks[k] || [];
+      const at = st.findIndex((n) => insideOrHost(n, el));
+      for (const n of st.slice(0, at < 0 ? 0 : at)) {
+        if (insideOrHost(n, el) || n.contains(el)) continue;
+        const ncs = getComputedStyle(n);
+        if (ncs.visibility !== 'visible' || opacityOf(n) < 0.5) continue;
+        const bg = ncs.backgroundColor;
+        const clear = bg === 'rgba(0, 0, 0, 0)' || /,\s*0\)$/.test(bg);
+        const tag = n.tagName.toUpperCase();
+        let painted = !(clear && ncs.backgroundImage === 'none');
+        if (!painted) {
+          if (tag === 'IMG' || tag === 'VIDEO' || byBox(n)) painted = true;
+          else if (tag === 'CANVAS') {
+            const a = canvasAlphaAt(n, pts[k][0], pts[k][1]);
+            if (a === null || a < 128) dimCanvases.add(n);
+            else painted = true;
+          } else if (tag !== 'SVG' && typeof SVGGraphicsElement !== 'undefined' && n instanceof SVGGraphicsElement) painted = shapePainted(ncs);
+        }
+        if (!painted) continue;
+        return { ok: false, why: 'covered by ' + describe(n) + (k === 0 ? '' : ' over part of it') + (ncs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
       }
-      if (!painted) continue;
-      return { ok: false, why: 'covered by ' + describe(n) + (ncs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
     }
+    const canvasAbove = dimCanvases.size;
     // A curtain painted by a pseudo-element (body::after { position: fixed; inset: 0; ... }): the stack above
     // names only the element that owns it, so the ::before and ::after of the primary, its ancestors and
     // every layer above it are read too. Only fixed or absolute ones are layers; a box is rebuilt from the
@@ -936,12 +974,12 @@ export function checkLoadBudget(tokens, transition, primary, cap) {
   let i = rows.length - 1;
   while (i > 0 && rows[i - 1].usable.ok) i--;
   const measuredMs = rows[i].t;
-  // A <canvas> above the primary whose pixel could not be read, or read as empty, is not counted as a cover
-  // (see M.usable). Say so, so a pass is not read as "nothing was above it".
+  // A <canvas> above the primary whose pixels there read as under half opaque, or could not be read, is not
+  // counted as a cover (see M.usable). Say so, so a pass is not read as "nothing was above it".
   const canvasAbove = Math.max(0, ...rows.map((s) => s.usable.canvasAbove || 0));
-  const details = { ...base, measuredMs, ...(canvasAbove ? { unchecked: { canvasAbove: { count: canvasAbove, note: 'a canvas sits above the primary; its pixel there read as empty or could not be read, so it was not counted as a cover' } } } : {}) };
+  const details = { ...base, measuredMs, ...(canvasAbove ? { unchecked: { canvasAbove: { count: canvasAbove, note: 'a canvas sits above the primary; its pixels there read as under half opaque, or could not be read, so it was not counted as a cover' } } } : {}) };
   const flips = flipFlops ? `; it flipped between usable and not ${flipFlops} time(s) before then` : '';
-  const cnote = canvasAbove ? `; ${canvasAbove} canvas layer(s) above it not inspected` : '';
+  const cnote = canvasAbove ? `; ${canvasAbove} canvas layer(s) above it not counted as a cover` : '';
   return measuredMs <= budget
     ? { status: 'pass', reason: `${primary} was usable ${measuredMs}ms after the load event and stayed usable, budget ${budget}ms${flips}${cnote}`, details }
     : { status: 'fail', reason: `${primary} was usable ${measuredMs}ms after the load event, over the ${budget}ms budget${flips}${cnote}`, details };
