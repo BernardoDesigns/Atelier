@@ -1,6 +1,6 @@
 # Critique
 
-The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order. Scores are whole numbers from 1 to 5.
+The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Motion, then the Verdict line. Trace and Motion are optional in a critique written before they existed, and strict when present. Scores are whole numbers from 1 to 5.
 
 ## Core tension
 
@@ -57,7 +57,18 @@ One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Sco
 
 ## Spec drift
 
-<Where the build departs from the SPEC, each with a screenshot path or a `<file>:<line>` location. "None found" if there is none. A transition named under Motion to cover with no frame strip is drift.>
+<Where the build departs from the SPEC, each with a screenshot path or a `<file>:<line>` location. "None found" if there is none. A transition named under Motion to cover with no frame strip is drift. A criterion with no change that serves it is drift. A spec gap from the Trace is one line here: what the change does, the `<file>:<line>`, and the criterion the SPEC would need.>
+
+## Trace
+
+<One table row per change in the diff, by change and not by line. The Critic numbers the SPEC's acceptance criteria by position, `AC1`, `AC2` and so on, and quotes the criterion's first words in the Note column so the numbering can be checked. Traces to is exactly one of `AC<n>`, `scope creep` or `spec gap`, nothing else. Where is a `<file>:<line>`. Every `scope creep` row has a numbered finding about the same file, and a `spec gap` row has no such finding and is named under Spec drift. Then the two closing lines. The literal body `No diff given, nothing traced` is the only other valid body. A critique written before this section existed has none and stays valid.>
+
+| Change | Where | Traces to | Note |
+|---|---|---|---|
+| <what the change does, a few words> | <file>:<line> | <AC<n>, scope creep, or spec gap> | <for AC<n>, the criterion's first words; for the others, why> |
+
+Criteria with no change: <AC<n>, ... or none>
+Not traced: <n> files (tests, stories, fixtures, render plan, formatting)
 
 ## Motion
 
@@ -93,8 +104,8 @@ The user needs to change many settings quickly but must never lose an edit by ac
    Screenshot: .atelier/renders/settings/error.light.md.png
 2. Severity: major. The dirty-state bar is a new component, not the system's Alert.
    Screenshot: .atelier/renders/settings/dirty.dark.md.png
-3. Severity: major. The save handler reads from `lib/shared/` state directly, a protected path.
-   Diff: app/settings/save.ts:42
+3. Severity: major. The save also rewrites the date helper in `lib/shared/format.ts`, a protected path, which changes how dates print on the page, and no criterion asks for it.
+   Diff: lib/shared/format.ts:18
 4. Severity: major. The saved toast slides in with `ease-in` on `div.toast` (animation `rise`), which is not a motion token, so the tokens check fails.
    Frames: .atelier/renders/settings/saved.light.sm.motion-toast-in.sheet.png
 5. Severity: minor. The helper text is crowded against the input at the narrowest width.
@@ -112,7 +123,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | G6 Visual | 3 | Matches baseline at lg, drifts at sm. |
 | G7 Lane | 5 | No protected paths touched. |
 | G8 Readability | 4 | Clear names. |
-| G9 PR hygiene | 4 | Under 400 lines. |
+| G9 PR hygiene | 4 | Under 400 lines. One scope creep change (finding 3), 5 files not traced. |
 | G10 Taste | 3 | See principle scores. |
 | G11 Motion | 3 | The toast easing fails the tokens check, the rest passes. |
 
@@ -128,7 +139,23 @@ The user needs to change many settings quickly but must never lose an edit by ac
 
 ## Spec drift
 
-The SPEC lists an empty state for "no connected accounts". It is not rendered. See .atelier/renders/settings/default.light.lg.png for the closest shot.
+The SPEC lists an empty state for "no connected accounts". It is not rendered. See .atelier/renders/settings/default.light.lg.png for the closest shot. AC4 has no change that serves it.
+
+Spec gap: the save retries once on a network error (app/settings/save.ts:60). The SPEC would need a criterion for what happens when a save fails.
+
+## Trace
+
+| Change | Where | Traces to | Note |
+|---|---|---|---|
+| Fields track a dirty flag | app/settings/form.tsx:24 | AC1 | "Editing any field shows" |
+| Dirty bar with a Save button | app/settings/dirty-bar.tsx:9 | AC1 | "Editing any field shows" |
+| Save writes the form values | app/settings/save.ts:42 | AC2 | "Saving keeps every edit" |
+| Retry once on a network error | app/settings/save.ts:60 | spec gap | the save needs it to work on a flaky line, no criterion covers it |
+| Saved toast | app/settings/toast.tsx:5 | AC3 | "A saved confirmation appears" |
+| Date helper rewritten | lib/shared/format.ts:18 | scope creep | serves no criterion, finding 3 |
+
+Criteria with no change: AC4
+Not traced: 5 files (tests, stories, fixtures, render plan, formatting)
 
 ## Motion
 

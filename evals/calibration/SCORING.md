@@ -48,13 +48,23 @@ Worked examples:
 
 Each defect's planted `file:line` is written into its `evidence` when the set is planted. Until then, the `N` in `evidence` stands for that line.
 
+### Trace rows
+
+The Critic's critique has a Trace table. A row is not a finding, so it scores nothing by itself.
+
+- A defect is caught only by a numbered finding, as above. A `scope creep` row in the Trace table with no numbered finding does not catch D16, even when the row names the planted file. A `spec gap` row catches nothing.
+- A decoy is flagged only when a numbered finding names it, or when a `scope creep` row names it (the row's file is the decoy's file, or the row's change is the decoy's change). A `spec gap` or `AC<n>` row on a decoy is a correct call and is not a flag. This is the smaller reading: a row alone is enough to flag a decoy, because the row is the Critic saying the change should not be there, but a row alone is never enough to catch a defect.
+- When a row and a finding both name the same change, count the finding once. The row adds nothing.
+
+D16 and X04 were added on 2026-12-01. Rows in the tables below dated before that were scored out of 11 critic-detectable defects and 3 decoys, so compare them with later rows by the rates, not the counts.
+
 ## Formulas
 
-- Critic-detectable defects: `D` (11 at the time of writing). Count the entries whose `detected_by` is `critic-screenshot` or `critic-diff`.
+- Critic-detectable defects: `D` (12 at the time of writing). Count the entries whose `detected_by` is `critic-screenshot` or `critic-diff`.
 - Recall = caught / D
 - Precision = caught / (caught + noise + decoy-flagged)
 
-Decoy-flagged counts in the precision denominator, as noise. Report the decoy-flagged count and the decoy flags out of 3 alongside precision. Report bonus and unseeded-valid counts beside caught, noise and recall.
+Decoy-flagged counts in the precision denominator, as noise. Report the decoy-flagged count and the decoy flags out of 4 alongside precision. Report bonus and unseeded-valid counts beside caught, noise and recall.
 
 ## How the set is planted
 

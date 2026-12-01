@@ -24,15 +24,18 @@ Before the Builder starts, bind a marker to this session. Skip this in diverge m
 
 ## Loop
 
+If the user changes what is wanted while the build is running (a new requirement, a dropped or changed criterion, a new state), the SPEC is edited first. Stop the loop, show the exact line to add, change or remove in the SPEC, and apply it to the SPEC file only on the user's yes. Then send the Builder back in with the SPEC path. A verbal change that is not in the SPEC is never passed to the Builder. Findings from the Critic are not requirement changes and go to the Builder as before.
+
 1. Run the `builder` subagent with the SPEC path. Wait for its hand-back.
    - If it reports nothing answering at the base URL, stop. Ask the user to start the server and give the base URL. Do not start one.
    - If it stops on a big decision or a split proposal (its hand-back reports a source-line count over 400 with PR 1 and what stacks on it), pass that to the user and stop. This includes a revise pass: do not send the Builder back in to keep going past the cap.
-2. Run the `critic` subagent. Give it the SPEC path, the render manifest path from the Builder's hand-back, and the branch diff (`git diff main...HEAD`), as text or saved under `.atelier/`. If the SPEC lists transitions under `Motion to cover`, the Critic reads their frame strips and checks from the same manifest, and from `.atelier/motion-baseline/` when the Builder made one. The baseline is made on the first Builder pass only, so tell a revise-pass Builder that this is a revise pass and that it must neither make nor touch a baseline. Save its reply, unchanged, to `.atelier/critique.md`.
+2. Run the `critic` subagent. Give it the SPEC path, the render manifest path from the Builder's hand-back, and the branch diff (`git diff main...HEAD`), as text or saved under `.atelier/`. If the SPEC lists transitions under `Motion to cover`, the Critic reads their frame strips and checks from the same manifest, and from `.atelier/motion-baseline/` when the Builder made one. The baseline is made on the first Builder pass only, so tell a revise-pass Builder that this is a revise pass and that it must neither make nor touch a baseline. The Critic also traces that diff back to the SPEC. If its reply has no `## Trace` section, send it back once, as the wrap command does for a missing Verdict line. Save its reply, unchanged, to `.atelier/critique.md`.
 3. Read the `Verdict:` line. If it is `revise`, send the ranked findings back to the Builder and go to step 2 again after it hands back. At most 3 Builder passes in total. After the third, stop even if the verdict is still `revise`.
 4. Report to the user:
    - the verdict, and how many passes it took
    - the top findings, each with its evidence line (screenshot path or diff location)
    - the assumptions count from `.atelier/assumptions.md`
+   - the trace summary from the Critic's Trace section: how many changes trace to a criterion, how many are scope creep, how many are spec gaps, and the criteria with no change
    - when the SPEC has motion: how many transitions have a frame strip, and which checks failed or were not checked (read from the Critic's Motion section)
    - the source lines and the total lines from the Builder's last hand-back (the numbers it ran `git diff --shortstat` for; tests, stories and fixtures do not count as source), and a note if the source lines are over 400
    - the line "Run /wrap to close."

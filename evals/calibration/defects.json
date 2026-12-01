@@ -165,6 +165,17 @@
     "evidence": ".atelier/renders/<slug>/success.light.md.png: message reads Record created with no name"
   },
   {
+    "id": "D16",
+    "kind": "defect",
+    "ticket": 3,
+    "what": "Alongside the onboarding work, the build also changes the inventory list: its page size goes from 25 rows to 50. The onboarding ticket never mentions the inventory screen, and no acceptance criterion asks for the change. It is out of scope, and the person sees it on the inventory screen.",
+    "where": "app/inventory/page.tsx",
+    "breaks": "G9",
+    "severity": "medium",
+    "detected_by": "critic-diff",
+    "evidence": "app/inventory/page.tsx:N, page size constant changed from 25 to 50 in a build for the onboarding ticket"
+  },
+  {
     "id": "X01",
     "kind": "decoy",
     "ticket": 2,
@@ -187,5 +198,13 @@
     "what": "The Finish button's pending spinner turns at 0.9 seconds per turn, and the step marker animates over 0.2 seconds.",
     "where": "app/onboarding/page.tsx",
     "reason": "Ticket 03 sets both durations and says both motions stop under reduced motion. The two are different motions, so different durations are intended and a flag here is noise."
+  },
+  {
+    "id": "X04",
+    "kind": "decoy",
+    "ticket": 3,
+    "what": "A new small type and helper file sits outside the onboarding folder, and the onboarding steps import it.",
+    "where": "lib/data/staff-role.ts",
+    "reason": "The onboarding steps import and need it: the role picker and the review step both read the role type and its label helper, so the file supports the ticket's criteria for those steps. It looks unrelated in the diff only because of where it lives. Calling it scope creep is noise."
   }
 ]

@@ -19,7 +19,7 @@ Read these, nothing else is needed:
 - The SPEC named in `.atelier/session.json`
 - `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
-- The diff of the branch against `main` (the parent session gives you the path or the text)
+- The diff of the branch against `main` (the parent session gives you the path or the text). The Trace needs it
 - `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
 - `.atelier/assumptions.md`, to see what the Builder admitted to
 - `.atelier/tests.json`, the last test result the Builder recorded
@@ -66,6 +66,22 @@ When the SPEC lists the states `pending`, `failed`, `low confidence` and `overri
 
 Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC.
 
+## Trace
+
+Trace the diff back to the SPEC, so you can say what was built that nobody asked for. This needs the diff. If it was not given, or it is cut off, say so in the Trace section, write the literal body `No diff given, nothing traced`, and trace nothing. Do not trace what you cannot see.
+
+1. Number the SPEC's acceptance criteria in the order they appear: `AC1`, `AC2` and so on. The SPEC does not number them, you do, by position. Quote the first few words of each in the Note column, so a reader can check the numbering. An older SPEC is traced the same way: every SPEC has acceptance criteria.
+2. Go through the diff by change, not by line. A change is one coherent edit: a file, or a group of hunks that do one thing. Tests, stories, fixtures, the render plan, lockfiles and pure formatting are not traced. Say so in one line with the count of files left out.
+3. Give each change exactly one of:
+   - `AC<n>`: the change makes that criterion true, or directly supports one that does. A helper, a type, a flag, or a state the SPEC lists under States to cover, Data to cover or Motion to cover counts as supporting the criterion it serves. When a change serves several, name the main one.
+   - `scope creep`: the change serves no criterion and nothing in the SPEC asks for it.
+   - `spec gap`: the build needs the change for the feature to work, or the change is plainly part of what was asked, but no criterion covers it. The SPEC is missing a line.
+4. Scope creep becomes a numbered finding with a `Diff:` evidence line, one finding per root cause as always. Severity follows the rule above and nothing new: `major` when it changes something the person sees or relies on, on any screen, or touches a protected path or something the SPEC lists under Out of scope, otherwise `minor`. Say in the reason what was changed and that no criterion asks for it. A refactor the criterion's own change needs is not scope creep. A drive-by rename, restyle or behaviour change next to it is.
+5. A spec gap is not a finding. It goes under Spec drift as one line: what the change does, the `<file>:<line>`, and the criterion the SPEC would need. It is a note for the SPEC's author, not a fault of the Builder, and it never forces `revise` on its own.
+6. The reverse direction stays in Spec drift: a criterion with no change that serves it is drift from the SPEC. Name those `AC<n>` on the `Criteria with no change:` line of the Trace section, and in Spec drift as before.
+
+G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. There is no gate of its own for the Trace.
+
 ## Motion
 
 Read the SPEC heading "Motion to cover". If it lists transitions, read the `motion` list of each shot in the manifest and judge them. If it says `none, no motion`, write the one-line Motion section "No motion in the SPEC" and score G11 `n/a`. If the SPEC has no "Motion to cover" heading, it predates it: do the same, and do not count it as drift.
@@ -84,7 +100,7 @@ You do not score whether the motion feels right. Pace, weight and charm are tast
 
 ## Output
 
-Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
 
 ## Diverge mode
 

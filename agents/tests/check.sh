@@ -43,11 +43,12 @@ sorted_list() {
   printf '%s\n' "$@" | sort | tr '\n' ' '
 }
 
-# Required critique headings, read from the template. Ranking and Motion are optional:
-# Ranking is diverge mode only, and a critique in the old shape (G1 to G10, no Motion
-# section) from before G11 existed must still validate.
+# Required critique headings, read from the template. Ranking, Trace and Motion are optional:
+# Ranking is diverge mode only, a critique in the old shape (G1 to G10, no Motion
+# section) from before G11 existed must still validate, and so must one from before the
+# Trace existed. Trace is strict when present.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
@@ -60,28 +61,63 @@ validate_critique() {
     function fail(m) { print "  " m; bad = 1 }
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
-    BEGIN { n = split(req, R, "|"); h = 0; sec = "" }
+    BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = "" }
     /^## / {
       if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
       open = 0
       name = substr($0, 4)
       if (name == "Ranking") { sec = "Ranking"; next }
-      if (name == "Motion") {
-        motion++; sec = "Motion"
-        if (H[h] != "Spec drift") fail("the Motion section must come right after Spec drift")
+      if (name == "Trace") {
+        trace++; sec = "Trace"
+        if (prev != "Spec drift") fail("the Trace section must come right after Spec drift")
+        if (v > 0) fail("the Trace section must come before the Verdict line")
+        prev = "Trace"
         next
       }
-      h++; H[h] = name; sec = name; next
+      if (name == "Motion") {
+        motion++; sec = "Motion"
+        if (prev != "Spec drift" && prev != "Trace") fail("the Motion section must come right after Spec drift (or the Trace section)")
+        prev = "Motion"
+        next
+      }
+      h++; H[h] = name; sec = name; prev = name; next
     }
+    sec == "Spec drift" { drift = drift "\n" $0 }
     sec == "Findings" && /^[0-9]+\. / {
       if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
-      nf++; lastf = nf; open = 1
+      nf++; lastf = nf; open = 1; freason[nf] = $0
+      if ($0 ~ /scope creep/) fscope[nf] = 1
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
       if (curheavy) heavy = 1
       next
     }
+    sec == "Trace" && /^\|/ {
+      tcells = split($0, ta, "|")
+      t1 = trim(ta[2])
+      if (t1 == "Change" || t1 ~ /^-+$/) next
+      trows++
+      if (tcells != 6) { fail("trace row needs 4 cells: " $0); next }
+      twhere = trim(ta[3]); tto = trim(ta[4])
+      if (twhere !~ /^[^ :|]+:[0-9]+$/) fail("trace row has no <file>:<line> location: " $0)
+      if (tto !~ /^(AC[0-9]+|scope creep|spec gap)$/) fail("trace row Traces to must be AC<n>, scope creep or spec gap: " $0)
+      tfile = twhere; sub(/:[0-9]+$/, "", tfile)
+      if (tto == "scope creep") { nsc++; scfile[nsc] = tfile; scrow[nsc] = $0 }
+      if (tto == "spec gap") { nsg++; sgloc[nsg] = twhere; sgrow[nsg] = $0 }
+      next
+    }
+    sec == "Trace" && /^Criteria with no change:/ {
+      tcrit++
+      if ($0 !~ /^Criteria with no change: (none|AC[0-9]+(, AC[0-9]+)*)$/) fail("bad Criteria with no change line: " $0)
+      next
+    }
+    sec == "Trace" && /^Not traced:/ {
+      tnot++
+      if ($0 !~ /^Not traced: [0-9]+ files? \(tests, stories, fixtures, render plan, formatting\)$/) fail("bad Not traced line: " $0)
+      next
+    }
+    sec == "Trace" && /^No diff given, nothing traced[ ]*$/ { tnodiff++; next }
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
-    sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; next }
+    sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; dloc = $0; sub(/^[ ]*Diff: /, "", dloc); sub(/[ ]*$/, "", dloc); fdloc[lastf] = dloc; dfile = dloc; sub(/:[0-9]+$/, "", dfile); fdfile[lastf] = dfile; next }
     sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
     sec == "Rubric scores" && /^\| G[0-9]+ / {
       g++; s = cell($0)
@@ -134,6 +170,24 @@ validate_critique() {
       if (nf < 1) fail("no numbered findings")
       if (need_both && (shots < 1 || diffs < 1)) fail("expected at least one Screenshot and one Diff finding")
       if (g != 10 && g != 11) fail("expected 10 or 11 gate rows, found " g + 0)
+      if (trace > 1) fail("more than one Trace section")
+      if (trace) {
+        if (tnodiff) {
+          if (trows > 0) fail("the Trace section says no diff was given but has table rows")
+        } else {
+          if (!tcrit) fail("the Trace section has no Criteria with no change line")
+          if (!tnot) fail("the Trace section has no Not traced line")
+        }
+        for (i = 1; i <= nsc; i++) {
+          found = 0
+          for (j = 1; j <= nf; j++) if (scfile[i] != "" && (fdfile[j] == scfile[i] || index(freason[j], scfile[i]) > 0)) found = 1
+          if (!found) fail("scope creep row has no finding whose Diff line or reason names " scfile[i] ": " scrow[i])
+        }
+        for (i = 1; i <= nsg; i++) {
+          for (j = 1; j <= nf; j++) if (fdloc[j] == sgloc[i] && fscope[j]) fail("spec gap row at " sgloc[i] " is also a scope creep finding (finding " j ")")
+          if (index(drift, sgloc[i]) == 0) fail("spec gap row at " sgloc[i] " is not named under Spec drift")
+        }
+      }
       if (motion > 1) fail("more than one Motion section")
       if (g == 11 && !motion) fail("the G11 row needs a Motion section")
       if (motion && g != 11) fail("a Motion section needs the G11 row")
@@ -391,7 +445,7 @@ check "critic: asks the three AI output questions across the four AI states" cri
 check "critic: exactly three evidence kinds, Screenshot, Diff and Frames" critic_three_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
-  has "$CRITIC" 'Principle scores, Spec drift, Motion, then a last line'
+  has "$CRITIC" 'Principle scores, Spec drift, Trace, Motion, then a last line'
 check_not "self-test: a critic with a fourth evidence kind fails" \
   critic_three_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`' 'Video: x.mp4')
 check "critic: diverge mode ranking"           bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "Ranking" "$1"' _ "$CRITIC"
@@ -626,7 +680,7 @@ check "template: Ranking is optional and last"   ranking_last_optional
 template_motion_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Motion|Verdict|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Motion|Verdict|Ranking" ] \
     && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
 }
@@ -695,6 +749,59 @@ check "fixture: a motion check cell that is not pass, fail or not-checked is rej
   rejects_with critique-bad-motion-cell.md "motion check must be pass, fail or not-checked"
 check "fixture: the old two-evidence fixture is still rejected" \
   rejects_with critique-bad-two-evidence.md "more than one evidence line"
+
+# The Trace section: optional for an older critique, strict when present. Each bad fixture fails for one reason.
+check "fixture: critique-good-trace.md validates, with a scope creep row, a spec gap row and AC rows" \
+  bash -c 'bash "$0" --validate-critique "$1" both && grep -Fq "| scope creep |" "$1" && grep -Fq "| spec gap |" "$1" && grep -Fq "| AC1 |" "$1" && ! grep -Fq "## Motion" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace.md"
+check "fixture: critique-good-trace-no-diff.md validates with the literal body and no rows" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fxq "No diff given, nothing traced" "$1" && ! grep -Fq "| Change |" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-no-diff.md"
+check "fixture: a scope creep row matches a finding whose reason names its file, and Trace sits before Motion" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "app/orders/table.css" "$1" && grep -Fq "Diff: app/orders/table.tsx:31" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-motion-reason-match.md"
+check "fixture: a Traces to cell with free text is rejected" \
+  rejects_with critique-bad-trace-free-text.md "Traces to must be AC<n>, scope creep or spec gap"
+check "fixture: a scope creep row with no finding about its file is rejected" \
+  rejects_with critique-bad-trace-scope-no-finding.md "scope creep row has no finding"
+check "fixture: a Trace section before Spec drift is rejected" \
+  rejects_with critique-bad-trace-before-drift.md "the Trace section must come right after Spec drift"
+check "fixture: a Trace section with no Criteria with no change line is rejected" \
+  rejects_with critique-bad-trace-no-criteria-line.md "no Criteria with no change line"
+check "fixture: a Trace row with no file:line location is rejected" \
+  rejects_with critique-bad-trace-no-location.md "no <file>:<line> location"
+check "fixture: a spec gap row that is also a scope creep finding is rejected" \
+  rejects_with critique-bad-trace-gap-is-scope-creep.md "is also a scope creep finding"
+check "fixture: a spec gap row not named under Spec drift is rejected" \
+  rejects_with critique-bad-trace-gap-not-in-drift.md "is not named under Spec drift"
+check "fixture: each bad Trace fixture fails for exactly one reason" \
+  bash -c 'for f in free-text scope-no-finding before-drift no-criteria-line no-location gap-is-scope-creep gap-not-in-drift; do [ "$(bash "$0" --validate-critique "$1/critique-bad-trace-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
+critic_trace_duties() {
+  has "$CRITIC" '## Trace' && has "$CRITIC" 'Number the SPEC'"'"'s acceptance criteria in the order they appear' \
+    && has "$CRITIC" 'Go through the diff by change, not by line' \
+    && has "$CRITIC" '`scope creep`' && has "$CRITIC" '`spec gap`' \
+    && has "$CRITIC" 'A spec gap is not a finding' && has "$CRITIC" 'never forces `revise` on its own' \
+    && has "$CRITIC" 'Do not trace what you cannot see' && has "$CRITIC" '`No diff given, nothing traced`' \
+    && has "$CRITIC" 'There is no gate of its own for the Trace' \
+    && [ "$(grep -n '^## AI output' "$CRITIC" | cut -d: -f1)" -lt "$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1)" ] \
+    && [ "$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1)" -lt "$(grep -n '^## Motion' "$CRITIC" | cut -d: -f1)" ]
+}
+template_trace_section() {
+  local order
+  order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Motion|Ranking" ] \
+    && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq '`No diff given, nothing traced`' "$CRITIQUE_TEMPLATE" \
+    && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '| scope creep |' \
+    && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '| spec gap |'
+}
+check "critic: Trace duties (number the criteria, trace by change, scope creep, spec gap, no diff no trace, no new gate), between AI output and Motion" critic_trace_duties
+check "template: Trace section after Spec drift and before Motion, with the table, the two closing lines and the worked example" template_trace_section
+build_wrap_trace() {
+  has "$BUILD" 'the SPEC is edited first' && has "$BUILD" 'A verbal change that is not in the SPEC is never passed to the Builder' \
+    && has "$BUILD" '`## Trace` section' && has "$BUILD" 'spec gaps' && has "$WRAP" 'Trace section' \
+    && has "$BUILDER" 'noticed and not done' && has "$BUILDER" 'the SPEC has to be edited first'
+}
+check "build, wrap, builder: SPEC edited first, Trace asked for once, not-asked work logged and not done" build_wrap_trace
 
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
