@@ -22,7 +22,12 @@
 <div id="hidden-box" style="display: none">Box</div>
 <p><button type="button" id="reveal">Reveal</button> <button type="button">Nothing</button></p>
 <p id="message"></p>
+<p><button type="button" id="expand">Expand</button></p>
+<div id="panel" style="max-height: 0; overflow: hidden"><p>Panel text</p></div>
 <script>
+  document.getElementById('expand').addEventListener('click', function () {
+    document.getElementById('panel').style.maxHeight = 'none';
+  });
   document.getElementById('reveal').addEventListener('click', function () {
     document.getElementById('message').textContent = 'All finished';
   });

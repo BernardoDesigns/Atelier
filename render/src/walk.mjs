@@ -177,20 +177,62 @@ function probe(arg) {
     range.selectNodeContents(node);
     return [...range.getClientRects()].filter((r) => r.width >= 1 && r.height >= 1);
   };
+  // Clipping: something inside an ancestor with overflow other than visible is only seen where it meets that
+  // ancestor's box, so a collapsed accordion (max-height 0) or a slide outside its track is not visible.
+  const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const clipMemo = new Map();
+  const clipsAround = (el) => {
+    // the clipping boxes that apply to the children of el
+    if (clipMemo.has(el)) return clipMemo.get(el);
+    let list = [];
+    if (el !== document.documentElement) {
+      list = el.parentElement ? clipsAround(el.parentElement) : [];
+      if (el !== document.body) {
+        const cs = getComputedStyle(el);
+        if (cs.display !== 'contents' && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) list = [...list, el.getBoundingClientRect()];
+      }
+    }
+    clipMemo.set(el, list);
+    return list;
+  };
+  const clippedIn = (rects, parent) => {
+    const clips = clipsAround(parent);
+    return rects.some((r) => clips.every((c) => meets(r, c)));
+  };
   const textVisible = (node) => {
     const p = node.parentElement;
     if (!p || SKIP.has(p.tagName) || hiddenOf(p) || !p.checkVisibility(CV)) return false;
-    return textRects(node).length > 0;
+    const rects = textRects(node);
+    return rects.length > 0 && clippedIn(rects, p);
   };
   const elVisible = (el) => {
     if (hiddenOf(el) || !el.checkVisibility(CV)) return false;
     const r = el.getBoundingClientRect();
-    return r.width >= 1 && r.height >= 1;
+    return r.width >= 1 && r.height >= 1 && (!el.parentElement || clippedIn([r], el.parentElement));
   };
   const textNodes = (fn) => {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.trim()) fn(n);
   };
+
+  // The text on screen right now as [position, text] pairs, for telling whether the page changed. The position
+  // (child indexes from <body>) lets the walk follow one text node between samples.
+  const placeOf = (node) => {
+    const parts = [];
+    for (let n = node; n && n !== document.body && n.parentNode; n = n.parentNode) parts.push(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
+    return parts.join('.');
+  };
+  const viewEntries = () => {
+    const out = [];
+    if (document.body) {
+      textNodes((n) => {
+        if (!textVisible(n)) return;
+        if (textRects(n).some((r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)) out.push([placeOf(n), squash(n.nodeValue)]);
+      });
+    }
+    return out;
+  };
+  if (arg.mode === 'text') return { viewText: viewEntries() };
 
   if (arg.mode === 'done') {
     const out = {};
@@ -354,6 +396,7 @@ function probe(arg) {
     const r = el.getBoundingClientRect();
     if (r.width < 2 || r.height < 2) return false;
     if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return false;
+    if (el.parentElement && !clippedIn([r], el.parentElement)) return false;
     const cx = (Math.max(r.left, 0) + Math.min(r.right, vw)) / 2;
     const cy = (Math.max(r.top, 0) + Math.min(r.bottom, vh)) / 2;
     const hit = document.elementFromPoint(cx, cy);
@@ -405,14 +448,7 @@ function probe(arg) {
 
   if (document.body) visit(document.body, false);
 
-  // The text on screen right now, for telling whether the page changed.
-  let viewText = '';
-  if (document.body) {
-    textNodes((n) => {
-      if (!textVisible(n)) return;
-      if (textRects(n).some((r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)) viewText += squash(n.nodeValue) + '\n';
-    });
-  }
+  const viewText = viewEntries();
 
   const ae = document.activeElement;
   const focusIdx = ae ? els.indexOf(ae) : -1;
@@ -527,21 +563,48 @@ const pidAlive = (pid) => {
   }
 };
 
-// One walk per <out>/<slug> at a time. The lock holds the pid and is stale when that process is gone.
+// A lock that is empty or unreadable may have just been created and not written yet: look twice.
+const readPid = async (file) => {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const n = Number((await readFile(file, 'utf8')).trim());
+      if (Number.isInteger(n)) return n;
+    } catch {}
+    if (i === 0) await sleep(60);
+  }
+  return NaN;
+};
+
+// One walk per <out>/<slug> at a time. The lock holds the pid and is stale when that process is gone. Taking
+// over a stale lock is done under a second exclusive file, with the pid read again inside it, so two processes
+// starting together cannot both end up holding the lock.
 async function acquireLock(slugDir) {
   const file = path.join(slugDir, 'walk.lock');
-  for (let i = 0; i < 2; i++) {
+  const guard = `${file}.takeover`;
+  for (let i = 0; i < 80; i++) {
     try {
       await writeFile(file, String(process.pid), { flag: 'wx' });
       return file;
     } catch (err) {
       if (err.code !== 'EEXIST') throw err;
-      let pid = NaN;
+    }
+    const pid = await readPid(file);
+    if (pidAlive(pid)) throw new UnreachableError(`Another walk is already using ${slugDir} (pid ${pid}). Wait for it to end or use another slug.`);
+    try {
+      await writeFile(guard, String(process.pid), { flag: 'wx' });
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      // Someone else is taking it over. A guard left by a process that died is dropped after a few seconds.
       try {
-        pid = Number((await readFile(file, 'utf8')).trim());
+        if (Date.now() - (await stat(guard)).mtimeMs > 5000) await rm(guard, { force: true });
       } catch {}
-      if (pidAlive(pid)) throw new UnreachableError(`Another walk is already using ${slugDir} (pid ${pid}). Wait for it to end or use another slug.`);
-      await rm(file, { force: true });
+      await sleep(25);
+      continue;
+    }
+    try {
+      if (!pidAlive(await readPid(file))) await rm(file, { force: true });
+    } finally {
+      await rm(guard, { force: true });
     }
   }
   throw new UnreachableError(`Could not take the walk lock in ${slugDir}`);
@@ -550,7 +613,9 @@ async function acquireLock(slugDir) {
 const urlParts = (url) => {
   try {
     const u = new URL(url);
-    return { urlPath: u.pathname + u.search + u.hash, urlPS: u.pathname + u.search };
+    // A hash that is a route (#/settings, #!/settings) is part of where the walk is; a plain anchor is not.
+    const route = /^#[/!]/.test(u.hash) ? u.hash : '';
+    return { urlPath: u.pathname + u.search + u.hash, urlPS: u.pathname + u.search + route };
   } catch {
     return { urlPath: String(url), urlPS: String(url) };
   }
@@ -571,7 +636,9 @@ function friendly(err, what) {
   return 'The click did not work.';
 }
 
-const STOPPED = 'The page stopped responding after that action, so it was reloaded at the address it was on.';
+const STOPPED = 'The page stopped responding after that action, so it was reloaded at the address it was on. Anything entered on the page was lost.';
+const PRESS_MS = 4000; // a key press that the page does not acknowledge by then has frozen it
+const SAMPLE_GAP = 300; // two looks at the on-screen text this far apart tell text that changes by itself
 
 // ---- the walk ----
 
@@ -605,6 +672,9 @@ export class Walk {
   #closing = false;
   #startedAt = iso();
   #blocked = [];
+  #live = new Set(); // text nodes seen changing by themselves, as "<address>|<position>"
+  #lastSample = null; // the on-screen text of the last measurement: { urlPS, map }
+  #inFlight = null; // the acting tool that is running now
 
   constructor(plan, slugDir, lockFile, { onWarn = diag } = {}) {
     this.#plan = plan;
@@ -789,7 +859,7 @@ export class Walk {
       let state;
       let recovered = false;
       try {
-        ({ state, recovered } = await this.#captureOrRecover());
+        ({ state, recovered } = await this.#captureOrRecover({ drift: true }));
       } catch {
         return this.#fatal();
       }
@@ -821,6 +891,11 @@ export class Walk {
   async close() {
     await Promise.race([this.#tail.catch(() => {}), sleep(CLOSE_WAIT)]);
     this.#closing = true;
+    if (this.#inFlight && !this.#ended) {
+      // The action is dropped, so it never becomes a step. The log says so.
+      const lost = `An action was still in flight when the walk was closed (${this.#inFlight}); it is not in the steps.`;
+      this.#note = this.#note ? `${this.#note} ${lost}` : lost;
+    }
     if (!this.#ended) await this.#end();
   }
 
@@ -864,11 +939,13 @@ export class Walk {
 
   // A call turned away before anything happened: not a step, but it is logged and it counts toward the cap.
   async #reject(tool, reason) {
-    if (this.#rejected.length < REJECTED_KEEP) this.#rejected.push({ afterStep: this.#steps.length, tool, reason });
+    const afterEnd = this.#ended;
+    if (this.#rejected.length < REJECTED_KEEP) this.#rejected.push({ afterStep: this.#steps.length, tool, reason, ...(afterEnd ? { afterEnd: true } : {}) });
     let text = reason;
-    if (!this.#ended && this.#rejected.length >= this.#plan.maxSteps) {
+    const counted = this.#rejected.filter((r) => !r.afterEnd).length;
+    if (!afterEnd && counted >= this.#plan.maxSteps) {
       this.#outcome = 'step-cap';
-      this.#note = `The cap was reached by rejected calls: ${this.#rejected.length} rejected, ${this.#steps.length} steps taken.`;
+      this.#note = `The cap was reached by rejected calls: ${counted} rejected, ${this.#steps.length} steps taken.`;
       text += '\nThat was the last call allowed. The walk is over.';
       await this.#end();
     } else {
@@ -945,8 +1022,11 @@ export class Walk {
     throw last;
   }
 
-  // Outline + screenshot of the page as it is now. Replaces the refs.
-  async #capture() {
+  // The outline and the state key of the page as it is now, with no screenshot. Replaces the refs. The on-screen
+  // text is read twice, SAMPLE_GAP apart; text that differs between the two reads (a clock, a countdown) is
+  // text that changes by itself, and it is left out of the key. `drift` is for a measurement with no action
+  // since the last one: text that moved on in the meantime is then live as well.
+  async #measure({ drift = false } = {}) {
     const raw = await this.#evalRetry(probe, { mode: 'outline' });
     const shown = raw.items.slice(0, OUTLINE_CAP);
     const cut = raw.items.length > OUTLINE_CAP;
@@ -988,22 +1068,45 @@ export class Walk {
         }
       }
     }
+    await sleep(SAMPLE_GAP);
+    const second = await this.#evalRetry(probe, { mode: 'text' });
     const { urlPath, urlPS } = urlParts(this.#page.url());
+    const first = new Map(raw.viewText);
+    const later = new Map(second.viewText);
+    const mark = (p) => this.#live.add(`${urlPS}|${p}`);
+    if (drift && this.#lastSample && this.#lastSample.urlPS === urlPS) {
+      for (const [p, t] of first) if (this.#lastSample.map.has(p) && this.#lastSample.map.get(p) !== t) mark(p);
+    }
+    for (const [p, t] of first) if (later.has(p) && later.get(p) !== t) mark(p);
+    const stable = [];
+    let live = false;
+    for (const [p, t] of later) {
+      if (this.#live.has(`${urlPS}|${p}`)) live = true;
+      else stable.push(t);
+    }
+    this.#lastSample = { urlPS, map: later };
+    // The key says whether the state is the same one: address, outline and the text on screen that is not
+    // changing by itself. Focus is not in it.
+    const key = `${urlPath}\n${sha(plain.join('\n'))}\n${sha(stable.join('\n'))}`;
+    return { urlPath, urlPS, lines, cut, key, focusLine, focusSig, live };
+  }
+
+  // The measurement plus the screenshot and title: the state the agent is shown.
+  async #capture(opts) {
+    const m = await this.#measure(opts);
     const title = oneLine(await this.#g(() => this.#page.title(), 3000));
     const png = await this.#g(() => this.#page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }), 5000);
     try {
       if (new URL(this.#page.url()).origin === this.#origin) this.#lastGood = this.#page.url();
     } catch {}
-    // The key says whether the state is the same one: address, outline and the text on screen. Focus is not in it.
-    const key = `${urlPath}\n${sha(plain.join('\n'))}\n${sha(raw.viewText)}`;
-    const state = { urlPath, urlPS, title, lines, cut, png, key, focusLine, focusSig };
+    const state = { ...m, title, png };
     this.#current = state;
     return state;
   }
 
-  async #captureOrRecover() {
+  async #captureOrRecover(opts) {
     try {
-      return { state: await this.#capture(), recovered: false };
+      return { state: await this.#capture(opts), recovered: false };
     } catch {}
     await this.#recoverPage();
     return { state: await this.#capture(), recovered: true };
@@ -1019,7 +1122,15 @@ export class Walk {
     }
     for (const l of lead) out.push(l);
     if (lead.length) out.push('');
-    out.push(`Page: ${state.urlPath}`, `Title: ${state.title || '(none)'}`, `Step ${used} of ${this.#plan.maxSteps}, ${left} left.`, state.focusLine, '');
+    const turnedAway = this.#rejected.filter((r) => !r.afterEnd).length;
+    out.push(
+      `Page: ${state.urlPath}`,
+      `Title: ${state.title || '(none)'}`,
+      `Step ${used} of ${this.#plan.maxSteps}, ${left} left.`,
+      `Rejected calls: ${turnedAway} of ${this.#plan.maxSteps} (they count toward the cap).`,
+      state.focusLine,
+      '',
+    );
     out.push('On screen:');
     if (state.lines.length === 0) out.push('(nothing listed)');
     else out.push(...state.lines);
@@ -1051,7 +1162,17 @@ export class Walk {
     return url;
   }
 
+  // Notes which acting tool is running, so a shutdown that drops it can say so in the log.
   async #act(tool, args) {
+    this.#inFlight = tool;
+    try {
+      return await this.#actInner(tool, args);
+    } finally {
+      this.#inFlight = null;
+    }
+  }
+
+  async #actInner(tool, args) {
     if (this.#ended) return this.#reject(tool, this.#overText());
     // 1. The hesitation record. Required on every acting tool.
     if (typeof args.why !== 'string' || !args.why.trim()) return this.#reject(tool, `${tool} needs "why": one short line on what you expect this to do for the task.`);
@@ -1090,13 +1211,24 @@ export class Walk {
 
     // 3. Do it. A failure here is a step with an error, because the agent really tried.
     const n = this.#steps.length + 1;
-    const before = this.#current;
+    // "Before" is measured right now, not taken from the last state shown, which for a real agent is old.
+    const shownBefore = this.#current;
+    let before;
+    try {
+      before = await this.#measure({ drift: true });
+    } catch {
+      before = shownBefore;
+    }
     const blockedMark = this.#blocked.length;
     this.#notes = [];
     let error = null;
     let lead = '';
     const page = this.#page;
-    const label = target ? `${target.role} ${target.name ? `"${target.name}"` : '(no name)'}` : '';
+    // The lead line says only what a person could see: a control with no visible label is not named by what is
+    // only announced.
+    const label = target
+      ? `${target.role} ${target.visibleLabel ? `"${target.name}"` : target.name ? '(no visible label)' : '(no name)'}`
+      : '';
     try {
       if (tool === 'click') {
         lead = `Clicked ${label}.`;
@@ -1111,11 +1243,11 @@ export class Walk {
           lead = `Chose "${args.text}" in ${label}.`;
         } else {
           await handle.fill(args.text, { timeout: CLICK_TIMEOUT });
-          if (args.submit === true) await handle.press('Enter', { noWaitAfter: true });
+          if (args.submit === true) await this.#g(() => handle.press('Enter', { noWaitAfter: true }), PRESS_MS);
         }
       } else if (tool === 'press') {
         lead = `Pressed ${record.key}.`;
-        await page.keyboard.press(record.key === 'Space' ? ' ' : record.key);
+        await this.#g(() => page.keyboard.press(record.key === 'Space' ? ' ' : record.key), PRESS_MS);
       } else if (tool === 'scroll') {
         lead = `Scrolled ${record.direction}.`;
         const moved = await this.#g(() => page.evaluate((dir) => {
@@ -1147,7 +1279,7 @@ export class Walk {
       } catch {
         // The page could not be brought back. The step is logged with the last good screenshot, then the walk ends.
         error = 'The page stopped responding and could not be brought back.';
-        after = before;
+        after = { ...before, png: shownBefore.png, title: shownBefore.title };
         this.#outcome = 'stuck';
         this.#note = error;
       }
@@ -1181,6 +1313,7 @@ export class Walk {
       changed,
       revisit,
       backtrack,
+      ...(before.live || after.live ? { liveText: true } : {}),
       screenshot: shot,
       ...(error ? { error } : {}),
       ...(newBlocked.length ? { blocked: newBlocked } : {}),
@@ -1261,7 +1394,8 @@ export class Walk {
         backtracks: steps.filter((s) => s.backtrack).length,
         deadEnds: steps.filter((s) => !s.changed || s.error).length,
         errors: steps.filter((s) => s.error).length,
-        rejected: this.#rejected.length,
+        rejected: this.#rejected.filter((r) => !r.afterEnd).length,
+        rejectedAfterEnd: this.#rejected.filter((r) => r.afterEnd).length,
       },
     };
   }

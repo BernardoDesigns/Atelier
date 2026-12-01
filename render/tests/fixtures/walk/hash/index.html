@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hash routes</title>
+</head>
+<body>
+<nav>
+  <a href="#/settings">Settings view</a>
+  <a href="#/profile">Profile view</a>
+  <a href="#top">Top anchor</a>
+  <a href="#bottom">Bottom anchor</a>
+</nav>
+<h1 id="view">Home</h1>
+<div style="height: 1400px"></div>
+<h2 id="bottom">Bottom</h2>
+<script>
+  function show() {
+    var h = location.hash;
+    document.getElementById('view').textContent = h.indexOf('#/') === 0 ? h.slice(2) : 'Home';
+  }
+  window.addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>
