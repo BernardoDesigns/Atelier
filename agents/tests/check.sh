@@ -132,7 +132,11 @@ validate_critique() {
     sec == "Findings" && /^[ ]*Walk: \.atelier\/walk\/[A-Za-z0-9_-]+\/step-[0-9][0-9]+\.png[ ]*$/ {
       if (!open) fail("finding " lastf " has more than one evidence line")
       open = 0; nwalkev++; wl = $0; sub(/^.*step-/, "", wl); sub(/\.png.*$/, "", wl)
-      wevstep[nwalkev] = wl + 0; wevfind[nwalkev] = lastf; next
+      wevstep[nwalkev] = wl + 0; wevfind[nwalkev] = lastf
+      ws = $0; sub(/^[ ]*Walk: \.atelier\/walk\//, "", ws); sub(/\/step-.*$/, "", ws)
+      if (wslug == "") wslug = ws
+      else if (ws != wslug && !wslugbad) { wslugbad = 1; fail("Walk evidence lines name more than one slug: " wslug " and " ws) }
+      next
     }
     sec == "Walk" && /^\|/ {
       wtext = $0; gsub(/\\\|/, "\001", wtext)
@@ -152,7 +156,7 @@ validate_critique() {
       next
     }
     sec == "Walk" && /^Outcome:/ {
-      if ($0 !~ /^Outcome: (done|stuck|step-cap|abandoned) \| Done check: (met|not met|not given|invalid) \| Steps: [0-9]+ \| Unsure: [0-9]+ \| Backtracks: [0-9]+ \| Dead ends: [0-9]+ \| Rejected: [0-9]+$/) {
+      if ($0 !~ /^Outcome: (done|stuck|step-cap|abandoned) \| Done check: (met|not met|not given|invalid|unknown) \| Steps: [0-9]+ \| Unsure: [0-9]+ \| Backtracks: [0-9]+ \| Dead ends: [0-9]+ \| Rejected: [0-9]+$/) {
         wbadfacts++; fail("bad Walk facts line (every field, in this order): " $0)
       } else {
         wfacts++
@@ -1251,6 +1255,8 @@ builder_walk_plan() {
     && has "$BUILDER" 'Nothing else from the SPEC goes in the plan, and no other key' \
     && has "$BUILDER" 'must not learn the acceptance criteria, the states or the names of controls from it' \
     && has "$BUILDER" 'With no `Core task:` line, write no plan' && has "$BUILDER" 'You never run the walk' \
+    && has "$BUILDER" 'If an old plan file is there from an earlier pass, overwrite nothing and say in the hand-back that an old plan is there: `/build` will not use it' \
+    && has "$BUILDER" 'holds a quoted label, or tells the person where to go or what to press (words such as click, tap, press, open the, go to, button, tab, menu, page), still write the plan with the sentence verbatim, and log an assumption that the core task names a control or a place, so the walk is not blind on that point' \
     && has "$BUILDER" 'whether a walk plan was written' && [ "$(wc -l < "$BUILDER")" -lt 120 ]
 }
 check "builder: writes the walk plan from the Core task line only, never more of the SPEC, no plan without one, says so in the hand-back" builder_walk_plan
@@ -1260,9 +1266,14 @@ build_walk_step() {
   walk=$(grep -n '^2\. Walk' "$BUILD" | head -1 | cut -d: -f1)
   crit=$(grep -n '^3\. Run the `critic` subagent' "$BUILD" | head -1 | cut -d: -f1)
   [ -n "$walk" ] && [ -n "$crit" ] && [ "$walk" -lt "$crit" ] \
-    && has "$BUILD" 'Walk, on every pass. If `.atelier/walk-plan.json` exists, run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
-    && has "$BUILD" 'do not stop the build and do not count it as a pass: record `not walked: <the reason>` and go on' \
-    && has "$BUILD" 'no such agent in this install, a refusal with zero tools, or the tool fails to start' \
+    && has "$BUILD" 'Walk, on every pass. The walk runs once per Builder pass, up to the plan'"'"'s step cap (30 by default), so up to three walks in a build' \
+    && has "$BUILD" 'walk only if the plan'"'"'s `task` equals the SPEC'"'"'s `Core task:` sentence exactly and its `doneWhen.text` equals the `Core task done when:` text (or both are absent)' \
+    && has "$BUILD" 'record `not walked: the walk plan does not match the SPEC'"'"'s Core task line`' \
+    && has "$BUILD" 'run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
+    && has "$BUILD" 'Run only the `walker` agent type. If it is missing (no such agent in this install), refused with zero tools, or its tool fails to start, never run another agent type in its place and never walk the prototype yourself, with any tool' \
+    && has "$BUILD" 'do not count it as a pass, record `not walked: <the reason>` and go on' \
+    && has "$BUILD" 'A log with zero steps, or one the walker said it could not open, is `not walked: the walk tool could not open the prototype`, and its path is not given to the Critic' \
+    && has "$BUILD" 'plus the Builder'"'"'s note when it said the core task names a control or a place' \
     && has "$BUILD" 'so the reason says to re-run it from the Atelier checkout, which links `~/.claude/agents/walker.md`' \
     && has "$BUILD" 'With no plan, record `not walked: the SPEC has no Core task line`' \
     && has "$BUILD" 'pre-filter for real user sessions, never a replacement' \
@@ -1290,7 +1301,11 @@ critic_walk_duties() {
     && has "$CRITIC" 'A clean walk is not evidence that the screen is easy, and it never raises a score' \
     && has "$CRITIC" 'the single line `Not walked: <reason>`' \
     && has "$CRITIC" '`Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked' \
-    && has "$CRITIC" '`Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`' \
+    && has "$CRITIC" '`unknown` when `given` is true and `met` is null with no `invalid` (the walk ended before the check could run)' \
+    && has "$CRITIC" 'One finding per root cause holds across evidence kinds: when the same misleading label shows in a state shot and in the walk, write one finding with its best evidence line' \
+    && has "$CRITIC" 'promises something the screen it leads to does not deliver, or the controls sit somewhere no label points to, and that breaks an acceptance criterion or something the person relies on to finish the task (name which' \
+    && has "$CRITIC" 'A wrong turn where the labels are fair and the walker simply chose the other reasonable entry is `minor`, or nothing' \
+    && has "$CRITIC" '`Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid|unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`' \
     && has "$CRITIC" 'The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`' \
     && has "$CRITIC" 'gets the facts line and one sentence, no table' \
     && has "$CRITIC" '`Outcome: done` with `Done check: not met` is always reported in the section' \
@@ -1299,15 +1314,16 @@ critic_walk_duties() {
     && has "$CRITIC" 'Do not judge a step whose shot you did not open' \
     && has "$CRITIC" 'one `Walk:` evidence line, the shot of the step that shows the problem' \
     && has "$CRITIC" 'the shots show a person at the screen would be stopped too: `blocker`' \
-    && has "$CRITIC" 'because a label or the navigation misled it, and the shots bear that out: `major`' \
-    && has "$CRITIC" 'A single hesitation with no detour is `minor`, or nothing' \
+    && has "$CRITIC" 'So is a single hesitation with no detour' \
     && has "$CRITIC" 'say so in the Walk section and write no finding' \
     && has "$CRITIC" 'There is no gate of its own for the Walk' \
     && has "$CRITIC" '`.atelier/walk/<slug>/log.json`'
 }
 check "critic: Walk duties (a pre-filter, facts line, table, open the shots, Walk evidence, severity from the shots, not walked is never a finding, no new gate), between Trace and Motion" critic_walk_duties
 template_walk_section() {
-  has "$CRITIQUE_TEMPLATE" '## Walk' && has "$CRITIQUE_TEMPLATE" 'Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>' \
+  has "$CRITIQUE_TEMPLATE" '## Walk' && has "$CRITIQUE_TEMPLATE" 'Every `Walk:` line names the same slug' \
+    && has "$CRITIQUE_TEMPLATE" 'That breaks what the person relies on to finish the task' \
+    && has "$CRITIQUE_TEMPLATE" 'Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid | unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>' \
     && has "$CRITIQUE_TEMPLATE" '| Step | What the walker did | Why it says it did | What the shot shows |' \
     && has "$CRITIQUE_TEMPLATE" 'the single line `Not walked: <reason>`' \
     && has "$CRITIQUE_TEMPLATE" 'Every `Walk:` evidence line in the findings names a step that has a row here' \
@@ -1344,8 +1360,12 @@ check "fixture: a Screenshot line and a Walk line on one finding are rejected as
   rejects_with critique-bad-walk-two-evidence.md "more than one evidence line"
 check "fixture: done with a done check not met, never said in the prose, is rejected" \
   rejects_with critique-bad-walk-done-not-met-silent.md "must be said in words"
+check "fixture: a walk whose done check is unknown (given, but the walk ended first) validates" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Done check: unknown" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-unknown.md"
+check "fixture: Walk lines with two different slugs are rejected" \
+  rejects_with critique-bad-walk-two-slugs.md "name more than one slug"
 check "fixture: each bad Walk fixture fails for exactly one reason" \
-  bash -c 'for f in not-a-step-shot step-not-in-table facts-missing-field before-trace table-and-not-walked two-evidence done-not-met-silent; do [ "$(bash "$0" --validate-critique "$1/critique-bad-walk-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
+  bash -c 'for f in not-a-step-shot step-not-in-table facts-missing-field before-trace table-and-not-walked two-evidence done-not-met-silent two-slugs; do [ "$(bash "$0" --validate-critique "$1/critique-bad-walk-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
 
 # The fixture build for the proof: the clean and the flawed prototype from render/tests/fixtures/walk, as builds.
 check "walk-build fixtures: complete, SPEC passes the reference gate with its Core task lines, plans are valid JSON, diffs add exactly their prototype" \

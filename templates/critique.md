@@ -75,9 +75,9 @@ Not traced: <n> files (tests, stories, fixtures, render plan, formatting)
 
 ## Walk
 
-<The task walk is a pre-filter for real user sessions, never a replacement: the walker reads labels literally and has no sense of how a screen feels. Write what the walker did and what the shot shows, never that a person "would" struggle on the strength of the walk alone. A clean walk never raises a score. The body is one of two things. With no walk log, the single line `Not walked: <reason>`, which is never drift and never a finding. With a log, one line of facts copied from the log in exactly this shape, then a table with one row per step that was unsure, a backtrack, a dead end or an error, then two or three sentences on what that adds up to. A walk whose summary is clean (no unsure, backtrack, dead end or error, and the done check met or not given) gets the facts line and one sentence, no table. `Outcome: done` with `Done check: not met` is always said in words. Every `Walk:` evidence line in the findings names a step that has a row here. The Critic opens each row's step shot and the one before it before it judges the step. A cell cannot contain ` | `, and a pipe inside a cell is escaped as `\|`.>
+<The task walk is a pre-filter for real user sessions, never a replacement: the walker reads labels literally and has no sense of how a screen feels. Write what the walker did and what the shot shows, never that a person "would" struggle on the strength of the walk alone. A clean walk never raises a score. The body is one of two things. With no walk log, the single line `Not walked: <reason>`, which is never drift and never a finding. With a log, one line of facts copied from the log in exactly this shape, then a table with one row per step that was unsure, a backtrack, a dead end or an error, then two or three sentences on what that adds up to. A walk whose summary is clean (no unsure, backtrack, dead end or error, and the done check met or not given) gets the facts line and one sentence, no table. `Outcome: done` with `Done check: not met` is always said in words. Every `Walk:` evidence line in the findings names a step that has a row here. The Critic opens each row's step shot and the one before it before it judges the step. `Done check` is `unknown` when the check was given but the walk ended before it could run. Every `Walk:` line names the same slug. One finding per root cause holds across evidence kinds. A cell cannot contain ` | `, and a pipe inside a cell is escaped as `\|`.>
 
-Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>
+Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid | unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>
 
 | Step | What the walker did | Why it says it did | What the shot shows |
 |---|---|---|---|
@@ -124,7 +124,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
    Diff: lib/shared/format.ts:18
 4. Severity: major. The saved toast slides in with `ease-in` on `div.toast` (animation `rise`), which is not a motion token, so the tokens check fails.
    Frames: .atelier/renders/settings/saved.light.sm.motion-toast-in.sheet.png
-5. Severity: major. The walker finished the task only by a detour: the header link "Preferences" opens the profile page, and the notification switches sit under "Settings".
+5. Severity: major. The walker finished the task only by a detour: the header link "Preferences" promises notification switches and opens the profile page without them, and the switches sit under "Settings", which no label points to. That breaks what the person relies on to finish the task, finding the switches from the header.
    Walk: .atelier/walk/settings/step-02.png
 6. Severity: minor. The helper text is crowded against the input at the narrowest width.
    Screenshot: .atelier/renders/settings/default.light.sm.png

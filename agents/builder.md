@@ -72,7 +72,7 @@ After the render, when the SPEC's Goal has a `Core task:` line, write `.atelier/
 - `task`: the `Core task:` sentence verbatim and nothing else.
 - `doneWhen`: `{ "text": "<the text after Core task done when:>" }`, only when the SPEC has that line.
 
-Nothing else from the SPEC goes in the plan, and no other key: the walker must not learn the acceptance criteria, the states or the names of controls from it. The plan format is under Task walk in `~/.claude/atelier/render/README.md`. With no `Core task:` line, write no plan. You never run the walk: the parent session does.
+Nothing else from the SPEC goes in the plan, and no other key: the walker must not learn the acceptance criteria, the states or the names of controls from it. The plan format is under Task walk in `~/.claude/atelier/render/README.md`. With no `Core task:` line, write no plan. If an old plan file is there from an earlier pass, overwrite nothing and say in the hand-back that an old plan is there: `/build` will not use it. If the `Core task:` sentence holds a quoted label, or tells the person where to go or what to press (words such as click, tap, press, open the, go to, button, tab, menu, page), still write the plan with the sentence verbatim, and log an assumption that the core task names a control or a place, so the walk is not blind on that point. You never run the walk: the parent session does.
 
 ## Tests
 

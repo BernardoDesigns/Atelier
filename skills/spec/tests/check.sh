@@ -310,6 +310,8 @@ check("the template adds no Core task line outside the guidance comment",
 check("spec-writing.md asks for the core task after the goal, naming no control and no screen, then what is on screen when done",
       "ask for the core task in one sentence" in skill and "names no control and no screen" in skill
       and "a control's name would give the path away" in skill
+      and "Recommend one from the ticket and the goal, as the rules above require" in skill
+      and "from the ticket and the acceptance criteria, as the rules above" not in skill
       and "Then ask what is on the screen when the task is done" in skill
       and "That answer may be left out." in skill
       and "`Core task: <sentence>`" in skill and "`Core task done when: <text on the screen>`" in skill
