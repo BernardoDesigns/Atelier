@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # skills/spec/tests/check.sh
 #
-# What this proves: the skill's instructions are complete. SKILL.md carries the
-# frontmatter, the refusal rule, the ten headings and the Atelier-home paths,
+# What this proves: the skill's instructions are complete. SKILL.md is a thin entry
+# point (frontmatter, the two discipline paths); disciplines/spec-writing.md carries
+# the refusal rule, the ten headings and the Atelier-home paths, and
+# disciplines/interview.md carries the interview conduct,
 # and a reference reducer (the same rule the skill states in prose) accepts the
 # fixture SPECs and rejects incomplete ones: a missing or empty Data to cover,
 # a data-driven block with no fixture source, a listed case with no state, a
@@ -29,11 +31,15 @@ AI="$HERE/fixture-ai-SPEC.md"
 LEGACY="$HERE/fixture-legacy-SPEC.md"
 NINE="$HERE/fixture-nine-SPEC.md"
 TICKETS="$HERE/../../../evals/tickets"
+# The SPEC contract and the interview conduct live in the disciplines. SKILL.md is
+# a thin entry point that points at them, so the wording checks read these files.
+SPECW="$HERE/../../../disciplines/spec-writing.md"
+INTERVIEW="$HERE/../../../disciplines/interview.md"
 
-exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" <<'PY'
+exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" <<'PY'
 import glob, os, re, sys
 
-skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p = sys.argv[1:10]
+skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p = sys.argv[1:12]
 HEADINGS = ["Goal", "User and core tension", "Acceptance criteria", "States to cover",
             "Data to cover", "Motion to cover", "Visual baseline", "Out of scope and protected paths",
             "Definition of done", "Open questions"]
@@ -187,52 +193,73 @@ def without_block(text, replacement):
     return re.sub(r"(## Data to cover\n\n).*?(\n## Motion to cover)",
                   lambda m: m.group(1) + replacement + m.group(2), text, flags=re.S)
 
-skill = read(skill_p)
-fm = re.match(r"^---\n(.*?)\n---\n", skill, flags=re.S)
-check("SKILL.md has frontmatter", bool(fm))
+entry = read(skill_p)
+interview = read(interview_p)
+# `skill` is the SPEC contract text the old assertions read: it now lives in spec-writing.md.
+skill = read(specw_p)
+fm = re.match(r"^---\n(.*?)\n---\n", entry, flags=re.S)
+check("thin SKILL.md has frontmatter", bool(fm))
 fmt = fm.group(1) if fm else ""
 check("frontmatter name is spec", re.search(r"^name: spec$", fmt, flags=re.M) is not None)
 check("frontmatter has a description", re.search(r"^description: \S", fmt, flags=re.M) is not None)
 desc = (re.search(r"^description: (.*)$", fmt, flags=re.M) or [None, ""])[1]
 check("description limits the trigger to explicit requests",
       "Do not use it on your own initiative" in desc and "/spec" in desc)
+check("description says the Eames or the Rand command may hand off to it",
+      "the Eames or Rand command hands off to it" in desc)
+check("thin SKILL.md names both discipline paths",
+      "~/.claude/atelier/disciplines/interview.md" in entry and "~/.claude/atelier/disciplines/spec-writing.md" in entry)
+check("thin SKILL.md stops and does not rebuild from memory when a discipline is missing",
+      "If either file is missing, stop" in entry and "Do not rebuild them from memory" in entry)
+check("thin SKILL.md no longer holds the contract text (it moved to spec-writing.md)",
+      "The refusal rule" not in entry and "ten `##` headings" not in entry and len(entry.splitlines()) < 20)
+check("interview.md carries the generic conduct that left SKILL.md",
+      all(s in interview for s in ("One question at a time.", "say back in a line or two what you will write down",
+                                   "wait for a yes or a correction", "say what is vague and ask again instead of guessing",
+                                   "pre-fill your understanding, and confirm it instead of asking again",
+                                   "confirm it and move on", "Keep the whole thing short",
+                                   "senior peer: casual and direct, no filler")))
+check("spec-writing.md points at the interview discipline", "~/.claude/atelier/disciplines/interview.md" in skill)
 check("description has no vague-idea trigger", "vague idea that needs pinning down" not in desc)
-check("SKILL.md states the refusal rule",
+check("spec-writing.md states the refusal rule",
       "No SPEC.md is written while `Acceptance criteria` or `States to cover` is empty" in skill)
-check("SKILL.md names all ten headings", all(("**" + h + ".**") in skill for h in HEADINGS))
-check("SKILL.md says ten headings, never nine or eight",
+check("spec-writing.md names all ten headings", all(("**" + h + ".**") in skill for h in HEADINGS))
+check("spec-writing.md says ten headings, never nine or eight",
       "ten `##` headings" in skill and "nine `##` headings" not in skill and "eight `##` headings" not in skill)
-check("SKILL.md asks the motion question out loud",
+check("spec-writing.md asks the motion question out loud",
       "Does anything on this screen move?" in skill)
-check("SKILL.md refuses a SPEC with an empty Motion to cover and names the literal",
+check("spec-writing.md refuses a SPEC with an empty Motion to cover and names the literal",
       "No SPEC.md is written while it is empty, or while a bullet is missing its name" in skill
       and "`none, no motion`" in skill)
-check("SKILL.md says a nine-heading and an eight-heading SPEC are still valid for /build",
+check("spec-writing.md says a nine-heading and an eight-heading SPEC are still valid for /build",
       "eight headings (no `Data to cover`) or nine (no `Motion to cover`) is still a valid input to `/build`" in skill)
-check("SKILL.md keeps motion taste out of the SPEC",
+check("spec-writing.md keeps motion taste out of the SPEC",
       "Do not ask whether the motion feels right" in skill)
-check("SKILL.md keeps the gates G1 to G11", "gates G1 to G11" in skill and "G1 to G10" not in skill)
-check("SKILL.md refuses a SPEC with an empty Data to cover",
+check("spec-writing.md keeps the gates G1 to G11", "gates G1 to G11" in skill and "G1 to G10" not in skill)
+check("spec-writing.md refuses a SPEC with an empty Data to cover",
       "No SPEC.md is written while it is empty" in skill and "`none, not data-driven`" in skill)
-check("SKILL.md says an eight-heading SPEC is still valid for /build",
+check("spec-writing.md says an eight-heading SPEC is still valid for /build",
       "still a valid input to `/build`" in skill)
-check("SKILL.md names the ugly-data states",
+check("spec-writing.md names the ugly-data states",
       all(("`" + s + "`") in skill for s in ("longest string", "missing optional fields", "one item", "many items")))
-check("SKILL.md keeps empty for count 0 and does not add a second name",
+check("spec-writing.md keeps empty for count 0 and does not add a second name",
       "Count 0 is the standard `empty` state" in skill)
-check("SKILL.md asks the model-output question out loud and names the four states",
+check("spec-writing.md asks the model-output question out loud and names the four states",
       "Does this feature show model output?" in skill
       and all(("`" + s + "`") in skill for s in AI_STATES))
-check("SKILL.md requires real fixtures, never invented", "Never invent the data" in skill)
-check("SKILL.md reads the template under the Atelier home",
+check("spec-writing.md requires real fixtures, never invented", "Never invent the data" in skill)
+check("spec-writing.md reads the template under the Atelier home",
       "~/.claude/atelier/templates/SPEC.md" in skill)
-check("SKILL.md reads quality.md under the Atelier home", "~/.claude/atelier/quality.md" in skill)
-check("SKILL.md has no bare repo-relative template path",
+check("spec-writing.md reads quality.md under the Atelier home", "~/.claude/atelier/quality.md" in skill)
+check("spec-writing.md has no bare repo-relative template path",
       re.search(r"(?<![/\w])templates/SPEC\.md", skill.replace("~/.claude/atelier/templates/SPEC.md", "")) is None)
-check("SKILL.md writes into the host repo, never the Atelier checkout",
+check("spec-writing.md writes into the host repo, never the Atelier checkout",
       "current working directory" in skill and "Never write it into the Atelier checkout" in skill)
-check("SKILL.md asks before overwriting", "ask before overwriting" in skill)
-check("SKILL.md works standalone and from Eames", "Eames" in skill and "on its own" in skill)
+check("spec-writing.md asks before overwriting", "ask before overwriting" in skill)
+# Was: "Eames" in skill and "on its own" in skill. The second half only ever matched the
+# phrase "on its own line" in the States step, so it is retargeted to what it meant: the
+# skill runs when typed (standalone) and when Eames hands off.
+check("thin SKILL.md works standalone and from Eames", "/spec" in desc and "Eames" in desc)
 
 check("fixture transcript exists and has questions", read(tr_p).count("\nQ:") >= 6)
 
@@ -373,7 +400,7 @@ check("template States to cover guidance names the four AI states",
 check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
 check("no em dashes in skill files, fixtures or template",
-      all(chr(0x2014) not in t for t in (skill, fix, ai, legacy, nine, tpl)))
+      all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl)))
 
 sys.exit(1 if fails else 0)
 PY

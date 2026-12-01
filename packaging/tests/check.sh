@@ -85,8 +85,11 @@ with tempfile.TemporaryDirectory(prefix="atelier-pack-test-") as root:
     tmp = os.path.join(root, "src")
     stage = os.path.join(root, "stage")
     dist = os.path.join(root, "dist")
-    for d in (os.path.join(tmp, "commands"), stage, dist):
+    for d in (os.path.join(tmp, "commands"), os.path.join(tmp, "disciplines"), stage, dist):
         os.makedirs(d)
+    for f in ("interview.md", "critique-framing.md"):
+        with open(os.path.join(repo, "disciplines", f), "rb") as src, open(os.path.join(tmp, "disciplines", f), "wb") as dst:
+            dst.write(src.read())
     for f in os.listdir(os.path.join(repo, "commands")):
         if not f.endswith(".md"):
             continue

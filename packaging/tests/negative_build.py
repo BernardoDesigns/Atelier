@@ -18,21 +18,29 @@ def read(*parts):
         return handle.read()
 
 
-def build(mutate_eames=lambda t: t, mutate_taste=lambda t: t, mutate_dd=lambda t: t):
-    """Returns (exit code, output, files left in dist)."""
+def build(mutate_eames=lambda t: t, mutate_taste=lambda t: t, mutate_dd=lambda t: t,
+          mutate_rand=lambda t: t, mutate_disc=lambda name, t: t):
+    """Returns (exit code, output, files left in dist). mutate_disc gets (file name, text)."""
     with tempfile.TemporaryDirectory(prefix="atelier-pack-neg-") as root:
         src = os.path.join(root, "src")
         os.makedirs(os.path.join(src, "commands"))
+        os.makedirs(os.path.join(src, "disciplines"))
         # Same command and skill names as the repo, so the slash-command list matches.
         for f in os.listdir(os.path.join(repo, "commands")):
             if f.endswith(".md"):
                 text = read("commands", f)
                 if f == "eames.md":
                     text = mutate_eames(text)
+                elif f == "rand.md":
+                    text = mutate_rand(text)
                 elif f == "design-director.md":
                     text = mutate_dd(text)
                 with open(os.path.join(src, "commands", f), "w", encoding="utf-8", newline="") as handle:
                     handle.write(text)
+        for f in os.listdir(os.path.join(repo, "disciplines")):
+            if f.endswith(".md"):
+                with open(os.path.join(src, "disciplines", f), "w", encoding="utf-8", newline="") as handle:
+                    handle.write(mutate_disc(f, read("disciplines", f)))
         for d in os.listdir(os.path.join(repo, "skills")):
             if os.path.isdir(os.path.join(repo, "skills", d)):
                 os.makedirs(os.path.join(src, "skills", d))
@@ -105,6 +113,49 @@ expect_fail(
 expect_fail(
     "bundled taste.md without the draft sentence", "is not there to remove",
     mutate_taste=lambda t: t.replace("Every item is a draft until `/taste-review` approves it.\n\n", ""),
+)
+
+# Disciplines section and the bundled discipline files.
+expect_fail(
+    "disciplines section reworded in eames", "Disciplines section",
+    mutate_eames=lambda t: t.replace("Read one when the work calls for it.", "Read them when needed."),
+)
+expect_fail(
+    "disciplines section reworded in rand", "Disciplines section",
+    mutate_rand=lambda t: t.replace("never invokes another command", "does not call another command"),
+)
+expect_fail(
+    "disciplines section lost the critique item", "Disciplines section",
+    mutate_eames=lambda t: t.replace(
+        "- **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.\n", ""),
+)
+expect_fail(
+    "disciplines path named outside the Disciplines section", "outside the Disciplines section",
+    mutate_eames=in_working_style("Also read `~/.claude/atelier/disciplines/interview.md`."),
+)
+expect_fail(
+    "bundled discipline names a slash command", "/spec",
+    mutate_disc=lambda name, t: t + "\nThen run /spec.\n" if name == "interview.md" else t,
+)
+expect_fail(
+    "bundled discipline names a slash command in backticks", "/wrap",
+    mutate_disc=lambda name, t: t + "\nClose with `/wrap`.\n" if name == "critique-framing.md" else t,
+)
+expect_fail(
+    "bundled discipline names a ~/.claude path", "~/.claude/",
+    mutate_disc=lambda name, t: t + "\nSee ~/.claude/atelier/taste.md.\n" if name == "interview.md" else t,
+)
+expect_fail(
+    "bundled discipline names .atelier/", ".atelier/",
+    mutate_disc=lambda name, t: t + "\nRead .atelier/session.json.\n" if name == "critique-framing.md" else t,
+)
+expect_fail(
+    "bundled discipline names quality.md", "quality.md",
+    mutate_disc=lambda name, t: t + "\nCheck quality.md.\n" if name == "interview.md" else t,
+)
+expect_fail(
+    "bundled discipline names $ARGUMENTS", "$ARGUMENTS",
+    mutate_disc=lambda name, t: t + "\n$ARGUMENTS\n" if name == "critique-framing.md" else t,
 )
 
 DD_ARCH = "The routing layer is one router and two specialists, and it reads three contract files at `~/.claude/atelier/`:"

@@ -3,8 +3,10 @@
 Run as: python3 -I build_skills.py <repo> <stage_dir> <dist_dir>
 
 Each skill is a folder named after the skill, zipped to <dist_dir>/<name>.zip.
-Eames and rand hold SKILL.md, taste.md and conventions.md. Design Director is a
-router and holds SKILL.md only. Which files a skill bundles, and which
+Eames and rand hold SKILL.md, taste.md, conventions.md, interview.md and
+critique-framing.md (the last two come from disciplines/; spec-writing.md is
+Claude Code only and is not bundled). Design Director is a router and holds
+SKILL.md only. Which files a skill bundles, and which
 translations it gets, are set per skill in SKILL_CONFIG.
 
 commands/*.md are written for Claude Code. This build owns the translation to
@@ -63,6 +65,41 @@ CONTRACT_BUILT = (
 )
 USER_REQUEST_HEADING = "## User Request"
 USER_REQUEST_BODY = "$ARGUMENTS"
+
+# Disciplines. interview.md and critique-framing.md are plain files under
+# <repo>/disciplines/ and are bundled flat next to SKILL.md. spec-writing.md is
+# Claude Code only (a SPEC needs a repo and the build loop) and is not bundled.
+# They get the same forbidden scan as the contract files, plus the strings that
+# only exist in Claude Code.
+BUNDLED_DISCIPLINES = ("interview.md", "critique-framing.md")
+FORBIDDEN_DISCIPLINE = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
+
+# The "## Disciplines" section as eames.md and rand.md word it today. The whole
+# section is matched as one exact string. On claude.ai the SPEC handoff is gone
+# (no repo, no build loop) and the "never invokes another command" line goes with
+# it, because it would have to name Claude Code commands. The two bundled
+# disciplines are pointed at by bare file name.
+DISCIPLINES_SOURCE = (
+    "## Disciplines\n"
+    "\n"
+    "Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. "
+    "Read one when the work calls for it.\n"
+    "\n"
+    "- **A SPEC for a build.** When the work needs a SPEC (the user asks for one, or a direction is chosen "
+    "and the next step is to build it), read `~/.claude/atelier/disciplines/interview.md` and "
+    "`~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, "
+    "in your own voice, carrying over what the session already knows.\n"
+    "- **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.\n"
+    "- **Other commands.** A command reads disciplines. It never invokes another command.\n"
+)
+DISCIPLINES_BUILT = (
+    "## Disciplines\n"
+    "\n"
+    "Disciplines are shared working methods. Read one when the work calls for it.\n"
+    "\n"
+    "- **Interviews.** When you interview the user to pin down a brief or a direction, read `interview.md` first.\n"
+    "- **Critique.** When you critique work, read `critique-framing.md` first.\n"
+)
 
 # Design Director translations. Each source string must be present exactly as
 # written, or the build fails. The router bundles nothing, so every mention of
@@ -166,9 +203,23 @@ def check_contract_paths(body, label, shipped=SHIPPED):
     included, fails the build rather than shipping a dangling pointer.
     """
     for filename in CONTRACT_PATH.findall(body):
+        if filename == "disciplines":
+            # Not a contract file. The only disciplines text that may reach this
+            # point is the Disciplines section, which translate_disciplines has
+            # already rewritten, so a path left here sits outside it.
+            sys.exit(f"{label}: names a ~/.claude/atelier/disciplines/ path outside the Disciplines section; only that section is translated, move the mention there or drop it")
         if filename not in shipped:
             sys.exit(f"{label}: names ~/.claude/atelier/{filename}, which is not bundled (shipped: {', '.join(shipped) or 'none'}). Bundle it or drop the mention.")
     return CONTRACT_PATH.sub(lambda m: m.group(1), body)
+
+
+def translate_disciplines(body, label):
+    """Targets: the "## Disciplines" section of eames.md and rand.md.
+
+    Matched as one exact string. A reworded section fails the build rather than
+    shipping a SPEC handoff or a ~/.claude path to claude.ai.
+    """
+    return replace_exact(body, DISCIPLINES_SOURCE, DISCIPLINES_BUILT, label, "Disciplines section")
 
 
 def translate_session_close(body, label):
@@ -279,6 +330,7 @@ def translate_design_director(body, label):
 
 
 def translate_specialist(body, label):
+    body = translate_disciplines(body, label)
     body = translate_contract_sentence(body, label)
     body = check_contract_paths(body, label)
     body = translate_session_close(body, label)
@@ -287,11 +339,12 @@ def translate_specialist(body, label):
     return body
 
 
-# Per skill: the translation its body gets and the contract files it bundles.
+# Per skill: the translation its body gets, the contract files it bundles and
+# the disciplines it bundles.
 SKILL_CONFIG = {
-    "eames": (translate_specialist, SHIPPED),
-    "rand": (translate_specialist, SHIPPED),
-    "design-director": (translate_design_director, ()),
+    "eames": (translate_specialist, SHIPPED, BUNDLED_DISCIPLINES),
+    "rand": (translate_specialist, SHIPPED, BUNDLED_DISCIPLINES),
+    "design-director": (translate_design_director, (), ()),
 }
 
 
@@ -326,6 +379,14 @@ def stage_skill(repo, name, folder):
         text = translate_draft_sentence(read_text(source), source)
         scan_forbidden(text, FORBIDDEN_BUNDLED, forbidden_slash_commands(repo), f"{source} (bundled copy)")
         with open(os.path.join(folder, shipped), "wb") as handle:
+            handle.write(text.encode("utf-8"))
+    for discipline in SKILL_CONFIG[name][2]:
+        source = os.path.join(repo, "disciplines", discipline)
+        if not os.path.isfile(source):
+            sys.exit(f"{source}: bundled discipline is missing")
+        text = read_text(source)
+        scan_forbidden(text, FORBIDDEN_DISCIPLINE, forbidden_slash_commands(repo), f"{source} (bundled copy)")
+        with open(os.path.join(folder, discipline), "wb") as handle:
             handle.write(text.encode("utf-8"))
 
 

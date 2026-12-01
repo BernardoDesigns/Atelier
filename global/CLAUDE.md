@@ -21,6 +21,13 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 - If a check script is useful across sessions, keep it in `tools/` and reuse it. Don't re-improvise it inline.
 - Why: compound commands can't be parsed against the permission allowlist, so they always stop for approval and get auto-blocked in unattended sessions. Simple commands run without interruption.
 
+## Commands and disciplines
+
+- Disciplines are plain markdown files in `disciplines/`, read by path through `~/.claude/atelier/disciplines/<name>.md`. They are not skills and need no setup link.
+- A command may read a discipline. A command never invokes another command.
+- The Design Director is the one exception, because routing to `/eames` or `/rand` is its whole job.
+- Telling the user which command to type next, for example `/wrap` to close the session, is not invoking it.
+
 ## Contracts
 
 Atelier keeps its shared standards in four files at the root of the Atelier checkout, reachable at `~/.claude/atelier/`. Read the ones your task needs.
