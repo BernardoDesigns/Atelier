@@ -1,0 +1,3 @@
+/.atelier/session.json names the SPEC "SPEC.md", and there is no readable file at
+put the SPEC back at that path, or correct "spec" in that marker
+the user runs this one command: mv '

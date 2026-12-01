@@ -1,0 +1,1 @@
+marker file: stdout and stderr must both be empty (tests/lib.sh checks only that this file exists)

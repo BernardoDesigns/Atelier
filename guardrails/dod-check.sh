@@ -23,6 +23,14 @@
 #                SPEC CROSS-CHECK. The SPEC named in session.json ("spec", resolved against the
 #                repo root unless absolute or ~/) is read for its "## Motion to cover" block.
 #                With no session.json at all the cross-check is skipped (there is no SPEC to read).
+#                A SPEC that was moved, renamed or deleted after the build opened blocks, and the
+#                line names the marker file, the path it looked at, and the two ways out: put
+#                the SPEC back or correct "spec" in the marker, or drop the build session with
+#                the one command it prints (mv session.json session.closed.json, the same
+#                rename session-close.sh does). Only THIS session's marker in THIS checkout can
+#                do that: dod-gate.sh and pr-gate.sh call this file only after session-lib.sh
+#                has matched <cwd>/.atelier/session.json to the calling session's id, so a
+#                marker from another session or in another worktree is never read here.
 #                No such heading (an older SPEC) or the literal "none, no motion": no
 #                cross-check, and with no motion in any manifest nothing is printed. A SPEC
 #                that can't be read, or a heading that is empty or has a line that isn't
@@ -368,7 +376,20 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
     if [ ! -f "$a/session.json" ]; then
         : # no build marker (dod_missing called on an archived or closed build): no SPEC to read
     elif [ -z "$specp" ] || [ ! -f "$specp" ] || [ ! -r "$specp" ]; then
-        dod_motion_add "- motion: the SPEC named in .atelier/session.json (${spec:-none}) can't be read, so the gate can't tell whether motion was promised. Put the SPEC at that path, or ask the user to fix the marker."
+        # The SPEC was moved, renamed or deleted after the build opened, or the marker never named one.
+        # Say which marker, where the gate looked, and both ways out. The mv is the same rename
+        # session-close.sh does: nothing is deleted, and it works from the user's own shell, where
+        # session-close.sh cannot tell which session is calling. Paths are single-quoted for a shell.
+        local mq cq sshow pshow
+        mq=$(printf '%s' "$a/session.json" | sed "s/'/'\\\\''/g")
+        cq=$(printf '%s' "$a/session.closed.json" | sed "s/'/'\\\\''/g")
+        sshow=$(printf '%s' "${spec:-}" | tr -c '[:print:]' ' ' | cut -c1-160)
+        pshow=$(printf '%s' "${specp:-}" | tr -c '[:print:]' ' ' | cut -c1-240)
+        if [ -z "$sshow" ]; then
+            dod_motion_add "- motion: the build marker $a/session.json names no SPEC, so the gate can't tell whether motion was promised. To keep this build, set \"spec\" in that marker to the SPEC's path. To drop this build session instead, the user runs this one command: mv '$mq' '$cq'"
+        else
+            dod_motion_add "- motion: the build marker $a/session.json names the SPEC \"$sshow\", and there is no readable file at $pshow (moved, renamed or deleted?), so the gate can't tell whether motion was promised. To keep this build, put the SPEC back at that path, or correct \"spec\" in that marker. To drop this build session instead, the user runs this one command: mv '$mq' '$cq'"
+        fi
     else
         srows=$(awk "$DOD_SPEC_AWK" "$specp" 2>/dev/null) || srows="BAD${US}the SPEC could not be parsed"
         while IFS="$US" read -r bullet name sstate sstarts sprim; do
