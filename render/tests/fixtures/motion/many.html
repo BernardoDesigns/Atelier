@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>more elements than a small cap</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; animation: rise 250ms ease-out both; }
+  .row { height: 8px; background: #eee; margin: 2px 0; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Many rows</h1></div>
+  <div id="rows"></div>
+</main>
+<script>
+  const rows = document.getElementById('rows');
+  for (let i = 0; i < 60; i++) { const d = document.createElement('div'); d.className = 'row'; rows.appendChild(d); }
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>animated opacity, script-written transform on the same element</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  /* An Animation on #hero, but only for opacity. */
+  #hero { width: 48px; height: 48px; border-radius: 50%; background: #2a5bd7; animation: fade 250ms ease-out both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hero</h1>
+  <div id="hero"></div>
+</main>
+<script>
+  // The same element is moved by a script: the fade must not hide that.
+  const hero = document.getElementById('hero');
+  const start = performance.now();
+  function frame() {
+    const p = Math.min((performance.now() - start) / 600, 1);
+    hero.style.transform = 'translateX(' + (p * 200).toFixed(2) + 'px)';
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

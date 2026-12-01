@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>the page pauses an animation mid-window</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #box { width: 48px; height: 48px; border-radius: 8px; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pause</h1>
+  <div id="box"></div>
+</main>
+<script>
+  const a = document.getElementById('box').animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(200px)' }],
+    { duration: 400, easing: 'ease-out', fill: 'both' });
+  // On the fake clock: pauses at 200ms, so the box stays where it was.
+  setTimeout(() => a.pause(), 200);
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>animation the page made and paused, a click plays it</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  #menu { margin-top: 12px; width: 120px; padding: 12px; border: 1px solid #888; }
+</style>
+</head>
+<body>
+<main>
+  <button id="open" type="button">Open menu</button>
+  <div id="menu">Menu</div>
+</main>
+<script>
+  // Created at load and paused by the page. Not part of the load, and not finished by the harness: the click plays it.
+  const menu = document.getElementById('menu');
+  const a = menu.animate(
+    [{ transform: 'translateX(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 700, easing: 'ease-in', fill: 'both' });
+  a.pause();
+  document.getElementById('open').addEventListener('click', () => a.play());
+</script>
+</body>
+</html>

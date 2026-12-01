@@ -10,18 +10,50 @@
 //       "status": "ok|missing|error",
 //       "error": "<reason, only when status is not ok>",
 //       "overflowX": n,          // only on shots with a PNG: px the document is wider than the viewport, 0 when none
-//       "overflowBy": "<desc>" }  // only when overflowX > 0 and an element could be named
+//       "overflowBy": "<desc>",   // only when overflowX > 0 and an element could be named
+//       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
 //   ],
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },
-//   "overflow": n                // number of shots with overflowX > 0
+//   "overflow": n,               // number of shots with overflowX > 0
+//   "motion": { "transitions": n, "checks": { "<check>": { "pass": n, "fail": n, "not-checked": n } } }
+//                                // only when the plan has a target with a `motion` key
 // }
 //
 // "axe" is the per-impact violation totals from axe.json (same four counts); null only if no axe pass ran.
+//
+// <transition> (opt-in motion mode, see motion.mjs):
+//   { "name": "<transition name>", "trigger": "load" | "steps", "windowMs": n,
+//     "frameTimes": [0, 160, ...],            // ms from the start of the transition, first = 0, last = windowMs
+//     "frames": ["<state>.<theme>.<bp>.motion-<name>.f0.png", ...],   // one PNG per frame time
+//     "contactSheet": "<state>.<theme>.<bp>.motion-<name>.sheet.png", // frames left to right, time under each
+//     "reducedFrames": { "first": "<...>.reduced-first.png", "last": "<...>.reduced-last.png" },  // prefers-reduced-motion run
+//     "deterministic": true | false | null,   // null: no capture (Storybook target, failed still, failed transition) or the re-run failed
+//     "determinismNote": "<why>",             // when anything was flagged JS-driven (re-run result), or the re-run failed
+//     "jsDriven": { "count": n, "elements": ["<desc>", ...] },        // only when motion without an Animation to explain it was seen
+//     "pagePaused": [ { "element": "<desc>", "property": "<name>" } ], // animations the page keeps paused: checked, not stepped
+//     "scrollDriven": ["<desc> <name>", ...], // animations on a scroll or view timeline: not stepped
+//     "stepErrors": n,                        // animations whose time could not be set
+//     "contactSheetNote" | "framesNote": "<why>",  // when the sheet or the frames could not be written; frames/contactSheet are then empty/null
+//     "error": "transition failed: <reason>", // only when the capture threw; every check is then not-checked
+//     // A shot whose still failed, or a Storybook target, gets entries with empty frames, a null contactSheet and every check
+//     // not-checked with the reason ("still shot failed: <status> (<error>)", "motion mode does not support Storybook targets yet").
+//     "checks": {
+//       "tokens" | "reduced-motion" | "layout-shift" | "load-budget": {
+//         "status": "pass" | "fail" | "not-checked", "reason": "<one line>",
+//         "details": { ... },                  // per check; failures carry "violations"
+//       } } }
+// A violation is { "key": "<element>|<property>|<value>", "element": "<desc>", "property": "<name>", "value": "<v>" },
+// where the key is stable between runs so a later gate can compare them. tokens adds "kind": "duration" | "easing".
+// Frames of a target without the `motion` key are never written, and its shots carry no `motion` field.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { summarizeMotion } from './motion.mjs';
 
 export function buildManifest({ plan, shots, axe = null, generatedAt = new Date().toISOString() }) {
-  return { slug: plan.slug, baseUrl: plan.baseUrl, generatedAt, shots, axe, overflow: shots.filter((s) => s.overflowX > 0).length };
+  const manifest = { slug: plan.slug, baseUrl: plan.baseUrl, generatedAt, shots, axe, overflow: shots.filter((s) => s.overflowX > 0).length };
+  // Only a plan with a motion target gets the summary, so a plan without one gives the manifest it always did.
+  if (plan.targets.some((t) => t.motion)) manifest.motion = summarizeMotion(shots);
+  return manifest;
 }
 
 export async function writeManifest(dir, manifest) {

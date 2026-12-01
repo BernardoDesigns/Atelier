@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>two-stage Web Animation chain</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #box { width: 48px; height: 48px; border-radius: 8px; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chain</h1>
+  <div id="box"></div>
+</main>
+<script>
+  // Stage two only starts when stage one's finished promise resolves. A paused animation never resolves it.
+  const box = document.getElementById('box');
+  box.animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(120px)' }],
+    { duration: 250, easing: 'ease-out', fill: 'forwards' },
+  ).finished.then(() => {
+    box.animate(
+      [{ transform: 'translateX(120px) translateY(0)' }, { transform: 'translateX(120px) translateY(80px)' }],
+      { duration: 250, easing: 'ease-out', fill: 'forwards' });
+  });
+</script>
+</body>
+</html>

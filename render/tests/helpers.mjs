@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,23 @@ export function runCli(args, { strictOut = false, env = {} } = {}) {
       resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
     });
   });
+}
+
+// Renders motion fixtures through the CLI. `targets` is the plan's target list. Returns the manifest and file helpers.
+export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion', env } = {}) {
+  const dir = await mkTmp();
+  const planFile = path.join(dir, `plan-${slug}.json`);
+  await writeFile(planFile, JSON.stringify({ baseUrl: 'http://fixture.test', slug, targets }));
+  const out = path.join(dir, 'renders');
+  const args = ['--plan', planFile, '--out', out, '--fixtures-dir', fixtures(fixtureDir)];
+  if (tokens) args.push('--motion-tokens', tokens);
+  const res = await runCli(args, { env });
+  const read = async (f) => JSON.parse(await readFile(path.join(out, slug, f), 'utf8').catch(() => 'null'));
+  return {
+    res, dir, out, manifest: await read('manifest.json'),
+    file: (f) => readFile(path.join(out, slug, f)),
+    exists: (f) => access(path.join(out, slug, f)).then(() => true, () => false),
+  };
 }
 
 const made = [];

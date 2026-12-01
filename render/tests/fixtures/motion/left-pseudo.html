@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>left on a positioned ::after, no reduced rule</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { position: relative; max-width: 320px; padding: 30px 20px 20px; border: 1px solid #888; border-radius: 8px; }
+  .card::after { content: ''; position: absolute; top: 8px; left: 0; width: 20px; height: 10px; background: #c33; animation: move 250ms ease-out both; }
+  @keyframes move { from { left: 0; } to { left: 60px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>content pushed down right after first paint</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #top { height: 20px; }
+  #article { height: 420px; background: #f3f3f3; padding: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="top">Top</div>
+  <div id="article">Article body</div>
+</main>
+<script>
+  // An IntersectionObserver callback runs after the first rendered frame, in real time and not on the fake
+  // clock, so this pushes the article down around the load event: a shift that happens before the harness
+  // starts stepping.
+  const article = document.getElementById('article');
+  new IntersectionObserver((entries, o) => {
+    o.disconnect();
+    document.getElementById('top').style.height = '180px';
+  }).observe(article);
+</script>
+</body>
+</html>

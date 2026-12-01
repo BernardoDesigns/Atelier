@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>reduced motion hides the content</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; border-radius: 8px; animation: rise 250ms ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  /* No movement under reduced motion, but the card is left at its start opacity: the content never shows. */
+  @media (prefers-reduced-motion: reduce) { .card { animation: none; opacity: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1><p>Pick up where you left off.</p></div>
+</main>
+</body>
+</html>

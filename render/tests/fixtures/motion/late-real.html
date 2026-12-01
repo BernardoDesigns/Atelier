@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>primary enabled by real-time work after load</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; border-radius: 8px; animation: rise 250ms ease-out both; }
+  #cta { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1><button id="cta" type="button" disabled>Continue</button></div>
+</main>
+<script>
+  // A MessageChannel is not on the fake clock, and document.timeline is real time. The button is enabled after
+  // a random 100 to 2500 real milliseconds, so the sample at which it becomes usable changes from run to run.
+  const ch = new MessageChannel();
+  const wait = 100 + Math.random() * 2400;
+  let start = null;
+  ch.port1.onmessage = () => {
+    const now = document.timeline.currentTime;
+    if (start === null) start = now;
+    if (now - start < wait) ch.port2.postMessage(0);
+    else document.getElementById('cta').disabled = false;
+  };
+  ch.port2.postMessage(0);
+</script>
+</body>
+</html>

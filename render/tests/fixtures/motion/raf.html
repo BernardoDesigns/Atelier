@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>requestAnimationFrame motion</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #ball { width: 48px; height: 48px; border-radius: 50%; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Script-driven</h1>
+  <div id="ball"></div>
+</main>
+<script>
+  // A rAF tween driven by performance.now(): no Animation object exists for it.
+  const ball = document.getElementById('ball');
+  const start = performance.now();
+  function frame(now) {
+    const p = Math.min((performance.now() - start) / 600, 1);
+    ball.style.transform = 'translateX(' + (p * 200).toFixed(2) + 'px)';
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

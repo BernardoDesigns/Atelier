@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSS entrance respects reduced motion, a scripted clip-path reveal does not</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  /* The copy slides in, and has a real reduced-motion alternative (a fade). */
+  h1 { animation: rise 250ms ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { h1 { animation-name: fade; } }
+  #img { width: 240px; height: 120px; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hero</h1>
+  <div id="img"></div>
+</main>
+<script>
+  // A scripted wipe on the image, the way a tween library writes it. It never asks about reduced motion.
+  // No box moves and no transform changes: only clip-path does.
+  const img = document.getElementById('img');
+  const start = performance.now();
+  function frame() {
+    const p = Math.min((performance.now() - start) / 600, 1);
+    img.style.clipPath = 'inset(0 ' + ((1 - p) * 100).toFixed(2) + '% 0 0)';
+    if (p < 1) requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>

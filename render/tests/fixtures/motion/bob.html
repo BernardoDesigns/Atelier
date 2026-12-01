@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A cue that keeps flipping between two states under reduced motion</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  /* A "scroll down" cue that bobs: a script toggles a class, the transition eases between the two states. */
+  #cue { width: 32px; height: 32px; border-radius: 50%; background: #2a5bd7; transition: transform 150ms ease-out; }
+  #cue.up { transform: translateY(-8px); }
+  /* The standard reset shortens the transition, but the script keeps toggling: the cue now jumps, for ever. */
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hero</h1>
+  <div id="cue"></div>
+</main>
+<script>
+  setInterval(() => document.getElementById('cue').classList.toggle('up'), 200);
+</script>
+</body>
+</html>

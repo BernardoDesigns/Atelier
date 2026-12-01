@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>rAF motion that reads real time</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #ball { width: 48px; height: 48px; border-radius: 50%; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Script-driven, real time</h1>
+  <div id="ball"></div>
+</main>
+<script>
+  // document.timeline.currentTime is not controlled by the fake clock, so this tween cannot be repeated.
+  const ball = document.getElementById('ball');
+  function frame() {
+    const t = document.timeline.currentTime;
+    ball.style.transform = 'translateX(' + ((t % 2000) / 10).toFixed(2) + 'px)';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
