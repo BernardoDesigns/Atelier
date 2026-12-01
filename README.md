@@ -180,7 +180,9 @@ A discipline is a shared way of working, kept as a plain markdown file in `disci
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
 
-The rule: a command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another command. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`. The check can only see slash-command names. It cannot see a command invoking another in plain words, so that part of the rule rests on review.
+The rule: an Atelier command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another Atelier command. It says nothing about shell commands or other tools' commands and skills. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`. The check can only see slash-command names. It cannot see a command invoking another in plain words, so that part of the rule rests on review.
+
+What changes if you use `/eames` or `/rand`: a critique now follows the critique-framing discipline (core tension first, ranked by threat to it, three severity levels). When you pick a direction for a UI build, you are offered the spec interview in one line and it starts only on a yes. Ask for a SPEC outright and it starts straight away.
 
 Disciplines are not skills and have no link of their own. They ride on the `~/.claude/atelier` link to the whole checkout, so a `git pull` is enough and `setup.sh` does not need to run again. `bash disciplines/tests/check.sh` checks that every path the commands name resolves, that no command mentions another one without being on the allowlist, and that an install that only pulled still finds everything.
 
@@ -194,7 +196,7 @@ Disciplines are not skills and have no link of their own. They ride on the `~/.c
 
 ### `/spec`
 
-The `spec` skill interviews you and writes a `SPEC.md` into the repo you're in. It is a thin entry point: it reads the interview and spec-writing disciplines and follows them. It runs when you type `/spec` or ask for a spec, and not otherwise. Eames and Rand read the same two disciplines and run the interview themselves, in their own voice, when you ask for a SPEC or pick a direction to build. It won't write one while acceptance criteria or states are missing, because a spec without those is just a wish.
+The `spec` skill interviews you and writes a `SPEC.md` into the repo you're in. It is a thin entry point: it reads the interview and spec-writing disciplines and follows them. It runs when you type `/spec` or ask for a spec, and not otherwise. Eames and Rand read the same two disciplines and run the interview themselves, in their own voice, when you ask for a SPEC, or say yes to the offer they make after you pick a direction for a UI build. It won't write one while acceptance criteria or states are missing, because a spec without those is just a wish.
 
 ### `/taste-review`
 

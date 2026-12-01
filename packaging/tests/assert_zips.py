@@ -141,7 +141,7 @@ for name in ("eames", "rand", "design-director"):
                         check(data == handle.read(), f"{member} is not the source file byte for byte")
                     scan(member, data, LITERAL_DISCIPLINE)
             check(DISCIPLINES_BUILT in skill, f"{name}/SKILL.md lacks the exact built Disciplines section")
-            for phrase in ("spec-writing", "disciplines/", "another command", "SPEC for a build", "spec interview"):
+            for phrase in ("spec-writing", "disciplines/", "another command", "Atelier command", "SPEC when asked", "SPEC after a direction", "offer the spec interview", "unasked", "spec interview"):
                 check(phrase not in skill, f"{name}/SKILL.md still has {phrase!r}")
             check(not any(n.endswith("/spec-writing.md") for n in names), f"{name}.zip bundles spec-writing.md")
         else:

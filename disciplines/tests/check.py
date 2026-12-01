@@ -63,12 +63,12 @@ def slash_names(root):
 
 def mentions(text, names):
     """(line number, '/name', line) for each whole-token slash command, matched as
-    packaging/build_skills.py scan_forbidden does, plus one more opener: a bracket or a
-    quote, as in (/spec) or "/spec". One entry per occurrence."""
+    packaging/build_skills.py scan_forbidden does, plus more openers: a bracket, a
+    quote, `*` or `:`, as in (/spec), "/spec", **/spec** and :/spec. One entry per occurrence."""
     found = []
     for number, line in enumerate(text.split("\n"), 1):
         for name in names:
-            for _ in re.finditer(r"(?<![^\s`(\[{\"'])" + re.escape("/" + name) + r"(?![\w-])", line):
+            for _ in re.finditer(r"(?<![^\s`(\[{\"'*:])" + re.escape("/" + name) + r"(?![\w-])", line):
                 found.append((number, "/" + name, line.strip()))
     return found
 
@@ -179,12 +179,16 @@ for path in commands + skills + agents + discs:
 check(f"every ~/.claude/atelier/<path> named in commands, skills, agents and disciplines exists in the repo ({count} mentions)",
       not bad and count > 0, "; ".join(bad))
 
-# 2. The command-mention allowlist.
-def audit(found, entries, prefix):
+# 2. The command-mention allowlist. Audited: commands, skills, global/CLAUDE.md and disciplines.
+def audit(found, entries, audited):
     """found: {(file, command): [(line number, line text), ...]}. Each allowlist line
-    names the exact number of occurrences. Returns the problems, with the lines found."""
-    expected = {(f, c): n for _, f, c, n, _ in entries if f and f.startswith(prefix)}
+    names the exact number of occurrences. A line whose file is outside the audited set
+    fails. Returns the problems, with the lines found."""
+    expected = {(f, c): n for _, f, c, n, _ in entries if f and f in audited}
     problems = []
+    for _, f, c, n, _ in entries:
+        if f and f not in audited:
+            problems.append(f"allowlist line for {f} {c}: {f} is outside the audited set (commands/*.md, skills/*/SKILL.md, global/CLAUDE.md, disciplines/*.md)")
     for key in sorted(set(found) | set(expected)):
         have = found.get(key, [])
         want = expected.get(key)
@@ -195,10 +199,19 @@ def audit(found, entries, prefix):
     return problems
 
 
-def collect(paths, own_names=True):
+def own_command(path):
+    """A command file's own name, or a skill folder's own name. Naming yourself is not a mention."""
+    if os.path.dirname(path) == os.path.join(repo, "commands"):
+        return "/" + os.path.basename(path)[:-3]
+    if os.path.basename(path) == "SKILL.md":
+        return "/" + os.path.basename(os.path.dirname(path))
+    return None
+
+
+def collect(paths):
     found = {}
     for path in paths:
-        own = "/" + os.path.basename(path)[:-3] if own_names else None
+        own = own_command(path)
         for number, command, line in mentions(read(path), names):
             if command == own:
                 continue
@@ -209,32 +222,42 @@ def collect(paths, own_names=True):
 entries = load_allow(allow_path)
 malformed = [e[0] for e in entries if e[1] is None]
 check("allowlist lines are file|/command|count|reason", not malformed, "lines " + ", ".join(map(str, malformed)))
-cmd_found = collect(commands)
-problems = audit(cmd_found, entries, "commands/")
-check("every command mention in another command file is on the allowlist, with the exact count", not problems, "; ".join(problems))
-seen_mentions = set(cmd_found)
-check("every command allowlist line matches a mention",
-      not [p for p in problems if "found 0" in p], "; ".join(p for p in problems if "found 0" in p))
-router_only = sorted({f for f, c in seen_mentions if c in ("/eames", "/rand")} - {"commands/design-director.md"})
+global_md = os.path.join(repo, "global", "CLAUDE.md")
+audited_paths = commands + skills + ([global_md] if os.path.isfile(global_md) else []) + discs
+audited = {rel(p) for p in audited_paths}
+check("global/CLAUDE.md is in the audited set", "global/CLAUDE.md" in audited)
+all_found = collect(audited_paths)
+problems = audit(all_found, entries, audited)
+check("every slash-command mention in another command, a skill, global/CLAUDE.md or a discipline is on the allowlist, with the exact count",
+      not problems, "; ".join(problems))
+check("every allowlist line matches a mention", not [p for p in problems if "found 0" in p], "; ".join(p for p in problems if "found 0" in p))
+check("every allowlist line names a file inside the audited set", not [p for p in problems if "outside the audited set" in p],
+      "; ".join(p for p in problems if "outside the audited set" in p))
+seen_mentions = {k for k in all_found if k[0].startswith("commands/")}
+router_only = sorted({f for f, c in all_found if c in ("/eames", "/rand") and f.startswith("commands/")}
+                     - {"commands/design-director.md"})
 check("only the Design Director names /eames or /rand", not router_only, ", ".join(router_only))
 check("no command file mentions /spec or /taste-review in another command",
       not [m for m in seen_mentions if m[1] in ("/spec", "/taste-review")],
       str([m for m in seen_mentions if m[1] in ("/spec", "/taste-review")]))
 
-# 3. Disciplines carry no slash command, and the two bundled ones carry no Claude Code only string.
+# 3. Disciplines exist, and the two bundled ones carry no Claude Code only string.
 check("the three disciplines exist", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
-disc_paths = [os.path.join(repo, "disciplines", d) for d in DISCIPLINES if os.path.isfile(os.path.join(repo, "disciplines", d))]
-disc_problems = audit(collect(disc_paths, own_names=False), entries, "disciplines/")
-check("disciplines name no slash command except the allowlisted ones, with the exact count", not disc_problems, "; ".join(disc_problems))
 
-# The matcher itself: a bracket or a quote in front of a command still counts.
+# The matcher itself: a bracket, a quote, `*` or `:` in front of a command still counts.
 check("negative: (/spec) in brackets is caught", len(mentions("see (/spec) here", names)) == 1)
 check('negative: "/spec" in quotes is caught', len(mentions('type "/spec" now', names)) == 1)
+check("negative: **/spec** in bold is caught", len(mentions("then **/spec** next", names)) == 1)
+check("negative: :/spec after a colon is caught", len(mentions("Next:/spec", names)) == 1)
 check("negative: a path or URL that contains a command name is not caught",
       not mentions("dist/spec and https://x.com/build/log", names))
 check("negative: an extra occurrence makes the allowlist count fail",
       audit({("commands/eames.md", "/wrap"): [(1, "a"), (2, "b")]},
-            [(1, "commands/eames.md", "/wrap", 1, "r")], "commands/") != [])
+            [(1, "commands/eames.md", "/wrap", 1, "r")], {"commands/eames.md"}) != [])
+check("negative: an allowlist line for a file outside the audited set fails",
+      any("outside the audited set" in p for p in audit({}, [(1, "README.md", "/wrap", 1, "r")], {"commands/eames.md"})))
+check("negative: a planted invocation in a skill file is not on the allowlist",
+      audit({("skills/spec/SKILL.md", "/build"): [(9, "Then run /build.")]}, entries, audited) != [])
 for d in BUNDLED:
     path = os.path.join(repo, "disciplines", d)
     text = read(path) if os.path.isfile(path) else ""

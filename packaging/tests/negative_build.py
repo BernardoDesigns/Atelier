@@ -122,7 +122,16 @@ expect_fail(
 )
 expect_fail(
     "disciplines section reworded in rand", "Disciplines section",
-    mutate_rand=lambda t: t.replace("never invokes another command", "does not call another command"),
+    mutate_rand=lambda t: t.replace("never invokes another Atelier command", "does not call another command"),
+)
+expect_fail(
+    "disciplines section: the offer-then-yes rule reworded", "Disciplines section",
+    mutate_eames=lambda t: t.replace("start it only on a yes. Never start it unasked.", "start it right away."),
+)
+expect_fail(
+    "disciplines section: the old 'direction is chosen starts the interview' wording", "Disciplines section",
+    mutate_rand=lambda t: t.replace("offer the spec interview in one line, and start it only on a yes. Never start it unasked.",
+                                    "run the spec interview yourself."),
 )
 expect_fail(
     "disciplines section lost the critique item", "Disciplines section",

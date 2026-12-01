@@ -5,11 +5,13 @@ description: Interviews the user, then writes a complete SPEC.md for a UI build 
 
 # Spec interview
 
-Read these two files and follow them:
+Read both of these files before your first question, and follow them:
 
 - `~/.claude/atelier/disciplines/interview.md`: how to run the interview.
 - `~/.claude/atelier/disciplines/spec-writing.md`: what the SPEC holds, what to ask for each heading, and how to write it.
 
+Never write a SPEC without having read `spec-writing.md`. If you have read only one of the two, read the other before going on.
+
 If either file is missing, stop and tell the user the Atelier checkout is missing or out of date: pull the repo, or run setup on a new machine. Do not rebuild them from memory.
 
-If a persona such as Eames or Rand is already running this session, it reads the same two files. Stay in its voice, carry over what the session already knows, and do not start a second interview.
+If Eames or Rand is running this session, run the interview in its voice and carry over what the session already knows. If a spec interview is already under way, continue it. Do not start over.

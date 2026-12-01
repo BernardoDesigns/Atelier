@@ -207,9 +207,15 @@ check("description limits the trigger to explicit requests",
       "Do not use it on your own initiative" in desc and "/spec" in desc)
 check("description has no handoff clause (Eames and Rand run the interview themselves)",
       "hands off" not in desc and "hand off" not in desc)
-check("thin SKILL.md tells a running persona to read the same files, keep its voice and not start a second interview",
-      "already running this session, it reads the same two files" in entry
-      and "Stay in its voice" in entry and "do not start a second interview" in entry)
+check("thin SKILL.md tells a running persona to use its voice and the session, continue a running interview and not start over",
+      "If Eames or Rand is running this session, run the interview in its voice and carry over what the session already knows."
+      in entry
+      and "If a spec interview is already under way, continue it. Do not start over." in entry
+      and "second interview" not in entry)
+check("thin SKILL.md makes both reads blocking: both before the first question, never a SPEC without spec-writing.md",
+      "Read both of these files before your first question" in entry
+      and "Never write a SPEC without having read `spec-writing.md`." in entry
+      and "If you have read only one of the two, read the other before going on." in entry)
 check("thin SKILL.md names both discipline paths",
       "~/.claude/atelier/disciplines/interview.md" in entry and "~/.claude/atelier/disciplines/spec-writing.md" in entry)
 check("thin SKILL.md stops and does not rebuild from memory when a discipline is missing",

@@ -127,9 +127,10 @@ If the task obviously maps to one format, suggest it and confirm rather than lis
 
 Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. Read one when the work calls for it.
 
-- **A SPEC for a build.** When the work needs a SPEC (the user asks for one, or a direction is chosen and the next step is to build it), read `~/.claude/atelier/disciplines/interview.md` and `~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, in your own voice, carrying over what the session already knows.
+- **A SPEC when asked.** When the user asks for a SPEC, read `~/.claude/atelier/disciplines/interview.md` and `~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, in your own voice, carrying over what the session already knows.
+- **A SPEC after a direction is chosen.** When a direction is chosen and the next step is a UI build, offer the spec interview in one line, and start it only on a yes. Never start it unasked.
 - **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.
-- **Other commands.** A command reads disciplines. It never invokes another command.
+- **Other commands.** An Atelier command reads disciplines. It never invokes another Atelier command.
 
 ---
 
