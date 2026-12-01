@@ -31,7 +31,7 @@ test.beforeAll(async () => {
     steps('hover', [{ hover: '.btn' }]),
     steps('click-push', [{ click: '#open' }]),
   ], { tokens: TOKENS });
-  R = await renderMotion('motion-r', [load('chain-waapi'), load('chain-css')], { tokens: TOKENS });
+  R = await renderMotion('motion-r', [load('chain-waapi'), load('chain-css'), load('waapi')], { tokens: TOKENS });
   C = await renderMotion('motion-c', [
     load('many'),
     { state: 'broken', url: '/clean.html', motion: { shots: LIGHT_SM, transitions: [{ name: 't', trigger: [{ click: '#nope' }], windowMs: 400 }] } },
@@ -64,8 +64,12 @@ test('chains: a two-stage Web Animation and an animationend-chained CSS sequence
   }
 });
 
-test('chains are byte-identical across runs', async () => {
-  for (const state of ['chain-waapi', 'chain-css']) {
+test('chains and Web Animations are byte-identical across runs, and frame 0 is the start state', async () => {
+  // deterministic: true is set by construction for these, so the frames themselves are compared.
+  const w = motion(Q.manifest, 'waapi');
+  expect((await Q.file(w.frames[0])).equals(await Q.file(w.frames[2]))).toBe(false);
+  expect((await Q.file(w.frames[2])).equals(await Q.file(w.frames[4]))).toBe(true);
+  for (const state of ['chain-waapi', 'chain-css', 'waapi']) {
     const a = motion(Q.manifest, state);
     const b = motion(R.manifest, state);
     expect(b.frames).toEqual(a.frames);

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curtain painted by a pseudo-element</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  #cta { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  /* Painted by body::after, pointer-events: none, so neither a hit test nor an element stack shows it. */
+  body::after { content: ''; position: fixed; inset: 0; background: #fff; pointer-events: none; animation: out 150ms ease-out 900ms both; }
+  @keyframes out { from { opacity: 1; } to { opacity: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Welcome back</h1>
+  <button id="cta" type="button">Continue</button>
+</main>
+</body>
+</html>

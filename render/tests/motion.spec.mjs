@@ -51,7 +51,13 @@ test.beforeAll(async () => {
     { tokens: TOKENS },
   );
   // Same clean transition, no tokens file, no primary, no `shots` key (so the default light sm + light lg apply).
-  B = await render('motion-b', [page('clean', { transitions: [load()] })]);
+  // 'clean' here has the same primary as in run A (frames only compare like with like: the primary's usability
+  // probe runs in the page, and a capture without it can differ in the last bit of anti-aliasing). 'clean-np'
+  // has no primary.
+  B = await render('motion-b', [
+    page('clean', { primary: '#cta', transitions: [load()] }),
+    { state: 'clean-np', url: '/clean.html', motion: { transitions: [load()] } },
+  ]);
 });
 
 test('clean fixture: all four checks pass, strip and contact sheet are written, 6 frames', async () => {
@@ -65,6 +71,8 @@ test('clean fixture: all four checks pass, strip and contact sheet are written, 
   expect(t.frames).toHaveLength(6);
   for (const f of [...t.frames, t.contactSheet, t.reducedFrames.first, t.reducedFrames.last]) expect(await exists(f), f).toBe(true);
   expect(t.deterministic).toBe(true);
+  // This one has a primary, so a second capture confirmed the load budget and measured the flag.
+  expect(t.determinismNote).toContain('confirm the load budget');
   for (const c of CHECKS) expect(t.checks[c].status, `${c}: ${JSON.stringify(t.checks[c])}`).toBe('pass');
   expect(t.checks['load-budget'].details.measuredMs).toBeLessThanOrEqual(600);
   expect(t.checks['reduced-motion'].details.normalMovingElements).toBeGreaterThan(0);
@@ -110,7 +118,9 @@ test('no reduced-motion rule: reduced-motion fails, the moving elements are name
   const c = checksOf(A.manifest, 'no-reduced')['reduced-motion'];
   expect(c.status).toBe('fail');
   expect(c.details.violations.map((v) => v.element)).toContain('div.card');
-  expect(c.details.violations.every((v) => v.property === 'movement')).toBe(true);
+  // Both nets see it: the Animation object (transform, 250ms) and the moving boxes.
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'animation', element: 'div.card', property: 'transform', value: '250ms' }));
+  expect(c.details.violations.some((v) => v.kind === 'movement')).toBe(true);
 });
 
 test('an entrance that pushes content down as it finishes: layout-shift fails', () => {
@@ -167,10 +177,12 @@ test('a click-triggered transition captures a strip', async () => {
 
 test('no tokens file: tokens not-checked, never pass. No primary: load-budget not-checked', () => {
   for (const bp of ['sm', 'lg']) {
-    const [t] = motionOf(B.manifest, 'clean', 'light', bp);
+    const [t] = motionOf(B.manifest, 'clean-np', 'light', bp);
     expect(t.checks.tokens.status).toBe('not-checked');
     expect(t.checks.tokens.reason).toContain('--motion-tokens');
     expect(t.checks['load-budget'].status).toBe('not-checked');
+    // With a primary but no tokens file the default budget (600ms) is used and the check runs.
+    expect(motionOf(B.manifest, 'clean', 'light', bp)[0].checks['load-budget'].status).toBe('pass');
     expect(t.checks['load-budget'].reason).toContain('primary');
     // The other checks still run.
     expect(t.checks['reduced-motion'].status).toBe('pass');
@@ -179,7 +191,7 @@ test('no tokens file: tokens not-checked, never pass. No primary: load-budget no
 });
 
 test('default shots are light at sm and light at lg', () => {
-  const got = B.manifest.shots.filter((s) => s.motion).map((s) => `${s.theme}.${s.bp}`).sort();
+  const got = B.manifest.shots.filter((s) => s.motion && s.state === 'clean-np').map((s) => `${s.theme}.${s.bp}`).sort();
   expect(got).toEqual(['light.lg', 'light.sm']);
 });
 

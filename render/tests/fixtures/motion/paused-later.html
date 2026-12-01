@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>animation the page keeps paused, then starts</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; border-radius: 8px; animation: rise 250ms ease-out both; }
+  .reveal { margin-top: 16px; animation: rise 250ms ease-out both paused; }
+  .reveal.in-view { animation-play-state: running; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1></div>
+  <div class="reveal">Revealed later</div>
+</main>
+<script>
+  // Started by a class 300ms in (the fake clock): it begins stepping then.
+  setTimeout(() => document.querySelector('.reveal').classList.add('in-view'), 300);
+</script>
+</body>
+</html>

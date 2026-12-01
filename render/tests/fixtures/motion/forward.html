@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web Animation, forwards</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #box { width: 48px; height: 48px; border-radius: 8px; background: #2a5bd7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Direction</h1>
+  <div id="box"></div>
+</main>
+<script>
+  document.getElementById('box').animate(
+    [{ transform: 'translateX(0)' }, { transform: 'translateX(100px)' }],
+    { duration: 250, easing: 'ease-out', fill: 'both' });
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+// Motion mode, second review round: pass is decided from Animation objects and per-property coverage, not only
+// from what the sampler saw. Replayed animations, curtains, stepping details, deadlines.
+import { test, expect } from '@playwright/test';
+import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
+import path from 'node:path';
+
+test.describe.configure({ mode: 'serial' });
+test.afterAll(cleanupTmp);
+
+const TOKENS = path.join(fixtures('motion-tokens'), 'atelier.motion.json');
+const LIGHT_SM = [{ theme: 'light', bp: 'sm' }];
+const load = (state, primary) => ({ state, url: `/${state}.html`, motion: { ...(primary ? { primary } : {}), shots: LIGHT_SM, transitions: [{ name: 't', trigger: 'load', windowMs: 800 }] } });
+const motion = (m, state) => m.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm').motion[0];
+const same = async (r1, f1, r2, f2) => (await r1.file(f1)).equals(await r2.file(f2));
+
+let S;
+let T;
+test.beforeAll(async () => {
+  test.setTimeout(560000);
+  S = await renderMotion('motion-s', [
+    load('hero-mixed'),
+    load('translate-pseudo'),
+    load('left-pseudo'),
+    load('shimmer'),
+    load('translate-only'),
+    load('media'),
+    { state: 'replay', url: '/replay.html', motion: { shots: LIGHT_SM, transitions: [{ name: 't', trigger: [{ click: '#open' }], windowMs: 800 }] } },
+    load('modal', '#cta'),
+    load('curtain', '#cta'),
+    load('declarative'),
+    load('reverse'),
+    load('forward'),
+    load('pause-mid'),
+    load('paused-later'),
+    load('multi'),
+    load('shadow'),
+  ], { tokens: TOKENS });
+  T = await renderMotion('motion-t', [load('shadow'), load('declarative')], { tokens: TOKENS });
+});
+
+test('an Animation on one property does not hide a script writing another on the same element', () => {
+  const t = motion(S.manifest, 'hero-mixed');
+  expect(t.checks.tokens.status).toBe('pass');
+  expect(t.checks.tokens.details.unchecked.jsDriven.elements).toContain('div#hero');
+  // Flagged, so the capture was repeated and the flag is measured, not assumed.
+  expect(t.deterministic).toBe(true);
+  expect(t.determinismNote).toContain('a second run matched');
+});
+
+test('reduced motion: a translate keyframe on a pseudo-element, with no reduced rule, fails by Animation object', () => {
+  const c = motion(S.manifest, 'translate-pseudo').checks['reduced-motion'];
+  expect(c.status).toBe('fail');
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'animation', element: 'div.card::before', property: 'translate', value: '250ms' }));
+});
+
+test('reduced motion: left on a positioned ::after fails (::after, not just ::before)', () => {
+  const c = motion(S.manifest, 'left-pseudo').checks['reduced-motion'];
+  expect(c.status).toBe('fail');
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'animation', element: 'div.card::after', property: 'left' }));
+});
+
+test('reduced motion: a background-position shimmer fails, though no box moves', () => {
+  const c = motion(S.manifest, 'shimmer').checks['reduced-motion'];
+  expect(c.status).toBe('fail');
+  // Chromium reports the shorthand's longhands as the animated properties.
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'animation', element: 'div.skeleton', property: 'background-position-x' }));
+});
+
+test('reduced motion: a page whose only motion is a translate keyframe is checked, and an opacity-only alternative passes', () => {
+  const c = motion(S.manifest, 'translate-only').checks['reduced-motion'];
+  expect(c.status, JSON.stringify(c)).toBe('pass');
+  expect(c.details.normalMovingElements).toBeGreaterThan(0);
+});
+
+test('reduced motion: canvas, video and a closed shadow root are counted as unchecked', () => {
+  const c = motion(S.manifest, 'media').checks['reduced-motion'];
+  expect(c.status).toBe('pass');
+  expect(c.details.unchecked.media).toMatchObject({ canvas: 1, video: 1 });
+  expect(c.details.unchecked.closedShadowRoots).toBe(1);
+});
+
+test('an animation the page made and paused, played by the trigger, is part of the transition: 700ms ease-in fails tokens', () => {
+  const c = motion(S.manifest, 'replay').checks.tokens;
+  expect(c.status).toBe('fail');
+  const v = c.details.violations;
+  expect(v).toContainEqual(expect.objectContaining({ kind: 'duration', element: 'div#menu', value: '700ms' }));
+  expect(v).toContainEqual(expect.objectContaining({ kind: 'easing', element: 'div#menu', value: 'ease-in' }));
+});
+
+test('load-budget measures the last unbroken usable run: usable at load, then covered by a modal, fails', () => {
+  const c = motion(S.manifest, 'modal').checks['load-budget'];
+  expect(c.status).toBe('fail');
+  expect(c.details.firstUsableMs).toBe(0);
+  expect(c.details.measuredMs).toBe(null);
+  expect(c.details.flipFlops).toBeGreaterThanOrEqual(1);
+  expect(c.reason).toContain('then lost again');
+});
+
+test('load-budget sees a curtain painted by a pseudo-element (body::after, pointer-events: none)', () => {
+  const c = motion(S.manifest, 'curtain').checks['load-budget'];
+  expect(c.status).toBe('fail');
+  expect(c.details.measuredMs).toBeGreaterThanOrEqual(900);
+  expect(c.details.measuredMs).toBeLessThanOrEqual(1050);
+});
+
+test('declarative and attachShadow roots are both stepped: frame 0 is the start, the end state is held, runs are identical', async () => {
+  for (const state of ['shadow', 'declarative']) {
+    const a = motion(S.manifest, state);
+    const b = motion(T.manifest, state);
+    expect(a.checks.tokens.details.animations, state).toBe(1);
+    expect(a.checks['reduced-motion'].details.violations.map((v) => v.element), state).toContain('div.b');
+    // 250ms animation: frames at 0 and 160 differ, then from 320 on the end state does not change.
+    expect(await same(S, a.frames[0], S, a.frames[2]), `${state} f0 vs f2`).toBe(false);
+    expect(await same(S, a.frames[2], S, a.frames[4]), `${state} f2 vs f4`).toBe(true);
+    expect(await same(S, a.frames[3], S, a.frames[5]), `${state} f3 vs f5`).toBe(true);
+    for (const f of [...a.frames, a.contactSheet]) expect(await same(S, f, T, f), `${state} ${f}`).toBe(true);
+  }
+});
+
+test('playbackRate is honoured: a reversed animation starts where the forward one ends, and ends where it starts', async () => {
+  const rev = motion(S.manifest, 'reverse');
+  const fwd = motion(S.manifest, 'forward');
+  expect(await same(S, rev.frames[0], S, fwd.frames[5])).toBe(true);
+  expect(await same(S, rev.frames[5], S, fwd.frames[0])).toBe(true);
+});
+
+test('an animation the page pauses mid-window stops moving (where it was last stepped, up to one sample early)', async () => {
+  const t = motion(S.manifest, 'pause-mid');
+  // The page pauses at 200ms, the animation lasts 400ms: it moves until the pause and is then held.
+  expect(await same(S, t.frames[0], S, t.frames[1])).toBe(false);
+  for (const i of [2, 3, 4, 5]) expect(await same(S, t.frames[1], S, t.frames[i]), `f1 vs f${i}`).toBe(true);
+});
+
+test('an animation the page keeps paused and starts 300ms in begins stepping then', () => {
+  const t = motion(S.manifest, 'paused-later');
+  expect(t.pagePaused).toBeUndefined();
+  expect(t.checks.tokens.details.animations).toBe(2);
+  // The card, its heading and the revealed block all move.
+  expect(t.checks['reduced-motion'].details.normalMovingElements).toBe(3);
+});
+
+test('several animation names on one element: the paused one is matched by name, not position', () => {
+  const t = motion(S.manifest, 'multi');
+  expect(t.pagePaused).toEqual([{ element: 'div.box', property: 'b' }]);
+  expect(t.checks.tokens.details.animations).toBe(3);
+});
+
+test('a page that stalls the browser in real time ends at the capture deadline, as a failed transition', async () => {
+  test.setTimeout(120000);
+  const r = await renderMotion('motion-spin', [load('spin')], { tokens: TOKENS, env: { ATELIER_RENDER_MOTION_CAPTURE_TIMEOUT_MS: '5000' } });
+  expect(r.res.code, r.res.stdout + r.res.stderr).toBe(0);
+  const shot = r.manifest.shots.find((s) => s.state === 'spin' && s.theme === 'light' && s.bp === 'sm');
+  expect(shot.status).toBe('ok');
+  const [t] = shot.motion;
+  expect(t.error).toMatch(/^transition failed: capture exceeded the 5000ms deadline/);
+  expect(t.deterministic).toBe(null);
+  for (const c of ['tokens', 'reduced-motion', 'layout-shift', 'load-budget']) expect(t.checks[c].status).toBe('not-checked');
+});
+
+test('a load-budget result that depends on real time is not-checked, never pass', async () => {
+  test.setTimeout(300000);
+  // The page enables its button after a random 0.1 to 2.5 real seconds. Two runs agreeing by chance is
+  // possible, so up to three attempts: what is asserted is that a disagreement is never reported as a result.
+  let seen = null;
+  for (let i = 0; i < 3 && !seen; i++) {
+    const r = await renderMotion('motion-real', [load('late-real', '#cta')], { tokens: TOKENS });
+    const t = motion(r.manifest, 'late-real');
+    if (t.checks['load-budget'].status === 'not-checked') seen = t;
+  }
+  expect(seen, 'three runs in a row gave the same measured time').not.toBe(null);
+  expect(seen.checks['load-budget'].reason).toContain("depends on real time, not on the page's clock");
+  expect(seen.deterministic).toBe(false);
+});

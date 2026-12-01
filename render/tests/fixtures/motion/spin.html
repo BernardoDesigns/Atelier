@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>page that stalls the browser in real time</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; animation: rise 250ms ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1></div>
+</main>
+<script>
+  // After the first frame, in real time (not on the fake clock), the main thread never comes back. Only when the
+  // motion harness's init script is present, so the still shots of this page still work.
+  new IntersectionObserver((entries, o) => { o.disconnect(); if (window.__atelierMotion) for (;;) {} }).observe(document.querySelector('.card'));
+</script>
+</body>
+</html>

@@ -30,6 +30,23 @@
     { "state": "click", "url": "/click.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "open", "trigger": [{ "click": "#open" }], "windowMs": 600 }] } },
     { "state": "click-push", "url": "/click-push.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "open", "trigger": [{ "click": "#open" }], "windowMs": 600 }] } },
     { "state": "hover", "url": "/hover.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "hover", "trigger": [{ "hover": ".btn" }], "windowMs": 400 }] } },
-    { "state": "two-step", "url": "/two-step.html", "setup": [{ "click": "#prep" }], "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "go", "trigger": [{ "click": "#go" }], "windowMs": 600 }] } }
+    { "state": "two-step", "url": "/two-step.html", "setup": [{ "click": "#prep" }], "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "go", "trigger": [{ "click": "#go" }], "windowMs": 600 }] } },
+    { "state": "hero-mixed", "url": "/hero-mixed.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "translate-pseudo", "url": "/translate-pseudo.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "left-pseudo", "url": "/left-pseudo.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "shimmer", "url": "/shimmer.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "translate-only", "url": "/translate-only.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "media", "url": "/media.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "replay", "url": "/replay.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "open", "trigger": [{ "click": "#open" }], "windowMs": 800 }] } },
+    { "state": "modal", "url": "/modal.html", "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "curtain", "url": "/curtain.html", "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "late-real", "url": "/late-real.html", "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "declarative", "url": "/declarative.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "reverse", "url": "/reverse.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "forward", "url": "/forward.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "pause-mid", "url": "/pause-mid.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "paused-later", "url": "/paused-later.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "multi", "url": "/multi.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "spin", "url": "/spin.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } }
   ]
 }
