@@ -12,7 +12,7 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 
 - `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste.
 - `Diff: <file>:<line>` for anything about the code.
-- `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition.
+- `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition, copied from the manifest's `contactSheet` value (or, when that is null, the first `.f<n>.png` frame file the manifest lists).
 
 A finding with none of the three evidence lines is invalid and is left out.
 
@@ -61,7 +61,7 @@ One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Sco
 
 ## Motion
 
-<One table row per transition under Motion to cover, then a line or two on what each strip shows against the SPEC: does the transition happen, in the stated order, and does anything block the primary action. Say plainly what was not verified. Never score whether the motion feels right, that stays with the owner. "No motion in the SPEC" is a valid one-line body.>
+<One table row per transition under Motion to cover, then a line or two on what each strip shows against the SPEC: does the transition happen, in the stated order, and does anything block the primary action. A SPEC transition with no manifest entry still gets a row: all four cells `not-checked`, Deterministic `null`, "no entry in the manifest" in the last column. A failure that was already in the baseline is marked "pre-existing" in the last column. Say plainly what was not verified. Never score whether the motion feels right, that stays with the owner. "No motion in the SPEC" is a valid one-line body.>
 
 | Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |
 |---|---|---|---|---|---|---|

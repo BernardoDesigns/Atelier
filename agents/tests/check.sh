@@ -81,7 +81,7 @@ validate_critique() {
     }
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; next }
-    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.sheet\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; next }
+    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; next }
     sec == "Rubric scores" && /^\| G[0-9]+ / {
       g++; s = cell($0)
       split($0, ra, "|"); split(trim(ra[2]), rw, " "); gid = rw[1]
@@ -98,11 +98,13 @@ validate_critique() {
       if (c1 == "Transition" || c1 ~ /^-+$/) next
       mrows++
       if (length(ma) != 9) { fail("motion row needs 7 cells: " $0); next }
+      rowfail = 0
       for (k = 3; k <= 6; k++) {
         v = trim(ma[k])
         if (v !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
-        if (v == "fail") anyfail = 1
+        if (v == "fail") { anyfail = 1; rowfail = 1 }
       }
+      if (rowfail && trim(ma[8]) ~ /pre-existing/) preex = 1
       if (trim(ma[7]) !~ /^(true|false|null)$/) fail("motion Deterministic must be true, false or null: " $0)
       if (trim(ma[8]) == "") fail("motion Not inspected cell is empty (say none): " $0)
       next
@@ -131,7 +133,7 @@ validate_critique() {
       if (motion && g11na && mrows > 0) fail("G11 is n/a but the Motion section has transition rows")
       if (motion && g == 11 && !g11na && mrows < 1) fail("G11 is scored but the Motion section has no transition rows")
       if (anyfail && frames < 1) fail("a failed motion check needs a finding with a Frames line")
-      if (anyfail && !heavy) fail("a failed motion check is at least major: add a major or blocker finding")
+      if (anyfail && !heavy && !preex) fail("a failed motion check is at least major unless the row says pre-existing: add a major or blocker finding, or mark the old failure pre-existing")
       if (p != 5) fail("expected 5 principle rows, found " p + 0)
       if (v != 1) fail("expected exactly one Verdict line, found " v + 0)
       if (lowp && verdict != "revise") fail("a principle below 3 requires Verdict: revise")
@@ -271,7 +273,10 @@ builder_motion_baseline() {
   has "$BUILDER" '## Motion' && has "$BUILDER" 'Only when the SPEC lists transitions under `Motion to cover`' \
     && has "$BUILDER" 'Put a `motion` block on the render-plan target' \
     && has "$BUILDER" '--motion-tokens atelier.motion.json' && has "$BUILDER" 'at the host repo root' \
-    && has "$BUILDER" 'BEFORE you edit any source, render the same plan once into the baseline folder' \
+    && has "$BUILDER" 'Make the baseline ONLY when `.atelier/motion-baseline/` holds no manifest for this plan'"'"'s slug' \
+    && has "$BUILDER" 'BEFORE you edit any source, render the same plan once into it' \
+    && has "$BUILDER" 'never render over it and never edit or delete it' \
+    && has "$BUILDER" 'a later pass would bake its own failures into it' \
     && has "$BUILDER" 'node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json --out .atelier/motion-baseline' \
     && has "$BUILDER" 'say so in `.atelier/assumptions.md` and go on with no baseline' \
     && has "$BUILDER" 'Never start a server to get one' \
@@ -280,7 +285,7 @@ builder_motion_baseline() {
 }
 check "builder: names the motion block, the tokens flag, the baseline render before any edit, and the no-baseline fallback" builder_motion_baseline
 check "build: tells the Critic about the motion baseline and reports motion" \
-  bash -c 'grep -Fq ".atelier/motion-baseline/" "$1" && grep -Fq "Motion to cover" "$1" && grep -Fq "frame strip" "$1"' _ "$BUILD"
+  bash -c 'grep -Fq ".atelier/motion-baseline/" "$1" && grep -Fq "Motion to cover" "$1" && grep -Fq "frame strip" "$1" && grep -Fq "The baseline is made on the first Builder pass only" "$1"' _ "$BUILD"
 check "builder: ask only on big decisions"      has "$BUILDER" "Ask only on big decisions"
 check "builder: diverge mode, 4 to 6, per-option worktree" \
   bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "4 to 6" "$1" && grep -Fq "own git worktree" "$1"' _ "$BUILDER"
@@ -356,8 +361,16 @@ critic_motion_duties() {
     && has "$CRITIC" 'does the transition the SPEC names happen, in the stated order, and does anything block the primary action' \
     && has "$CRITIC" 'names the element, the property and the value from the violation' \
     && has "$CRITIC" 'with one `Frames:` line' \
-    && has "$CRITIC" 'a `fail` on tokens, reduced-motion or layout-shift is at least `major`' \
-    && has "$CRITIC" 'A `fail` on load-budget is `major`, or `blocker` when the primary action is never usable' \
+    && has "$CRITIC" 'a new `fail` on tokens, reduced-motion or layout-shift is at least `major`' \
+    && has "$CRITIC" 'A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable' \
+    && has "$CRITIC" 'still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest"' \
+    && has "$CRITIC" 'Copy the manifest'"'"'s `contactSheet` value verbatim' && has "$CRITIC" 'never build the path from a pattern' \
+    && has "$CRITIC" 'cite the first frame file from the manifest instead' \
+    && has "$CRITIC" 'Frames is the evidence kind for a failed motion check, never `Diff:`' \
+    && has "$CRITIC" 'If the Read fails, say so in the last column and do not describe frames you did not see' \
+    && has "$CRITIC" '`.atelier/motion-baseline/<slug>/manifest.json`, when it exists' \
+    && has "$CRITIC" 'is PRE-EXISTING' && has "$CRITIC" 'do not let it force `revise`' \
+    && has "$CRITIC" 'With no baseline, every failure is treated as new' \
     && has "$CRITIC" 'Say plainly what was not verified' && has "$CRITIC" '`not-checked`' && has "$CRITIC" 'details.unchecked' \
     && has "$CRITIC" 'None of these is ever called fine or passing' \
     && has "$CRITIC" 'is drift from the SPEC: name the transition in Spec drift' \
@@ -634,6 +647,10 @@ old_shape_critique() {
 check "fixture: an old ten-row critique with no Motion section still validates" old_shape_critique
 check "fixture: critique-good-motion.md validates, cites a Frames line and a Screenshot and a Diff" \
   bash -c 'bash "$0" --validate-critique "$1" both && grep -Fq "Frames: .atelier/renders/welcome/default.light.sm.motion-entrance.sheet.png" "$1" && grep -Fq "| G11 Motion | 2 |" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion.md"
+check "fixture: a pre-existing failure validates as one minor Frames finding (a frame file, no sheet) with the row marked pre-existing, and Verdict: pass" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq ".motion-entrance.f0.png" "$1" && grep -Fq "pre-existing" "$1" && grep -Fq "Verdict: pass" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-preexisting.md"
+check "fixture: a SPEC transition with no manifest entry validates as an all not-checked row with no Frames finding" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "no entry in the manifest" "$1" && ! grep -Fq "Frames:" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-missing-transition.md"
 check "fixture: critique-good-motion-na.md validates with G11 n/a and the one-line Motion body" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "| G11 Motion | n/a |" "$1" && grep -Fq "No motion in the SPEC" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-na.md"
 check "fixture: critique-good-data.md validates and cites the longest-string shot" \
@@ -649,7 +666,7 @@ rejects_with() { # <fixture> <text the reason must contain>
 }
 check "fixture: a Frames line plus a Screenshot line on one finding is rejected as two evidence lines" \
   rejects_with critique-bad-frames-and-screenshot.md "more than one evidence line"
-check "fixture: a Frames line that is not a contact sheet is not evidence" \
+check "fixture: a Frames line that is neither a contact sheet nor a frame file is not evidence" \
   rejects_with critique-bad-frames-not-a-sheet.md "no evidence line"
 check "fixture: n/a on G5 is rejected" rejects_with critique-bad-na-on-g5.md "n/a is allowed on G11 only"
 check "fixture: n/a on a principle is rejected" rejects_with critique-bad-na-on-principle.md "principle score out of range"
@@ -662,7 +679,7 @@ check "fixture: a Motion section with no G11 row is rejected" \
 check "fixture: a failed motion check with no Frames finding is rejected" \
   rejects_with critique-bad-motion-fail-no-frames.md "needs a finding with a Frames line"
 check "fixture: a failed motion check with only a minor finding is rejected" \
-  rejects_with critique-bad-motion-fail-minor.md "at least major"
+  rejects_with critique-bad-motion-fail-minor.md "unless the row says pre-existing"
 check "fixture: a motion check cell that is not pass, fail or not-checked is rejected" \
   rejects_with critique-bad-motion-cell.md "motion check must be pass, fail or not-checked"
 check "fixture: the old two-evidence fixture is still rejected" \

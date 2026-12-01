@@ -18,6 +18,7 @@ Read these, nothing else is needed:
 
 - The SPEC named in `.atelier/session.json`
 - `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
+- `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text)
 - `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
 - `.atelier/assumptions.md`, to see what the Builder admitted to
@@ -71,12 +72,13 @@ Read the SPEC heading "Motion to cover". If it lists transitions, read the `moti
 
 For each transition the SPEC lists:
 
-1. Find its entry in the manifest (same state and transition name). No entry, or an entry with an empty `frames` list and no `not-checked` reason that explains it, is drift from the SPEC: name the transition in Spec drift, and do not judge a strip you do not have.
-2. Open its `contactSheet` with Read. Say what the strip shows against the SPEC: does the transition the SPEC names happen, in the stated order, and does anything block the primary action at any frame. Cite the sheet.
-3. Read the four checks. Turn each `fail` into a finding that names the element, the property and the value from the violation (or, for layout-shift and load-budget, the number and the ceiling or budget), with one `Frames:` line. One finding per root cause, as above.
+1. Find its entry in the manifest (same state and transition name). No entry, or an entry with an empty `frames` list and no `not-checked` reason that explains it, is drift from the SPEC: name the transition in Spec drift, and still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest" in the last column. Do not judge a strip you do not have.
+2. Open its `contactSheet` with Read. Say what the strip shows against the SPEC: does the transition the SPEC names happen, in the stated order, and does anything block the primary action at any frame. If the Read fails, say so in the last column and do not describe frames you did not see.
+3. Read the four checks. Turn each `fail` into a finding that names the element, the property and the value from the violation (or, for layout-shift and load-budget, the number and the ceiling or budget), with one `Frames:` line. Frames is the evidence kind for a failed motion check, never `Diff:`. Copy the manifest's `contactSheet` value verbatim after `.atelier/renders/<slug>/`; never build the path from a pattern. If `contactSheet` is null but `frames` has files, cite the first frame file from the manifest instead. If there is no file at all for that transition, write no finding: report the failure in the Motion table and in Spec drift. One finding per root cause, as above.
 4. Say plainly what was not verified. A check that is `not-checked` goes in the Motion table with its reason, and anything under `details.unchecked` (script-driven elements, scroll-driven animations, iframes, canvas and video, closed shadow roots) goes in its last column. `deterministic: false` or `null` is reported as it is. None of these is ever called fine or passing.
+5. Tell new failures from old ones. With a baseline manifest, a failed tokens or reduced-motion check whose violations all have a `key` the baseline's same transition also lists, or a failed layout-shift or load-budget check the baseline's same transition also fails, is PRE-EXISTING. Write "pre-existing" in the last column of its Motion row, report it as one `minor` finding with a `Frames:` line, and do not let it force `revise`. With no baseline, every failure is treated as new.
 
-Severity: a `fail` on tokens, reduced-motion or layout-shift is at least `major`. A `fail` on load-budget is `major`, or `blocker` when the primary action is never usable in the scan (the reason says so). Say what it breaks: the person sees content jump, is made to sit through motion they asked the system to cut, or cannot press the main button.
+Severity: a new `fail` on tokens, reduced-motion or layout-shift is at least `major`. A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable in the scan (the reason says so). A pre-existing failure is `minor`. Say what it breaks: the person sees content jump, is made to sit through motion they asked the system to cut, or cannot press the main button.
 
 You do not score whether the motion feels right. Pace, weight and charm are taste in motion and stay with the owner. You report what the checks and the strips show against the SPEC, and nothing more. G11 is scored from the checks and the SPEC match: 5 when every check passes and every SPEC transition has a strip that matches it, and lower for each fail, gap, mismatch or check that could not be verified.
 
