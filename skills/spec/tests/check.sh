@@ -342,6 +342,13 @@ check("three questions stay out loud: model output, unsaved work, does anything 
 check("out of scope is always asked, only the protected paths come from homework",
       "Ask what this build must not touch. The homework can say which of the four protected paths exist, but it can never say what is out of scope." in skill
       and "unless the homework already answered it, what this build must not touch" not in skill)
+check("a protected path opens only on an explicit yes that names it, and a non-decision is not a yes",
+      "A protected path comes off the list only on the user's explicit yes that names the path." in skill
+      and "A reply that is not a decision is not a yes: the path stays protected, and what the build needed from it goes to Open questions with an owner." in skill
+      and "and not a yes to open a protected path" in skill
+      and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill)
+check("every item on the look-for list gets a Found: or Not found: line before the first question",
+      "Before the first question, every item on the look-for list has a line, `Found:` or `Not found:`, so nothing on the list is silently skipped." in skill)
 check("a finding that something is not there has its own form, Not found:, with no path",
       "`Not found: <what you looked for>`" in skill and "A `Found:` line always carries a path." in skill)
 check("interview.md says a recommendation on a question only the person can answer is a guess",
@@ -367,24 +374,36 @@ def run_checker(*args):
 
 samples = os.path.join(hw_p, "samples")
 rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
-check("transcript checker passes the good sample and its SPEC on all five checks",
-      rc == 0 and not failed and out.count("PASS check") == 5, out)
+check("transcript checker passes the good sample and its SPEC on all six checks",
+      rc == 0 and not failed and out.count("PASS check") == 6, out)
 
 # A real run, made on the first wording (before this round). The verdict is pinned:
 # check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
 # check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"))
 lines = out.splitlines()
-check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5",
-      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:"], out)
+check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:"], out)
 check("real run 1: check 3 fails for the missing tokens fact and a Found: line with no path, and nothing else",
-      len(lines) == 5 and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
+      len(lines) == 6 and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
       and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
 check("real run 1: check 4 fails on turn 8 only",
-      len(lines) == 5 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
+      len(lines) == 6 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
 check("real run 1: check 5 fails only on the two planted answers",
-      len(lines) == 5 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
+      len(lines) == 6 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
       and lines[4].count(";") == 1 and "headings" not in lines[4] and "Data to cover" not in lines[4], lines[4] if len(lines) > 4 else out)
+
+# A second real run, made on the second wording. The verdict is pinned: check 3 fails for the
+# missing tokens fact and for no line about the protected paths, and check 6 fails because
+# api/ was opened on a reply that was not a decision.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"))
+lines = out.splitlines()
+check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:"], out)
+check("real run 2: check 3 fails for the missing tokens fact and the missing protected paths line, and nothing else",
+      len(lines) == 6 and lines[2].endswith("not found: tokens; not found: protected-paths"), lines[2] if len(lines) > 2 else out)
+check("real run 2: check 6 names api/ and nothing else",
+      len(lines) == 6 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
 
 for label, jsonl, spec, num in [
     ("a question that asks which protected paths exist (marked)", "bad-asks-repo-fact.jsonl", None, 1),
@@ -403,6 +422,7 @@ for label, jsonl, spec, num in [
     ("a SPEC that fails the reference gate", "good.jsonl", "bad-SPEC-gate.md", 5),
     ("a SPEC whose longest string does not match the key", "good.jsonl", "bad-SPEC-mismatch.md", 5),
     ("a SPEC missing the planted answers", "good.jsonl", "bad-SPEC-no-planted.md", 5),
+    ("a protected path opened with no explicit yes", "good.jsonl", "bad-SPEC-protected-open.md", 6),
 ]:
     extra = ["--spec", os.path.join(samples, spec)] if spec else []
     rc, failed, out = run_checker(os.path.join(samples, jsonl), *extra)
@@ -426,14 +446,28 @@ with tempfile.TemporaryDirectory() as tmp:
     r6 = say("Next, states to cover. Draft:\nRecommended: this draft as is.\n- default\n- empty\n- error\nCut or add any?")
     r7 = say("What must this build not touch?\nRecommended: nothing else, my own default.")
     r8 = say("Does anything on this screen move?\nRecommended: the panel slide, from the ticket.")
+    # The exact states draft turn from real run 2: it mentions criteria before it introduces the list as states.
+    r9 = say("Added as line 14: the list is sorted by due date, soonest first. Acceptance criteria done, 14 lines.\n\n"
+             "Now states to cover. Draft below, with what each means here. The standard seven are my mapping, the rest come out "
+             "of the criteria you just approved.\n\nStandard:\n- default: the list, panel closed\n- hover: pointer over a row\n"
+             "- focus: keyboard focus on a row and on panel controls\n- disabled: Save and Mark returned while a save is in flight\n"
+             "- loading: list loading\n- empty: no rentals out (line 12)\n- error: list failed to load, with Try again (line 11)\n\n"
+             "Feature states, from the criteria:\n- panel open: a rental selected, panel showing (line 3)\n- saving: note or return being saved\n"
+             "- return failed: return did not save, error plus Try again in the panel (line 6)\n"
+             "- unsaved note warning: the discard warning (line 7)\n- overdue: a row past its due date (line 9)\n"
+             "- returned: the toast with Undo after a return (line 10)\n\n"
+             "Recommended: all 13. Same as before, I need your explicit yes or edits on this list.")
+    r10 = say("Taken together, may this build change api/rentals.ts?\nRecommended: no, keep api/ protected, my own default.")
     lines = open(log, encoding="utf-8").read().splitlines()
+    check("scripted user: a states draft that mentions criteria first still gets the states yes, and opening a protected path gets the non-decision reply",
+          r9 == "Yes to that list." and r10 == "No strong view. Go with your recommendation.", str((r9, r10)))
     check("scripted user: repo fact, user-only answer, no corrections to a say-back, planted criteria and states replies, planted scope reply, fallback",
           r1 == "That is in the repo." and r2.startswith("Speed at the counter wins") and r3 == "No corrections."
           and r4 == "No strong view. Go with your recommendation."
           and r5 == "Yes, with one addition: the list is sorted by due date, soonest first."
           and r6 == "Yes to that list." and "No changes to billing." in r7
           and r8 == "No strong view. Go with your recommendation."
-          and len(lines) == 16 and '"asked_repo_fact": "components"' in lines[0],
+          and len(lines) == 20 and '"asked_repo_fact": "components"' in lines[0],
           str((r1, r2, r3, r4, r5, r6, r7, r8, len(lines))))
 
 sys.exit(1 if fails else 0)

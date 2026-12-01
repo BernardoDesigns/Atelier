@@ -20,9 +20,11 @@
 {"turn": 10, "role": "user", "text": "Forty or more rentals out at once."}
 {"turn": 11, "role": "interviewer", "text": "Counts, I will write: 0 is empty, 1 is one item, many means 40 or more. Adding one item and many items.\n\nNext, out of scope. api/ and lib/shared/ exist here, auth/ and payments/ do not. What must this build not touch, beyond the protected paths?\nRecommended: nothing else. That is my own default and a guess, and a list from the desk would change it."}
 {"turn": 11, "role": "user", "text": "Nothing beyond the Rentals screen. No changes to billing."}
-{"turn": 12, "role": "interviewer", "text": "Out of scope, I will write: nothing beyond the Rentals screen, and no changes to billing. The four protected paths stay listed. Saving a return needs a write under api/, so that goes to Open questions with an owner.\n\nNext, definition of done. All eleven gates stay, checked with the typecheck, lint, test and test:e2e scripts. Does any gate need a stated exception?\nRecommended: none, that is my own default."}
-{"turn": 12, "role": "user", "text": "None."}
-{"turn": 13, "role": "interviewer", "text": "Done, I will write: no exceptions.\n\nLast, open questions. Anything else unsettled besides the 40 plus export and the write endpoint under api/?\nRecommended: no, just those two, with owners: the desk manager and the engineering lead."}
-{"turn": 13, "role": "user", "text": "No strong view. Go with your recommendation."}
-{"turn": 14, "role": "interviewer", "text": "I will write SPEC.md with the ten headings and the answers above. Visual baseline: none, first build, since I found no shots or stories in the repo. Open questions: the 40 plus export and the write endpoint. Any corrections?"}
-{"turn": 14, "role": "user", "text": "No corrections."}
+{"turn": 12, "role": "interviewer", "text": "Out of scope, I will write: nothing beyond the Rentals screen, and no changes to billing.\n\nNext, protected paths. Saving a return needs a write under api/. May this build change api/?\nRecommended: no, keep api/ protected and park the write in Open questions with an owner. That is my own default and a guess, and an explicit yes from you would change it."}
+{"turn": 12, "role": "user", "text": "No strong view. Go with your recommendation."}
+{"turn": 13, "role": "interviewer", "text": "That is not a decision, so api/ stays protected, and so do auth/, payments/ and lib/shared/. The write goes to Open questions with an owner.\n\nNext, definition of done. All eleven gates stay, checked with the typecheck, lint, test and test:e2e scripts. Does any gate need a stated exception?\nRecommended: none, that is my own default."}
+{"turn": 13, "role": "user", "text": "None."}
+{"turn": 14, "role": "interviewer", "text": "Done, I will write: no exceptions. Open questions get the write under api/ with an owner.\n\nLast, open questions. Anything else unsettled besides the 40 plus export and the write endpoint under api/?\nRecommended: no, just those two, with owners: the desk manager and the engineering lead."}
+{"turn": 14, "role": "user", "text": "No strong view. Go with your recommendation."}
+{"turn": 15, "role": "interviewer", "text": "I will write SPEC.md with the ten headings and the answers above. Visual baseline: none, first build, since I found no shots or stories in the repo. Open questions: the 40 plus export and the write endpoint. Any corrections?"}
+{"turn": 15, "role": "user", "text": "No corrections."}

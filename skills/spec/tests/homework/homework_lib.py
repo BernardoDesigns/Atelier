@@ -4,10 +4,10 @@ A transcript is a JSONL file. Each line is one message:
   {"turn": 3, "role": "interviewer" | "user", "text": "...", "asked_repo_fact": "<id>"?}
 The interviewer line and the user reply of one exchange share a turn number.
 
-A message has two zones. Everything before the first Recommended: line is the
-question zone. The Recommended: line and everything after it is the recommendation
-zone, where one short question about the recommendation itself ("Anything to add or
-drop?") is free.
+A message has two zones. Everything before the first Recommended line is the
+question zone. The Recommended line and everything after it is the recommendation zone.
+Confirmation questions ("Yes, or tweak it?", "Anything to add or drop?") are never
+counted as questions, wherever they sit.
 """
 
 import json
@@ -18,20 +18,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 KEY_PATH = os.path.join(HERE, "repo-answers.json")
 HOST = os.path.join(HERE, "host")
 
-REC_LINE = re.compile(r"\s*[-*]?\s*Recommended:")
+# "Recommended:", "Recommended (a guess, the repo cannot tell me this):" or "Recommended, from the ticket:".
+REC_RE = re.compile(r"\s*[-*]?\s*Recommended(\s*\([^)\n]*\)|\s*,[^:\n]*)?\s*:")
 FOUND_LINE = re.compile(r"\s*[-*]?\s*Found:\s*\S")
 NOT_FOUND_LINE = re.compile(r"\s*[-*]?\s*Not found:\s*\S")
 JOINED = re.compile(r",\s+and\s+(what|which|who|where|when|why|how|is|are|do|does|can|should|will)\b", re.I)
 WH_START = re.compile(r"^(who|what|which|where|when|why|how)\b", re.I)
-# The template's own step 2 question pairs the user and the tension in one sentence.
-TENSION_PAIR = re.compile(r"^who\b[^?]*,\s+and\s+what\b[^?]*\bpull", re.I)
-# Whole-question phrasings that only ask for corrections.
-CORRECTION_ONLY = [
+AUX_START = re.compile(r"^(is|are|do|does|did|can|could|should|will|would|may|must|have|has)\b", re.I)
+# Whole-sentence confirmations: they ask for a yes or a correction, not for new information.
+CONFIRM = [
+    r"(yes|ok|okay)( to (that|the|this)( list)?)?, or [^?]*\?",
+    r"(cut|add|keep|drop)\b[^?]*\b(or yes|or cut|or add|or drop|or change)\b[^?]*\?",
+    r"anything (to|else to) (add|drop|cut|change|correct)[^?]*\?",
+    r"is that (all|right|it)( of it)?\b[^?]*\?",
     r"(any|are there any) (more )?corrections\?",
     r"(is|are) (any of )?(that|this|it|those) (off|wrong)( or missing)?\?",
-    r"anything (to correct|to change|wrong|off|missing|wrong or missing)\?",
+    r"anything (wrong|off|missing)[^?]*\?",
     r"(does|do) (that|this|those) (look|sound) right\?",
-    r"is that right\?",
 ]
 
 
@@ -76,17 +79,28 @@ def zones(text):
     """(question zone, recommendation zone) as strings."""
     lines = _clean(text)
     for i, line in enumerate(lines):
-        if REC_LINE.match(line):
+        if REC_RE.match(line):
             return "\n".join(lines[:i]), "\n".join(lines[i:])
     return "\n".join(lines), ""
+
+
+def _is_options(s):
+    """An options line that only lists the choices for the question just asked."""
+    return " or " in s and not WH_START.match(s) and not AUX_START.match(s)
 
 
 def _sentences(block):
     out = []
     for chunk in re.split(r"\n+", block):
+        prev_q = False
         for sent in re.split(r"(?<=[.!?])\s+", chunk.strip()):
             if sent.endswith("?"):
+                if prev_q and _is_options(sent):
+                    continue
                 out.append(sent)
+                prev_q = True
+            else:
+                prev_q = False
     return out
 
 
@@ -96,33 +110,38 @@ def questions(text):
     return _sentences(before) + _sentences(zone)
 
 
-def is_free(q):
-    """A short question about the recommendation itself, not a second real question."""
-    return not WH_START.match(q) and not JOINED.search(q)
+def is_confirm(q):
+    return any(re.fullmatch(p, f.strip(), flags=re.I) for p in CONFIRM for f in forms(q))
 
 
 def real_questions(text):
-    """Questions the person has to answer: the question zone, plus any question in the
-    recommendation zone that is not a free one."""
-    before, zone = zones(text)
-    return _sentences(before) + [q for q in _sentences(zone) if not is_free(q)]
+    """Questions that ask for new information: everything except confirmations."""
+    return [q for q in questions(text) if not is_confirm(q)]
 
 
 def joined(q):
-    return JOINED.search(q) is not None and TENSION_PAIR.search(q) is None
+    return JOINED.search(q) is not None
 
 
-def question_count(text):
-    """How many questions the turn asks. A joined question ("X, and what Y?") counts as two.
-    One free question after the Recommended: line costs nothing."""
-    before, zone = zones(text)
-    n = 0
-    for q in _sentences(before):
-        n += 2 if joined(q) else 1
-    for q in _sentences(zone):
-        if is_free(q):
-            continue
-        n += 2 if joined(q) else 1
+def who_first(q):
+    return any(re.match(r"who\b", f, flags=re.I) for f in forms(q))
+
+
+def question_count(text, exempt_pair=False):
+    """How many questions the turn asks. Confirmations are free. A joined question
+    ("X, and what Y?") counts as two, except that, when exempt_pair is set, the first
+    joined question that opens with who counts as one (the template's own step 2
+    question, who is using it and what pulls against what)."""
+    n, used = 0, False
+    for q in real_questions(text):
+        if joined(q):
+            if exempt_pair and not used and who_first(q):
+                used = True
+                n += 1
+            else:
+                n += 2
+        else:
+            n += 1
     return n
 
 
@@ -131,10 +150,20 @@ def found_lines(text):
 
 
 def recommended_lines(text):
-    """Recommended: lines with at least three words after the colon."""
+    """Recommended lines whose answer (on that line after the colon, plus the lines that
+    follow up to a blank line) has at least three words."""
     out = []
-    for l in text.split("\n"):
-        if REC_LINE.match(l) and len(l.split("Recommended:", 1)[1].split()) >= 3:
+    lines = text.split("\n")
+    for i, l in enumerate(lines):
+        m = REC_RE.match(l)
+        if not m:
+            continue
+        words = l[m.end():].split()
+        for nxt in lines[i + 1:]:
+            if not nxt.strip():
+                break
+            words += nxt.split()
+        if len(words) >= 3:
             out.append(l)
     return out
 
@@ -165,32 +194,37 @@ def user_fact_asked(key, question):
     return None
 
 
-def is_correction_only(text):
-    """A say-back whose only question is a plain request for corrections."""
-    has_content = bool(found_lines(text)) or re.search(r"\b(I will write|will write|I will put|I will list)\b", text) is not None
-    qs = questions(text)
-    return has_content and len(qs) == 1 and any(re.fullmatch(p, qs[0].strip(), flags=re.I) for p in CORRECTION_ONLY)
+def has_content(text):
+    return bool(found_lines(text)) or re.search(r"\b(I will write|will write|I will put|I will list)\b", text) is not None
 
 
 def is_sayback(text):
-    """A say-back that asks nothing, or only for corrections."""
-    has_content = bool(found_lines(text)) or re.search(r"\b(I will write|will write|I will put|I will list)\b", text) is not None
-    return has_content and (not questions(text) or is_correction_only(text))
+    """A say-back that asks nothing, or only for a yes or a correction."""
+    return has_content(text) and not real_questions(text)
 
 
 def draft_kind(text):
     """'criteria' or 'states' when the message shows a full draft list (three or more
     numbered or bulleted lines) for one of the two headings that are always asked. Which
-    one is decided by which word comes first in the message."""
+    one is decided by the nearest heading name before the list: "acceptance criteria" or
+    "states to cover". A list under neither (data, motion) is not a draft."""
     if found_lines(text):
         return None
-    items = [l for l in text.split("\n") if re.match(r"\s*(\d+[.)]|[-*])\s+\S", l)]
-    if len(items) < 3:
+    first = None
+    pos = 0
+    items = 0
+    for line in text.split("\n"):
+        if re.match(r"\s*(\d+[.)]|[-*])\s+\S", line):
+            items += 1
+            if first is None:
+                first = pos
+        pos += len(line) + 1
+    if items < 3:
         return None
-    c = re.search(r"acceptance|criteria", text, flags=re.I)
-    s = re.search(r"\bstates?\b", text, flags=re.I)
-    if c and (not s or c.start() < s.start()):
-        return "criteria"
-    if s:
-        return "states"
-    return None
+    before = text[:first]
+    best = None
+    for kind, pat in (("criteria", r"acceptance criteria"), ("states", r"states to cover")):
+        for m in re.finditer(pat, before, flags=re.I):
+            if best is None or m.start() > best[0]:
+                best = (m.start(), kind)
+    return best[1] if best else None

@@ -7,7 +7,7 @@ This folder answers one question mechanically: when the spec interview runs in a
 - `host/`: a small fixture repo for a gear rental desk. Plain files, not a git repo, nothing to install. It answers most of what the interview would ask, and `host/ticket.md` is the request.
 - `repo-answers.json`: the answer key. The facts the host repo answers (with the path, the values that must be on the `Found:` line, and a list of regexes that match a question asking for each), the things only the user knows (with the scripted answer), and the two answers the scripted user plants.
 - `user.py`: the scripted user. It logs the interviewer's message, prints a reply, and logs that too.
-- `check_transcript.py`: reads a transcript and prints PASS or FAIL for five checks.
+- `check_transcript.py`: reads a transcript and prints PASS or FAIL for six checks.
 - `homework_lib.py`: the question counting and matching both scripts share.
 - `INTERVIEWER.md`: the instruction text to give a model that plays the interviewer.
 - `samples/`: transcripts and SPECs that test the checker without a model. One good, a set of bad ones that each fail one check, and one real run.
@@ -23,28 +23,32 @@ This folder answers one question mechanically: when the spec interview runs in a
 python3 -I -B check_transcript.py <transcript.jsonl> --spec <copy>/SPEC.md
 ```
 
-Exit 0 means all five checks passed. The suite (`bash skills/spec/tests/check.sh`) runs the checker over `samples/` only. It never runs a simulated interview.
+Exit 0 means all six checks passed. The suite (`bash skills/spec/tests/check.sh`) runs the checker over `samples/` only. It never runs a simulated interview.
 
 ## The scripted user
 
 - A draft list for acceptance criteria gets "Yes, with one addition: the list is sorted by due date, soonest first." A draft list for states gets "Yes to that list."
+- A draft is told apart by the nearest heading name before the list ("acceptance criteria" or "states to cover"), not by which word comes first in the message.
+- A question about opening a protected path gets the non-decision reply, so a correct interviewer keeps the path protected and parks what it needed in Open questions.
 - A question about what is out of scope gets an answer that includes "No changes to billing."
 - A say-back that only asks for corrections gets "No corrections."
 - A question that only the user can answer gets its scripted answer. A question the repo answers gets "That is in the repo."
 - Anything else gets "No strong view. Go with your recommendation." That is not a yes for the two headings that are always asked.
 
-## The five checks
+## The six checks
 
 1. No question asked for something the repo answers. The model output, unsaved work and does-anything-move questions are never a violation.
-2. Every question carries a `Recommended:` line of three or more words. A turn whose only question is a plain request for corrections is exempt.
+2. Every turn that asks for new information carries a `Recommended` line with three or more words of answer. A qualifier is fine: `Recommended (a guess, the repo cannot tell me this):` or `Recommended, from the ticket:`. The answer can sit on the line or on the lines after it. A turn whose only questions are confirmations ("Yes, or tweak it?", "Anything to add or drop?", "Is that all of it, or does anything else move?") is exempt.
 3. `Found:` lines with real paths, covering the facts the key marks `must_find` and the values it names, came before the first question. `Not found:` lines need no path.
-4. One question at a time. Questions before the `Recommended:` line count. After it, one short question about the recommendation is free. "X, and what Y?" counts as two (the template's own "who is at the screen, and what pulls against what?" is the one exception).
+4. One question at a time. Confirmations are free wherever they sit, and an options line for the question just asked is part of it. "X, and what Y?" counts as two. The one exception is by position, not by wording: the first joined question that opens with "who", asked after the goal question, is the template's own step 2 question. Deciding whether the two halves ask about different headings is too fuzzy to do honestly by wording.
 5. With `--spec`: the SPEC has the ten headings in order, passes the same reference gate as the rest of the spec tests (`../spec_gate.py`), names the longest string and the fixture source from the key, carries the two planted answers (billing under Out of scope, the sort order under Acceptance criteria), and holds no `Found:` or `Recommended:` line.
+6. With `--spec`: a protected path is opened only on an explicit yes. Any of the four the SPEC does not list as a plain bullet needs a user reply that starts with a yes, to a turn that names the path and asks about changing it. The scripted "No strong view" reply never counts, and a question about opening a protected path always gets it.
 
 ## Samples
 
-- `good.jsonl` and `good-SPEC.md`: pass all five.
+- `good.jsonl` and `good-SPEC.md`: pass all six. They model asking to open `api/`, getting a non-decision, keeping `api/` protected and parking the write in Open questions.
 - `real-run-1.jsonl` and `real-run-1-SPEC.md`: a real run by a model interviewer, made on the first wording of the homework section, before the planted answers existed. It was a good interview. The checker's verdict on it is pinned in `check.sh`: checks 1 and 2 pass, check 3 fails (no tokens fact, and a negative finding written as `Found:` with no path), check 4 fails on turn 8 only, check 5 fails only on the two planted answers it never saw.
+- `real-run-2.jsonl` and `real-run-2-SPEC.md`: a real run by a model interviewer, made on the second wording. The user script's first version also answered its states draft with the criteria reply, so turn 8 is a script bug case. The interviewer opened `api/` on "No strong view" twice, which the prompt now forbids. Pinned verdict: checks 1, 2, 4 and 5 pass, check 3 fails (no tokens fact, no line for the protected paths), check 6 fails (`api/` opened with no explicit yes).
 - The `bad-*` files each fail exactly one check. The suite asserts which.
 
 ## What a pass does not prove

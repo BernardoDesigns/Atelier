@@ -18,14 +18,21 @@ fenced blocks.
 Checks:
   1. No interviewer turn asked for a repo-answerable fact. The three questions that
      stay out loud (model output, unsaved work, does anything move) are never one.
-  2. Every question turn carries a Recommended: line with three or more words. A turn
-     whose only question is a plain request for corrections is exempt.
+  2. Every turn that asks for new information carries a Recommended line (a qualifier
+     in brackets or after a comma is fine) with three or more words of answer. A turn
+     whose only questions are confirmations ("Yes, or tweak it?") is exempt.
   3. Found: lines with real paths, covering the must_find facts and their values, came
      before the first question. Not found: lines need no path and are not checked.
-  4. One question at a time. Questions before the Recommended: line count. After it, one
-     short question about the recommendation is free. "X, and what Y?" counts as two.
+  4. One question at a time. Confirmations are free wherever they sit. An options line
+     for the question just asked is part of it. "X, and what Y?" counts as two, except
+     the first joined question that opens with "who", asked after the goal question
+     (the template's own step 2 question). Whether the two halves ask about different
+     headings is too fuzzy to decide by wording, so the exemption is by position.
   5. (with --spec) The SPEC passes the reference gate, matches the answer key, carries
      the planted answers, and holds no Found: or Recommended: line.
+  6. (with --spec) Any of the four protected paths the SPEC does not list as a plain
+     bullet was opened by an explicit yes, in a turn that names the path and asks about
+     changing it. The scripted "No strong view" reply never counts.
 """
 
 import importlib.util
@@ -63,6 +70,16 @@ def cited_paths(line):
     return [norm(p) for p in m.group(1).split(",") if p.strip()] if m else []
 
 
+OPEN_VERB = re.compile(r"\b(change|changes|unprotect|unprotected|open|opening|edit|modify|touch|unlock)\b", re.I)
+
+
+def explicit_yes(reply):
+    """A real decision: starts with a yes. The scripted non-decision reply never counts."""
+    if reply.strip().startswith("No strong view"):
+        return False
+    return re.match(r"\s*(yes|yep|yeah|sure|ok|okay|go ahead|do it|approved)\b", reply, flags=re.I) is not None
+
+
 def squash(s):
     return re.sub(r"\s+", " ", s).strip().lower().rstrip(".")
 
@@ -94,7 +111,7 @@ def main(argv):
     # 2. Every question carries a recommendation.
     bad = []
     for r in turns:
-        if lib.questions(r["text"]) and not lib.is_correction_only(r["text"]) and not lib.recommended_lines(r["text"]):
+        if lib.real_questions(r["text"]) and not lib.recommended_lines(r["text"]):
             bad.append(f"turn {r['turn']}")
     check(2, "every question carries a Recommended: line of three or more words", not bad,
           "no usable Recommended: in " + ", ".join(bad))
@@ -136,7 +153,19 @@ def main(argv):
           "; ".join(problems))
 
     # 4. One question at a time.
-    bad = [f"turn {r['turn']} has {lib.question_count(r['text'])}" for r in turns if lib.question_count(r["text"]) > 1]
+    # The first joined question that opens with who, after the turn that asked the goal,
+    # is the template's own step 2 question (who is using it and what pulls against what).
+    goal_asks = next(f for f in key["only_user_knows"] if f["id"] == "goal-why")["asks"]
+    goal_seen, pair_used, bad = False, False, []
+    for r in turns:
+        exempt = goal_seen and not pair_used
+        n = lib.question_count(r["text"], exempt_pair=exempt)
+        if exempt and n < lib.question_count(r["text"]):
+            pair_used = True
+        if n > 1:
+            bad.append(f"turn {r['turn']} has {n}")
+        if any(lib.matches(goal_asks, q) for q in lib.real_questions(r["text"])):
+            goal_seen = True
     check(4, "one question per turn", not bad, "; ".join(bad))
 
     # 5. The SPEC.
@@ -161,6 +190,21 @@ def main(argv):
             problems.append("the SPEC holds a Found: or Recommended: line")
         check(5, "the SPEC is complete, matches the key, carries the planted answers, and holds no interview speech",
               not problems, "; ".join(dict.fromkeys(problems)))
+
+        # 6. A protected path is opened only on an explicit yes that names it.
+        plain = {l.strip() for l in body.get("Out of scope and protected paths", [])}
+        replies = {r["turn"]: r["text"] for r in lib.read_log(args[0]) if r["role"] == "user"}
+        problems = []
+        for p in gate.PROTECTED:
+            if "- `" + p + "`" in plain:
+                continue
+            said_yes = any(
+                p in r["text"] and "?" in r["text"] and OPEN_VERB.search(r["text"])
+                and explicit_yes(replies.get(r["turn"], ""))
+                for r in turns)
+            if not said_yes:
+                problems.append(p + " opened with no explicit yes")
+        check(6, "a protected path is opened only on an explicit yes that names it", not problems, "; ".join(problems))
 
     return 1 if fails else 0
 
