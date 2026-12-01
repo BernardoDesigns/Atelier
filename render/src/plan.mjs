@@ -7,6 +7,7 @@
 //   { fill: ["<css selector>", "<value>"] }
 //   { hover: "<css selector>" }   real pointer hover (mouse move), so CSS :hover applies
 //   { wait: <milliseconds, 0..30000> }
+// A target may also carry an opt-in "motion" block (see validateMotion below).
 import { readFile } from 'node:fs/promises';
 
 export const THEMES = ['light', 'dark'];
@@ -90,9 +91,179 @@ export function validatePlan(plan) {
       if (!Array.isArray(t.setup)) throw new PlanError(`${where} "setup" must be an array`);
       t.setup.forEach((s, j) => validateStep(s, `${where}.setup[${j}]`));
     }
-    return { state, url: t.url, ...(t.setup ? { setup: t.setup } : {}) };
+    const motion = t.motion === undefined ? null : validateMotion(t.motion, `${where}.motion`);
+    return { state, url: t.url, ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}) };
   });
   return { baseUrl: plan.baseUrl, slug: plan.slug, targets };
+}
+
+// Motion block (opt-in, per target):
+//   motion: { primary?: "<css>", shots?: [ { theme, bp } ], transitions: [ { name, trigger, windowMs?, frames? } ] }
+//   trigger: "load" (the page load itself) or a non-empty array of setup steps (click, fill, hover) that start it.
+//   windowMs: 100..3000 (default 1000). frames: 5..8 (default 6). shots default: light at sm and light at lg.
+export const MOTION_DEFAULTS = { windowMs: 1000, frames: 6, maxWindowMs: 3000, minWindowMs: 100, minFrames: 5, maxFrames: 8 };
+export const DEFAULT_MOTION_SHOTS = [
+  { theme: 'light', bp: 'sm' },
+  { theme: 'light', bp: 'lg' },
+];
+
+function validateMotion(m, where) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) throw new PlanError(`${where} must be an object`);
+  for (const k of Object.keys(m)) {
+    if (!['primary', 'shots', 'transitions'].includes(k)) throw new PlanError(`${where} has an unknown key "${k}" (use primary, shots or transitions)`);
+  }
+  if (m.primary !== undefined && (typeof m.primary !== 'string' || !m.primary.trim())) {
+    throw new PlanError(`${where}.primary must be a non-empty CSS selector string`);
+  }
+  let shots = DEFAULT_MOTION_SHOTS;
+  if (m.shots !== undefined) {
+    if (!Array.isArray(m.shots) || m.shots.length === 0) throw new PlanError(`${where}.shots must be a non-empty array of {"theme","bp"}`);
+    const seenShots = new Set();
+    shots = m.shots.map((s, i) => {
+      const w = `${where}.shots[${i}]`;
+      if (!s || typeof s !== 'object' || Array.isArray(s)) throw new PlanError(`${w} must be an object like {"theme":"light","bp":"sm"}`);
+      for (const k of Object.keys(s)) if (k !== 'theme' && k !== 'bp') throw new PlanError(`${w} has an unknown key "${k}"`);
+      if (!THEMES.includes(s.theme)) throw new PlanError(`${w}.theme must be one of ${THEMES.join(', ')}`);
+      if (!Object.hasOwn(BREAKPOINTS, s.bp)) throw new PlanError(`${w}.bp must be one of ${Object.keys(BREAKPOINTS).join(', ')}`);
+      const key = `${s.theme}.${s.bp}`;
+      if (seenShots.has(key)) throw new PlanError(`${w} repeats ${key}`);
+      seenShots.add(key);
+      return { theme: s.theme, bp: s.bp };
+    });
+  }
+  if (!Array.isArray(m.transitions) || m.transitions.length === 0) {
+    throw new PlanError(`${where}.transitions must be a non-empty array`);
+  }
+  const names = new Set();
+  const transitions = m.transitions.map((tr, i) => {
+    const w = `${where}.transitions[${i}]`;
+    if (!tr || typeof tr !== 'object' || Array.isArray(tr)) throw new PlanError(`${w} must be an object`);
+    for (const k of Object.keys(tr)) {
+      if (!['name', 'trigger', 'windowMs', 'frames'].includes(k)) throw new PlanError(`${w} has an unknown key "${k}" (use name, trigger, windowMs or frames)`);
+    }
+    if (typeof tr.name !== 'string' || !tr.name || slugify(tr.name) !== tr.name) {
+      throw new PlanError(`${w}.name must be letters, digits, "-" and "_" only`);
+    }
+    if (names.has(tr.name.toLowerCase())) throw new PlanError(`${where} has a duplicate transition name "${tr.name}"`);
+    names.add(tr.name.toLowerCase());
+    let trigger;
+    if (tr.trigger === 'load') trigger = 'load';
+    else if (Array.isArray(tr.trigger) && tr.trigger.length > 0) {
+      tr.trigger.forEach((s, j) => {
+        validateStep(s, `${w}.trigger[${j}]`);
+        if ('wait' in s) throw new PlanError(`${w}.trigger[${j}]: wait is not allowed in a trigger (the window starts after the last step)`);
+      });
+      trigger = tr.trigger;
+    } else {
+      throw new PlanError(`${w}.trigger must be "load" or a non-empty array of setup steps`);
+    }
+    let windowMs = MOTION_DEFAULTS.windowMs;
+    if (tr.windowMs !== undefined) {
+      if (!Number.isInteger(tr.windowMs) || tr.windowMs < MOTION_DEFAULTS.minWindowMs || tr.windowMs > MOTION_DEFAULTS.maxWindowMs) {
+        throw new PlanError(`${w}.windowMs must be a whole number of milliseconds between ${MOTION_DEFAULTS.minWindowMs} and ${MOTION_DEFAULTS.maxWindowMs}`);
+      }
+      windowMs = tr.windowMs;
+    }
+    let frames = MOTION_DEFAULTS.frames;
+    if (tr.frames !== undefined) {
+      if (!Number.isInteger(tr.frames) || tr.frames < MOTION_DEFAULTS.minFrames || tr.frames > MOTION_DEFAULTS.maxFrames) {
+        throw new PlanError(`${w}.frames must be a whole number between ${MOTION_DEFAULTS.minFrames} and ${MOTION_DEFAULTS.maxFrames}`);
+      }
+      frames = tr.frames;
+    }
+    return { name: tr.name, trigger, windowMs, frames };
+  });
+  return { ...(m.primary ? { primary: m.primary } : {}), shots, transitions };
+}
+
+// ---- Motion tokens (atelier.motion.json) ----
+//   { "durations": [0, 150, 250], "easings": ["ease-out", "cubic-bezier(0.2, 0, 0, 1)"],
+//     "loadBudgetMs": 600, "layoutShiftMax": 0.05 }
+// durations and easings are required. loadBudgetMs and layoutShiftMax are optional.
+export const TOKEN_DEFAULTS = { loadBudgetMs: 600, layoutShiftMax: 0.05 };
+
+const EASING_KEYWORDS = {
+  linear: 'linear',
+  ease: 'cubic-bezier(0.25,0.1,0.25,1)',
+  'ease-in': 'cubic-bezier(0.42,0,1,1)',
+  'ease-out': 'cubic-bezier(0,0,0.58,1)',
+  'ease-in-out': 'cubic-bezier(0.42,0,0.58,1)',
+};
+
+// Canonical form of a CSS easing so keywords and number formatting compare equal:
+// `ease-out` and `cubic-bezier(0, 0, .58, 1)` give the same string. Returns null when it is not an easing
+// the harness understands (cubic-bezier with 4 numbers and x in 0..1, steps(...), linear(...), the 5 keywords).
+export function normalizeEasing(value) {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (Object.hasOwn(EASING_KEYWORDS, v)) return EASING_KEYWORDS[v];
+  const cb = /^cubic-bezier\(\s*([^)]*)\)$/.exec(v);
+  if (cb) {
+    const parts = cb[1].split(',').map((p) => p.trim());
+    if (parts.length !== 4 || parts.some((p) => !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(p))) return null;
+    const n = parts.map(Number);
+    if (n[0] < 0 || n[0] > 1 || n[2] < 0 || n[2] > 1) return null;
+    return `cubic-bezier(${n.join(',')})`;
+  }
+  if (/^(steps|linear)\(\s*[^)]+\)$/.test(v)) return v.replace(/\s*,\s*/g, ',').replace(/\(\s+/, '(').replace(/\s+\)/, ')');
+  return null;
+}
+
+export function validateMotionTokens(json, where = 'motion tokens') {
+  const bad = (msg) => new PlanError(`Invalid ${where}: ${msg}`);
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw bad('expected a JSON object');
+  for (const k of Object.keys(json)) {
+    if (!['durations', 'easings', 'loadBudgetMs', 'layoutShiftMax'].includes(k)) {
+      throw bad(`unknown key "${k}" (use durations, easings, loadBudgetMs or layoutShiftMax)`);
+    }
+  }
+  if (!Array.isArray(json.durations) || json.durations.length === 0 || json.durations.some((d) => typeof d !== 'number' || !Number.isFinite(d) || d < 0)) {
+    throw bad('"durations" must be a non-empty array of milliseconds (numbers, 0 or more)');
+  }
+  if (!Array.isArray(json.easings) || json.easings.length === 0) throw bad('"easings" must be a non-empty array of CSS easing strings');
+  const easings = json.easings.map((e) => {
+    const n = normalizeEasing(e);
+    if (!n) {
+      throw bad(`"easings" has a value I cannot read: ${JSON.stringify(e)} (use linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(x1, y1, x2, y2) with x in 0..1, steps(...) or linear(...))`);
+    }
+    return n;
+  });
+  let loadBudgetMs = TOKEN_DEFAULTS.loadBudgetMs;
+  if (json.loadBudgetMs !== undefined) {
+    if (typeof json.loadBudgetMs !== 'number' || !Number.isFinite(json.loadBudgetMs) || json.loadBudgetMs <= 0 || json.loadBudgetMs > 10000) {
+      throw bad('"loadBudgetMs" must be a number of milliseconds above 0 and at most 10000');
+    }
+    loadBudgetMs = json.loadBudgetMs;
+  }
+  let layoutShiftMax = TOKEN_DEFAULTS.layoutShiftMax;
+  if (json.layoutShiftMax !== undefined) {
+    if (typeof json.layoutShiftMax !== 'number' || !Number.isFinite(json.layoutShiftMax) || json.layoutShiftMax < 0 || json.layoutShiftMax > 1) {
+      throw bad('"layoutShiftMax" must be a number between 0 and 1');
+    }
+    layoutShiftMax = json.layoutShiftMax;
+  }
+  return {
+    durations: [...new Set([0, ...json.durations])].sort((a, b) => a - b),
+    easings: [...new Set(easings)],
+    loadBudgetMs,
+    layoutShiftMax,
+  };
+}
+
+export async function loadMotionTokens(file) {
+  let text;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch {
+    throw new PlanError(`Cannot read motion tokens file: ${file}`);
+  }
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new PlanError(`Motion tokens file is not valid JSON: ${file}`);
+  }
+  return validateMotionTokens(json, `motion tokens file ${file}`);
 }
 
 export async function loadPlan(file) {

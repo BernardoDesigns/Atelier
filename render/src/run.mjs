@@ -6,6 +6,8 @@ import { chromium } from 'playwright';
 import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
+import { DESCRIBE_SRC } from './describe.mjs';
+import { runMotion, motionUnsupported } from './motion.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -155,6 +157,7 @@ const SETTLE_MOTION = `(() => {
 // the outermost). Elements inside a clipping or scrolling ancestor (overflow other than visible) do not
 // widen the document and are skipped, so a table in its own scroll wrapper is not blamed.
 const MEASURE_PAGE = `((vw) => {
+  const describe = ${DESCRIBE_SRC};
   const se = document.scrollingElement || document.documentElement;
   const de = document.documentElement;
   const scrollWidth = Math.ceil(se.scrollWidth);
@@ -178,11 +181,7 @@ const MEASURE_PAGE = `((vw) => {
       if (skipped(el)) continue;
       best = el; bestRight = right;
     }
-    if (best) {
-      const cls = (best.getAttribute('class') || '').trim().split(/\\s+/)[0];
-      const slot = best.getAttribute('data-slot');
-      culprit = (best.tagName.toLowerCase() + (best.id ? '#' + best.id : '') + (cls ? '.' + cls : '') + (slot ? '[data-slot="' + slot + '"]' : '')).slice(0, 120);
-    }
+    if (best) culprit = describe(best);
   }
   return { scrollWidth, culprit };
 })`;
@@ -433,7 +432,7 @@ async function cleanSlugDir(outDir, slugDir) {
   }
 }
 
-export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir } = {}) {
+export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null } = {}) {
   const plan = validatePlan(rawPlan);
   if (!fixturesDir) await probe(plan.baseUrl);
 
@@ -519,6 +518,24 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir } 
                   shot.status = 'error';
                   shot.error = `axe failed: ${String(err.message).split('\n')[0]}`;
                 }
+              }
+              // Opt-in motion mode: only for a target with a `motion` key, only for the theme and breakpoint
+              // combinations it lists, and only when the still shot itself worked.
+              if (shot.status === 'ok' && target.motion && target.motion.shots.some((s) => s.theme === theme && s.bp === bp)) {
+                // Each motion capture gets its own context: the fake clock it installs belongs to the context
+                // and would freeze the page timers (axe, the next target) of any page that shares it.
+                const makeContext = async (extra = {}) => {
+                  const c = await browser.newContext({ viewport: { width, height: VIEWPORT_HEIGHT }, colorScheme: theme, bypassCSP: true, ...extra });
+                  if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
+                  await c.addInitScript(initScript(theme));
+                  return c;
+                };
+                shot.motion = isStoryFrame(target.url, plan.baseUrl)
+                  ? motionUnsupported(target.motion)
+                  : await runMotion({
+                      browser, makeContext, target, theme, bp, tokens: motionTokens, slugDir,
+                      reapply: reapplyScript(theme), targetUrl: targetUrl(target, plan.baseUrl, theme),
+                    });
               }
             }
           } finally {
