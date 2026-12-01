@@ -15,6 +15,7 @@ const same = async (r1, f1, r2, f2) => (await r1.file(f1)).equals(await r2.file(
 
 let S;
 let T;
+let U;
 test.beforeAll(async () => {
   test.setTimeout(560000);
   S = await renderMotion('motion-s', [
@@ -23,7 +24,6 @@ test.beforeAll(async () => {
     load('left-pseudo'),
     load('shimmer'),
     load('translate-only'),
-    load('media'),
     { state: 'replay', url: '/replay.html', motion: { shots: LIGHT_SM, transitions: [{ name: 't', trigger: [{ click: '#open' }], windowMs: 800 }] } },
     load('modal', '#cta'),
     load('curtain', '#cta'),
@@ -36,6 +36,8 @@ test.beforeAll(async () => {
     load('shadow'),
   ], { tokens: TOKENS });
   T = await renderMotion('motion-t', [load('shadow'), load('declarative')], { tokens: TOKENS });
+  // Their own batch: each of these takes a second capture, and one CLI run has a 120s limit in the helper.
+  U = await renderMotion('motion-u', [load('media'), load('script-clip')], { tokens: TOKENS });
 });
 
 test('an Animation on one property does not hide a script writing another on the same element', () => {
@@ -73,10 +75,26 @@ test('reduced motion: a page whose only motion is a translate keyframe is checke
 });
 
 test('reduced motion: canvas, video and a closed shadow root are counted as unchecked', () => {
-  const c = motion(S.manifest, 'media').checks['reduced-motion'];
+  const c = motion(U.manifest, 'media').checks['reduced-motion'];
   expect(c.status).toBe('pass');
   expect(c.details.unchecked.media).toMatchObject({ canvas: 1, video: 1 });
   expect(c.details.unchecked.closedShadowRoots).toBe(1);
+});
+
+test('tokens also says a canvas, a video and a closed shadow root were not inspected, and determinism is measured', () => {
+  const m = motion(U.manifest, 'media');
+  expect(m.checks.tokens.details.unchecked.media).toMatchObject({ canvas: 1, video: 1 });
+  expect(m.checks.tokens.details.unchecked.closedShadowRoots).toBe(1);
+  // Not assumed: a second capture ran because of the canvas and video.
+  expect(m.determinismNote).toContain('a second run');
+});
+
+test('reduced motion: a scripted clip-path reveal that ignores reduced motion fails, though no box or transform moves', () => {
+  const c = motion(U.manifest, 'script-clip').checks['reduced-motion'];
+  expect(c.status, JSON.stringify(c)).toBe('fail');
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'movement', element: 'div#img', value: 'paint' }));
+  // The CSS entrance did switch to a fade, so nothing else is blamed.
+  expect(c.details.violations.filter((v) => v.kind === 'animation')).toEqual([]);
 });
 
 test('an animation the page made and paused, played by the trigger, is part of the transition: 700ms ease-in fails tokens', () => {

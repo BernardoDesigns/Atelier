@@ -455,6 +455,10 @@ const PAGE_INIT = String.raw`(() => {
     return { ok: true, why: '' };
   };
 
+  // Motion that moves no box and no transform: a clip-path reveal, a blur, a background or mask slide, an SVG
+  // stroke being drawn, an offset-path. One string, so a script that tweens any of them is seen as movement.
+  const paintOf = (cs) => [cs.clipPath, cs.filter, cs.backgroundPosition, cs.maskPosition, cs.strokeDashoffset, cs.offsetDistance].join('|');
+
   // One sample of the page: per-element box and style (pseudo-elements and open shadow roots included, up to
   // CAP), new layout-shift entries, the primary's usability.
   M.sample = (primary) => {
@@ -474,7 +478,7 @@ const PAGE_INIT = String.raw`(() => {
       if (el.tagName === 'CANVAS') media.canvas++;
       else if (el.tagName === 'VIDEO') media.video++;
       snap[id] = [round(r.x), round(r.y), round(r.width), round(r.height), cs.opacity, cs.transform, cs.visibility, cs.color,
-        cs.backgroundColor, el.getAttribute('style') || '', pid, M.ords.get(el), cs.translate, cs.rotate, cs.scale];
+        cs.backgroundColor, el.getAttribute('style') || '', pid, M.ords.get(el), cs.translate, cs.rotate, cs.scale, paintOf(cs)];
       for (const ps of ['::before', '::after']) {
         const pcs = getComputedStyle(el, ps);
         if (pcs.content === 'none' || pcs.content === 'normal') continue;
@@ -482,7 +486,7 @@ const PAGE_INIT = String.raw`(() => {
         count++;
         const key = id + pseudoKey(ps);
         descOf(el, ps, key);
-        snap[key] = [0, 0, 0, 0, pcs.opacity, pcs.transform, pcs.visibility, pcs.color, pcs.backgroundColor, '', id, M.ords.get(el), pcs.translate, pcs.rotate, pcs.scale];
+        snap[key] = [0, 0, 0, 0, pcs.opacity, pcs.transform, pcs.visibility, pcs.color, pcs.backgroundColor, '', id, M.ords.get(el), pcs.translate, pcs.rotate, pcs.scale, paintOf(pcs)];
       }
     }
     const out = {
@@ -551,6 +555,8 @@ export function findMovement(samples) {
       }
       // transform and the individual transform properties (translate, rotate, scale: Tailwind v4 emits them)
       if ([5, 12, 13, 14].some((k) => c[k] !== p[k])) kinds.push('transform');
+      // clip-path, filter, background-position, mask-position, stroke-dashoffset, offset-distance (see paintOf)
+      if (c[15] !== p[15]) kinds.push('paint');
       if (!kinds.length) continue;
       const name = descs[id] || `#${id}`;
       const set = moved.get(name) || new Set();
@@ -652,7 +658,8 @@ export function checkTokens(tokens, cap) {
   if (!tokens) return { status: 'not-checked', reason: 'no motion tokens file given (pass --motion-tokens <file>)' };
   const observed = cap.observed;
   const js = cap.jsDriven;
-  const keys = ['jsDriven', 'scrollDriven', 'iframes', 'truncated'];
+  // Canvas, video and closed shadow roots can hold motion no Animation object describes, so tokens says so too.
+  const keys = ['jsDriven', 'scrollDriven', 'iframes', 'truncated', 'media', 'closedShadowRoots'];
   if (observed.length === 0) {
     if (js.length > 0 || cap.pixelsDiffer) {
       return withUnchecked({
@@ -733,7 +740,12 @@ export function checkReducedMotion(normal, reduced) {
       details: { normalMovingElements: normal.movement.length, violations },
     }, normal, keys);
   }
-  return withUnchecked({ status: 'pass', reason: `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present`, details: { normalMovingElements: normal.movement.length } }, normal, keys);
+  // Script still changed styles in the reduced run. Its box, transforms and paint geometry were compared and did
+  // not move, but an SVG attribute or a canvas drawn by that script was not looked at: say so on the pass.
+  const scripted = reduced.jsDriven.length;
+  const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present`
+    + (scripted ? `; ${scripted} element(s) are still changed by script under reduced motion (box, transform and paint geometry compared, nothing else)` : '');
+  return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
 }
 
 export function checkLayoutShift(tokens, transition, cap) {
@@ -1020,7 +1032,9 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
       // anything was flagged as JS-driven, capture again and compare, so the flag is measured.
       // A load-budget pass or fail also needs the second capture (see confirmLoadBudget), and then the same
       // comparison measures the flag too.
-      const jsDriven = normal.jsDriven.length > 0 || (normal.observed.length === 0 && normal.pixelsDiffer);
+      // A canvas or a video can change pixels with nothing flagged, so their presence also needs the measurement.
+      const hasMedia = normal.media.canvas + normal.media.video > 0;
+      const jsDriven = normal.jsDriven.length > 0 || hasMedia || (normal.observed.length === 0 && normal.pixelsDiffer);
       const lb = entry.checks['load-budget'];
       const needsLoadBudgetRun = lb.status === 'pass' || lb.status === 'fail';
       if (!jsDriven && !needsLoadBudgetRun) {
@@ -1038,7 +1052,8 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
         }
         if (again) {
           entry.deterministic = again.fingerprint === normal.fingerprint;
-          const why = jsDriven ? 'JS-driven motion' : 'a second run to confirm the load budget';
+          const flagged = normal.jsDriven.length > 0 || (normal.observed.length === 0 && normal.pixelsDiffer);
+          const why = flagged ? 'JS-driven motion' : hasMedia ? 'a canvas or video on the page' : 'a second run to confirm the load budget';
           entry.determinismNote = entry.deterministic
             ? `${why}; a second run matched exactly`
             : `${why}; a second run differed, so the page reads real time (document.timeline, network, workers or a real-time callback) and these frames are best effort`;
