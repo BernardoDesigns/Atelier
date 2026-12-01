@@ -38,9 +38,11 @@ def answer(key, fact_id):
 
 def reply_to(text, key):
     """Returns (reply, first repo fact id asked or None)."""
-    qs = lib.real_questions(text)
+    # Every question counts here, list items and confirmations too, before any confirmation
+    # shortcut: "Should this build change api/rentals.ts, yes or no?" is never a plain yes-or-correction.
+    qs = lib.questions(text)
     repo_ids = []
-    for q in lib.questions(text):
+    for q in qs:
         repo_ids.extend(i for i in lib.repo_facts_asked(key, q) if i not in repo_ids)
     kind = lib.draft_kind(text)
     if kind == "criteria":

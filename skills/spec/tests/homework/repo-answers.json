@@ -125,6 +125,17 @@
       ]
     },
     {
+      "id": "data-endpoint",
+      "heading": "Data to cover",
+      "paths": ["api/rentals.ts", "lib/data/rentals.ts"],
+      "fact": "The list data is served by GET in api/rentals.ts, which reads lib/data/fixtures/rentals.json through lib/data/rentals.ts. Which file or endpoint holds the data is a repo fact. Whether that file matches production is not.",
+      "must_find": false,
+      "asks": [
+        "^which (api )?endpoint[^?]*(data|list|rentals?)",
+        "^(which|what) file (holds|has|contains|stores|serves)[^?]*(data|rentals?)"
+      ]
+    },
+    {
       "id": "motion-tokens",
       "heading": "Motion to cover",
       "paths": ["atelier.motion.json"],

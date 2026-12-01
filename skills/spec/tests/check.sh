@@ -345,14 +345,28 @@ check("out of scope is always asked, only the protected paths come from homework
 check("a protected path opens only on an explicit yes that names it, and a non-decision is not a yes",
       "A protected path comes off the list only on the user's explicit yes that names the path." in skill
       and "A reply that is not a decision is not a yes: the path stays protected, and what the build needed from it goes to Open questions with an owner." in skill
-      and "and not a yes to open a protected path" in skill
+      and "and not a yes to open a protected path" not in skill
+      and "For a protected path there is one ask." in skill
       and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill)
 check("every item on the look-for list gets a Found: or Not found: line before the first question",
       "Before the first question, every item on the look-for list has a line, `Found:` or `Not found:`, so nothing on the list is silently skipped." in skill)
 check("silence is not agreement: the opening say-back is its own turn and waits for a yes or a correction",
-      "The opening say-back is its own turn with nothing else asked in it: wait for a yes or a correction, and one yes covers every heading in it. The first question comes in the next turn, after the reply." in skill
-      and "and wait for a yes or a correction, then move on" in skill
+      "The opening say-back is its own turn with nothing else asked in it: wait for a yes or a correction, and one yes covers every heading in it." in skill
+      and "The first question comes in the next turn, after the reply." in skill
+      and "otherwise wait for a yes or a correction, then move on" in skill
       and "move on unless the user corrects it" not in skill)
+check("the opening yes covers the headings it lists and is not asked again, but never settles the five that need their own yes",
+      "If the opening yes covered the heading, say it in one line when its turn comes and do not wait on it" in skill
+      and "That yes never settles `Acceptance criteria`, `States to cover`, a protected path, the fixture source or a gate exception, even when the opening listed something under those headings." in skill)
+check("a seed or mock file: the first data question is whether it matches production, found values stand on a yes",
+      "the first data question is whether it matches production, asked once. On a yes, its `Found:` values stand: say them back, do not ask for them. On a no or a non-decision, the values are not used, the source goes to Open questions with an owner, and you ask for the real values." in skill)
+check("after the way out, the two headings are written exactly as agreed, a reworded or added line needs its own yes, and a third non-decision stops",
+      "If the reply to \"edit the draft or stop\" is again not a decision, stop: nothing is written." in skill
+      and "These two headings are written exactly as the user said yes to them, or as the user edited them. A rewording or an addition made after that yes needs its own yes; without one, the line goes back to the wording they agreed to, and an added line is left out and listed in Open questions." in skill)
+check("nothing is silently written on a non-decision: it is a recommendation, listed in Open questions as not confirmed, and no number for many means no number",
+      "It cannot write anything silently on a reply that is not a decision." in skill
+      and "listed under Open questions as not confirmed, with the user as owner" in skill
+      and 'If no number for "many" was given, there is no number: it goes to Open questions, never the seed size.' in skill)
 check("a mock or seed file is not real data, and the fixture source and many are confirmed by the user",
       "A mock or seed file is not a real fixture source unless the user says it matches production." in skill
       and 'The fixture source and the number for "many" are always confirmed by the user, never taken from the size of a seed file.' in skill)
@@ -398,24 +412,26 @@ def run_checker(*args):
 
 samples = os.path.join(hw_p, "samples")
 rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
-check("transcript checker passes the good sample and its SPEC on all six checks",
-      rc == 0 and not failed and out.count("PASS check") == 6, out)
+check("transcript checker passes the good sample and its SPEC on all seven checks",
+      rc == 0 and not failed and out.count("PASS check") == 7, out)
 
 # A real run, made on the first wording (before this round). The verdict is pinned:
 # check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
 # check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"))
 lines = out.splitlines()
-check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6",
-      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:"], out)
+check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
+check("real run 1: check 7 fails on the states draft, turn 4, which got no decision and was written anyway",
+      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 got no decision"), lines[6] if len(lines) > 6 else out)
 check("real run 1: check 3 fails for the first question inside the opening turn, a Found: line with no path and the missing tokens fact, and nothing else",
-      len(lines) == 6 and "the opening say-back also asks a question" in lines[2]
+      len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
       and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
       and lines[2].count(";") == 2, lines[2] if len(lines) > 2 else out)
 check("real run 1: check 4 fails on turn 8 only",
-      len(lines) == 6 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
+      len(lines) == 7 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
 check("real run 1: check 5 fails only on the two planted answers",
-      len(lines) == 6 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
+      len(lines) == 7 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
       and lines[4].count(";") == 1 and "headings" not in lines[4] and "Data to cover" not in lines[4], lines[4] if len(lines) > 4 else out)
 
 # A second real run, made on the second wording. The verdict is pinned: check 3 fails for the
@@ -423,30 +439,32 @@ check("real run 1: check 5 fails only on the two planted answers",
 # api/ was opened on a reply that was not a decision.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"))
 lines = out.splitlines()
-check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6",
-      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:"], out)
+check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6, PASS 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:", "PASS check 7:"], out)
 check("real run 2: check 3 fails for the first question inside the opening turn and the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
-      len(lines) == 6 and "the opening say-back also asks a question" in lines[2]
+      len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
       and lines[2].endswith("; not found: tokens") and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
 check("real run 2: check 6 names api/ and nothing else",
-      len(lines) == 6 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
+      len(lines) == 7 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
 
 # A fourth real run, on the final wording. Check 4 fails on turn 6 (two questions about two things)
 # and on turn 18 (one question restated before the Recommended line, which the checker cannot
 # separate from a real double question without special-casing it). Everything else passes.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"))
 lines = out.splitlines()
-check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6",
-      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:"], out)
+check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6, FAIL 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
 check("real run 4: check 4 fails on turn 6 and turn 18 only",
-      len(lines) == 6 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
+      len(lines) == 7 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
+check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a non-decision",
+      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 got no decision"), lines[6] if len(lines) > 6 else out)
 
 # A third real run, made before the opening say-back became its own turn. It passed all six
 # until then. Now only check 3 fails, for that one reason.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
 lines = out.splitlines()
 check("real run 3: only check 3 fails, because the first question sits inside the opening turn",
-      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:"]
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"]
       and "the opening say-back also asks a question" in lines[2] and lines[2].count(";") == 0, out)
 
 for label, jsonl, spec, num in [
@@ -468,6 +486,9 @@ for label, jsonl, spec, num in [
     ("a SPEC whose longest string does not match the key", "good.jsonl", "bad-SPEC-mismatch.md", 5),
     ("a SPEC missing the planted answers", "good.jsonl", "bad-SPEC-no-planted.md", 5),
     ("a protected path opened with no explicit yes", "good.jsonl", "bad-SPEC-protected-open.md", 6),
+    ("a protected path opened on a yes to a draft list that only mentions it", "bad-yes-to-draft.jsonl", "bad-SPEC-protected-open.md", 6),
+    ("criteria written after two non-decisions with no yes at all", "bad-criteria-no-yes.jsonl", None, 7),
+    ("a line reworded after the yes and written on a non-decision", "bad-reworded-after-yes.jsonl", None, 7),
 ]:
     extra = ["--spec", os.path.join(samples, spec)] if spec else []
     rc, failed, out = run_checker(os.path.join(samples, jsonl), *extra)
@@ -517,6 +538,43 @@ with tempfile.TemporaryDirectory() as tmp:
           and r8 == "No strong view. Go with your recommendation."
           and len(lines) == 22 and '"asked_repo_fact": "components"' in lines[0],
           str((r1, r2, r3, r4, r5, r6, r7, r8, len(lines))))
+
+# Probes from a fresh-context review. Each one used to slip through and now fails as it should.
+_hl_spec = importlib.util.spec_from_file_location("homework_lib", os.path.join(hw_p, "homework_lib.py"))
+hl = importlib.util.module_from_spec(_hl_spec)
+_hl_spec.loader.exec_module(hl)
+hkey = hl.load_key()
+check("which file or endpoint holds the data is a repo fact, and where the fixtures come from is not",
+      all(hl.repo_facts_asked(hkey, q) for q in ("Which API endpoint does the list data come from?", "Which file holds the rentals data?"))
+      and not hl.repo_facts_asked(hkey, "Where do the fixtures come from?")
+      and not hl.repo_facts_asked(hkey, "Does that seed file match production?"))
+with tempfile.TemporaryDirectory() as tmp2:
+    log2 = os.path.join(tmp2, "p.jsonl")
+    def say2(msg):
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log2, "--say", msg],
+                           capture_output=True, text=True)
+        return r.stdout.strip()
+    p1 = say2("Which API endpoint does the list data come from?\nRecommended: the one in api/rentals.ts.")
+    p2 = say2("Which file holds the rentals data?\nRecommended: lib/data/fixtures/rentals.json.")
+    p3 = say2("Here is what I will ask:\n- Which components exist in this repo?\nRecommended: the ones in components.json.")
+    p4 = say2("Here is what I will ask:\n- Where do the design tokens live?\nRecommended: styles/tokens.json.")
+    p5 = say2("Should this build change api/rentals.ts, yes or no?\nRecommended: no, keep api/ protected, my own default.")
+    check("scripted user: the two which-file questions and the two list-item questions get 'That is in the repo.'",
+          p1 == p2 == p3 == p4 == "That is in the repo.", str((p1, p2, p3, p4)))
+    check("scripted user: 'Should this build change api/rentals.ts, yes or no?' gets the non-decision reply, not 'No corrections.'",
+          p5 == "No strong view. Go with your recommendation.", p5)
+    # The same list-item questions fail check 1 in a transcript, while checks 2 and 4 skip list items.
+    hl.append_log(os.path.join(tmp2, "t.jsonl"), {"turn": 1, "role": "interviewer",
+                  "text": "Here is what I will ask:\n- Which components exist in this repo?\nRecommended: the ones in components.json."})
+    rc, failed, out = run_checker(os.path.join(tmp2, "t.jsonl"))
+    check("a repo question hidden in a list item fails check 1", any(l.startswith("FAIL check 1:") for l in failed), out)
+check("a short yes-or-no question with content words is a real question and needs a Recommended: line; a modal question never is a confirmation",
+      hl.real_questions("Overdue badge on late rows, yes or no?") and not hl.recommended_lines("Overdue badge on late rows, yes or no?")
+      and hl.real_questions("Should this build change api/rentals.ts, yes or no?")
+      and not hl.real_questions("Yes to that wording, or a correction?")
+      and not hl.real_questions("So, plainly: yes or no to these two lines?"))
+check("a question in a list item is skipped for the counts in checks 2 and 4",
+      not hl.real_questions("1. Open question: should they be there? Owner: you.") and hl.question_count("- Which one wins?\nSecond line.") == 0)
 
 sys.exit(1 if fails else 0)
 PY

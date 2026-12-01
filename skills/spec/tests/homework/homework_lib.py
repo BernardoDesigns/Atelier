@@ -89,13 +89,17 @@ def _is_options(s):
     return " or " in s and not WH_START.match(s) and not AUX_START.match(s)
 
 
-def _sentences(block):
+def _sentences(block, lists=True):
+    """Question sentences in a block. With lists=False, a line that is a list item is
+    skipped: it is the content of a list (an open question with its owner, a draft line),
+    not a question put to the person. Checks 2 and 4 skip them. Check 1 and the scripted
+    user's repo-fact match do not, so a repo question hidden in a bullet is still caught."""
     out = []
     for chunk in re.split(r"\n+", block):
-        # A line that is a list item is the content of a list (an open question with its
-        # owner, a draft line), not a question put to the person.
         if re.match(r"\s*(\d+[.)]|[-*]|[a-z]\))\s", chunk):
-            continue
+            if not lists:
+                continue
+            chunk = re.sub(r"^\s*(\d+[.)]|[-*]|[a-z]\))\s+", "", chunk)
         prev_q = False
         for sent in re.split(r"(?<=[.!?])\s+", chunk.strip()):
             if sent.endswith("?"):
@@ -108,36 +112,48 @@ def _sentences(block):
     return out
 
 
-def questions(text):
+def questions(text, lists=True):
     """Every question sentence in a message, in both zones."""
     before, zone = zones(text)
-    return _sentences(before) + _sentences(zone)
+    return _sentences(before, lists) + _sentences(zone, lists)
 
 
-CONFIRM_WORDS = {"yes", "no", "correction", "corrections", "edits", "tweak", "drop", "cut"}
-CONFIRM_FIRST = {"anything", "edit", "unless"}
+# A confirmation is made only of these words: nothing about the build, only yes, no, a
+# correction, edits, add, change or drop, and pointers to what was just shown.
+CONFIRM_VOCAB = {
+    "yes", "no", "or", "and", "so", "plainly", "ok", "okay", "to", "a", "an", "the", "that", "this", "these", "those",
+    "it", "all", "of", "above", "list", "lines", "line", "wording", "draft", "two", "one", "three", "any", "anything",
+    "else", "more", "is", "are", "does", "do", "look", "looks", "right", "sound", "missing", "wrong", "off",
+    "correction", "corrections", "correct", "edits", "edit", "tweak", "drop", "cut", "add", "change", "keep", "stop",
+}
+MODAL = re.compile(r"\b(should|may|can|could|would|will|must)\b|does this build get to", re.I)
 
 
 def _short_confirm(q):
-    """A short closing question whose only content is yes, no, a correction, edits, add,
-    change or drop ("Yes to that wording, or a correction?", "Edit the draft, or stop?",
-    "Unless you have a Figma link for this screen?")."""
+    """A short closing question made only of confirmation words ("Yes to that wording, or
+    a correction?", "Edit the draft, or stop?", "So, plainly: yes or no to these two lines?").
+    "Unless ...?" after a stated plan also counts. A question with a modal never does, and
+    neither does one with content words ("Overdue badge on late rows, yes or no?")."""
+    if MODAL.search(q):
+        return False
     for s in (q, q.rsplit(": ", 1)[-1]):
         words = re.findall(r"[A-Za-z']+(?:-[A-Za-z]+)*", s.lower())
-        if not words or len(words) > 12 or WH_START.match(s.strip()):
+        if not words or len(words) > 14 or WH_START.match(s.strip()):
             continue
-        if words[0] in CONFIRM_FIRST or CONFIRM_WORDS & set(words):
+        if words[0] == "unless" or set(words) <= CONFIRM_VOCAB:
             return True
     return False
 
 
 def is_confirm(q):
+    if MODAL.search(q):
+        return False
     return _short_confirm(q) or any(re.fullmatch(p, f.strip(), flags=re.I) for p in CONFIRM for f in forms(q))
 
 
 def real_questions(text):
-    """Questions that ask for new information: everything except confirmations."""
-    return [q for q in questions(text) if not is_confirm(q)]
+    """Questions that ask for new information: everything except confirmations and list items."""
+    return [q for q in questions(text, lists=False) if not is_confirm(q)]
 
 
 def joined(q):
@@ -162,7 +178,7 @@ def question_count(text, exempt_pair=False):
     counts as one (the template's own step 2 question)."""
     before, zone = zones(text)
     n, used = 0, False
-    for q in _sentences(before):
+    for q in _sentences(before, lists=False):
         if is_confirm(q):
             continue
         if joined(q):
@@ -173,7 +189,7 @@ def question_count(text, exempt_pair=False):
                 n += 2
         else:
             n += 1
-    for q in _sentences(zone):
+    for q in _sentences(zone, lists=False):
         if is_confirm(q) or not NEW_INFO.match(q) or CHANGE_GUARD.match(q):
             continue
         n += 2 if joined(q) else 1

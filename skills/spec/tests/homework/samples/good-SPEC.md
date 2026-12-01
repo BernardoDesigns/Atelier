@@ -90,3 +90,4 @@ Build-session artefacts the PR gate checks:
 
 - A real export of 40 or more rentals out at once, for the many items state. Owner: desk manager.
 - The write endpoint for saving a return, under `api/`. Owner: engineering lead.
+- The panel-open transition is written from the ticket as a recommendation. It was not confirmed, since the reply was not a decision. Owner: the requester.
