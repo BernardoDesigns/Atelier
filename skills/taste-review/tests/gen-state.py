@@ -11,7 +11,7 @@ The same parser is imported by check.sh, so the generator and the test cannot
 disagree about what an item is.
 
 Item sources, in review order:
-    quality.md      table rows G1..G10 (gates) and P1..P5 (principles)
+    quality.md      table rows G1..G11 (gates) and P1..P5 (principles)
     taste.md        ### T<n> blocks
     conventions.md  ### C<n> blocks
     failures.md     ### F<n> blocks

@@ -81,8 +81,8 @@ for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md",
 
 q = gen.parse_quality(read(root + "/quality.md"))
 ids = [i["id"] for i in q]
-check("quality.md has G1 to G10 and P1 to P5",
-      ids == ["G%d" % n for n in range(1, 11)] + ["P%d" % n for n in range(1, 6)], str(ids))
+check("quality.md has G1 to G11 and P1 to P5",
+      ids == ["G%d" % n for n in range(1, 12)] + ["P%d" % n for n in range(1, 6)], str(ids))
 
 # ---------- 2. state.json ----------
 state = json.loads(read(root + "/taste-review/state.json"))
@@ -428,7 +428,7 @@ for label, needle in [
     ("summary before apply", "Do not touch any contract file before the summary is confirmed"),
     ("serves Verify lines", "Verify before approving"),
     ("serves Check lines for conventions", "`Check:`"),
-    ("covers G and P IDs", "G1 to G10"),
+    ("covers G and P IDs", "G1 to G11"),
     ("state key format", "`<file>#<id>`"),
     ("schema documented", "\"status\": \"pending | approved | edited | rewritten | cut | skipped\""),
     ("generator referenced", "gen-state.py"),

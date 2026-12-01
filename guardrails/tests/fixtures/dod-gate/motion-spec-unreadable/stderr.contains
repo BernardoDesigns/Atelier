@@ -1,0 +1,4 @@
+/.atelier/session.json names the SPEC "SPEC.md", and there is no readable file at
+/SPEC.md (moved, renamed or deleted?), so the gate can't tell whether motion was promised
+put the SPEC back at that path, or correct "spec" in that marker
+the user runs this one command: mv '

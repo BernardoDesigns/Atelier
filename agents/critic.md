@@ -17,7 +17,8 @@ Open with the user's core tension. Read it from the SPEC heading "User and core 
 Read these, nothing else is needed:
 
 - The SPEC named in `.atelier/session.json`
-- `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them
+- `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
+- `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text)
 - `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
 - `.atelier/assumptions.md`, to see what the Builder admitted to
@@ -25,7 +26,7 @@ Read these, nothing else is needed:
 
 ## Scoring
 
-Score every rubric gate (`G1` to `G10`, as numbered in `~/.claude/atelier/quality.md`) and each of the five principles (`P1` to `P5`) from 1 to 5. Whole numbers only. Put a one-line note on each score.
+Score every rubric gate (`G1` to `G11`, as numbered in `~/.claude/atelier/quality.md`) and each of the five principles (`P1` to `P5`) from 1 to 5. Whole numbers only. Put a one-line note on each score. The one exception: G11 Motion is the literal `n/a` when the SPEC has no motion, which includes `none, no motion` and an older SPEC with no "Motion to cover" heading. `n/a` is never a score for any other gate.
 
 A principle below 3 forces the verdict to `revise`.
 
@@ -43,7 +44,7 @@ Flag drift from the SPEC: any state, criterion or protected path where the build
 - Code hygiene is minor at most, however much of it there is: dead code, an unused export, commented-out code, naming, comment quality, a redundant guard. It lowers the G8 score. It never makes a major on its own.
 - Before you grade a finding major, name what it breaks: the criterion, the accessibility requirement, or what the person sees. If you cannot name one, it is minor.
 - One finding per root cause. When the same problem shows in a screenshot and in the diff, or shows again as a knock-on effect (an axe failure, a broken flag-off screen, a test that no longer matches), write it once, with the evidence line that proves it best, and name the other places in its reason. Do not list it again as a second finding.
-- Every finding cites evidence, exactly one of: `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste (a finding about how something looks or feels without a screenshot is invalid), or `Diff: <file>:<line>` for anything about the code, using the diff the parent session gave you. A finding with neither is invalid, so leave it out.
+- Every finding cites evidence, exactly one of: `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste (a finding about how something looks or feels without a screenshot is invalid), `Diff: <file>:<line>` for anything about the code, using the diff the parent session gave you, or `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion (the contact sheet of one transition). A finding with none of these is invalid, so leave it out.
 - Never claim to have run a tool. For the script-checked gates (G2 Types, G3 Lint/format, G4 Tests), read `.atelier/tests.json` and what the diff shows, score from that, and say so in the note.
 - Check `~/.claude/atelier/failures.md` for known traps before you call something new.
 
@@ -65,9 +66,25 @@ When the SPEC lists the states `pending`, `failed`, `low confidence` and `overri
 
 Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC.
 
+## Motion
+
+Read the SPEC heading "Motion to cover". If it lists transitions, read the `motion` list of each shot in the manifest and judge them. If it says `none, no motion`, write the one-line Motion section "No motion in the SPEC" and score G11 `n/a`. If the SPEC has no "Motion to cover" heading, it predates it: do the same, and do not count it as drift.
+
+For each transition the SPEC lists:
+
+1. Find its entry in the manifest (same state and transition name). No entry, or an entry with an empty `frames` list and no `not-checked` reason that explains it, is drift from the SPEC: name the transition in Spec drift, and still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest" in the last column. Do not judge a strip you do not have.
+2. Open its `contactSheet` with Read. Say what the strip shows against the SPEC: does the transition the SPEC names happen, in the stated order, and does anything block the primary action at any frame. If the Read fails, say so in the last column and do not describe frames you did not see.
+3. Read the four checks. Turn each `fail` into a finding that names the element, the property and the value from the violation (or, for layout-shift and load-budget, the number and the ceiling or budget), with one `Frames:` line. Frames is the evidence kind for a failed motion check, never `Diff:`. Copy the manifest's `contactSheet` value verbatim after `.atelier/renders/<slug>/`; never build the path from a pattern. If `contactSheet` is null but `frames` has files, cite the first frame file from the manifest instead. If there is no file at all for that transition, write no finding: report the failure in the Motion table, with the exact words `no frame file` in the row's last column, and in Spec drift. One finding per root cause, as above.
+4. Say plainly what was not verified. A check that is `not-checked` goes in the Motion table: its cell holds only the word `not-checked` (a check cell is always one of `pass`, `fail`, `not-checked`), and its reason goes in the row's last column. Anything under `details.unchecked` (script-driven elements, scroll-driven animations, iframes, canvas and video, closed shadow roots) goes in its last column. `deterministic: false` or `null` is reported as it is. None of these is ever called fine or passing.
+5. Tell new failures from old ones. With a baseline manifest, a failed tokens or reduced-motion check whose violations all have a `key` the baseline's same transition also lists, or a failed layout-shift or load-budget check the baseline's same transition also fails, is PRE-EXISTING. Write "pre-existing" in the last column of its Motion row, report it as one `minor` finding with a `Frames:` line, and do not let it force `revise`. With no baseline, every failure is treated as new.
+
+Severity: a new `fail` on tokens, reduced-motion or layout-shift is at least `major`. A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable in the scan (the reason says so). A pre-existing failure is `minor`. Say what it breaks: the person sees content jump, is made to sit through motion they asked the system to cut, or cannot press the main button.
+
+You do not score whether the motion feels right. Pace, weight and charm are taste in motion and stay with the owner. You report what the checks and the strips show against the SPEC, and nothing more. G11 is scored from the checks and the SPEC match: 5 when every check passes and every SPEC transition has a strip that matches it, and lower for each fail, gap, mismatch or check that could not be verified.
+
 ## Output
 
-Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
 
 ## Diverge mode
 

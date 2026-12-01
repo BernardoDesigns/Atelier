@@ -1,0 +1,2 @@
+- motion: demo default.light.sm transition entrance fails the load-budget check, no baseline, so every failure counts: #cta was first usable at 900ms, budget 600ms.
+Make the primary action usable within the budget

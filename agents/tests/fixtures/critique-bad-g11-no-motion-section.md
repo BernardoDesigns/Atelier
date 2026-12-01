@@ -1,0 +1,40 @@
+## Core tension
+
+The user wants a dense table they can scan fast. The build holds it.
+
+## Findings
+
+1. Severity: minor. Row hover contrast is faint in dark.
+   Screenshot: .atelier/renders/table/default.dark.md.png
+
+## Rubric scores
+
+| Gate | Score | Note |
+|---|---|---|
+| G1 System fidelity | 4 | Fine. |
+| G2 Types | 5 | Clean. |
+| G3 Lint/format | 5 | Clean. |
+| G4 Tests | 4 | Fine. |
+| G5 Accessibility | 4 | Fine. |
+| G6 Visual | 4 | Fine. |
+| G7 Lane | 5 | Fine. |
+| G8 Readability | 4 | Fine. |
+| G9 PR hygiene | 4 | Fine. |
+| G10 Taste | 4 | Fine. |
+| G11 Motion | n/a | The SPEC says none, no motion. |
+
+## Principle scores
+
+| Principle | Score | Note |
+|---|---|---|
+| P1 Feelings are the metric | 4 | Fine. |
+| P2 Consistency is care | 4 | Fine. |
+| P3 Restraint is confidence | 4 | Fine. |
+| P4 Systems over one-offs | 4 | Fine. |
+| P5 Warmth through detail | 4 | Fine. |
+
+## Spec drift
+
+None found.
+
+Verdict: pass

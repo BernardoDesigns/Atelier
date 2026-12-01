@@ -2,7 +2,7 @@
 
 What "production grade" means for a prototype built with Atelier. The Builder works to it, the Critic scores against it, and `/wrap` reports on it. Each gate has a pass bar that a script or a reviewer can check. Every threshold here is a draft until `/taste-review` finalizes it.
 
-Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 768, `lg` 1280; protected paths `auth/`, `api/`, `payments/`, `lib/shared/`.
+Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 768, `lg` 1280; protected paths `auth/`, `api/`, `payments/`, `lib/shared/`; motion defaults, load budget 600ms and layout-shift ceiling 0.05.
 
 ## Gates
 
@@ -18,6 +18,7 @@ Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 7
 | G8 | Readability | Code follows the host conventions. No dead code, commented-out code or unused exports. Every name can be understood without reading the SPEC. | Reviewer | draft |
 | G9 | PR hygiene | The diff is under about 400 changed lines of source (tests, stories and fixtures don't count), or a split is proposed in the PR. The PR template is complete. Until preview deployments arrive in v2.1, the PR lists or links the render shots for every state as its preview. New features ship behind a feature flag; with the flag off, the screen is exactly as it was before, layout included. | Reviewer, with a script for the line count | draft |
 | G10 | Taste | The Critic scores each of P1 to P5 from 1 to 5, and no score is below 3. | Reviewer (Critic) | draft |
+| G11 | Motion | For every transition under the SPEC "Motion to cover" a frame strip exists, and the tokens, reduced-motion and layout-shift checks do not fail, and the load-budget check does not fail where a primary action is named. Applies only when the SPEC names motion. | Script (the render harness writes the strips and checks, the definition of done blocks on new failures), reviewer (Critic reads each strip against the SPEC) | draft |
 
 ## Principles
 

@@ -1,0 +1,2 @@
+- motion: demo default.light.sm transition hero fails the reduced-motion check, no baseline, so every failure counts: element div.hero, property transform, value 600ms.
+prefers-reduced-motion: reduce

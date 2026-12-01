@@ -1,0 +1,2 @@
+- motion: .atelier/motion-baseline/other/manifest.json is unreadable or holds more than one JSON document
+- motion: and 6 more motion findings. Fix the motion, then render again.

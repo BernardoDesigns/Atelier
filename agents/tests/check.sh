@@ -43,37 +43,77 @@ sorted_list() {
   printf '%s\n' "$@" | sort | tr '\n' ' '
 }
 
-# Required critique headings, read from the template (Ranking is optional).
+# Required critique headings, read from the template. Ranking and Motion are optional:
+# Ranking is diverge mode only, and a critique in the old shape (G1 to G10, no Motion
+# section) from before G11 existed must still validate.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx 'Ranking'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
+# Evidence kinds: Screenshot, Diff, Frames (a contact sheet). Gate rows: G1 to G10 (old shape)
+# or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
   local req both=${2-}
   req=$(template_headings | paste -sd'|' -)
   awk -v req="$req" -v need_both="${both:+1}" '
     function fail(m) { print "  " m; bad = 1 }
-    function cell(s,   a) { split(s, a, "|"); gsub(/^[ \t]+|[ \t]+$/, "", a[3]); return a[3] }
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
     BEGIN { n = split(req, R, "|"); h = 0; sec = "" }
     /^## / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot or Diff)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
       open = 0
       name = substr($0, 4)
       if (name == "Ranking") { sec = "Ranking"; next }
+      if (name == "Motion") {
+        motion++; sec = "Motion"
+        if (H[h] != "Spec drift") fail("the Motion section must come right after Spec drift")
+        next
+      }
       h++; H[h] = name; sec = name; next
     }
     sec == "Findings" && /^[0-9]+\. / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot or Diff)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
       nf++; lastf = nf; open = 1
-      if ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) heavy = 1
+      curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
+      if (curheavy) heavy = 1
       next
     }
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; next }
+    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
     sec == "Rubric scores" && /^\| G[0-9]+ / {
       g++; s = cell($0)
-      if (s !~ /^[1-5]$/) fail("rubric score out of range: " $0)
+      split($0, ra, "|"); split(trim(ra[2]), rw, " "); gid = rw[1]
+      if (gid != "G" g) fail("gate row " g " is " gid ", expected G" g)
+      if (s == "n/a") {
+        if (gid != "G11") fail("n/a is allowed on G11 only: " $0)
+        else g11na = 1
+      } else if (s !~ /^[1-5]$/) fail("rubric score out of range: " $0)
+      next
+    }
+    sec == "Motion" && /^\|/ {
+      mcells = split($0, ma, "|")
+      c1 = trim(ma[2])
+      if (c1 == "Transition" || c1 ~ /^-+$/) next
+      mrows++
+      if (mcells != 9) { fail("motion row needs 7 cells: " $0); next }
+      rowfail = 0
+      for (k = 3; k <= 6; k++) {
+        v = trim(ma[k])
+        if (v !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
+        if (v == "fail") rowfail = 1
+      }
+      # Counted per row, so a pre-existing mark on one transition cannot excuse a new failure on another.
+      # A failed row with "no frame file" in its last cell has nothing to cite: the failure is reported in
+      # the table and in Spec drift, and no Frames finding is asked for.
+      if (rowfail && trim(ma[8]) !~ /no frame file/) {
+        citerows++
+        if (trim(ma[8]) !~ /pre-existing/) newrows++
+      }
+      if (trim(ma[7]) !~ /^(true|false|null)$/) fail("motion Deterministic must be true, false or null: " $0)
+      if (trim(ma[8]) == "") fail("motion Not inspected cell is empty (say none): " $0)
       next
     }
     sec == "Principle scores" && /^\| P[0-9]+ / {
@@ -88,12 +128,19 @@ validate_critique() {
       verdict = $2
     }
     END {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot or Diff)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
       if (h != n) fail("expected " n " headings, found " h)
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
       if (nf < 1) fail("no numbered findings")
       if (need_both && (shots < 1 || diffs < 1)) fail("expected at least one Screenshot and one Diff finding")
-      if (g != 10) fail("expected 10 gate rows, found " g + 0)
+      if (g != 10 && g != 11) fail("expected 10 or 11 gate rows, found " g + 0)
+      if (motion > 1) fail("more than one Motion section")
+      if (g == 11 && !motion) fail("the G11 row needs a Motion section")
+      if (motion && g != 11) fail("a Motion section needs the G11 row")
+      if (motion && g11na && mrows > 0) fail("G11 is n/a but the Motion section has transition rows")
+      if (motion && g == 11 && !g11na && mrows < 1) fail("G11 is scored but the Motion section has no transition rows")
+      if (citerows > 0 && frames < 1) fail("a failed motion check needs a finding with a Frames line")
+      if (newrows > 0 && heavyframes < 1) fail("a failed motion check is at least major unless the row says pre-existing: add a major or blocker finding with a Frames line, or mark the old failure pre-existing")
       if (p != 5) fail("expected 5 principle rows, found " p + 0)
       if (v != 1) fail("expected exactly one Verdict line, found " v + 0)
       if (lowp && verdict != "revise") fail("a principle below 3 requires Verdict: revise")
@@ -229,6 +276,23 @@ check_not "self-test: a builder without the pathspec fails the source-only check
   has <(sed 's/exclude,glob/x/g' "$BUILDER") "git diff --shortstat HEAD $SRC_PATHSPEC"
 check_not "self-test: a builder without the write rule fails" \
   has <(sed '/^## How you write files/,/^## Build rules/d' "$BUILDER") "only with the Write and Edit tools"
+builder_motion_baseline() {
+  has "$BUILDER" '## Motion' && has "$BUILDER" 'Only when the SPEC lists transitions under `Motion to cover`' \
+    && has "$BUILDER" 'Put a `motion` block on the render-plan target' \
+    && has "$BUILDER" '--motion-tokens atelier.motion.json' && has "$BUILDER" 'at the host repo root' \
+    && has "$BUILDER" 'Make the baseline ONLY when `.atelier/motion-baseline/` holds no manifest for this plan'"'"'s slug' \
+    && has "$BUILDER" 'BEFORE you edit any source, render the same plan once into it' \
+    && has "$BUILDER" 'never render over it and never edit or delete it' \
+    && has "$BUILDER" 'a later pass would bake its own failures into it' \
+    && has "$BUILDER" 'node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json --out .atelier/motion-baseline' \
+    && has "$BUILDER" 'say so in `.atelier/assumptions.md` and go on with no baseline' \
+    && has "$BUILDER" 'Never start a server to get one' \
+    && has "$BUILDER" 'older SPEC' \
+    && [ "$(wc -l < "$BUILDER")" -lt 120 ]
+}
+check "builder: names the motion block, the tokens flag, the baseline render before any edit, and the no-baseline fallback" builder_motion_baseline
+check "build: tells the Critic about the motion baseline and reports motion" \
+  bash -c 'grep -Fq ".atelier/motion-baseline/" "$1" && grep -Fq "Motion to cover" "$1" && grep -Fq "frame strip" "$1" && grep -Fq "The baseline is made on the first Builder pass only" "$1"' _ "$BUILD"
 check "builder: ask only on big decisions"      has "$BUILDER" "Ask only on big decisions"
 check "builder: diverge mode, 4 to 6, per-option worktree" \
   bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "4 to 6" "$1" && grep -Fq "own git worktree" "$1"' _ "$BUILDER"
@@ -268,8 +332,8 @@ core_before_scoring() {
   [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
 check "critic: core tension comes before scoring" core_before_scoring "$CRITIC"
-check "critic: finding with neither Screenshot nor Diff is invalid" \
-  bash -c 'grep -Fq "Screenshot: .atelier/renders/" "$1" && grep -Fq "Diff: <file>:<line>" "$1" && grep -Fq "A finding with neither is invalid" "$1"' _ "$CRITIC"
+check "critic: finding with none of Screenshot, Diff or Frames is invalid" \
+  bash -c 'grep -Fq "Screenshot: .atelier/renders/" "$1" && grep -Fq "Diff: <file>:<line>" "$1" && grep -Fq "A finding with none of these is invalid" "$1"' _ "$CRITIC"
 check "critic: an open blocker or major forces revise" has "$CRITIC" 'Any blocker or major finding forces the verdict to `revise`'
 check "critic: major is defined by what it breaks"     has "$CRITIC" 'it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on'
 check "critic: code hygiene is minor at most"         has "$CRITIC" "Code hygiene is minor at most"
@@ -288,14 +352,48 @@ critic_ai_output() {
   has "$CRITIC" 'Does it say what it is?' && has "$CRITIC" 'Does it say how sure it is?' \
     && has "$CRITIC" 'Does it say how to override it?' && has "$CRITIC" '`pending`, `failed`, `low confidence` and `overridden`'
 }
-critic_no_new_evidence_kind() {
-  # Still exactly two evidence kinds, and the new sections add no other evidence prefix.
-  [ "$(grep -c -E '^- Every finding cites evidence, exactly one of: `Screenshot:' "$CRITIC")" -eq 1 ] \
-    && ! grep -Eq '^(Motion|Video|Trace|Recording):' "$CRITIC"
+critic_three_evidence_kinds() {
+  # Exactly three evidence kinds: Screenshot, Diff and Frames (the contact sheet). The line that
+  # lists them names each once, and no other evidence prefix appears at the start of a line.
+  local text line
+  text=$(cat "${1:-$CRITIC}")
+  line=$(printf '%s\n' "$text" | grep -E '^- Every finding cites evidence, exactly one of: `Screenshot:')
+  [ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || return 1
+  case "$line" in *'`Diff: <file>:<line>`'*'`Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`'*) ;; *) return 1 ;; esac
+  ! printf '%s\n' "$text" | grep -Eq '^(Motion|Video|Trace|Recording|Clip|Gif):'
+}
+critic_motion_duties() {
+  has "$CRITIC" '## Motion' && has "$CRITIC" 'Read the SPEC heading "Motion to cover"' \
+    && has "$CRITIC" 'Open its `contactSheet` with Read' \
+    && has "$CRITIC" 'does the transition the SPEC names happen, in the stated order, and does anything block the primary action' \
+    && has "$CRITIC" 'names the element, the property and the value from the violation' \
+    && has "$CRITIC" 'with one `Frames:` line' \
+    && has "$CRITIC" 'a new `fail` on tokens, reduced-motion or layout-shift is at least `major`' \
+    && has "$CRITIC" 'A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable' \
+    && has "$CRITIC" 'still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest"' \
+    && has "$CRITIC" 'Copy the manifest'"'"'s `contactSheet` value verbatim' && has "$CRITIC" 'never build the path from a pattern' \
+    && has "$CRITIC" 'cite the first frame file from the manifest instead' \
+    && has "$CRITIC" 'Frames is the evidence kind for a failed motion check, never `Diff:`' \
+    && has "$CRITIC" 'If the Read fails, say so in the last column and do not describe frames you did not see' \
+    && has "$CRITIC" '`.atelier/motion-baseline/<slug>/manifest.json`, when it exists' \
+    && has "$CRITIC" 'is PRE-EXISTING' && has "$CRITIC" 'do not let it force `revise`' \
+    && has "$CRITIC" 'With no baseline, every failure is treated as new' \
+    && has "$CRITIC" 'Say plainly what was not verified' && has "$CRITIC" '`not-checked`' && has "$CRITIC" 'details.unchecked' \
+    && has "$CRITIC" 'None of these is ever called fine or passing' \
+    && has "$CRITIC" 'is drift from the SPEC: name the transition in Spec drift' \
+    && has "$CRITIC" 'You do not score whether the motion feels right' \
+    && has "$CRITIC" 'the literal `n/a`' && has "$CRITIC" '`n/a` is never a score for any other gate' \
+    && has "$CRITIC" 'an older SPEC with no "Motion to cover" heading' \
+    && has "$CRITIC" 'Score every rubric gate (`G1` to `G11`'
 }
 check "critic: reads Data to cover, checks the matching shots, cites the shot path" critic_ugly_data
 check "critic: asks the three AI output questions across the four AI states" critic_ai_output
-check "critic: no new evidence kind" critic_no_new_evidence_kind
+check "critic: exactly three evidence kinds, Screenshot, Diff and Frames" critic_three_evidence_kinds
+check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
+check "critic: the output shape lists the Motion section after Spec drift" \
+  has "$CRITIC" 'Principle scores, Spec drift, Motion, then a last line'
+check_not "self-test: a critic with a fourth evidence kind fails" \
+  critic_three_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`' 'Video: x.mp4')
 check "critic: diverge mode ranking"           bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "Ranking" "$1"' _ "$CRITIC"
 
 # ---- wrap command -----------------------------------------------------------
@@ -517,7 +615,7 @@ ranking_last_optional() {
 example_validates() { validate_critique <(awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE") both; }
 template_gate_names() {
   local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do grep -q "^| G$i " "$CRITIQUE_TEMPLATE" || return 1; done
+  for i in 1 2 3 4 5 6 7 8 9 10 11; do grep -q "^| G$i " "$CRITIQUE_TEMPLATE" || return 1; done
   for i in 1 2 3 4 5; do grep -q "^| P$i " "$CRITIQUE_TEMPLATE" || return 1; done
 }
 template_verdict_line() { grep -Eq '^Verdict: <pass \| revise>$' "$CRITIQUE_TEMPLATE"; }
@@ -525,16 +623,78 @@ assumptions_ids() { grep -q '^## A1$' "$ASSUMPTIONS_TEMPLATE" && grep -q '^## A2
 
 check "template: headings in the agreed order"   template_order_ok
 check "template: Ranking is optional and last"   ranking_last_optional
-check "template: G1 to G10 and P1 to P5 rows"    template_gate_names
+template_motion_section() {
+  local order
+  order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Motion|Verdict|Ranking" ] \
+    && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
+}
+template_frames_kind() {
+  grep -Fq '`Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq 'A finding with none of the three evidence lines is invalid' "$CRITIQUE_TEMPLATE"
+}
+template_g11_row() {
+  grep -Eq '^\| G11 Motion \| <1-5, or n/a> \|' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq '`n/a` is allowed on G11 only' "$CRITIQUE_TEMPLATE"
+}
+check "template: G1 to G11 and P1 to P5 rows"    template_gate_names
+check "template: Motion section sits after Spec drift and before the Verdict line, with the table" template_motion_section
+check "template: Frames is the third evidence kind" template_frames_kind
+check "template: G11 row takes 1 to 5 or n/a, and n/a is for G11 only" template_g11_row
 check "template: ends with a Verdict line"       template_verdict_line
 check "template: worked example validates"       example_validates
 check "assumptions template: ids A1 and A2"      assumptions_ids
 check "fixture: critique-good.md validates, with both evidence kinds" validate_critique "$FIX/critique-good.md" both
+old_shape_critique() {
+  # The old shape: ten gate rows, no Motion section, no G11. Older builds have these.
+  [ "$(grep -c '^| G[0-9]* ' "$FIX/critique-good.md")" -eq 10 ] && ! grep -q '^## Motion' "$FIX/critique-good.md" \
+    && ! grep -q '^| G11 ' "$FIX/critique-good.md" && validate_critique "$FIX/critique-good.md"
+}
+check "fixture: an old ten-row critique with no Motion section still validates" old_shape_critique
+check "fixture: critique-good-motion.md validates, cites a Frames line and a Screenshot and a Diff" \
+  bash -c 'bash "$0" --validate-critique "$1" both && grep -Fq "Frames: .atelier/renders/welcome/default.light.sm.motion-entrance.sheet.png" "$1" && grep -Fq "| G11 Motion | 2 |" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion.md"
+check "fixture: a pre-existing failure validates as one minor Frames finding (a frame file, no sheet) with the row marked pre-existing, and Verdict: pass" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq ".motion-entrance.f0.png" "$1" && grep -Fq "pre-existing" "$1" && grep -Fq "Verdict: pass" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-preexisting.md"
+check "fixture: a SPEC transition with no manifest entry validates as an all not-checked row with no Frames finding" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "no entry in the manifest" "$1" && ! grep -Fq "Frames:" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-missing-transition.md"
+check "fixture: critique-good-motion-na.md validates with G11 n/a and the one-line Motion body" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "| G11 Motion | n/a |" "$1" && grep -Fq "No motion in the SPEC" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-na.md"
 check "fixture: critique-good-data.md validates and cites the longest-string shot" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Screenshot: .atelier/renders/thread-summaries/longest-string.light.sm.png" "$1"' "$HERE/check.sh" "$FIX/critique-good-data.md"
 for f in "$FIX"/critique-bad-*.md; do
   check_not "fixture: $(basename "$f") is rejected" validate_critique "$f"
 done
+# Each motion rule rejects for its own reason, not by accident.
+rejects_with() { # <fixture> <text the reason must contain>
+  local out
+  out=$(validate_critique "$FIX/$1") && return 1
+  printf '%s\n' "$out" | grep -Fq -- "$2"
+}
+check "fixture: a Frames line plus a Screenshot line on one finding is rejected as two evidence lines" \
+  rejects_with critique-bad-frames-and-screenshot.md "more than one evidence line"
+check "fixture: a Frames line that is neither a contact sheet nor a frame file is not evidence" \
+  rejects_with critique-bad-frames-not-a-sheet.md "no evidence line"
+check "fixture: n/a on G5 is rejected" rejects_with critique-bad-na-on-g5.md "n/a is allowed on G11 only"
+check "fixture: n/a on a principle is rejected" rejects_with critique-bad-na-on-principle.md "principle score out of range"
+check "fixture: n/a with transition rows in the Motion section is rejected" \
+  rejects_with critique-bad-na-with-rows.md "G11 is n/a but the Motion section has transition rows"
+check "fixture: a G11 row with no Motion section is rejected" \
+  rejects_with critique-bad-g11-no-motion-section.md "the G11 row needs a Motion section"
+check "fixture: a Motion section with no G11 row is rejected" \
+  rejects_with critique-bad-motion-section-no-g11.md "a Motion section needs the G11 row"
+check "fixture: a failed motion check with no Frames finding is rejected" \
+  rejects_with critique-bad-motion-fail-no-frames.md "needs a finding with a Frames line"
+check "fixture: a failed motion check with only a minor finding is rejected" \
+  rejects_with critique-bad-motion-fail-minor.md "unless the row says pre-existing"
+check "fixture: a pre-existing mark on one transition, and a major finding about something else, do not excuse a new failure on another" \
+  rejects_with critique-bad-motion-preexisting-covers-new.md "unless the row says pre-existing"
+check "fixture: a failed check on a transition with no frame file validates with no Frames finding, the row saying so" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "no frame file" "$1" && ! grep -Fq "Frames:" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-no-frame-file.md"
+check "fixture: a motion check cell that is not pass, fail or not-checked is rejected" \
+  rejects_with critique-bad-motion-cell.md "motion check must be pass, fail or not-checked"
+check "fixture: the old two-evidence fixture is still rejected" \
+  rejects_with critique-bad-two-evidence.md "more than one evidence line"
 
 # ---- no em dashes, and rule-file mentions ------------------------------------
 

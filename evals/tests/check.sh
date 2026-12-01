@@ -210,8 +210,8 @@ with open(os.path.join(root, "quality.md"), encoding="utf-8") as fh:
 QUALITY_IDS = set(re.findall(r"^\|\s*([GP][0-9]+)\s*\|", quality, re.M))
 GATES = {i for i in QUALITY_IDS if i.startswith("G")}
 PRINCIPLES = {i for i in QUALITY_IDS if i.startswith("P")}
-report(len(GATES) == 10 and len(PRINCIPLES) == 5,
-       "quality.md lists gates G1 to G10 and principles P1 to P5",
+report(len(GATES) == 11 and len(PRINCIPLES) == 5,
+       "quality.md lists gates G1 to G11 and principles P1 to P5",
        "gates %d, principles %d" % (len(GATES), len(PRINCIPLES)))
 
 defects_path = os.path.join(root, "evals", "calibration", "defects.json")
@@ -255,8 +255,10 @@ for d in defects:
            label + ": ticket is 1 to 5", "got %r" % (ticket,))
 
 covered = {d.get("breaks") for d in defects}
-missing_gates = sorted(GATES - covered, key=lambda g: int(g[1:]))
-report(not missing_gates, "defects cover every gate G1 to G10",
+# G11 Motion applies only to a SPEC that names motion. The five tickets are frozen eight-heading
+# SPECs with none, so the seeded defects cover G1 to G10.
+missing_gates = sorted(GATES - covered - {"G11"}, key=lambda g: int(g[1:]))
+report(not missing_gates, "defects cover every gate G1 to G10 (G11 applies only to a SPEC with motion)",
        "not covered: %s" % missing_gates)
 covered_principles = {p for p in covered if isinstance(p, str) and p.startswith("P")}
 report(len(covered_principles) >= 2, "defects cover at least two principles",

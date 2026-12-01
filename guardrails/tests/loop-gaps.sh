@@ -40,6 +40,8 @@ newrepo() { # <complete> [branch]
     else
         mkdir -p "$r/.atelier"; cp "$SRC/session.json" "$r/.atelier/session.json"
     fi
+    # The marker names SPEC.md and the motion check reads it: an older SPEC with no Motion to cover heading.
+    printf '# SPEC: demo\n\n## Goal\n\nA demo.\n' >"$r/SPEC.md"
     echo base >"$r/README.md"; mkdir -p "$r/src" "$r/auth" "$r/payments" "$r/api" "$r/lib/shared"
     echo a >"$r/src/a.ts"; echo a >"$r/auth/login.ts"; echo a >"$r/lib/shared/util.ts"
     git -C "$r" add README.md src auth lib

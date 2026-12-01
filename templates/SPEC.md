@@ -36,6 +36,15 @@
 
 - 
 
+## Motion to cover
+
+<!-- Every transition on this screen that moves, one bullet each. The render harness films each one and the Critic reads the frame strip. A bullet has four fields in this order, split by " | ": the transition name (letters, digits, "-" and "_"), the state it belongs to (a name from States to cover), what starts it ("page load", or "click on" or "hover on" a named control), and for a page load only, the primary action that must become usable (a name, or a CSS selector if you know it). Example:
+- entrance | state: default | starts: page load | primary: the Save changes button
+- open-menu | state: default | starts: click on the account menu button
+A screen with no motion says the literal words "none, no motion" and nothing else. -->
+
+- 
+
 ## Visual baseline
 
 <!-- A screenshot path, a Figma frame link, or the words "none, first build". Example: "https://www.figma.com/design/<file>?node-id=1-2" -->
@@ -71,10 +80,12 @@ Quality gates, by ID and name (see `quality.md`):
 - G8 Readability
 - G9 PR hygiene
 - G10 Taste
+- G11 Motion
 
 Build-session artefacts the PR gate checks:
 
 - Screenshots rendered for every state under States to cover
+- A frame strip for every transition under Motion to cover
 - The assumptions log, `.atelier/assumptions.md`, reviewed at /wrap
 - A passing test run, recorded in `.atelier/tests.json`
 - A reviewed critique, `.atelier/critique.md`, ending in a `Verdict:` line

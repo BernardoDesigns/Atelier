@@ -51,13 +51,22 @@ If the source number is over 400, hand back with a split proposal INSTEAD of con
 
 The base URL comes from the user. If nothing answers at it, stop and ask. Never start a dev server, a Storybook server or a tunnel yourself.
 
+## Motion
+
+Only when the SPEC lists transitions under `Motion to cover`. If it says `none, no motion`, or has no such heading (an older SPEC), skip this section.
+
+1. Put a `motion` block on the render-plan target of each transition's state: `transitions` with one entry per bullet (`name`, and a `trigger` of `"load"` or the click or hover steps), and `primary` set to the selector of the primary action for a load transition. The shape is under Motion mode in `~/.claude/atelier/render/README.md`.
+2. If `atelier.motion.json` exists at the host repo root, add `--motion-tokens atelier.motion.json` to every render command. If it does not, leave the flag off and do not invent a tokens file.
+3. Make the baseline ONLY when `.atelier/motion-baseline/` holds no manifest for this plan's slug (`.atelier/motion-baseline/<slug>/manifest.json`). Then, BEFORE you edit any source, render the same plan once into it: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json --out .atelier/motion-baseline`, with the tokens flag when it applies. The definition of done compares against this render, so only motion you add can fail it. If a baseline manifest is already there (this is a revise pass), never render over it and never edit or delete it: a later pass would bake its own failures into it. The baseline belongs to the first pass of a build only. On a revise pass (you were sent findings to fix) never make one, even when none is there: the source already holds the first pass's edits, so it would not be a baseline. If the baseline cannot be made (the page does not exist yet, nothing answers at the base URL), say so in `.atelier/assumptions.md` and go on with no baseline. Never start a server to get one.
+4. Every later render goes to the default folder. Open the contact sheet of each transition (`<state>.<theme>.<bp>.motion-<name>.sheet.png`) and fix what you see against the SPEC, then render again.
+
 ## Tests
 
 Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done.
 
 ## Hand back
 
-Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, the test result, and anything you stopped on, including a split proposal.
+Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, the test result, and anything you stopped on, including a split proposal.
 
 ## Never
 
