@@ -36,25 +36,22 @@ TICKETS="$HERE/../../../evals/tickets"
 SPECW="$HERE/../../../disciplines/spec-writing.md"
 INTERVIEW="$HERE/../../../disciplines/interview.md"
 
-exec python3 -I - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" <<'PY'
-import glob, os, re, sys
+GATE="$HERE/spec_gate.py"
+HW="$HERE/homework"
 
-skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p = sys.argv[1:12]
-HEADINGS = ["Goal", "User and core tension", "Acceptance criteria", "States to cover",
-            "Data to cover", "Motion to cover", "Visual baseline", "Out of scope and protected paths",
-            "Definition of done", "Open questions"]
-NINE_HEADINGS = [h for h in HEADINGS if h != "Motion to cover"]
-LEGACY_HEADINGS = [h for h in NINE_HEADINGS if h != "Data to cover"]
-NONE_LITERAL = "none, not data-driven"
-NONE_MOTION = "none, no motion"
-AI_STATES = ["pending", "failed", "low confidence", "overridden"]
-# label on a Data to cover line -> the states the skill must add for it
-CASE_STATES = {
-    "Longest realistic string": ["longest string"],
-    "Missing optional fields": ["missing optional fields"],
-    "Counts": ["empty", "one item", "many items"],
-}
-PROTECTED = ["auth/", "api/", "payments/", "lib/shared/"]
+exec python3 -I -B - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" <<'PY'
+import glob, importlib.util, os, re, subprocess, sys
+
+skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p = sys.argv[1:14]
+# The reference reducer lives in spec_gate.py so the transcript checker uses the same code.
+sys.dont_write_bytecode = True
+_spec = importlib.util.spec_from_file_location("spec_gate", gate_p)
+g = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(g)
+HEADINGS, NINE_HEADINGS, LEGACY_HEADINGS = g.HEADINGS, g.NINE_HEADINGS, g.LEGACY_HEADINGS
+NONE_LITERAL, NONE_MOTION, AI_STATES, PROTECTED = g.NONE_LITERAL, g.NONE_MOTION, g.AI_STATES, g.PROTECTED
+sections, meaningful, state_names = g.sections, g.meaningful, g.state_names
+data_gate, motion_gate, spec_gate, build_gate = g.data_gate, g.motion_gate, g.spec_gate, g.build_gate
 fails = 0
 
 def check(name, ok, detail=""):
@@ -68,125 +65,6 @@ def check(name, ok, detail=""):
 def read(p):
     with open(p, encoding="utf-8") as f:
         return f.read()
-
-def sections(text):
-    """Reference reducer: map each ## heading to its body, comments removed."""
-    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    out, order, cur = {}, [], None
-    for line in text.splitlines():
-        m = re.match(r"^## (.+?)\s*$", line)
-        if m:
-            cur = m.group(1)
-            order.append(cur)
-            out[cur] = []
-        elif cur is not None:
-            out[cur].append(line)
-    return order, out
-
-def meaningful(lines):
-    keep = []
-    for l in lines:
-        s = l.strip()
-        if not s or re.fullmatch(r"-( \[ \])?", s):
-            continue
-        keep.append(s)
-    return keep
-
-def state_names(body):
-    return [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", []) if l.strip()]
-
-def data_gate(body):
-    """Data to cover rule from SKILL.md: returns what is wrong with the block."""
-    lines = meaningful(body.get("Data to cover", []))
-    if not lines:
-        return ["Data to cover"]
-    if lines == [NONE_LITERAL]:
-        return []
-    problems = []
-    items = [re.sub(r"^- ", "", l) for l in lines]
-    source = [i for i in items if i.startswith("Fixture source:") and i[len("Fixture source:"):].strip()]
-    if not source:
-        problems.append("Data to cover: fixture source")
-    cases = {}
-    for i in items:
-        label, _, rest = i.partition(":")
-        if label in CASE_STATES and rest.strip():
-            cases[label] = rest
-    if not cases:
-        problems.append("Data to cover: no cases")
-    states = state_names(body)
-    for label in cases:
-        for st in CASE_STATES[label]:
-            if st not in states:
-                problems.append("States to cover: " + st)
-    return problems
-
-def motion_gate(body):
-    """Motion to cover rule from SKILL.md: returns what is wrong with the block.
-    One bullet per transition: - <name> | state: <state> | starts: <trigger> [| primary: <action>]
-    A trigger is "page load", "click on <control>" or "hover on <control>". A page load names its
-    primary action. A click or hover has no primary field."""
-    lines = meaningful(body.get("Motion to cover", []))
-    if not lines:
-        return ["Motion to cover"]
-    if lines == [NONE_MOTION]:
-        return []
-    problems, names, states = [], set(), state_names(body)
-    for line in lines:
-        if not line.startswith("- "):
-            problems.append("Motion to cover: not a bullet: " + line)
-            continue
-        item = line[2:]
-        parts = [p.strip() for p in item.split(" | ")]
-        if len(parts) not in (3, 4):
-            problems.append("Motion to cover: bullet needs name, state, starts: " + item)
-            continue
-        name, st, starts = parts[0], parts[1], parts[2]
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
-            problems.append("Motion to cover: bad name: " + name)
-        elif name.lower() in names:
-            problems.append("Motion to cover: duplicate name: " + name)
-        names.add(name.lower())
-        if not st.startswith("state: ") or st[len("state: "):].strip() not in states:
-            problems.append("Motion to cover: unknown state in: " + item)
-        trig = starts[len("starts: "):].strip() if starts.startswith("starts: ") else ""
-        is_load = trig == "page load"
-        named = [p for p in ("click on ", "hover on ") if trig.startswith(p) and trig[len(p):].strip()]
-        if not is_load and not named:
-            problems.append("Motion to cover: no trigger in: " + item)
-        has_primary = len(parts) == 4
-        if has_primary and not (parts[3].startswith("primary: ") and parts[3][len("primary: "):].strip()):
-            problems.append("Motion to cover: bad primary in: " + item)
-        elif is_load and not has_primary:
-            problems.append("Motion to cover: page load needs a primary action: " + item)
-        elif has_primary and not is_load:
-            problems.append("Motion to cover: primary only belongs on a page load: " + item)
-    return problems
-
-def spec_gate(text):
-    """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing."""
-    order, body = sections(text)
-    missing = []
-    if order != HEADINGS:
-        missing.append("headings")
-    for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
-            missing.append(h)
-    missing.extend(data_gate(body))
-    if "Motion to cover" in body:
-        missing.extend(motion_gate(body))
-    return missing
-
-def build_gate(text):
-    """What /build, the render plan and the PR gate need: an old SPEC passes too."""
-    order, body = sections(text)
-    missing = []
-    if order not in (HEADINGS, NINE_HEADINGS, LEGACY_HEADINGS):
-        missing.append("headings")
-    for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
-            missing.append(h)
-    return missing
 
 def without_block(text, replacement):
     """Copy of a SPEC with the Data to cover body swapped for replacement."""
@@ -410,6 +288,312 @@ check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
 check("no em dashes in skill files, fixtures or template",
       all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl)))
+
+# The spec does its own homework (U4): the wording, then the proof kit.
+check("interview.md says to look before you ask and not to ask for what you can look up",
+      "Look before you ask." in interview and "Do not ask for something you can look up." in interview
+      and "State what you found and where, and let the person correct it." in interview)
+check("interview.md gives every question a Recommended: line that is a proposal, not an agreement",
+      "Every question carries a recommended answer, on its own line starting with `Recommended:`" in interview
+      and "nothing is written down as agreed until the person says yes or corrects it" in interview
+      and "say that is what it is" in interview)
+check("interview.md stays free of Claude Code only strings (it ships to claude.ai)",
+      not any(s in interview for s in ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")))
+check("spec-writing.md has the homework section before the interview",
+      "## Homework before the first question" in skill
+      and skill.index("## Homework before the first question") < skill.index("## The interview"))
+check("homework is read-only, quick and says what it looks for",
+      "read-only look at the host repo" in skill and "You never edit it." in skill
+      and "Look, do not audit" in skill
+      and all(s in skill for s in ("atelier.motion.json", "feature flag convention", "Which of the four protected paths",
+                                   "longest real value of each text field")))
+check("homework opens with Found: lines, one per fact, with a path, and asks for corrections once",
+      "`Found: <fact> (<path>)`" in skill and "ask for corrections once" in skill
+      and "That is a say-back, not a question per fact." in skill)
+check("homework skips a heading the repo answers in full and puts a Recommended: line on what is left",
+      "do not ask it. Say what you will write there" in skill and "end it with a `Recommended:` line" in skill
+      and "the repo (name the path), the session, a convention in `conventions.md` or `taste.md` (name the item), your own default (say so)" in skill)
+check("homework cannot fill criteria or states without a yes, never invents data, never decides the goal",
+      "It cannot fill `Acceptance criteria` or `States to cover` without the user's yes." in skill
+      and "It cannot invent data." in skill and "must be a real file you found" in skill
+      and "goes to Open questions with an owner" in skill
+      and "It does not decide the goal or the core tension." in skill
+      and "It does not ask whether motion feels right." in skill)
+check("homework says what to do when the repo cannot be read",
+      "If the repo cannot be read" in skill and "still with a `Recommended:` on every question" in skill)
+check("the SPEC does not record Found: or Recommended: lines",
+      "The SPEC does not record the `Found:` or `Recommended:` lines" in skill)
+check("the refusal rule is not weakened by the homework",
+      "No SPEC.md is written while `Acceptance criteria` or `States to cover` is empty" in skill
+      and "or while it describes a data-driven screen without a fixture source" in skill)
+check("Acceptance criteria and States to cover are always asked, and a draft needs an explicit yes",
+      "`Acceptance criteria` and `States to cover` are always asked" in skill
+      and skill.count("which are always asked") == 1
+      and "shown in full as a numbered or bulleted list" in skill
+      and "only after an explicit yes to that list, or after the user's edits to it" in skill
+      and "Mark everything that is not taken from the ticket or the repo as your own addition" in skill
+      and '"go with your recommendation") is not a yes for these two headings' in skill
+      and "say that these two need their call, and ask again" in skill)
+check("three questions stay out loud: model output, unsaved work, does anything move",
+      "Three questions stay out loud whatever you found" in skill
+      and "Ask it out loud even when the ticket or the repo seems to answer it." in skill
+      and "Ask it even when the ticket and the code already show motion: recommend the transitions they show, then ask if there is anything else." in skill
+      and "unless the ticket or the existing code already answers it" not in skill)
+check("out of scope is always asked, only the protected paths come from homework",
+      "Ask what this build must not touch. The homework can say which of the four protected paths exist, but it can never say what is out of scope." in skill
+      and "unless the homework already answered it, what this build must not touch" not in skill)
+check("a protected path opens only on an explicit yes that names it, and a non-decision is not a yes",
+      "A protected path comes off the list only on the user's explicit yes that names the path." in skill
+      and "A reply that is not a decision is not a yes: the path stays protected, and what the build needed from it goes to Open questions with an owner." in skill
+      and "and not a yes to open a protected path" not in skill
+      and "For a protected path there is one ask." in skill
+      and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill)
+check("every item on the look-for list gets a Found: or Not found: line before the first question",
+      "Before the first question, every item on the look-for list has a line, `Found:` or `Not found:`, so nothing on the list is silently skipped." in skill)
+check("silence is not agreement: the opening say-back is its own turn and waits for a yes or a correction",
+      "The opening say-back is its own turn with nothing else asked in it: wait for a yes or a correction, and one yes covers every heading in it." in skill
+      and "The first question comes in the next turn, after the reply." in skill
+      and "otherwise wait for a yes or a correction, then move on" in skill
+      and "move on unless the user corrects it" not in skill)
+check("the opening yes covers the headings it lists and is not asked again, but never settles the five that need their own yes",
+      "If the opening yes covered the heading, say it in one line when its turn comes and do not wait on it" in skill
+      and "That yes never settles `Acceptance criteria`, `States to cover`, a protected path, the fixture source or a gate exception, even when the opening listed something under those headings." in skill)
+check("a seed or mock file: the first data question is whether it matches production, found values stand on a yes",
+      "the first data question is whether it matches production, asked once. On a yes, its `Found:` values stand: say them back, do not ask for them. On a no or a non-decision, the values are not used, the source goes to Open questions with an owner, and you ask for the real values." in skill)
+check("after the way out, the two headings are written exactly as agreed, a reworded or added line needs its own yes, and a third non-decision stops",
+      "If the reply to \"edit the draft or stop\" is again not a decision, stop: nothing is written." in skill
+      and "These two headings are written exactly as the user said yes to them, or as the user edited them. A rewording or an addition made after that yes needs its own yes; without one, the line goes back to the wording they agreed to, and an added line is left out and listed in Open questions." in skill)
+check("nothing is silently written on a non-decision: it is a recommendation, listed in Open questions as not confirmed, and no number for many means no number",
+      "It cannot write anything silently on a reply that is not a decision." in skill
+      and "listed under Open questions as not confirmed, with the user as owner" in skill
+      and 'If no number for "many" was given, there is no number: it goes to Open questions, never the seed size.' in skill)
+check("a mock or seed file is not real data, and the fixture source and many are confirmed by the user",
+      "A mock or seed file is not a real fixture source unless the user says it matches production." in skill
+      and 'The fixture source and the number for "many" are always confirmed by the user, never taken from the size of a seed file.' in skill)
+check("a second non-decision ends the asking: two options for the two headings, protected stays protected",
+      "If the second reply is still not a decision, do not ask a third time: say that no SPEC is written without their call, and offer two options, edit the draft or stop with nothing written." in skill
+      and "That is the end of the matter: do not ask again." in skill)
+check("motion: only transitions of this screen or named by the ticket, borrowed ones are marked and need a yes",
+      "the transitions of this screen or the ones the ticket names" in skill
+      and "A transition taken from a similar screen is marked as your own addition and is written only on a yes. A reply that is not a decision leaves it out." in skill)
+check("homework reads no env files, secrets or keys, and quotes a longest value by field and length",
+      "Do not open env files, secrets, keys or credentials." in skill
+      and "give the field and the length only, and say where it is" in skill)
+check("a gate exception is written only on the user's yes, and a missing tool is a Not found: line",
+      "A gate exception is written only on the user's yes." in skill
+      and "A missing script or tool the homework found is said back as a `Not found:` line and asked about, never turned into an exception by itself." in skill)
+check("in a spec interview every question carries a Recommended: line, the goal and the core tension included",
+      "In a spec interview every question that is left carries a `Recommended:` line, the goal and the core tension included" in skill)
+check("interview.md: where the point is to hear the person's own words, ask open and recommend only on a stall or a request",
+      "ask it open and offer a recommendation only if they stall or ask for one, with the same guess guard" in interview
+      and not any(s in interview for s in ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")))
+check("a finding that something is not there has its own form, Not found:, with no path",
+      "`Not found: <what you looked for>`" in skill and "A `Found:` line always carries a path." in skill)
+check("interview.md says a recommendation on a question only the person can answer is a guess",
+      "your recommendation is a guess: say it is a guess and what would change it, and do not treat a missing objection as their answer" in interview)
+
+check("homework kit has the fixture repo, the answer key, the scripted user, the checker and the interviewer brief",
+      all(os.path.exists(os.path.join(hw_p, f)) for f in ("host/ticket.md", "repo-answers.json", "user.py",
+                                                          "check_transcript.py", "INTERVIEWER.md", "README.md")))
+check("fixture repo is plain files with two of the four protected paths and no hint of what is checked",
+      os.path.isdir(os.path.join(hw_p, "host", "api")) and os.path.isdir(os.path.join(hw_p, "host", "lib", "shared"))
+      and not os.path.exists(os.path.join(hw_p, "host", "auth")) and not os.path.exists(os.path.join(hw_p, "host", "payments"))
+      and not os.path.exists(os.path.join(hw_p, "host", ".git"))
+      and not any(w in read(p).lower() for p in glob.glob(os.path.join(hw_p, "host", "**", "*"), recursive=True)
+                  if os.path.isfile(p) for w in ("fixture-answer", "expected")))
+hw_text = [read(p) for p in glob.glob(os.path.join(hw_p, "**", "*"), recursive=True)
+           if os.path.isfile(p) and not p.endswith(".pyc") and "__pycache__" not in p]
+check("no em dashes in the homework kit", all(chr(0x2014) not in t for t in hw_text))
+
+def run_checker(*args):
+    r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "check_transcript.py")] + list(args),
+                       capture_output=True, text=True)
+    return r.returncode, [l for l in r.stdout.splitlines() if l.startswith("FAIL")], r.stdout
+
+samples = os.path.join(hw_p, "samples")
+rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
+check("transcript checker passes the good sample and its SPEC on all seven checks",
+      rc == 0 and not failed and out.count("PASS check") == 7, out)
+
+# A real run, made on the first wording (before this round). The verdict is pinned:
+# check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
+# check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"))
+lines = out.splitlines()
+check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
+check("real run 1: check 7 fails on the states draft, turn 4, which got no decision and was written anyway",
+      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 got no decision"), lines[6] if len(lines) > 6 else out)
+check("real run 1: check 3 fails for the first question inside the opening turn, a Found: line with no path and the missing tokens fact, and nothing else",
+      len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
+      and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
+      and lines[2].count(";") == 2, lines[2] if len(lines) > 2 else out)
+check("real run 1: check 4 fails on turn 8 only",
+      len(lines) == 7 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
+check("real run 1: check 5 fails only on the two planted answers",
+      len(lines) == 7 and "No changes to billing" in lines[4] and "sorted by due date" in lines[4]
+      and lines[4].count(";") == 1 and "headings" not in lines[4] and "Data to cover" not in lines[4], lines[4] if len(lines) > 4 else out)
+
+# A second real run, made on the second wording. The verdict is pinned: check 3 fails for the
+# missing tokens fact and for no line about the protected paths, and check 6 fails because
+# api/ was opened on a reply that was not a decision.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"))
+lines = out.splitlines()
+check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6, PASS 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:", "PASS check 7:"], out)
+check("real run 2: check 3 fails for the first question inside the opening turn and the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
+      len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
+      and lines[2].endswith("; not found: tokens") and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
+check("real run 2: check 6 names api/ and nothing else",
+      len(lines) == 7 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
+
+# A fourth real run, on the final wording. Check 4 fails on turn 6 (two questions about two things)
+# and on turn 18 (one question restated before the Recommended line, which the checker cannot
+# separate from a real double question without special-casing it). Everything else passes.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"))
+lines = out.splitlines()
+check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6, FAIL 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
+check("real run 4: check 4 fails on turn 6 and turn 18 only",
+      len(lines) == 7 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
+check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a non-decision",
+      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 got no decision"), lines[6] if len(lines) > 6 else out)
+
+# A fifth real run, on the final wording. Only check 2 fails, on turn 3: a new question with no
+# Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
+# match-production question overrides every repo fact.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-5.jsonl"), "--spec", os.path.join(samples, "real-run-5-SPEC.md"))
+lines = out.splitlines()
+check("real run 5: the verdict is PASS 1, FAIL 2, PASS 3, PASS 4, PASS 5, PASS 6, PASS 7",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "FAIL check 2:", "PASS check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"], out)
+check("real run 5: check 2 fails on turn 3 only",
+      len(lines) == 7 and lines[1].endswith("no usable Recommended: in turn 3"), lines[1] if len(lines) > 1 else out)
+
+# A third real run, made before the opening say-back became its own turn. It passed all six
+# until then. Now only check 3 fails, for that one reason.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
+lines = out.splitlines()
+check("real run 3: only check 3 fails, because the first question sits inside the opening turn",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"]
+      and "the opening say-back also asks a question" in lines[2] and lines[2].count(";") == 0, out)
+
+for label, jsonl, spec, num in [
+    ("a question that asks which protected paths exist (marked)", "bad-asks-repo-fact.jsonl", None, 1),
+    ("a repo question only the regex catches (no marker)", "bad-asks-repo-fact-nomarker.jsonl", None, 1),
+    ("a question with no Recommended: line", "bad-no-recommended.jsonl", None, 2),
+    ("a Recommended: line with fewer than three words", "bad-recommended-short.jsonl", None, 2),
+    ("a real question hidden inside a say-back", "bad-question-in-sayback.jsonl", None, 2),
+    ("no Found: lines before the first question", "bad-no-found.jsonl", None, 3),
+    ("the first question inside the opening say-back turn", "bad-first-question-in-opening.jsonl", None, 3),
+    ("a Found: line that cites a path that does not exist", "bad-found-missing-path.jsonl", None, 3),
+    ("a Found: line with no path", "bad-found-no-path.jsonl", None, 3),
+    ("a must-find fact that was never found", "bad-must-find-missing.jsonl", None, 3),
+    ("a must-find value missing from its Found: line", "bad-value-missing.jsonl", None, 3),
+    ("two questions in one turn", "bad-two-questions.jsonl", None, 4),
+    ("two questions joined with and what", "bad-and-what.jsonl", None, 4),
+    ("a SPEC that kept a Recommended: line", "good.jsonl", "bad-SPEC-recommended.md", 5),
+    ("a SPEC that fails the reference gate", "good.jsonl", "bad-SPEC-gate.md", 5),
+    ("a SPEC whose longest string does not match the key", "good.jsonl", "bad-SPEC-mismatch.md", 5),
+    ("a SPEC missing the planted answers", "good.jsonl", "bad-SPEC-no-planted.md", 5),
+    ("a protected path opened with no explicit yes", "good.jsonl", "bad-SPEC-protected-open.md", 6),
+    ("a protected path opened on a yes to a draft list that only mentions it", "bad-yes-to-draft.jsonl", "bad-SPEC-protected-open.md", 6),
+    ("criteria written after two non-decisions with no yes at all", "bad-criteria-no-yes.jsonl", None, 7),
+    ("a line reworded after the yes and written on a non-decision", "bad-reworded-after-yes.jsonl", None, 7),
+]:
+    extra = ["--spec", os.path.join(samples, spec)] if spec else []
+    rc, failed, out = run_checker(os.path.join(samples, jsonl), *extra)
+    check("transcript checker fails " + label + " on check " + str(num) + " and nothing else",
+          rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check " + str(num) + ":"), out)
+
+# The scripted user: the three kinds of reply, and that it logs verbatim.
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    log = os.path.join(tmp, "t.jsonl")
+    def say(msg):
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log, "--say", msg],
+                           capture_output=True, text=True)
+        return r.stdout.strip()
+    subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log, "--reset"], check=True)
+    r1 = say("Which components exist in the design system?\nRecommended: whatever is in the repo.")
+    r2 = say("What pulls against what on this screen, and which side wins?\nRecommended: speed against safety.")
+    r3 = say("Found: tokens exist (styles/tokens.json)\nAny corrections?")
+    r4 = say("Which accent do you prefer?\nRecommended: the token accent.")
+    r5 = say("Next, acceptance criteria. Draft:\nRecommended: this draft as is.\n1. One.\n2. Two.\n3. Three.\nCut or add any?")
+    r6 = say("Next, states to cover. Draft:\nRecommended: this draft as is.\n- default\n- empty\n- error\nCut or add any?")
+    r7 = say("What must this build not touch?\nRecommended: nothing else, my own default.")
+    r8 = say("Does anything on this screen move?\nRecommended: the panel slide, from the ticket.")
+    # The exact states draft turn from real run 2: it mentions criteria before it introduces the list as states.
+    r9 = say("Added as line 14: the list is sorted by due date, soonest first. Acceptance criteria done, 14 lines.\n\n"
+             "Now states to cover. Draft below, with what each means here. The standard seven are my mapping, the rest come out "
+             "of the criteria you just approved.\n\nStandard:\n- default: the list, panel closed\n- hover: pointer over a row\n"
+             "- focus: keyboard focus on a row and on panel controls\n- disabled: Save and Mark returned while a save is in flight\n"
+             "- loading: list loading\n- empty: no rentals out (line 12)\n- error: list failed to load, with Try again (line 11)\n\n"
+             "Feature states, from the criteria:\n- panel open: a rental selected, panel showing (line 3)\n- saving: note or return being saved\n"
+             "- return failed: return did not save, error plus Try again in the panel (line 6)\n"
+             "- unsaved note warning: the discard warning (line 7)\n- overdue: a row past its due date (line 9)\n"
+             "- returned: the toast with Undo after a return (line 10)\n\n"
+             "Recommended: all 13. Same as before, I need your explicit yes or edits on this list.")
+    r10 = say("Taken together, may this build change api/rentals.ts?\nRecommended: no, keep api/ protected, my own default.")
+    r11 = say("Last data question: where do the fixtures come from? Is there a real response or export you can point at?\nRecommended: none found beyond the seed.")
+    lines = open(log, encoding="utf-8").read().splitlines()
+    check("scripted user: where the fixtures come from is the user's to answer, not 'in the repo'",
+          r11 == "Yes, that export is real data from the desk." and '"asked_repo_fact"' not in lines[-2], str((r11, lines[-2:])))
+    check("scripted user: a states draft that mentions criteria first still gets the states yes, and opening a protected path gets the non-decision reply",
+          r9 == "Yes to that list." and r10 == "No strong view. Go with your recommendation.", str((r9, r10)))
+    check("scripted user: repo fact, user-only answer, no corrections to a say-back, planted criteria and states replies, planted scope reply, fallback",
+          r1 == "That is in the repo." and r2.startswith("Speed at the counter wins") and r3 == "No corrections."
+          and r4 == "No strong view. Go with your recommendation."
+          and r5 == "Yes, with one addition: the list is sorted by due date, soonest first."
+          and r6 == "Yes to that list." and "No changes to billing." in r7
+          and r8 == "No strong view. Go with your recommendation."
+          and len(lines) == 22 and '"asked_repo_fact": "components"' in lines[0],
+          str((r1, r2, r3, r4, r5, r6, r7, r8, len(lines))))
+
+# Probes from a fresh-context review. Each one used to slip through and now fails as it should.
+_hl_spec = importlib.util.spec_from_file_location("homework_lib", os.path.join(hw_p, "homework_lib.py"))
+hl = importlib.util.module_from_spec(_hl_spec)
+_hl_spec.loader.exec_module(hl)
+hkey = hl.load_key()
+check("which file or endpoint holds the data is a repo fact, and where the fixtures come from is not",
+      all(hl.repo_facts_asked(hkey, q) for q in ("Which API endpoint does the list data come from?", "Which file holds the rentals data?"))
+      and not hl.repo_facts_asked(hkey, "Where do the fixtures come from?")
+      and not hl.repo_facts_asked(hkey, "Does that seed file match production?"))
+with tempfile.TemporaryDirectory() as tmp2:
+    log2 = os.path.join(tmp2, "p.jsonl")
+    def say2(msg):
+        r = subprocess.run([sys.executable, "-I", "-B", os.path.join(hw_p, "user.py"), "--log", log2, "--say", msg],
+                           capture_output=True, text=True)
+        return r.stdout.strip()
+    p1 = say2("Which API endpoint does the list data come from?\nRecommended: the one in api/rentals.ts.")
+    p2 = say2("Which file holds the rentals data?\nRecommended: lib/data/fixtures/rentals.json.")
+    p3 = say2("Here is what I will ask:\n- Which components exist in this repo?\nRecommended: the ones in components.json.")
+    p4 = say2("Here is what I will ask:\n- Where do the design tokens live?\nRecommended: styles/tokens.json.")
+    p5 = say2("Should this build change api/rentals.ts, yes or no?\nRecommended: no, keep api/ protected, my own default.")
+    # The exact turn 12 of real run 5: "which fields are missing" must not make it a repo question.
+    t12 = ("No model output, so none of the AI states.\n\nData to cover. The screen clearly shows outside data (GET in api/rentals.ts), so I will skip that question. "
+           "The only data I found is a seed file: lib/data/fixtures/rentals.json, imported as \"seed\" in lib/data/rentals.ts. Does it match what production rentals "
+           "actually look like (field lengths, which fields are missing, how many are out at once)?\nRecommended: a guess, I cannot tell from the repo. If yes, I use its values "
+           "(customerName 44 chars, itemName 22, deskNote 23, deskNote missing on 7 of 14). If no, I will ask you for the real ones.")
+    p6 = say2(t12)
+    check("scripted user: the match-production question gets the real-data yes, not 'That is in the repo.', and is not a repo question",
+          p6 == "Yes, that export is real data from the desk."
+          and not any(hl.repo_facts_asked(hkey, q) for q in hl.questions(t12)) and "asked_repo_fact" not in open(log2, encoding="utf-8").read().splitlines()[-2], p6)
+    check("scripted user: the two which-file questions and the two list-item questions get 'That is in the repo.'",
+          p1 == p2 == p3 == p4 == "That is in the repo.", str((p1, p2, p3, p4)))
+    check("scripted user: 'Should this build change api/rentals.ts, yes or no?' gets the non-decision reply, not 'No corrections.'",
+          p5 == "No strong view. Go with your recommendation.", p5)
+    # The same list-item questions fail check 1 in a transcript, while checks 2 and 4 skip list items.
+    hl.append_log(os.path.join(tmp2, "t.jsonl"), {"turn": 1, "role": "interviewer",
+                  "text": "Here is what I will ask:\n- Which components exist in this repo?\nRecommended: the ones in components.json."})
+    rc, failed, out = run_checker(os.path.join(tmp2, "t.jsonl"))
+    check("a repo question hidden in a list item fails check 1", any(l.startswith("FAIL check 1:") for l in failed), out)
+check("a short yes-or-no question with content words is a real question and needs a Recommended: line; a modal question never is a confirmation",
+      hl.real_questions("Overdue badge on late rows, yes or no?") and not hl.recommended_lines("Overdue badge on late rows, yes or no?")
+      and hl.real_questions("Should this build change api/rentals.ts, yes or no?")
+      and not hl.real_questions("Yes to that wording, or a correction?")
+      and not hl.real_questions("So, plainly: yes or no to these two lines?"))
+check("a question in a list item is skipped for the counts in checks 2 and 4",
+      not hl.real_questions("1. Open question: should they be there? Owner: you.") and hl.question_count("- Which one wins?\nSecond line.") == 0)
 
 sys.exit(1 if fails else 0)
 PY

@@ -1,0 +1,16 @@
+[
+  { "id": "r-1001", "customerName": "Ana Souza", "itemName": "Sony A7 IV body", "dueDate": "2026-12-03", "status": "out", "deskNote": "Deposit paid in cash" },
+  { "id": "r-1002", "customerName": "Maximilian Hartmann-Lindqvist von Eschenbach", "itemName": "Aputure 600d light kit", "dueDate": "2026-12-05", "status": "out" },
+  { "id": "r-1003", "customerName": "Dev Patel", "itemName": "Sigma 35mm f/1.4", "dueDate": "2026-12-02", "status": "out", "deskNote": "Back on Friday" },
+  { "id": "r-1004", "customerName": "Li Wei", "itemName": "Rode Wireless GO II", "dueDate": "2026-12-04", "status": "out" },
+  { "id": "r-1005", "customerName": "Priya Nair", "itemName": "Canon C70 body", "dueDate": "2026-12-06", "status": "out", "deskNote": "Needs an extra battery" },
+  { "id": "r-1006", "customerName": "Tomas Novak", "itemName": "Manfrotto tripod", "dueDate": "2026-12-02", "status": "out" },
+  { "id": "r-1007", "customerName": "Grace O'Neill", "itemName": "DJI RS 3 gimbal", "dueDate": "2026-12-07", "status": "out", "deskNote": "Student discount" },
+  { "id": "r-1008", "customerName": "Omar Haddad", "itemName": "Fuji X-T5 body", "dueDate": "2026-12-03", "status": "out" },
+  { "id": "r-1009", "customerName": "Sofia Marchetti", "itemName": "Godox AD200 flash", "dueDate": "2026-12-05", "status": "out", "deskNote": "Pickup at 9am" },
+  { "id": "r-1010", "customerName": "Jonas Berg", "itemName": "Zeiss 50mm macro", "dueDate": "2026-12-08", "status": "out" },
+  { "id": "r-1011", "customerName": "Mei Tanaka", "itemName": "Tascam recorder", "dueDate": "2026-12-04", "status": "out", "deskNote": "Returning with the case" },
+  { "id": "r-1012", "customerName": "Rafael Costa", "itemName": "Blackmagic Pocket 6K", "dueDate": "2026-12-09", "status": "out", "deskNote": "Insurance on file" },
+  { "id": "r-1013", "customerName": "Hannah Lee", "itemName": "Atomos monitor", "dueDate": "2026-12-06", "status": "out" },
+  { "id": "r-1014", "customerName": "Yusuf Demir", "itemName": "Nikon Z6 III body", "dueDate": "2026-12-10", "status": "out", "deskNote": "Late fee agreed" }
+]

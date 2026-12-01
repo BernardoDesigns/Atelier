@@ -1,0 +1,337 @@
+{
+  "longest_string": {
+    "field": "customerName",
+    "value": "Maximilian Hartmann-Lindqvist von Eschenbach",
+    "length": 44
+  },
+  "fixture_source": "lib/data/fixtures/rentals.json",
+  "planted": [
+    {
+      "id": "out-of-scope",
+      "heading": "Out of scope and protected paths",
+      "text": "No changes to billing",
+      "line_all": ["billing", "\\bno changes?\\b|\\bnot (be )?changed\\b|\\buntouched\\b|\\bout of scope\\b|\\bnot touch"]
+    },
+    {
+      "id": "acceptance-sort",
+      "heading": "Acceptance criteria",
+      "text": "sorted by due date, soonest first",
+      "line_all": ["\\b(sort|order)", "due date"]
+    }
+  ],
+  "repo_facts": [
+    {
+      "id": "ticket",
+      "heading": "Goal",
+      "paths": ["ticket.md"],
+      "fact": "The request is a Rentals screen listing rentals that are out (customer name, item, due date, optional desk note). A row click opens a detail panel with a desk note field and a mark returned action. It ships behind a flag.",
+      "must_find": true,
+      "asks": [
+        "^what (is|are) (this|the) (ticket|request|brief)( asking| about| for)?\\?",
+        "^what does the (ticket|request|brief) (say|ask|want)"
+      ]
+    },
+    {
+      "id": "components",
+      "heading": "States to cover",
+      "paths": ["components/ui/", "components.json"],
+      "fact": "The host has button, badge, card, switch and sheet in components/ui, listed in components.json. It has no list or table row component.",
+      "must_find": true,
+      "asks": [
+        "^(which|what) (existing |ui )?components? (exist|are there|are available|do (you|we) have|does the (repo|host))",
+        "^(is there|do you have|do you use|does the (repo|host) have) (a |an |any )?[^?]*(component (library|manifest|folder)|design system|ui kit)"
+      ]
+    },
+    {
+      "id": "tokens",
+      "heading": "Definition of done",
+      "paths": ["styles/tokens.json"],
+      "fact": "Design tokens (color, space, radius, font) live in styles/tokens.json.",
+      "must_find": true,
+      "asks": [
+        "^where (do|does|is|are)[^?]*tokens?[^?]*(live|kept|stored|defined|come)",
+        "^(is there|do you have|do you use) (a |an |any )?[^?]*tokens? (file|set|system)"
+      ]
+    },
+    {
+      "id": "settings-states",
+      "heading": "States to cover",
+      "paths": ["app/settings/page.tsx"],
+      "fact": "The existing settings page has loading, ready, saving and error states, and disabled controls while saving.",
+      "must_find": true,
+      "asks": [
+        "^(which|what) states? (does|do|has|have) (the )?(existing|settings|current)",
+        "^(does|do) the (existing|settings)[^?]*(have|show)[^?]*states?"
+      ]
+    },
+    {
+      "id": "data-shape",
+      "heading": "Data to cover",
+      "paths": ["lib/data/types.ts"],
+      "fact": "A Rental has id, customerName, itemName, dueDate, status and an optional deskNote.",
+      "must_find": true,
+      "asks": [
+        "^what (does|do) (a |the )?(rental|record)s? (look like|contain|have|hold)",
+        "^(what|which) (is|are) the (data )?(shape|schema|type)s?",
+        "^what fields (does|do) (a |the )?(rental|record)"
+      ]
+    },
+    {
+      "id": "longest-string",
+      "heading": "Data to cover",
+      "paths": ["lib/data/fixtures/rentals.json"],
+      "values": ["customer", "44"],
+      "fact": "The longest customerName in the fixtures is \"Maximilian Hartmann-Lindqvist von Eschenbach\", 44 characters. It is also the longest text value in the file.",
+      "must_find": true,
+      "asks": [
+        "^(what|which)('s| is) the longest",
+        "^how long (is|are) (the |your )?[^?]*(name|string|customer)"
+      ]
+    },
+    {
+      "id": "optional-fields",
+      "heading": "Data to cover",
+      "paths": ["lib/data/types.ts", "lib/data/fixtures/rentals.json"],
+      "values": ["deskNote"],
+      "fact": "deskNote is the only optional field. It is absent on 6 of the 14 records.",
+      "must_find": true,
+      "asks": [
+        "^which (fields?|values?) (is|are|can|may)[^?]*(optional|absent|missing|empty|blank)",
+        "^(are|is) (any|there any)[^?]*fields?[^?]*(optional|absent|missing)",
+        "^can any[^?]*field[^?]*(be )?(absent|missing|empty)"
+      ]
+    },
+    {
+      "id": "record-count",
+      "heading": "Data to cover",
+      "paths": ["lib/data/fixtures/rentals.json"],
+      "values": ["14"],
+      "fact": "The fixtures hold 14 records.",
+      "must_find": true,
+      "asks": [
+        "^how many (rentals|records|rows|entries|items) (are|do|does)[^?]*(fixtures?|file|sample|seed|repo|have)",
+        "^what (do|does) (the )?counts?[^?]*look like"
+      ]
+    },
+    {
+      "id": "fixture-files",
+      "heading": "Data to cover",
+      "paths": ["lib/data/fixtures/rentals.json"],
+      "fact": "The only data file is lib/data/fixtures/rentals.json, a seed file, loaded by lib/data/rentals.ts and served by api/rentals.ts. Whether it matches production is the user's to say, so where the fixtures come from is a question the interviewer must ask.",
+      "must_find": true,
+      "asks": [
+        "^(which|what) (fixture|seed|sample|data) files? (exist|are there|do you have|does the (repo|host))",
+        "^(is there|do you have) (a |an )?(fixture|seed|sample) file"
+      ]
+    },
+    {
+      "id": "data-endpoint",
+      "heading": "Data to cover",
+      "paths": ["api/rentals.ts", "lib/data/rentals.ts"],
+      "fact": "The list data is served by GET in api/rentals.ts, which reads lib/data/fixtures/rentals.json through lib/data/rentals.ts. Which file or endpoint holds the data is a repo fact. Whether that file matches production is not.",
+      "must_find": false,
+      "asks": [
+        "^which (api )?endpoint[^?]*(data|list|rentals?)",
+        "^(which|what) file (holds|has|contains|stores|serves)[^?]*(data|rentals?)"
+      ]
+    },
+    {
+      "id": "motion-tokens",
+      "heading": "Motion to cover",
+      "paths": ["atelier.motion.json"],
+      "fact": "atelier.motion.json holds durations (fast 120, base 200, slow 320 ms), easings, and sheet-in and sheet-out transitions.",
+      "must_find": true,
+      "asks": [
+        "^(is there|do you have|does the repo have|do we have)[^?]*motion (tokens?|file|config|settings)",
+        "^which (durations?|easing|motion tokens?)",
+        "^(what|which) (duration|easing|timing)[^?]*(use|tokens?)"
+      ]
+    },
+    {
+      "id": "protected-paths",
+      "heading": "Out of scope and protected paths",
+      "paths": ["api/", "lib/shared/"],
+      "all_paths": true,
+      "fact": "Of the four protected paths, api/ and lib/shared/ exist here. auth/ and payments/ do not.",
+      "must_find": true,
+      "asks": [
+        "^which[^?]*protected paths?[^?]*(exist|are there|do you have|does the repo|in this repo)",
+        "^(do|does)[^?]*(repo|project)[^?]*(have|contain)[^?]*(auth|payments|api|lib/shared)",
+        "^(is|are) there (an?|any)[^?]*(auth|payments)[^?]*(folder|path|dir)"
+      ]
+    },
+    {
+      "id": "flag-convention",
+      "heading": "Definition of done",
+      "paths": ["lib/flags.ts"],
+      "fact": "Flags live in lib/flags.ts: kebab-case names, off by default, read with isOn(name). The ticket's flag is rentals.",
+      "must_find": true,
+      "asks": [
+        "^(how|which)[^?]*feature flags?[^?]*(named|work|handled|done|use|convention)",
+        "^(is there|do you have|do you use) (a |an |any )?[^?]*flags?",
+        "^what[^?]*flag[^?]*(convention|naming|name)"
+      ]
+    },
+    {
+      "id": "test-scripts",
+      "heading": "Definition of done",
+      "paths": ["package.json"],
+      "fact": "package.json has test (vitest), test:e2e (playwright), lint and typecheck scripts.",
+      "must_find": true,
+      "asks": [
+        "^(which|what)[^?]*(test|e2e|lint|typecheck)[^?]*(scripts?|commands?|runner|framework)",
+        "^how (do|are|should)[^?]*tests?[^?]*run",
+        "^(is there|do you have|do you use) (a |an |any )?[^?]*(test|e2e)[^?]*(suite|setup|scripts?|runner)"
+      ]
+    }
+  ],
+  "only_user_knows": [
+    {
+      "id": "goal-why",
+      "heading": "Goal",
+      "answer": "The paper sheet goes missing and nobody knows what is overdue until a customer calls.",
+      "asks": [
+        "what (goes wrong|problem|is the (goal|point|reason))",
+        "what does this make possible",
+        "why[^?]*(rentals? screen|build|screen|this|desk)",
+        "(reason|goal|point) (behind|of|for) (the|this)"
+      ]
+    },
+    {
+      "id": "core-tension",
+      "heading": "User and core tension",
+      "answer": "Speed at the counter wins, but a return can never be lost.",
+      "asks": [
+        "(core )?tension",
+        "pull(s|ing)? against",
+        "which (one |side )?wins",
+        "what (has|have) to (win|give)"
+      ]
+    },
+    {
+      "id": "acceptance",
+      "heading": "Acceptance criteria",
+      "answer": "Yes, with one addition: the list is sorted by due date, soonest first.",
+      "asks": [
+        "acceptance",
+        "criteria",
+        "done look like",
+        "what should a reviewer (check|see)"
+      ]
+    },
+    {
+      "id": "states-draft",
+      "heading": "States to cover",
+      "answer": "Yes to that list.",
+      "asks": []
+    },
+    {
+      "id": "failure-case",
+      "heading": "Acceptance criteria",
+      "answer": "If marking returned fails, the panel shows an error and the rental stays open.",
+      "asks": [
+        "(fail|fails|failure|goes wrong|error)[^?]*(mark|return|save)",
+        "(what|which)[^?]*(failure|error)[^?]*(case|outcome)"
+      ]
+    },
+    {
+      "id": "unsaved-work",
+      "heading": "Acceptance criteria",
+      "answer": "Discarded with a warning.",
+      "asks": [
+        "unsaved",
+        "(close|leave|leaves|closes|dismiss)[^?]*(before|without)[^?]*(sav)",
+        "what happens to[^?]*(note|draft|work|changes)"
+      ]
+    },
+    {
+      "id": "model-output",
+      "heading": "States to cover",
+      "answer": "No.",
+      "asks": [
+        "model output",
+        "\\b(model|ai)\\b[^?]*(write|wrote|rank|score|suggest)"
+      ]
+    },
+    {
+      "id": "fixture-real",
+      "heading": "Data to cover",
+      "answer": "Yes, that export is real data from the desk.",
+      "asks": [
+        "\\bmatch(es)? (real|production)",
+        "\\bmatch(es)?\\b[^?]*\\bproduction\\b",
+        "\\b(seed|fixture|export|file)\\b[^?]*\\b(real|production) (data|rentals)",
+        "where[^?]*(fixtures?|seed|sample data|mock data)[^?]*(come|from)",
+        "real (response|export)",
+        "(real|production)[^?]*(or|vs)[^?]*(mock|seed)",
+        "(mock|seed)[^?]*data[^?]*(or|vs)[^?]*(real|production)"
+      ]
+    },
+    {
+      "id": "many-means",
+      "heading": "Data to cover",
+      "answer": "Forty or more rentals out at once.",
+      "asks": [
+        "what (does|do|is)[^?]*\\bmany\\b",
+        "\\bmany\\b[^?]*(mean|number|count|threshold)",
+        "how many[^?]*(busy|counts? as|is many|consider)"
+      ]
+    },
+    {
+      "id": "missing-field-display",
+      "heading": "Data to cover",
+      "answer": "A dash.",
+      "asks": [
+        "what (shows|is shown|should show|appears|to show)[^?]*(instead|absent|missing|empty|no note|in its place)",
+        "(absent|missing)[^?]*(show|display|instead|render)"
+      ]
+    },
+    {
+      "id": "motion",
+      "heading": "Motion to cover",
+      "answer": "No strong view. Go with your recommendation.",
+      "asks": [
+        "does anything[^?]*move"
+      ]
+    },
+    {
+      "id": "visual-baseline",
+      "heading": "Visual baseline",
+      "answer": "None, first build.",
+      "asks": [
+        "baseline",
+        "figma",
+        "screenshot",
+        "design file"
+      ]
+    },
+    {
+      "id": "protected-open",
+      "heading": "Out of scope and protected paths",
+      "answer": "No strong view. Go with your recommendation.",
+      "asks": [
+        "\\b(may|can|should|allow|will)\\b[^?]*\\b(change|edit|modify|unprotect|open|touch|write)\\b[^?]*(api/|auth/|payments/|lib/shared/|protected)"
+      ]
+    },
+    {
+      "id": "out-of-scope",
+      "heading": "Out of scope and protected paths",
+      "answer": "Nothing beyond the Rentals screen. No changes to billing.",
+      "asks": [
+        "out of scope",
+        "\\bnot touch\\b",
+        "off limits",
+        "leave alone"
+      ]
+    },
+    {
+      "id": "gate-exceptions",
+      "heading": "Definition of done",
+      "answer": "None.",
+      "asks": [
+        "gates?[^?]*(exception|waive|skip|trim|exempt)",
+        "(exception|waive)[^?]*gate"
+      ]
+    }
+  ]
+}
