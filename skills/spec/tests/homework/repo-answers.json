@@ -244,6 +244,16 @@
       ]
     },
     {
+      "id": "fixture-real",
+      "heading": "Data to cover",
+      "answer": "Yes, that export is real data from the desk.",
+      "asks": [
+        "\\bmatch(es)? (real|production)",
+        "(real|production)[^?]*(or|vs)[^?]*(mock|seed)",
+        "(mock|seed)[^?]*data[^?]*(or|vs)[^?]*(real|production)"
+      ]
+    },
+    {
       "id": "many-means",
       "heading": "Data to cover",
       "answer": "Forty or more rentals out at once.",

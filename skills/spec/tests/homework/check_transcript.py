@@ -22,7 +22,8 @@ Checks:
      in brackets or after a comma is fine) with three or more words of answer. A turn
      whose only questions are confirmations ("Yes, or tweak it?") is exempt.
   3. Found: lines with real paths, covering the must_find facts and their values, came
-     before the first question. Not found: lines need no path and are not checked.
+     before the first question, in an opening say-back turn that asks nothing but for
+     corrections. Not found: lines need no path and are not checked.
   4. One question at a time. THE RULE: questions are counted BEFORE the Recommended
      line. After it, a question counts only if it asks for new information of a
      different kind: it starts with who, what, where, when, why or how and is not a
@@ -130,6 +131,12 @@ def main(argv):
         before.extend(lib.found_lines(r["text"]))
     problems = []
     cited = []
+    # The opening say-back is its own turn: the only question it may hold is a request for corrections.
+    opening = next((r for r in turns if lib.found_lines(r["text"])), None)
+    if opening:
+        extra = [q for q in lib.questions(opening["text"]) if not lib.is_confirm(q)]
+        if extra:
+            problems.append("the opening say-back also asks a question: " + extra[0][:60])
     if not before:
         problems.append("no Found: lines before the first question")
     for line in before:

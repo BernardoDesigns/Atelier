@@ -39,7 +39,7 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 - Longest realistic string: customerName, "Maximilian Hartmann-Lindqvist von Eschenbach", 44 characters in the saved records
 - Missing optional fields: deskNote is absent on 6 of the 14 records, the row shows a dash
 - Counts: 0, 1 and many, where many means 40 or more
-- Fixture source: the saved records in lib/data/fixtures/rentals.json
+- Fixture source: the saved records in lib/data/fixtures/rentals.json, confirmed by the desk as real data
 
 ## Motion to cover
 

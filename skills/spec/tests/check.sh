@@ -349,6 +349,30 @@ check("a protected path opens only on an explicit yes that names it, and a non-d
       and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill)
 check("every item on the look-for list gets a Found: or Not found: line before the first question",
       "Before the first question, every item on the look-for list has a line, `Found:` or `Not found:`, so nothing on the list is silently skipped." in skill)
+check("silence is not agreement: the opening say-back is its own turn and waits for a yes or a correction",
+      "The opening say-back is its own turn with nothing else asked in it: wait for a yes or a correction, and one yes covers every heading in it. The first question comes in the next turn, after the reply." in skill
+      and "and wait for a yes or a correction, then move on" in skill
+      and "move on unless the user corrects it" not in skill)
+check("a mock or seed file is not real data, and the fixture source and many are confirmed by the user",
+      "A mock or seed file is not a real fixture source unless the user says it matches production." in skill
+      and 'The fixture source and the number for "many" are always confirmed by the user, never taken from the size of a seed file.' in skill)
+check("a second non-decision ends the asking: two options for the two headings, protected stays protected",
+      "If the second reply is still not a decision, do not ask a third time: say that no SPEC is written without their call, and offer two options, edit the draft or stop with nothing written." in skill
+      and "That is the end of the matter: do not ask again." in skill)
+check("motion: only transitions of this screen or named by the ticket, borrowed ones are marked and need a yes",
+      "the transitions of this screen or the ones the ticket names" in skill
+      and "A transition taken from a similar screen is marked as your own addition and is written only on a yes. A reply that is not a decision leaves it out." in skill)
+check("homework reads no env files, secrets or keys, and quotes a longest value by field and length",
+      "Do not open env files, secrets, keys or credentials." in skill
+      and "give the field and the length only, and say where it is" in skill)
+check("a gate exception is written only on the user's yes, and a missing tool is a Not found: line",
+      "A gate exception is written only on the user's yes." in skill
+      and "A missing script or tool the homework found is said back as a `Not found:` line and asked about, never turned into an exception by itself." in skill)
+check("in a spec interview every question carries a Recommended: line, the goal and the core tension included",
+      "In a spec interview every question that is left carries a `Recommended:` line, the goal and the core tension included" in skill)
+check("interview.md: where the point is to hear the person's own words, ask open and recommend only on a stall or a request",
+      "ask it open and offer a recommendation only if they stall or ask for one, with the same guess guard" in interview
+      and not any(s in interview for s in ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")))
 check("a finding that something is not there has its own form, Not found:, with no path",
       "`Not found: <what you looked for>`" in skill and "A `Found:` line always carries a path." in skill)
 check("interview.md says a recommendation on a question only the person can answer is a guess",
@@ -384,9 +408,10 @@ rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec
 lines = out.splitlines()
 check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:"], out)
-check("real run 1: check 3 fails for the missing tokens fact and a Found: line with no path, and nothing else",
-      len(lines) == 6 and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
-      and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
+check("real run 1: check 3 fails for the first question inside the opening turn, a Found: line with no path and the missing tokens fact, and nothing else",
+      len(lines) == 6 and "the opening say-back also asks a question" in lines[2]
+      and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
+      and lines[2].count(";") == 2, lines[2] if len(lines) > 2 else out)
 check("real run 1: check 4 fails on turn 8 only",
       len(lines) == 6 and lines[3].endswith("turn 8 has 2"), lines[3] if len(lines) > 3 else out)
 check("real run 1: check 5 fails only on the two planted answers",
@@ -400,15 +425,19 @@ rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec
 lines = out.splitlines()
 check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:"], out)
-check("real run 2: check 3 fails for the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
-      len(lines) == 6 and lines[2].endswith(": not found: tokens"), lines[2] if len(lines) > 2 else out)
+check("real run 2: check 3 fails for the first question inside the opening turn and the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
+      len(lines) == 6 and "the opening say-back also asks a question" in lines[2]
+      and lines[2].endswith("; not found: tokens") and lines[2].count(";") == 1, lines[2] if len(lines) > 2 else out)
 check("real run 2: check 6 names api/ and nothing else",
       len(lines) == 6 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
 
-# A third real run, on the final wording. All six pass.
+# A third real run, made before the opening say-back became its own turn. It passed all six
+# until then. Now only check 3 fails, for that one reason.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
-check("real run 3: all six checks pass",
-      rc == 0 and not failed and out.count("PASS check") == 6, out)
+lines = out.splitlines()
+check("real run 3: only check 3 fails, because the first question sits inside the opening turn",
+      rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:"]
+      and "the opening say-back also asks a question" in lines[2] and lines[2].count(";") == 0, out)
 
 for label, jsonl, spec, num in [
     ("a question that asks which protected paths exist (marked)", "bad-asks-repo-fact.jsonl", None, 1),
@@ -417,6 +446,7 @@ for label, jsonl, spec, num in [
     ("a Recommended: line with fewer than three words", "bad-recommended-short.jsonl", None, 2),
     ("a real question hidden inside a say-back", "bad-question-in-sayback.jsonl", None, 2),
     ("no Found: lines before the first question", "bad-no-found.jsonl", None, 3),
+    ("the first question inside the opening say-back turn", "bad-first-question-in-opening.jsonl", None, 3),
     ("a Found: line that cites a path that does not exist", "bad-found-missing-path.jsonl", None, 3),
     ("a Found: line with no path", "bad-found-no-path.jsonl", None, 3),
     ("a must-find fact that was never found", "bad-must-find-missing.jsonl", None, 3),
