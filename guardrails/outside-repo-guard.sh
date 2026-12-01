@@ -1,10 +1,18 @@
 #!/bin/bash
 # PreToolUse hook for Write / Edit / NotebookEdit.
 #
-# Inside the current git repo or worktree: stays silent, the normal permission
-# flow applies (git can recover tracked files).
-# Outside it, or when there's no repo at all: asks first and shows the full
-# resolved path. Claude's own scratchpad (/private/tmp/claude-<uid>/) is exempt.
+# The question is asked about the FILE, not about where the session started. The
+# file's nearest existing parent folder is the one git is asked about, so a new
+# file in a new folder works, and so does a linked worktree (where .git is a
+# file, which git reads itself).
+#
+# Stays silent, so the normal permission flow applies (git can recover tracked
+# files), when the file is in a git work tree: any repo or linked worktree,
+# wherever the session started. A file under the session's own repo root is
+# silent too, as it always was.
+# Asks first, and shows the full resolved path, when the file is in no git work
+# tree at all.
+# Claude's own scratchpad (/private/tmp/claude-<uid>/) is exempt.
 # Any path with a '..' segment asks, so it can't be used to step out of the repo.
 #
 # settings.json doesn't call this file directly. install.sh wraps it so that a
@@ -23,6 +31,14 @@ ask() {
         }
     }'
     exit 0
+}
+
+# Work tree root of the repo that holds <dir>, symlinks resolved. Empty if none.
+toplevel() { # <existing dir>
+    local r
+    r=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
+    [ -n "$r" ] || return 1
+    (cd "$r" 2>/dev/null && pwd -P)
 }
 
 input=$(cat)
@@ -47,8 +63,10 @@ while [ ! -d "$dir" ] && [ "$dir" != "/" ]; do
 done
 if [ -e "$target" ]; then
     resolved=$(realpath "$target" 2>/dev/null) || resolved=$target
+    probe=$(dirname "$resolved")
 else
-    resolved="$(cd "$dir" 2>/dev/null && pwd -P)/$rest"
+    probe=$(cd "$dir" 2>/dev/null && pwd -P)
+    resolved="${probe%/}/$rest"
 fi
 
 # Claude's own session scratchpad is exempt. Only that tree, nothing else in /tmp.
@@ -56,14 +74,32 @@ case "$resolved" in
     "/private/tmp/claude-$(id -u)"/*) exit 0 ;;
 esac
 
-root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
-if [ -z "$root" ]; then
+# The session's repo, if it has one. The session folder can be gone (a removed
+# worktree), so this walks up to the nearest folder that still exists too.
+sdir=$cwd
+while [ ! -d "$sdir" ] && [ "$sdir" != "/" ]; do
+    sdir=$(dirname "$sdir")
+done
+session_root=$(toplevel "$sdir")
+
+if [ -n "$session_root" ]; then
+    case "$resolved" in
+        "$session_root"/*) exit 0 ;;
+    esac
+fi
+
+# The repo that holds the file itself.
+target_root=""
+[ -n "$probe" ] && [ -d "$probe" ] && target_root=$(toplevel "$probe")
+
+if [ -z "$target_root" ]; then
+    if [ -n "$session_root" ]; then
+        ask "Guardrail: write outside the repo ($session_root). Target: $resolved"
+    fi
     ask "Guardrail: not in a git repo, so this write isn't recoverable with git. Target: $resolved"
 fi
-root=$(cd "$root" && pwd -P)
-
 case "$resolved" in
-    "$root"/*) exit 0 ;;
+    "$target_root"/*) exit 0 ;;
 esac
 
-ask "Guardrail: write outside the repo ($root). Target: $resolved"
+ask "Guardrail: couldn't place this file in a git repo, confirm this write. Target: $resolved"
