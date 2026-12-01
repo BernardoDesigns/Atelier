@@ -400,10 +400,15 @@ rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec
 lines = out.splitlines()
 check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:"], out)
-check("real run 2: check 3 fails for the missing tokens fact and the missing protected paths line, and nothing else",
-      len(lines) == 6 and lines[2].endswith("not found: tokens; not found: protected-paths"), lines[2] if len(lines) > 2 else out)
+check("real run 2: check 3 fails for the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
+      len(lines) == 6 and lines[2].endswith(": not found: tokens"), lines[2] if len(lines) > 2 else out)
 check("real run 2: check 6 names api/ and nothing else",
       len(lines) == 6 and lines[5].endswith("api/ opened with no explicit yes"), lines[5] if len(lines) > 5 else out)
+
+# A third real run, on the final wording. All six pass.
+rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
+check("real run 3: all six checks pass",
+      rc == 0 and not failed and out.count("PASS check") == 6, out)
 
 for label, jsonl, spec, num in [
     ("a question that asks which protected paths exist (marked)", "bad-asks-repo-fact.jsonl", None, 1),

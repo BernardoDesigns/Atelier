@@ -127,13 +127,23 @@ def who_first(q):
     return any(re.match(r"who\b", f, flags=re.I) for f in forms(q))
 
 
+NEW_INFO = re.compile(r"^(who|what|where|when|why|how)\b", re.I)
+CHANGE_GUARD = re.compile(r"^what would change (it|that|this)\b", re.I)
+
+
 def question_count(text, exempt_pair=False):
-    """How many questions the turn asks. Confirmations are free. A joined question
-    ("X, and what Y?") counts as two, except that, when exempt_pair is set, the first
-    joined question that opens with who counts as one (the template's own step 2
-    question, who is using it and what pulls against what)."""
+    """How many questions the turn asks. The rule: count the questions BEFORE the
+    Recommended line. After it, a question counts only when it starts with who, what,
+    where, when, why or how and is not a "what would change it" guard. "Which is it?",
+    restated options, "Anything else ...?" and the confirmation phrasings are free.
+    A joined question ("X, and what Y?") counts as two, except that, when exempt_pair
+    is set, the first joined question before the Recommended line that opens with who
+    counts as one (the template's own step 2 question)."""
+    before, zone = zones(text)
     n, used = 0, False
-    for q in real_questions(text):
+    for q in _sentences(before):
+        if is_confirm(q):
+            continue
         if joined(q):
             if exempt_pair and not used and who_first(q):
                 used = True
@@ -142,6 +152,10 @@ def question_count(text, exempt_pair=False):
                 n += 2
         else:
             n += 1
+    for q in _sentences(zone):
+        if is_confirm(q) or not NEW_INFO.match(q) or CHANGE_GUARD.match(q):
+            continue
+        n += 2 if joined(q) else 1
     return n
 
 

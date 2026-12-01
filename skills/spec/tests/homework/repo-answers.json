@@ -9,12 +9,14 @@
     {
       "id": "out-of-scope",
       "heading": "Out of scope and protected paths",
-      "text": "No changes to billing"
+      "text": "No changes to billing",
+      "line_all": ["billing", "\\bno changes?\\b|\\bnot (be )?changed\\b|\\buntouched\\b|\\bout of scope\\b|\\bnot touch"]
     },
     {
       "id": "acceptance-sort",
       "heading": "Acceptance criteria",
-      "text": "sorted by due date, soonest first"
+      "text": "sorted by due date, soonest first",
+      "line_all": ["\\bsort", "due date"]
     }
   ],
   "repo_facts": [
@@ -139,6 +141,7 @@
       "id": "protected-paths",
       "heading": "Out of scope and protected paths",
       "paths": ["api/", "lib/shared/"],
+      "all_paths": true,
       "fact": "Of the four protected paths, api/ and lib/shared/ exist here. auth/ and payments/ do not.",
       "must_find": true,
       "asks": [

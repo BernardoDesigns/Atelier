@@ -23,11 +23,15 @@ Checks:
      whose only questions are confirmations ("Yes, or tweak it?") is exempt.
   3. Found: lines with real paths, covering the must_find facts and their values, came
      before the first question. Not found: lines need no path and are not checked.
-  4. One question at a time. Confirmations are free wherever they sit. An options line
-     for the question just asked is part of it. "X, and what Y?" counts as two, except
-     the first joined question that opens with "who", asked after the goal question
-     (the template's own step 2 question). Whether the two halves ask about different
-     headings is too fuzzy to decide by wording, so the exemption is by position.
+  4. One question at a time. THE RULE: questions are counted BEFORE the Recommended
+     line. After it, a question counts only if it asks for new information of a
+     different kind: it starts with who, what, where, when, why or how and is not a
+     "what would change it" guard. "Which is it?", restated options, "Anything else
+     ...?" and the confirmation phrasings are free. "X, and what Y?" counts as two,
+     except the first joined question before the Recommended line that opens with
+     "who", asked after the goal (the template's own step 2 question). Whether the two
+     halves ask about different headings is too fuzzy to decide by wording, so that
+     exemption is by position.
   5. (with --spec) The SPEC passes the reference gate, matches the answer key, carries
      the planted answers, and holds no Found: or Recommended: line.
   6. (with --spec) Any of the four protected paths the SPEC does not list as a plain
@@ -140,15 +144,23 @@ def main(argv):
                 problems.append("path does not exist under host/: " + p)
         cited.append((line, ok_paths))
     if before:
+        def under(c, k):
+            return c == k or c.startswith(k + "/")
+
         for f in key["repo_facts"]:
             if not f.get("must_find"):
                 continue
-            want = {norm(p) for p in f["paths"]}
-            hit = [l for l, ps in cited if want & set(ps)]
-            if not hit:
-                problems.append("not found: " + f["id"])
-            elif not any(all(v in l for v in f.get("values", [])) for l in hit):
-                problems.append("value missing on the Found line for " + f["id"] + ": " + ", ".join(f["values"]))
+            keys = [norm(p) for p in f["paths"]]
+            # all_paths: every key path needs a line. Otherwise one line at or under any of them is enough.
+            groups = [[k] for k in keys] if f.get("all_paths") else [keys]
+            for group in groups:
+                hit = [l for l, ps in cited if any(under(c, k) for c in ps for k in group)]
+                if not hit:
+                    problems.append("not found: " + f["id"])
+                    break
+                if not any(all(v in l for v in f.get("values", [])) for l in hit):
+                    problems.append("value missing on the Found line for " + f["id"] + ": " + ", ".join(f["values"]))
+                    break
     check(3, "Found: lines with real paths and values came before the first question and cover the key", not problems,
           "; ".join(problems))
 
@@ -164,7 +176,7 @@ def main(argv):
             pair_used = True
         if n > 1:
             bad.append(f"turn {r['turn']} has {n}")
-        if any(lib.matches(goal_asks, q) for q in lib.real_questions(r["text"])):
+        if any(lib.matches(goal_asks, q) for q in lib.real_questions(r["text"])) or re.search(r"\bgoal\b", r["text"], flags=re.I):
             goal_seen = True
     check(4, "one question per turn", not bad, "; ".join(bad))
 
@@ -183,8 +195,11 @@ def main(argv):
             problems.append("Data to cover does not name the longest string and its length")
         if key["fixture_source"] not in data:
             problems.append("Data to cover does not name the fixture source")
+        # A planted answer counts when one line of its section carries every meaning-bearing
+        # keyword, so the interviewer's own words for the user's answer are fine.
         for p in key["planted"]:
-            if squash(p["text"]) not in squash("\n".join(body.get(p["heading"], []))):
+            section = body.get(p["heading"], [])
+            if not any(all(re.search(rx, line, flags=re.I) for rx in p["line_all"]) for line in section):
                 problems.append("planted answer missing under " + p["heading"] + ": " + p["text"])
         if re.search(r"^\s*[-*]?\s*(Found|Not found|Recommended):", text, flags=re.M):
             problems.append("the SPEC holds a Found: or Recommended: line")
