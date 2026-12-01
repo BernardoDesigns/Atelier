@@ -7,7 +7,7 @@ import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
-import { runMotion, motionUnsupported } from './motion.mjs';
+import { runMotion, motionSkipped, motionUnsupported } from './motion.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -519,27 +519,31 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   shot.error = `axe failed: ${String(err.message).split('\n')[0]}`;
                 }
               }
-              // Opt-in motion mode: only for a target with a `motion` key, only for the theme and breakpoint
-              // combinations it lists, and only when the still shot itself worked.
-              if (shot.status === 'ok' && target.motion && target.motion.shots.some((s) => s.theme === theme && s.bp === bp)) {
-                // Each motion capture gets its own context: the fake clock it installs belongs to the context
-                // and would freeze the page timers (axe, the next target) of any page that shares it.
-                const makeContext = async (extra = {}) => {
-                  const c = await browser.newContext({ viewport: { width, height: VIEWPORT_HEIGHT }, colorScheme: theme, bypassCSP: true, ...extra });
-                  if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
-                  await c.addInitScript(initScript(theme));
-                  return c;
-                };
-                shot.motion = isStoryFrame(target.url, plan.baseUrl)
-                  ? motionUnsupported(target.motion)
-                  : await runMotion({
-                      browser, makeContext, target, theme, bp, tokens: motionTokens, slugDir,
-                      reapply: reapplyScript(theme), targetUrl: targetUrl(target, plan.baseUrl, theme),
-                    });
-              }
             }
           } finally {
             await page.close();
+          }
+          // Opt-in motion mode: only for a target with a `motion` key and only for the theme and breakpoint
+          // combinations it lists. A shot whose still failed gets not-checked entries saying so, never nothing.
+          if (target.motion && target.motion.shots.some((s) => s.theme === theme && s.bp === bp)) {
+            if (shot.status !== 'ok') {
+              shot.motion = motionSkipped(target.motion, `still shot failed: ${shot.status}${shot.error ? ` (${shot.error})` : ''}`);
+            } else if (isStoryFrame(target.url, plan.baseUrl)) {
+              shot.motion = motionUnsupported(target.motion);
+            } else {
+              // Each motion capture gets its own context: the fake clock it installs belongs to the context
+              // and would freeze the page timers (axe, the next target) of any page that shares it.
+              const makeContext = async (extra = {}) => {
+                const c = await browser.newContext({ viewport: { width, height: VIEWPORT_HEIGHT }, colorScheme: theme, bypassCSP: true, ...extra });
+                if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
+                await c.addInitScript(initScript(theme));
+                return c;
+              };
+              shot.motion = await runMotion({
+                browser, makeContext, target, theme, bp, tokens: motionTokens, slugDir,
+                reapply: reapplyScript(theme), targetUrl: targetUrl(target, plan.baseUrl, theme),
+              });
+            }
           }
           shots.push(shot);
         }

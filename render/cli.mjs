@@ -7,7 +7,8 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadPlan, loadMotionTokens, PlanError, BREAKPOINTS } from './src/plan.mjs';
-import { run, UnreachableError } from './src/run.mjs';import { failureLines } from './src/axe.mjs';
+import { run, UnreachableError } from './src/run.mjs';
+import { failureLines } from './src/axe.mjs';
 import { indexToPlan, readIndex, writePlan } from './src/storybook.mjs';
 
 function fail(message, code = 2) {

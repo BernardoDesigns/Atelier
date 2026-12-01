@@ -27,10 +27,16 @@
 //     "frames": ["<state>.<theme>.<bp>.motion-<name>.f0.png", ...],   // one PNG per frame time
 //     "contactSheet": "<state>.<theme>.<bp>.motion-<name>.sheet.png", // frames left to right, time under each
 //     "reducedFrames": { "first": "<...>.reduced-first.png", "last": "<...>.reduced-last.png" },  // prefers-reduced-motion run
-//     "deterministic": true | false | null,   // null: no capture was made (Storybook target, or the transition failed)
-//     "determinismNote": "<why, only for JS-driven motion>",
-//     "jsDriven": { "count": n, "elements": ["<desc>", ...] },        // only when motion without an Animation object was seen
+//     "deterministic": true | false | null,   // null: no capture (Storybook target, failed still, failed transition) or the re-run failed
+//     "determinismNote": "<why>",             // when anything was flagged JS-driven (re-run result), or the re-run failed
+//     "jsDriven": { "count": n, "elements": ["<desc>", ...] },        // only when motion without an Animation to explain it was seen
+//     "pagePaused": [ { "element": "<desc>", "property": "<name>" } ], // animations the page keeps paused: checked, not stepped
+//     "scrollDriven": ["<desc> <name>", ...], // animations on a scroll or view timeline: not stepped
+//     "stepErrors": n,                        // animations whose time could not be set
+//     "contactSheetNote" | "framesNote": "<why>",  // when the sheet or the frames could not be written; frames/contactSheet are then empty/null
 //     "error": "transition failed: <reason>", // only when the capture threw; every check is then not-checked
+//     // A shot whose still failed, or a Storybook target, gets entries with empty frames, a null contactSheet and every check
+//     // not-checked with the reason ("still shot failed: <status> (<error>)", "motion mode does not support Storybook targets yet").
 //     "checks": {
 //       "tokens" | "reduced-motion" | "layout-shift" | "load-budget": {
 //         "status": "pass" | "fail" | "not-checked", "reason": "<one line>",

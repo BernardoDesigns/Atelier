@@ -192,7 +192,8 @@ const EASING_KEYWORDS = {
 
 // Canonical form of a CSS easing so keywords and number formatting compare equal:
 // `ease-out` and `cubic-bezier(0, 0, .58, 1)` give the same string. Returns null when it is not an easing
-// the harness understands (cubic-bezier with 4 numbers and x in 0..1, steps(...), linear(...), the 5 keywords).
+// the harness understands (cubic-bezier with 4 numbers and x in 0..1, steps(...), step-start, step-end,
+// linear(...), the 5 keywords).
 export function normalizeEasing(value) {
   if (typeof value !== 'string') return null;
   const v = value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -205,7 +206,21 @@ export function normalizeEasing(value) {
     if (n[0] < 0 || n[0] > 1 || n[2] < 0 || n[2] > 1) return null;
     return `cubic-bezier(${n.join(',')})`;
   }
-  if (/^(steps|linear)\(\s*[^)]+\)$/.test(v)) return v.replace(/\s*,\s*/g, ',').replace(/\(\s+/, '(').replace(/\s+\)/, ')');
+  // Chromium serialises steps(n, end) and steps(n, jump-end) as steps(n), step-end as steps(1) and step-start as
+  // steps(1, start); steps(n, jump-start) means the same as start. Those all map to one form here.
+  if (v === 'step-start') return 'steps(1,start)';
+  if (v === 'step-end') return 'steps(1)';
+  const st = /^steps\(\s*(\d+)\s*(?:,\s*(start|end|jump-start|jump-end|jump-none|jump-both)\s*)?\)$/.exec(v);
+  if (st) {
+    const n = Number(st[1]);
+    const pos = st[2] === 'jump-start' ? 'start' : st[2] === 'jump-end' ? 'end' : st[2];
+    if (n < 1 || (pos === 'jump-none' && n < 2)) return null;
+    return !pos || pos === 'end' ? `steps(${n})` : `steps(${n},${pos})`;
+  }
+  // linear(...) is compared as the browser serialises it (stops with explicit percentages, "linear(0 0%, 0.25 50%, 1 100%)"),
+  // with whitespace tidied; write it that way in the tokens file.
+  const ln = /^linear\(\s*([^)]+)\)$/.exec(v);
+  if (ln) return `linear(${ln[1].split(',').map((p) => p.trim()).join(', ')})`;
   return null;
 }
 
