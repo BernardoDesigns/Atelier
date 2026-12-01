@@ -180,7 +180,7 @@ A discipline is a shared way of working, kept as a plain markdown file in `disci
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
 
-The rule: a command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another command. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`.
+The rule: a command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another command. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`. The check can only see slash-command names. It cannot see a command invoking another in plain words, so that part of the rule rests on review.
 
 Disciplines are not skills and have no link of their own. They ride on the `~/.claude/atelier` link to the whole checkout, so a `git pull` is enough and `setup.sh` does not need to run again. `bash disciplines/tests/check.sh` checks that every path the commands name resolves, that no command mentions another one without being on the allowlist, and that an install that only pulled still finds everything.
 

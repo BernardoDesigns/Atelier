@@ -1,13 +1,13 @@
 # Slash commands that one command file (or a discipline) is allowed to name.
-# One line per (file, command, reason): file|/command|reason
+# One line per (file, command): file|/command|count|reason
+# count is the exact number of occurrences in that file. A new mention, or one
+# fewer, fails the check and prints the lines found.
 # A command never invokes another command. The one exception is the router.
 # Naming a command to tell the user what to type is not invoking it.
-# A line that matches no mention in its file fails the check, so remove an entry
-# when the mention goes away.
-commands/design-director.md|/eames|router: it routes to the specialist, which is its whole job
-commands/design-director.md|/rand|router: it routes to the specialist, which is its whole job
-commands/design-director.md|/wrap|tells the user what to type to close the session (Closing a Session)
-commands/eames.md|/wrap|tells the user what to type to close the session (Closing a Session)
-commands/rand.md|/wrap|tells the user what to type to close the session (Closing a Session)
-commands/build.md|/wrap|tells the user what to type next, in the line the report ends with
-disciplines/spec-writing.md|/build|says an older SPEC is still a valid input to the command the user types next
+commands/design-director.md|/eames|2|router: it routes to the specialist, which is its whole job (the two specialists item and step 4)
+commands/design-director.md|/rand|2|router: it routes to the specialist, which is its whole job (the two specialists item and step 4)
+commands/design-director.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/eames.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/rand.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
+commands/build.md|/wrap|1|tells the user what to type next, in the line the report ends with
+disciplines/spec-writing.md|/build|1|says an older SPEC is still a valid input to the command the user types next

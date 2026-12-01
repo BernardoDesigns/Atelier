@@ -12,11 +12,13 @@ Put the finding that threatens the tension most first, and the rest in order. A 
 
 ## Severity is about the person using the thing
 
-Severity is not about how the work looks to you or how tidy it is. Use three levels:
+Severity is not about how the work looks to you or how tidy it is. These are the same three levels used when a build is judged:
 
 - `blocker`: the person cannot finish the task the SPEC describes, or loses their work.
 - `major`: it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. A failed script gate (types, lint or format, tests) and an edit to a protected path count here, because the SPEC's definition of done names them.
 - `minor`: everything else.
+
+With no SPEC, read "the SPEC" as the task the person came to do and what they were promised. Script gates and protected paths only exist in a build.
 
 Before you call something major, name what it breaks: the criterion, the accessibility requirement, or what the person sees. If you cannot name one, it is minor. Polish and hygiene are minor at most, however much of it there is.
 

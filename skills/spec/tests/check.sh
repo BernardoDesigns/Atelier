@@ -205,8 +205,11 @@ check("frontmatter has a description", re.search(r"^description: \S", fmt, flags
 desc = (re.search(r"^description: (.*)$", fmt, flags=re.M) or [None, ""])[1]
 check("description limits the trigger to explicit requests",
       "Do not use it on your own initiative" in desc and "/spec" in desc)
-check("description says the Eames or the Rand command may hand off to it",
-      "the Eames or Rand command hands off to it" in desc)
+check("description has no handoff clause (Eames and Rand run the interview themselves)",
+      "hands off" not in desc and "hand off" not in desc)
+check("thin SKILL.md tells a running persona to read the same files, keep its voice and not start a second interview",
+      "already running this session, it reads the same two files" in entry
+      and "Stay in its voice" in entry and "do not start a second interview" in entry)
 check("thin SKILL.md names both discipline paths",
       "~/.claude/atelier/disciplines/interview.md" in entry and "~/.claude/atelier/disciplines/spec-writing.md" in entry)
 check("thin SKILL.md stops and does not rebuild from memory when a discipline is missing",
@@ -258,8 +261,8 @@ check("spec-writing.md writes into the host repo, never the Atelier checkout",
 check("spec-writing.md asks before overwriting", "ask before overwriting" in skill)
 # Was: "Eames" in skill and "on its own" in skill. The second half only ever matched the
 # phrase "on its own line" in the States step, so it is retargeted to what it meant: the
-# skill runs when typed (standalone) and when Eames hands off.
-check("thin SKILL.md works standalone and from Eames", "/spec" in desc and "Eames" in desc)
+# skill runs standalone, when the user types it or asks for a spec.
+check("thin SKILL.md works standalone", "/spec" in desc and "explicitly asks" in desc)
 
 check("fixture transcript exists and has questions", read(tr_p).count("\nQ:") >= 6)
 

@@ -18,6 +18,7 @@ import sys
 repo, home = sys.argv[1], sys.argv[2]
 fails = 0
 total = 0
+skipped = 0
 
 # What v2.2.0's setup.sh links into ~/.claude/skills and ~/.claude/agents.
 # check.sh builds the same list; the checks below read it from here.
@@ -62,11 +63,12 @@ def slash_names(root):
 
 def mentions(text, names):
     """(line number, '/name', line) for each whole-token slash command, matched as
-    packaging/build_skills.py scan_forbidden does."""
+    packaging/build_skills.py scan_forbidden does, plus one more opener: a bracket or a
+    quote, as in (/spec) or "/spec". One entry per occurrence."""
     found = []
     for number, line in enumerate(text.split("\n"), 1):
         for name in names:
-            if re.search(r"(?<![^\s`])" + re.escape("/" + name) + r"(?![\w-])", line):
+            for _ in re.finditer(r"(?<![^\s`(\[{\"'])" + re.escape("/" + name) + r"(?![\w-])", line):
                 found.append((number, "/" + name, line.strip()))
     return found
 
@@ -76,11 +78,11 @@ def load_allow(path):
     for number, line in enumerate(read(path).split("\n"), 1):
         if not line.strip() or line.startswith("#"):
             continue
-        parts = line.split("|", 2)
-        if len(parts) != 3 or not all(p.strip() for p in parts):
-            entries.append((number, None, None, None))
+        parts = line.split("|", 3)
+        if len(parts) != 4 or not all(p.strip() for p in parts) or not parts[2].strip().isdigit():
+            entries.append((number, None, None, None, None))
         else:
-            entries.append((number, parts[0].strip(), parts[1].strip(), parts[2].strip()))
+            entries.append((number, parts[0].strip(), parts[1].strip(), int(parts[2]), parts[3].strip()))
     return entries
 
 
@@ -130,7 +132,7 @@ def crawl(home_dir, roots):
                 continue
             if os.path.isfile(resolved) and resolved.endswith(".md") and parts[0] in ("atelier", "commands", "skills", "agents"):
                 queue.append(resolved)
-    return problems
+    return problems, seen
 
 
 def section(text, heading):
@@ -178,23 +180,41 @@ check(f"every ~/.claude/atelier/<path> named in commands, skills, agents and dis
       not bad and count > 0, "; ".join(bad))
 
 # 2. The command-mention allowlist.
+def audit(found, entries, prefix):
+    """found: {(file, command): [(line number, line text), ...]}. Each allowlist line
+    names the exact number of occurrences. Returns the problems, with the lines found."""
+    expected = {(f, c): n for _, f, c, n, _ in entries if f and f.startswith(prefix)}
+    problems = []
+    for key in sorted(set(found) | set(expected)):
+        have = found.get(key, [])
+        want = expected.get(key)
+        if want is None:
+            problems.append(f"{key[0]} {key[1]} is not on the allowlist, found {len(have)}: " + " | ".join(f"{n}: {t[:80]}" for n, t in have))
+        elif len(have) != want:
+            problems.append(f"{key[0]} {key[1]}: allowlist says {want}, found {len(have)}: " + " | ".join(f"{n}: {t[:80]}" for n, t in have))
+    return problems
+
+
+def collect(paths, own_names=True):
+    found = {}
+    for path in paths:
+        own = "/" + os.path.basename(path)[:-3] if own_names else None
+        for number, command, line in mentions(read(path), names):
+            if command == own:
+                continue
+            found.setdefault((rel(path), command), []).append((number, line))
+    return found
+
+
 entries = load_allow(allow_path)
-malformed = [n for n, f, c, r in entries if f is None]
-check("allowlist lines are file|/command|reason", not malformed, "lines " + ", ".join(map(str, malformed)))
-allowed = {(f, c) for _, f, c, _ in entries if f}
-seen_mentions = set()
-unlisted = []
-for path in commands:
-    own = "/" + os.path.basename(path)[:-3]
-    for number, command, line in mentions(read(path), names):
-        if command == own:
-            continue
-        seen_mentions.add((rel(path), command))
-        if (rel(path), command) not in allowed:
-            unlisted.append(f"{rel(path)}:{number} {command}")
-check("every command mention in another command file is on the allowlist", not unlisted, "; ".join(unlisted))
-stale = [f"{f} {c}" for _, f, c, _ in entries if f and f.startswith("commands/") and (f, c) not in seen_mentions]
-check("every command allowlist line matches a mention", not stale, "; ".join(stale))
+malformed = [e[0] for e in entries if e[1] is None]
+check("allowlist lines are file|/command|count|reason", not malformed, "lines " + ", ".join(map(str, malformed)))
+cmd_found = collect(commands)
+problems = audit(cmd_found, entries, "commands/")
+check("every command mention in another command file is on the allowlist, with the exact count", not problems, "; ".join(problems))
+seen_mentions = set(cmd_found)
+check("every command allowlist line matches a mention",
+      not [p for p in problems if "found 0" in p], "; ".join(p for p in problems if "found 0" in p))
 router_only = sorted({f for f, c in seen_mentions if c in ("/eames", "/rand")} - {"commands/design-director.md"})
 check("only the Design Director names /eames or /rand", not router_only, ", ".join(router_only))
 check("no command file mentions /spec or /taste-review in another command",
@@ -203,19 +223,18 @@ check("no command file mentions /spec or /taste-review in another command",
 
 # 3. Disciplines carry no slash command, and the two bundled ones carry no Claude Code only string.
 check("the three disciplines exist", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
-disc_mentions = set()
-unlisted = []
-for d in DISCIPLINES:
-    path = os.path.join(repo, "disciplines", d)
-    if not os.path.isfile(path):
-        continue
-    for number, command, line in mentions(read(path), names):
-        disc_mentions.add((rel(path), command))
-        if (rel(path), command) not in allowed:
-            unlisted.append(f"{rel(path)}:{number} {command}")
-check("disciplines name no slash command except the allowlisted ones", not unlisted, "; ".join(unlisted))
-stale = [f"{f} {c}" for _, f, c, _ in entries if f and f.startswith("disciplines/") and (f, c) not in disc_mentions]
-check("every discipline allowlist line matches a mention", not stale, "; ".join(stale))
+disc_paths = [os.path.join(repo, "disciplines", d) for d in DISCIPLINES if os.path.isfile(os.path.join(repo, "disciplines", d))]
+disc_problems = audit(collect(disc_paths, own_names=False), entries, "disciplines/")
+check("disciplines name no slash command except the allowlisted ones, with the exact count", not disc_problems, "; ".join(disc_problems))
+
+# The matcher itself: a bracket or a quote in front of a command still counts.
+check("negative: (/spec) in brackets is caught", len(mentions("see (/spec) here", names)) == 1)
+check('negative: "/spec" in quotes is caught', len(mentions('type "/spec" now', names)) == 1)
+check("negative: a path or URL that contains a command name is not caught",
+      not mentions("dist/spec and https://x.com/build/log", names))
+check("negative: an extra occurrence makes the allowlist count fail",
+      audit({("commands/eames.md", "/wrap"): [(1, "a"), (2, "b")]},
+            [(1, "commands/eames.md", "/wrap", 1, "r")], "commands/") != [])
 for d in BUNDLED:
     path = os.path.join(repo, "disciplines", d)
     text = read(path) if os.path.isfile(path) else ""
@@ -233,7 +252,11 @@ check("design-director.md has no ## Disciplines section (it is the router)",
 
 # 5. The three severity definitions match the Critic.
 critic_text = read(repo, "agents", "critic.md")
-critic_block = critic_text.split("Severity is about the person using the build")[-1].split("- Code hygiene")[0]
+ANCHOR = "Severity is about the person using the build"
+anchor_found = ANCHOR in critic_text
+check(f"agents/critic.md still has the '{ANCHOR}' anchor", anchor_found,
+      "the anchor moved or was reworded; update disciplines/tests/check.py, do not fall back to the whole file")
+critic_block = critic_text.split(ANCHOR)[-1].split("- Code hygiene")[0] if anchor_found else ""
 critic = severity_lines(critic_block)
 framing_path = os.path.join(repo, "disciplines", "critique-framing.md")
 framing = severity_lines(read(framing_path)) if os.path.isfile(framing_path) else []
@@ -275,6 +298,7 @@ if tag.returncode == 0:
           and "for SKILL in spec taste-review; do" in s
           and "for AGENT in builder critic; do" in s)
 else:
+    skipped += 1
     print("SKIP setup.sh at v2.2.0 (tag not available here)")
 
 roots = (
@@ -282,17 +306,14 @@ roots = (
     + [os.path.join(claude, "skills", s, "SKILL.md") for s in LINKED_SKILLS]
     + [os.path.join(claude, "agents", a) for a in LINKED_AGENTS]
 )
-problems = crawl(home, roots)
+problems, visited = crawl(home, roots)
 check("everything the commands, skills and agents point at resolves through the v2.2.0 links alone",
       not problems and len(roots) >= 5, "; ".join(problems))
 
 # The disciplines must be reached through that crawl, or it proves nothing about them.
-reached = []
-for path in roots:
-    if "Disciplines" in read(path) or "disciplines/" in read(path):
-        reached.append(os.path.basename(path))
-check("the crawl starts from files that name disciplines (eames, rand, spec)",
-      all(n in reached for n in ("eames.md", "rand.md", "SKILL.md")), str(reached))
+want = [os.path.realpath(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES]
+not_reached = [os.path.basename(w) for w in want if w not in visited]
+check("the upgrade crawl visits all three disciplines by path", not not_reached, "not visited: " + ", ".join(not_reached))
 
 # Negative controls: the crawl must be able to fail.
 fixture_dir = os.path.join(home, "fixture")
@@ -310,13 +331,18 @@ bad_chain = os.path.join(fixture_dir, "bad-chain.md")
 with open(bad_chain, "w", encoding="utf-8") as handle:
     handle.write("Read `~/.claude/atelier/disciplines/interview.md` first.\n")
 check("negative: a command pointing at an unlinked skill is reported",
-      any("not-linked" in p and "does not link" in p for p in crawl(home, [bad_skill])))
+      any("not-linked" in p and "does not link" in p for p in crawl(home, [bad_skill])[0]))
 check("negative: a command pointing at a missing discipline is reported",
-      any("missing.md" in p and "does not resolve" in p for p in crawl(home, [bad_disc])))
+      any("missing.md" in p and "does not resolve" in p for p in crawl(home, [bad_disc])[0]))
 check("negative: a command pointing at an unlinked agent is reported",
-      any("designer.md" in p for p in crawl(home, [bad_agent])))
-check("negative: a real discipline path is not reported", crawl(home, [bad_chain]) == [])
+      any("designer.md" in p for p in crawl(home, [bad_agent])[0]))
+chain_problems, chain_seen = crawl(home, [bad_chain])
+check("negative: a real discipline path is not reported, and is visited",
+      chain_problems == [] and os.path.realpath(os.path.join(repo, "disciplines", "interview.md")) in chain_seen)
 
 sys.stdout.flush()
-print(f"{total - fails} of {total} passed")
+if skipped:
+    print(f"{total - fails} passed, {fails} failed, {skipped} skipped (no v2.2.0 tag)")
+else:
+    print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)
