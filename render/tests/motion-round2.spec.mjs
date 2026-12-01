@@ -37,7 +37,7 @@ test.beforeAll(async () => {
   ], { tokens: TOKENS });
   T = await renderMotion('motion-t', [load('shadow'), load('declarative')], { tokens: TOKENS });
   // Their own batch: each of these takes a second capture, and one CLI run has a 120s limit in the helper.
-  U = await renderMotion('motion-u', [load('media'), load('script-clip'), load('snap-clip'), load('script-fade')], { tokens: TOKENS });
+  U = await renderMotion('motion-u', [load('media'), load('script-clip'), load('snap-clip'), load('script-fade'), load('bob')], { tokens: TOKENS });
 });
 
 test('an Animation on one property does not hide a script writing another on the same element', () => {
@@ -96,6 +96,15 @@ test('reduced motion: a reveal that snaps in one step (the 0.01ms reset) is a st
   // The normal run does tween clip-path, blur and transform, so the check is made, not skipped.
   expect(c.status, JSON.stringify(c)).toBe('pass');
   expect(c.details.normalMovingElements).toBeGreaterThan(0);
+});
+
+test('reduced motion: a cue that keeps flipping between two states is movement, though it only ever has two values', () => {
+  const c = motion(U.manifest, 'bob').checks['reduced-motion'];
+  // Each flip is a 0.01ms transition, which the Animation rule ignores. Only the change count catches it.
+  expect(c.status, JSON.stringify(c)).toBe('fail');
+  // The box moves with the transform, so both kinds are named.
+  expect(c.details.violations).toContainEqual(expect.objectContaining({ kind: 'movement', element: 'div#cue', value: expect.stringContaining('transform') }));
+  expect(c.details.violations.filter((v) => v.kind === 'animation')).toEqual([]);
 });
 
 test('reduced motion: a pass names what still changed with no Animation, when a script fades and does not move', () => {

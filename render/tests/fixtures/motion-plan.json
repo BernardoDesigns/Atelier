@@ -39,6 +39,7 @@
     { "state": "media", "url": "/media.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "script-clip", "url": "/script-clip.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "snap-clip", "url": "/snap-clip.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "bob", "url": "/bob.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "script-fade", "url": "/script-fade.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "replay", "url": "/replay.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "open", "trigger": [{ "click": "#open" }], "windowMs": 800 }] } },
     { "state": "modal", "url": "/modal.html", "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },

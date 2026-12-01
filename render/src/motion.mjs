@@ -540,62 +540,55 @@ function mergeDescs(samples) {
 
 const zeroBox = (v) => !v[0] && !v[1] && !v[2] && !v[3];
 
-// Elements whose box moved, scaled or rotated (opacity and colour do not count). Each sample is compared with
-// the one before it and with the first one, so a slow layout-property animation, whose steps are each under
-// the threshold, is still seen. Pseudo-elements have no box here; their transform and paint geometry are compared.
+// Elements whose box moved, scaled or rotated, or whose paint geometry changed (opacity and colour do not
+// count). Pseudo-elements have no box here; their transform and paint geometry are compared.
 //
-// A step is not movement. A value that changes once (a class toggled with the transition reset to 0.01ms, an
-// image swapping its blur for the loaded state, a hover) has two values in the window; a tween has many. So a
-// kind counts only when the element shows at least MIN_DISTINCT different values of it across the samples.
-// This is what lets a reduced-motion alternative snap to its end state and pass.
-const MIN_DISTINCT = 3;
+// Movement is counted in changes, per element and per kind. Walking the samples in order, an anchor holds the
+// last value that counted; a sample that differs from the anchor (by more than MOVE_EPSILON for a box, by
+// string inequality for transform and paint) is one change, and becomes the anchor. Because the anchor only
+// moves on a real difference, a slow drift whose steps are each under the threshold still adds up to a change.
+//
+// One change is a step, not movement: a class toggled with the transition reset to 0.01ms, an image swapping
+// its blur for the loaded state, a hover. That is what lets a reduced-motion alternative snap to its end
+// state and pass. MIN_CHANGES or more is movement: a tween, and also something that flips between two states
+// and back (a bobbing cue, a two-frame shake), which has only two values but keeps moving.
+const MIN_CHANGES = 2;
 export function findMovement(samples) {
   const descs = mergeDescs(samples);
-  const moved = new Map(); // element description -> Set of kinds
-  const distinct = new Map(); // `${id}|${kind}` -> Set of values seen
-  const see = (id, kind, value) => {
+  const anchors = new Map(); // `${id}|${kind}` -> last value that counted
+  const changes = new Map(); // `${id}|${kind}` -> number of changes
+  const boxDiffers = (a, b) => Math.abs(a[0] - b[0]) > MOVE_EPSILON || Math.abs(a[1] - b[1]) > MOVE_EPSILON;
+  const see = (id, kind, value, differs) => {
     const k = `${id}|${kind}`;
-    const set = distinct.get(k) || new Set();
-    set.add(value);
-    distinct.set(k, set);
+    if (!anchors.has(k)) { anchors.set(k, value); return; }
+    if (!differs(anchors.get(k), value)) return;
+    anchors.set(k, value);
+    changes.set(k, (changes.get(k) || 0) + 1);
   };
+  const strDiffers = (a, b) => a !== b;
   for (const s of samples) {
     for (const id of Object.keys(s.snap)) {
       const v = s.snap[id];
+      // A sample where the box is all zero (hidden, or a pseudo-element) says nothing about position or size.
       if (!zeroBox(v)) {
-        see(id, 'position', `${Math.round(v[0])},${Math.round(v[1])}`);
-        see(id, 'size', `${Math.round(v[2])},${Math.round(v[3])}`);
-      }
-      see(id, 'transform', [v[5], v[12], v[13], v[14]].join('|'));
-      see(id, 'paint', v[15]);
-    }
-  }
-  const tweened = (id, kind) => (distinct.get(`${id}|${kind}`) || new Set()).size >= MIN_DISTINCT;
-  const cmp = (a, b) => {
-    for (const id of Object.keys(b)) {
-      const p = a[id];
-      const c = b[id];
-      if (!p) continue;
-      const kinds = [];
-      if (!zeroBox(p) && !zeroBox(c)) {
-        if (Math.abs(c[0] - p[0]) > MOVE_EPSILON || Math.abs(c[1] - p[1]) > MOVE_EPSILON) kinds.push('position');
-        if (Math.abs(c[2] - p[2]) > MOVE_EPSILON || Math.abs(c[3] - p[3]) > MOVE_EPSILON) kinds.push('size');
+        see(id, 'position', [v[0], v[1]], boxDiffers);
+        see(id, 'size', [v[2], v[3]], boxDiffers);
       }
       // transform and the individual transform properties (translate, rotate, scale: Tailwind v4 emits them)
-      if ([5, 12, 13, 14].some((k) => c[k] !== p[k])) kinds.push('transform');
+      see(id, 'transform', [v[5], v[12], v[13], v[14]].join('|'), strDiffers);
       // clip-path, filter, background-position, mask-position, stroke-dashoffset, offset-distance (see paintOf)
-      if (c[15] !== p[15]) kinds.push('paint');
-      const real = kinds.filter((k) => tweened(id, k));
-      if (!real.length) continue;
-      const name = descs[id] || `#${id}`;
-      const set = moved.get(name) || new Set();
-      real.forEach((k) => set.add(k));
-      moved.set(name, set);
+      see(id, 'paint', v[15], strDiffers);
     }
-  };
-  for (let i = 1; i < samples.length; i++) {
-    cmp(samples[i - 1].snap, samples[i].snap);
-    if (i > 1) cmp(samples[0].snap, samples[i].snap);
+  }
+  const moved = new Map(); // element description -> Set of kinds
+  for (const [k, n] of changes) {
+    if (n < MIN_CHANGES) continue;
+    const cut = k.lastIndexOf('|');
+    const id = k.slice(0, cut);
+    const name = descs[id] || `#${id}`;
+    const set = moved.get(name) || new Set();
+    set.add(k.slice(cut + 1));
+    moved.set(name, set);
   }
   return [...moved].map(([element, set]) => ({ element, kinds: [...set].sort() }));
 }
