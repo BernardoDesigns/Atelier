@@ -24,6 +24,18 @@ skipped = 0
 # check.sh builds the same list; the checks below read it from here.
 LINKED_SKILLS = ("spec", "taste-review")
 LINKED_AGENTS = ("builder.md", "critic.md")
+# Agents added after v2.2.0 that a command may name without breaking an install that only pulled. The
+# list is short and named on purpose. A name on it is allowed to be missing from the v2.2.0 links ONLY
+# when the file that names it also holds the degrade wording (degrades, below): the build goes on and
+# says "not walked", and the wording tells the person to re-run setup.sh. An agent not on this list
+# still fails.
+OPTIONAL_AGENTS = ("walker.md",)
+
+
+def degrades(text):
+    """The fallback a file must carry to name an optional agent: it says the step is not walked, that
+    the build goes on, and that setup.sh has to be re-run to get the agent."""
+    return "not walked:" in text and "setup.sh" in text and "re-run" in text and "go on" in text
 
 # Strings that only exist in Claude Code. The two disciplines that ship to
 # claude.ai must contain none of them.
@@ -124,7 +136,12 @@ def crawl(home_dir, roots):
                 problems.append(f"{where}: needs ~/.claude/skills/{parts[1]}, which v2.2.0 setup does not link")
                 continue
             if parts[0] == "agents" and len(parts) > 1 and parts[1] not in LINKED_AGENTS:
-                problems.append(f"{where}: needs ~/.claude/agents/{parts[1]}, which v2.2.0 setup does not link")
+                if parts[1] in OPTIONAL_AGENTS and degrades(text):
+                    continue
+                if parts[1] in OPTIONAL_AGENTS:
+                    problems.append(f"{where}: names the optional agent ~/.claude/agents/{parts[1]} with no 'not walked' fallback and re-run setup.sh hint")
+                else:
+                    problems.append(f"{where}: needs ~/.claude/agents/{parts[1]}, which v2.2.0 setup does not link")
                 continue
             resolved = os.path.join(claude, *parts)
             if not os.path.exists(resolved):
@@ -359,6 +376,36 @@ check("negative: a command pointing at a missing discipline is reported",
       any("missing.md" in p and "does not resolve" in p for p in crawl(home, [bad_disc])[0]))
 check("negative: a command pointing at an unlinked agent is reported",
       any("designer.md" in p for p in crawl(home, [bad_agent])[0]))
+# Optional agents: the walker may be missing from an install that only pulled, but only where the file
+# that names it degrades to "not walked" and says to re-run setup.sh.
+build_text = read(repo, "commands", "build.md")
+check("build.md names the optional walker agent and carries the degrade wording (not walked, go on, re-run setup.sh)",
+      "~/.claude/agents/walker.md" in build_text and degrades(build_text))
+check("the optional agent list is exactly the walker, and it is not one of the v2.2.0 links",
+      OPTIONAL_AGENTS == ("walker.md",) and not set(OPTIONAL_AGENTS) & set(LINKED_AGENTS)
+      and not os.path.exists(os.path.join(claude, "agents", "walker.md")))
+opt_ok = os.path.join(fixture_dir, "optional-with-fallback.md")
+with open(opt_ok, "w", encoding="utf-8") as handle:
+    handle.write("Run the walker (`~/.claude/agents/walker.md`). If it cannot run, record `not walked: <the reason>` and go on, "
+                 "and tell the person to re-run `setup.sh`.\n")
+opt_bad = os.path.join(fixture_dir, "optional-no-fallback.md")
+with open(opt_bad, "w", encoding="utf-8") as handle:
+    handle.write("Run the walker (`~/.claude/agents/walker.md`) and stop if it is missing.\n")
+other_with_fallback = os.path.join(fixture_dir, "other-agent-with-fallback.md")
+with open(other_with_fallback, "w", encoding="utf-8") as handle:
+    handle.write("Run `~/.claude/agents/designer.md`. If it cannot run, record `not walked: <the reason>` and go on, "
+                 "and tell the person to re-run `setup.sh`.\n")
+check("negative: the walker named with the fallback is allowed", crawl(home, [opt_ok])[0] == [])
+check("negative: the walker named with no fallback is reported",
+      any("walker.md" in p and "no 'not walked' fallback" in p for p in crawl(home, [opt_bad])[0]))
+check("negative: an agent not on the optional list is reported even beside the fallback wording",
+      any("designer.md" in p and "does not link" in p for p in crawl(home, [other_with_fallback])[0]))
+check("negative: the fallback wording is all four parts, so a file missing any one fails",
+      all(not degrades(t) for t in (
+          "record `not walked:` and re-run setup.sh",
+          "go on, re-run setup.sh, nothing walked",
+          "record `not walked:` and go on, then re-run it",
+          "record `not walked:` and go on, see setup.sh")))
 chain_problems, chain_seen = crawl(home, [bad_chain])
 check("negative: a real discipline path is not reported, and is visited",
       chain_problems == [] and os.path.realpath(os.path.join(repo, "disciplines", "interview.md")) in chain_seen)

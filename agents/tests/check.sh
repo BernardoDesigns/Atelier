@@ -16,6 +16,7 @@ FIX="$HERE/fixtures"
 
 BUILDER="${BUILDER:-$ROOT/agents/builder.md}"
 CRITIC="${CRITIC:-$ROOT/agents/critic.md}"
+WALKER="${WALKER:-$ROOT/agents/walker.md}"
 WRAP="${WRAP:-$ROOT/commands/wrap.md}"
 BUILD="${BUILD:-$ROOT/commands/build.md}"
 CRITIQUE_TEMPLATE="${CRITIQUE_TEMPLATE:-$ROOT/templates/critique.md}"
@@ -43,16 +44,16 @@ sorted_list() {
   printf '%s\n' "$@" | sort | tr '\n' ' '
 }
 
-# Required critique headings, read from the template. Ranking, Trace and Motion are optional:
+# Required critique headings, read from the template. Ranking, Trace, Walk and Motion are optional:
 # Ranking is diverge mode only, a critique in the old shape (G1 to G10, no Motion
 # section) from before G11 existed must still validate, and so must one from before the
-# Trace existed. Trace is strict when present.
+# Trace or the Walk existed. Trace and Walk are strict when present.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
-# Evidence kinds: Screenshot, Diff, Frames (a contact sheet). Gate rows: G1 to G10 (old shape)
+# Evidence kinds: Screenshot, Diff, Frames (a contact sheet), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
   local req both=${2-}
@@ -63,20 +64,28 @@ validate_critique() {
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
     BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = "" }
     /^## / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
       open = 0
       name = substr($0, 4)
       if (name == "Ranking") { sec = "Ranking"; next }
       if (name == "Trace") {
         trace++; sec = "Trace"
-        if (prev != "Spec drift" && prev != "Trace") fail("the Trace section must come right after Spec drift")
+        if (prev == "Walk") fail("the Trace section must come before the Walk section")
+        else if (prev != "Spec drift" && prev != "Trace") fail("the Trace section must come right after Spec drift")
         if (v > 0) fail("the Trace section must come before the Verdict line")
         prev = "Trace"
         next
       }
+      if (name == "Walk") {
+        walk++; sec = "Walk"
+        if (prev != "Spec drift" && prev != "Trace") fail("the Walk section must come right after the Trace section (or after Spec drift when there is no Trace)")
+        if (v > 0) fail("the Walk section must come before the Verdict line")
+        prev = "Walk"
+        next
+      }
       if (name == "Motion") {
         motion++; sec = "Motion"
-        if (prev != "Spec drift" && prev != "Trace") fail("the Motion section must come right after Spec drift (or the Trace section)")
+        if (prev != "Spec drift" && prev != "Trace" && prev != "Walk") fail("the Motion section must come right after Spec drift (or the Trace or Walk section)")
         prev = "Motion"
         next
       }
@@ -84,7 +93,7 @@ validate_critique() {
     }
     sec == "Spec drift" { drift = drift "\n" $0 }
     sec == "Findings" && /^[0-9]+\. / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
       nf++; lastf = nf; open = 1; freason[nf] = $0
       if ($0 ~ /scope creep/) fscope[nf] = 1
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
@@ -120,6 +129,42 @@ validate_critique() {
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; dloc = $0; sub(/^[ ]*Diff: /, "", dloc); sub(/[ ]*$/, "", dloc); fdloc[lastf] = dloc; dfile = dloc; sub(/:[0-9]+$/, "", dfile); fdfile[lastf] = dfile; next }
     sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
+    sec == "Findings" && /^[ ]*Walk: \.atelier\/walk\/[A-Za-z0-9_-]+\/step-[0-9][0-9]+\.png[ ]*$/ {
+      if (!open) fail("finding " lastf " has more than one evidence line")
+      open = 0; nwalkev++; wl = $0; sub(/^.*step-/, "", wl); sub(/\.png.*$/, "", wl)
+      wevstep[nwalkev] = wl + 0; wevfind[nwalkev] = lastf; next
+    }
+    sec == "Walk" && /^\|/ {
+      wtext = $0; gsub(/\\\|/, "\001", wtext)
+      wcells = split(wtext, wa, "|")
+      w1 = trim(wa[2])
+      if (w1 == "Step" || w1 ~ /^-+$/) next
+      wrows++
+      if (wcells != 6) { fail("walk row needs 4 cells: " $0); next }
+      if (w1 !~ /^[0-9]+$/) { fail("walk row has no step number: " $0); next }
+      if (trim(wa[3]) == "" || trim(wa[4]) == "" || trim(wa[5]) == "") fail("walk row has an empty cell: " $0)
+      Wstep[w1 + 0] = 1
+      next
+    }
+    sec == "Walk" && /^Not walked:/ {
+      wnot++
+      if ($0 !~ /^Not walked: [^ ]/) fail("the Not walked line needs a reason: " $0)
+      next
+    }
+    sec == "Walk" && /^Outcome:/ {
+      if ($0 !~ /^Outcome: (done|stuck|step-cap|abandoned) \| Done check: (met|not met|not given|invalid) \| Steps: [0-9]+ \| Unsure: [0-9]+ \| Backtracks: [0-9]+ \| Dead ends: [0-9]+ \| Rejected: [0-9]+$/) {
+        wbadfacts++; fail("bad Walk facts line (every field, in this order): " $0)
+      } else {
+        wfacts++
+        if ($0 ~ /^Outcome: done \| Done check: not met \|/) wdonenot = 1
+      }
+      next
+    }
+    sec == "Walk" && NF && $0 !~ /^Verdict:/ {
+      wprose++
+      if (tolower($0) ~ /done check|not met/) wsaid = 1
+      next
+    }
     sec == "Rubric scores" && /^\| G[0-9]+ / {
       g++; s = cell($0)
       split($0, ra, "|"); split(trim(ra[2]), rw, " "); gid = rw[1]
@@ -165,7 +210,7 @@ validate_critique() {
       verdict = $2
     }
     END {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff or Frames)")
+      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
       if (h != n) fail("expected " n " headings, found " h)
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
       if (nf < 1) fail("no numbered findings")
@@ -190,6 +235,24 @@ validate_critique() {
           for (j = 1; j <= nf; j++) if (fdloc[j] == sgloc[i] && fscope[j]) fail("spec gap row at " sgloc[i] " is also a scope creep finding (finding " j ")")
           if (index(drift, sgloc[i]) == 0) fail("spec gap row at " sgloc[i] " is not named under Spec drift")
         }
+      }
+      if (walk > 1) fail("more than one Walk section")
+      if (walk) {
+        if (wnot) {
+          # The Not walked line is the whole body: no facts, no table, no prose, no second line.
+          if (wfacts || wbadfacts || wrows > 0) fail("the Walk section says Not walked but also has a facts line or a table")
+          else if (wprose > 0) fail("the Walk section says Not walked, so that line is its whole body")
+          if (wnot > 1) fail("more than one Not walked line")
+        } else {
+          if (!wfacts && !wbadfacts) fail("the Walk section has neither a Not walked line nor a facts line")
+          if (wfacts > 1) fail("more than one Walk facts line")
+        }
+        # The match is by words only: it cannot tell whether the sentence says the right thing about the done check.
+        if (wdonenot && !wsaid) fail("Outcome: done with Done check: not met must be said in words in the Walk section")
+      }
+      for (i = 1; i <= nwalkev; i++) {
+        if (!walk) fail("finding " wevfind[i] " cites a Walk step but there is no Walk section")
+        else if (!(wevstep[i] in Wstep)) fail("finding " wevfind[i] " cites Walk step " wevstep[i] ", which has no row in the Walk table")
       }
       if (motion > 1) fail("more than one Motion section")
       if (g == 11 && !motion) fail("the G11 row needs a Motion section")
@@ -495,14 +558,15 @@ critic_ai_output() {
   has "$CRITIC" 'Does it say what it is?' && has "$CRITIC" 'Does it say how sure it is?' \
     && has "$CRITIC" 'Does it say how to override it?' && has "$CRITIC" '`pending`, `failed`, `low confidence` and `overridden`'
 }
-critic_three_evidence_kinds() {
-  # Exactly three evidence kinds: Screenshot, Diff and Frames (the contact sheet). The line that
-  # lists them names each once, and no other evidence prefix appears at the start of a line.
+critic_four_evidence_kinds() {
+  # Exactly four evidence kinds: Screenshot, Diff, Frames (the contact sheet) and Walk (a walk step shot).
+  # The line that lists them names each once, in that order, and no other evidence prefix appears at the
+  # start of a line.
   local text line
   text=$(cat "${1:-$CRITIC}")
   line=$(printf '%s\n' "$text" | grep -E '^- Every finding cites evidence, exactly one of: `Screenshot:')
   [ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || return 1
-  case "$line" in *'`Diff: <file>:<line>`'*'`Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`'*) ;; *) return 1 ;; esac
+  case "$line" in *'`Diff: <file>:<line>`'*'`Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`'*'`Walk: .atelier/walk/<slug>/step-NN.png`'*) ;; *) return 1 ;; esac
   ! printf '%s\n' "$text" | grep -Eq '^(Motion|Video|Trace|Recording|Clip|Gif):'
 }
 critic_motion_duties() {
@@ -531,12 +595,14 @@ critic_motion_duties() {
 }
 check "critic: reads Data to cover, checks the matching shots, cites the shot path" critic_ugly_data
 check "critic: asks the three AI output questions across the four AI states" critic_ai_output
-check "critic: exactly three evidence kinds, Screenshot, Diff and Frames" critic_three_evidence_kinds
+check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
-  has "$CRITIC" 'Principle scores, Spec drift, Trace, Motion, then a last line'
-check_not "self-test: a critic with a fourth evidence kind fails" \
-  critic_three_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`' 'Video: x.mp4')
+  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Motion, then a last line'
+check_not "self-test: a critic with a fifth evidence kind fails" \
+  critic_four_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`, `Walk: .atelier/walk/<slug>/step-NN.png`' 'Video: x.mp4')
+check_not "self-test: a critic with only three evidence kinds fails" \
+  critic_four_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`')
 check "critic: diverge mode ranking"           bash -c 'grep -Fq "Diverge mode" "$1" && grep -Fq "Ranking" "$1"' _ "$CRITIC"
 
 # ---- wrap command -----------------------------------------------------------
@@ -769,13 +835,14 @@ check "template: Ranking is optional and last"   ranking_last_optional
 template_motion_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Motion|Verdict|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Motion|Verdict|Ranking" ] \
     && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
 }
 template_frames_kind() {
   grep -Fq '`Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`' "$CRITIQUE_TEMPLATE" \
-    && grep -Fq 'A finding with none of the three evidence lines is invalid' "$CRITIQUE_TEMPLATE"
+    && grep -Fq 'A finding with none of the four evidence lines is invalid' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq '`Walk: .atelier/walk/<slug>/step-NN.png`' "$CRITIQUE_TEMPLATE"
 }
 template_g11_row() {
   grep -Eq '^\| G11 Motion \| <1-5, or n/a> \|' "$CRITIQUE_TEMPLATE" \
@@ -783,7 +850,7 @@ template_g11_row() {
 }
 check "template: G1 to G11 and P1 to P5 rows"    template_gate_names
 check "template: Motion section sits after Spec drift and before the Verdict line, with the table" template_motion_section
-check "template: Frames is the third evidence kind" template_frames_kind
+check "template: Frames is the third evidence kind and Walk the fourth" template_frames_kind
 check "template: G11 row takes 1 to 5 or n/a, and n/a is for G11 only" template_g11_row
 check "template: ends with a Verdict line"       template_verdict_line
 check "template: worked example validates"       example_validates
@@ -891,7 +958,7 @@ critic_trace_duties() {
 template_trace_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Motion|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Motion|Ranking" ] \
     && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
@@ -1126,6 +1193,171 @@ check "diverge fixtures: SPEC passes the reference gate, plans parse, each diff 
 check "self-test: the giveaway pattern catches a comment that says copy" \
   bash -c 'printf "%s\n" "<!-- a copy of opt-1 -->" | grep -iEq "repaint|copy|clone|duplicate|same as"'
 
+# ---- the task walk: walker, plan, build step, Walk section ---------------------
+
+no_em_dash_file() { ! grep -q '—' "$1"; }
+walker_body() { awk 'c >= 2 {print} /^---$/ {c++}' "$WALKER"; }
+has_slash_command() { grep -Eq '(^|[[:space:](`"])/[a-z]' "$1"; }
+walker_slash_free() { ! walker_body | grep -Eq '(^|[[:space:](`"])/[a-z]'; }
+walker_no_paths() {
+  ! walker_body | grep -Fq '~/.claude' && ! walker_body | grep -Fq '$HOME' && ! walker_body | grep -Eqi 'SPEC\.md|SPEC path|\.atelier/' \
+    && ! walker_body | grep -Eq '[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.(md|json|mjs|png)'
+}
+walker_server_block() {
+  local f=${1:-$WALKER}
+  frontmatter "$f" | grep -Fxq 'mcpServers:' && frontmatter "$f" | grep -Fxq '  - walk:' \
+    && frontmatter "$f" | grep -Fxq '      type: stdio' && frontmatter "$f" | grep -Fxq '      command: sh' \
+    && frontmatter "$f" | grep -Fxq '      args: ["-c", "exec node \"$HOME/.claude/atelier/render/walk-mcp.mjs\""]'
+}
+walker_duties() {
+  has "$WALKER" 'Start with `look`' && has "$WALKER" '`why` and `sure`' && has "$WALKER" 'it is `unsure`' \
+    && has "$WALKER" 'Do not guess at URLs' && has "$WALKER" '`finish` with `done`' && has "$WALKER" '`finish` with `stuck`' \
+    && has "$WALKER" 'You never see the SPEC, the source or any file, and you do not ask for them' \
+    && has "$WALKER" 'Say what you saw, not what a person would feel' \
+    && has "$WALKER" 'hesitated, went back or hit a dead end' && has "$WALKER" 'did not say what it did'
+}
+check "walker: file exists, name is walker, has a description, model is sonnet" \
+  bash -c 'test -f "$1" && [ "$(sed -n "s/^name:[[:space:]]*//p" "$1" | head -1)" = walker ] && sed -n "s/^description:[[:space:]]*//p" "$1" | head -1 | grep -q . && [ "$(sed -n "s/^model:[[:space:]]*//p" "$1" | head -1)" = sonnet ]' _ "$WALKER"
+check "walker: tools are exactly mcp__walk__*" tools_match "$WALKER" "$(sorted_list 'mcp__walk__*')"
+check_not "self-test: a walker with Read added fails the tools check" \
+  tools_match <(sed 's/^tools: .*/tools: mcp__walk__*, Read/' "$WALKER") "$(sorted_list 'mcp__walk__*')"
+check "walker: the inline walk server is declared as sh -c with \$HOME, no tilde" walker_server_block
+check_not "self-test: a walker whose server path uses a tilde fails the server check" \
+  walker_server_block <(sed 's|\$HOME/.claude|~/.claude|' "$WALKER")
+check "walker: its body names no ~/.claude path, no SPEC path, no .atelier file and no file path" walker_no_paths
+check "walker: its body names no slash command" walker_slash_free
+check "walker: starts with look, honest sure, no URL guessing, finish done or stuck, never sees the SPEC, reports what it saw" walker_duties
+check "walker: no em dashes" no_em_dash_file "$WALKER"
+check "self-test: the slash command pattern catches a body that names one" \
+  has_slash_command <(printf '%s\n' 'Run /build first.')
+
+setup_links_every_agent() {
+  local listed files
+  listed=$(grep -E '^    for AGENT in ' "$ROOT/setup.sh" | sed 's/^    for AGENT in //; s/; do$//' | tr ' ' '\n' | sort | tr '\n' ' ')
+  files=$(ls "$ROOT/agents" | grep '\.md$' | sed 's/\.md$//' | sort | tr '\n' ' ')
+  [ -n "$listed" ] && [ "$listed" = "$files" ]
+}
+check "setup.sh: links every agent file in agents/, walker included, and the worktree warning names it" \
+  bash -c 'grep -Fq "for AGENT in builder critic walker; do" "$1" && grep -Fq "builder, critic and walker agents were not linked" "$1"' _ "$ROOT/setup.sh"
+check "setup.sh: the linked agents are exactly the files in agents/" setup_links_every_agent
+
+builder_walk_plan() {
+  has "$BUILDER" '## Walk plan' && has "$BUILDER" 'when the SPEC'"'"'s Goal has a `Core task:` line, write `.atelier/walk-plan.json`' \
+    && has "$BUILDER" '`slug`: the render plan'"'"'s slug' && has "$BUILDER" '`baseUrl`: the one the render used' \
+    && has "$BUILDER" '`fixturesDir`: only when the render was made from a static folder' \
+    && has "$BUILDER" '`start`: the path where a person would begin, normally `/`' \
+    && has "$BUILDER" 'the `Core task:` sentence verbatim and nothing else' \
+    && has "$BUILDER" '`doneWhen`: `{ "text":' && has "$BUILDER" 'only when the SPEC has that line' \
+    && has "$BUILDER" 'Nothing else from the SPEC goes in the plan, and no other key' \
+    && has "$BUILDER" 'must not learn the acceptance criteria, the states or the names of controls from it' \
+    && has "$BUILDER" 'With no `Core task:` line, write no plan' && has "$BUILDER" 'You never run the walk' \
+    && has "$BUILDER" 'whether a walk plan was written' && [ "$(wc -l < "$BUILDER")" -lt 120 ]
+}
+check "builder: writes the walk plan from the Core task line only, never more of the SPEC, no plan without one, says so in the hand-back" builder_walk_plan
+
+build_walk_step() {
+  local walk crit
+  walk=$(grep -n '^2\. Walk' "$BUILD" | head -1 | cut -d: -f1)
+  crit=$(grep -n '^3\. Run the `critic` subagent' "$BUILD" | head -1 | cut -d: -f1)
+  [ -n "$walk" ] && [ -n "$crit" ] && [ "$walk" -lt "$crit" ] \
+    && has "$BUILD" 'Walk, on every pass. If `.atelier/walk-plan.json` exists, run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
+    && has "$BUILD" 'do not stop the build and do not count it as a pass: record `not walked: <the reason>` and go on' \
+    && has "$BUILD" 'no such agent in this install, a refusal with zero tools, or the tool fails to start' \
+    && has "$BUILD" 'so the reason says to re-run it from the Atelier checkout, which links `~/.claude/agents/walker.md`' \
+    && has "$BUILD" 'With no plan, record `not walked: the SPEC has no Core task line`' \
+    && has "$BUILD" 'pre-filter for real user sessions, never a replacement' \
+    && has "$BUILD" 'the walk log path (`.atelier/walk/<slug>/log.json`) or the `not walked` line' \
+    && has "$BUILD" 'or no `## Walk` section when it was given a walk log, send it back once' \
+    && has "$BUILD" 'A `Not walked` body is a valid Walk section and is never sent back' \
+    && has "$BUILD" 'the walk: the outcome as the walker claimed it, whether the tool'"'"'s own done check was met, and the counts of unsure steps, backtracks and dead ends' \
+    && has "$BUILD" 'and never walked in this release'
+}
+check "build: a walk step before the Critic, a bare prompt, not walked when it cannot run or has no plan, the log goes to the Critic, one report line, diverge is not walked" build_walk_step
+build_walk_degrades() {
+  # The degrade wording the upgrade-without-setup test relies on: both halves in the file that names the walker.
+  has "$BUILD" 'record `not walked: <the reason>`' && has "$BUILD" 'was not re-run' && has "$BUILD" '`setup.sh`' && has "$BUILD" '~/.claude/agents/walker.md'
+}
+check "build: names the walker agent and carries the not-walked fallback with the re-run setup hint together" build_walk_degrades
+check_not "self-test: a build that names the walker with no fallback fails the degrade check" \
+  has <(sed 's/not walked: <the reason>/x/' "$BUILD") 'record `not walked: <the reason>`'
+
+critic_walk_duties() {
+  local trace walk motion
+  trace=$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1); walk=$(grep -n '^## Walk' "$CRITIC" | cut -d: -f1); motion=$(grep -n '^## Motion' "$CRITIC" | cut -d: -f1)
+  [ -n "$trace" ] && [ -n "$walk" ] && [ -n "$motion" ] && [ "$trace" -lt "$walk" ] && [ "$walk" -lt "$motion" ] \
+    && has "$CRITIC" 'The walk is a pre-filter for real user sessions, never a replacement' \
+    && has "$CRITIC" 'Never write that a person "would" struggle on the strength of the walk alone' \
+    && has "$CRITIC" 'A clean walk is not evidence that the screen is easy, and it never raises a score' \
+    && has "$CRITIC" 'the single line `Not walked: <reason>`' \
+    && has "$CRITIC" '`Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked' \
+    && has "$CRITIC" '`Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`' \
+    && has "$CRITIC" 'The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`' \
+    && has "$CRITIC" 'gets the facts line and one sentence, no table' \
+    && has "$CRITIC" '`Outcome: done` with `Done check: not met` is always reported in the section' \
+    && has "$CRITIC" 'open `step-NN.png` (the state after that step) and the one before it' \
+    && has "$CRITIC" 'Do not take the walker'"'"'s word, because it reads labels literally and can be wrong' \
+    && has "$CRITIC" 'Do not judge a step whose shot you did not open' \
+    && has "$CRITIC" 'one `Walk:` evidence line, the shot of the step that shows the problem' \
+    && has "$CRITIC" 'the shots show a person at the screen would be stopped too: `blocker`' \
+    && has "$CRITIC" 'because a label or the navigation misled it, and the shots bear that out: `major`' \
+    && has "$CRITIC" 'A single hesitation with no detour is `minor`, or nothing' \
+    && has "$CRITIC" 'say so in the Walk section and write no finding' \
+    && has "$CRITIC" 'There is no gate of its own for the Walk' \
+    && has "$CRITIC" '`.atelier/walk/<slug>/log.json`'
+}
+check "critic: Walk duties (a pre-filter, facts line, table, open the shots, Walk evidence, severity from the shots, not walked is never a finding, no new gate), between Trace and Motion" critic_walk_duties
+template_walk_section() {
+  has "$CRITIQUE_TEMPLATE" '## Walk' && has "$CRITIQUE_TEMPLATE" 'Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>' \
+    && has "$CRITIQUE_TEMPLATE" '| Step | What the walker did | Why it says it did | What the shot shows |' \
+    && has "$CRITIQUE_TEMPLATE" 'the single line `Not walked: <reason>`' \
+    && has "$CRITIQUE_TEMPLATE" 'Every `Walk:` evidence line in the findings names a step that has a row here' \
+    && has "$CRITIQUE_TEMPLATE" 'pre-filter for real user sessions, never a replacement' \
+    && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '   Walk: .atelier/walk/settings/step-02.png' \
+    && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fxq '## Walk' \
+    && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '| Step | What the walker did | Why it says it did | What the shot shows |'
+}
+check "template: Walk section after Trace with the facts line, the table, the not-walked body and a worked example with a Walk finding" template_walk_section
+check "wrap: step 1 names Walk: among the evidence lines" has "$WRAP" '(`Screenshot:`, `Diff:` or `Walk:`)'
+
+# The validator, on the Walk section. Each bad fixture fails for exactly one reason.
+check "fixture: critique-good-walk.md validates, with a Walk finding whose step has a row, after a no-diff Trace" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Walk: .atelier/walk/gear-desk-flawed/step-02.png" "$1" && grep -Fq "| 2 |" "$1" && grep -Fxq "No diff given, nothing traced" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk.md"
+check "fixture: a clean walk validates with the facts line and one sentence, no table and no Walk finding, right after Spec drift" \
+  bash -c 'bash "$0" --validate-critique "$1" && ! grep -Fq "| Step |" "$1" && ! grep -Fq "Walk: " "$1" && ! grep -Fq "## Trace" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-clean.md"
+check "fixture: a not-walked critique validates with the one-line body" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fxq "Not walked: the SPEC has no Core task line" "$1" && ! grep -Fq "| Step |" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-notwalked.md"
+check "fixture: done with a done check not met validates when the section says so in words, with a blocker Walk finding" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Done check: not met" "$1" && grep -Fq "Severity: blocker" "$1" && grep -Fq "the done check was not met" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-done-not-met.md"
+check "fixture: a critique with no Walk section (the older shape) still validates unchanged" \
+  bash -c 'bash "$0" --validate-critique "$1" && ! grep -q "^## Walk" "$1" && bash "$0" --validate-critique "$2" && ! grep -q "^## Walk" "$2"' "$HERE/check.sh" "$FIX/critique-good.md" "$FIX/critique-good-motion.md"
+check "fixture: a Walk: line that is not a step shot path is not evidence" \
+  rejects_with critique-bad-walk-not-a-step-shot.md "no evidence line"
+check "fixture: a walk finding whose step has no row in the table is rejected" \
+  rejects_with critique-bad-walk-step-not-in-table.md "cites Walk step 5, which has no row in the Walk table"
+check "fixture: a facts line with a field missing is rejected" \
+  rejects_with critique-bad-walk-facts-missing-field.md "bad Walk facts line"
+check "fixture: a Walk section before Trace is rejected" \
+  rejects_with critique-bad-walk-before-trace.md "the Trace section must come before the Walk section"
+check "fixture: a table beside a Not walked line is rejected" \
+  rejects_with critique-bad-walk-table-and-not-walked.md "says Not walked but also has a facts line or a table"
+check "fixture: a Screenshot line and a Walk line on one finding are rejected as two evidence lines" \
+  rejects_with critique-bad-walk-two-evidence.md "more than one evidence line"
+check "fixture: done with a done check not met, never said in the prose, is rejected" \
+  rejects_with critique-bad-walk-done-not-met-silent.md "must be said in words"
+check "fixture: each bad Walk fixture fails for exactly one reason" \
+  bash -c 'for f in not-a-step-shot step-not-in-table facts-missing-field before-trace table-and-not-walked two-evidence done-not-met-silent; do [ "$(bash "$0" --validate-critique "$1/critique-bad-walk-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
+
+# The fixture build for the proof: the clean and the flawed prototype from render/tests/fixtures/walk, as builds.
+check "walk-build fixtures: complete, SPEC passes the reference gate with its Core task lines, plans are valid JSON, diffs add exactly their prototype" \
+  python3 -I -B "$HERE/check-walk-build.py"
+
+readme_walk() {
+  local f="$ROOT/README.md"
+  grep -Fq 'Core task:' "$f" && grep -Fq 'pre-filter' "$f" && grep -Fq '`Walk:`' "$f" && grep -Fq 'not walked' "$f" \
+    && grep -Fq 're-run `setup.sh`' "$f" && grep -Fq 'agents/walker.md' "$f"
+}
+check "readme: the walk in the build loop, Core task, the Walk section and Walk: evidence, not walked, and the re-run of setup.sh for an install that only pulled" readme_walk
+
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
 no_em_dash() { ! grep -q '—' "$@"; }
@@ -1133,6 +1365,8 @@ check "no em dashes in agents, templates, commands" \
   no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE"
 check "no em dashes in the diverge fixtures or the new test scripts" \
   bash -c '! grep -rq "—" "$1" "$2" "$3"' _ "$DIVERGE" "$PK" "$HERE/check-diverge-fixtures.py"
+check "no em dashes in the walk-build fixtures, the walk critique fixtures or the walker" \
+  bash -c '! grep -rq "—" "$1" "$2" "$3" "$4"' _ "$FIX/walk-build" "$HERE/check-walk-build.py" "$HERE/make-walk-build-diffs.py" "$WALKER"
 
 # Informational: every mention of the four rule files in agents and templates.
 # Review these by hand. Each must be a read, or a "never edit", or a /wrap proposal.

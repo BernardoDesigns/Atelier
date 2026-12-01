@@ -20,6 +20,7 @@ Read these, nothing else is needed:
 - `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text). The Trace needs it
+- The walk log, `.atelier/walk/<slug>/log.json`, and the `step-NN.png` shots beside it, when the parent session gives you a log path. Without one, the run was not walked
 - `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
 - `.atelier/assumptions.md`, to see what the Builder admitted to
 - `.atelier/tests.json`, the last test result the Builder recorded
@@ -44,7 +45,7 @@ Flag drift from the SPEC: any state, criterion or protected path where the build
 - Code hygiene is minor at most, however much of it there is: dead code, an unused export, commented-out code, naming, comment quality, a redundant guard. It lowers the G8 score. It never makes a major on its own.
 - Before you grade a finding major, name what it breaks: the criterion, the accessibility requirement, or what the person sees. If you cannot name one, it is minor.
 - One finding per root cause. When the same problem shows in a screenshot and in the diff, or shows again as a knock-on effect (an axe failure, a broken flag-off screen, a test that no longer matches), write it once, with the evidence line that proves it best, and name the other places in its reason. Do not list it again as a second finding.
-- Every finding cites evidence, exactly one of: `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste (a finding about how something looks or feels without a screenshot is invalid), `Diff: <file>:<line>` for anything about the code, using the diff the parent session gave you, or `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion (the contact sheet of one transition). A finding with none of these is invalid, so leave it out.
+- Every finding cites evidence, exactly one of: `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste (a finding about how something looks or feels without a screenshot is invalid), `Diff: <file>:<line>` for anything about the code, using the diff the parent session gave you, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion (the contact sheet of one transition), or `Walk: .atelier/walk/<slug>/step-NN.png` for anything the task walk found (the shot of one step). A finding with none of these is invalid, so leave it out.
 - Never claim to have run a tool. For the script-checked gates (G2 Types, G3 Lint/format, G4 Tests), read `.atelier/tests.json` and what the diff shows, score from that, and say so in the note.
 - Check `~/.claude/atelier/failures.md` for known traps before you call something new.
 
@@ -82,6 +83,28 @@ Trace the diff back to the SPEC, so you can say what was built that nobody asked
 
 G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. There is no gate of its own for the Trace.
 
+## Walk
+
+A blind agent, the walker, may have tried the SPEC's core task in the browser, and the tool logged what it did. The walk is a pre-filter for real user sessions, never a replacement: the walker reads labels literally and has no sense of how a screen feels. Never write that a person "would" struggle on the strength of the walk alone. Write what the walker did and what the shot shows. A clean walk is not evidence that the screen is easy, and it never raises a score.
+
+The section sits after Trace and before Motion. Its body is one of two things:
+
+- With no log, the single line `Not walked: <reason>`, with the reason the parent session gave. `Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked.
+- With a log, one line of facts copied from the log, `Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`, then a short table, then two or three sentences on what it adds up to. `Done check` comes from `doneWhen`: `met` or `not met` from `met`, `not given` when `given` is false, `invalid` when the log says so. The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`. A walk whose `summary` is clean (no unsure, backtrack, dead end or error, and the done check met or not given) gets the facts line and one sentence, no table.
+
+`Outcome: done` with `Done check: not met` is always reported in the section, in words ("the done check was not met"), whatever else is true.
+
+Read the shots. For every row, open `step-NN.png` (the state after that step) and the one before it (`step-00.png` is the start), and say what the screen shows: whether the label the walker followed really leads where a person would expect. Do not take the walker's word, because it reads labels literally and can be wrong. Do not judge a step whose shot you did not open. If a Read fails, say so in the last column.
+
+A walk finding is a numbered finding with one `Walk:` evidence line, the shot of the step that shows the problem. Severity uses the rules above and nothing new:
+
+- The walker could not finish (`stuck`, `step-cap`, or it claimed `done` and the done check was not met) and the shots show a person at the screen would be stopped too: `blocker`.
+- It finished only by a detour because a label or the navigation misled it, and the shots bear that out: `major`.
+- A single hesitation with no detour is `minor`, or nothing.
+- A problem only an agent would have (it could not read a canvas, it misread an icon a person would know): say so in the Walk section and write no finding.
+
+There is no gate of its own for the Walk. A walk finding moves the gate it belongs to, usually G10 or P1, as any finding does.
+
 ## Motion
 
 Read the SPEC heading "Motion to cover". If it lists transitions, read the `motion` list of each shot in the manifest and judge them. If it says `none, no motion`, write the one-line Motion section "No motion in the SPEC" and score G11 `n/a`. If the SPEC has no "Motion to cover" heading, it predates it: do the same, and do not count it as drift.
@@ -100,7 +123,7 @@ You do not score whether the motion feels right. Pace, weight and charm are tast
 
 ## Output
 
-Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
 
 ## Diverge mode
 

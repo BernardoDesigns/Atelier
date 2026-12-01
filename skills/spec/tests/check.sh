@@ -162,6 +162,17 @@ check("fixture SPEC acceptance lines are checkboxes",
       all(re.match(r"- \[ \] ", s) for s in meaningful(body["Acceptance criteria"])))
 check("reference gate accepts the fixture SPEC", spec_gate(fix) == [], str(spec_gate(fix)))
 
+# The core task lines under Goal (the task walk). Optional: a SPEC with and without them passes the same gate.
+goal_lines = [l for l in body["Goal"] if l.strip()]
+check("fixture SPEC carries Core task and Core task done when as lines under Goal",
+      any(l.startswith("Core task: ") and len(l) > len("Core task: ") for l in goal_lines)
+      and any(l.startswith("Core task done when: ") and len(l) > len("Core task done when: ") for l in goal_lines), str(goal_lines))
+without_task = re.sub(r"^Core task.*\n", "", fix, flags=re.M)
+check("the same SPEC with the core task lines removed has no such line and the gate still accepts it",
+      "Core task" not in without_task and spec_gate(without_task) == [], str(spec_gate(without_task)))
+check("a SPEC with a Core task and no done line is valid too",
+      spec_gate(re.sub(r"^Core task done when:.*\n", "", fix, flags=re.M)) == [])
+
 bad_missing = spec_gate(read(bad_p))
 check("reference gate refuses the incomplete SPEC and names what is missing",
       bad_missing == ["Acceptance criteria"], str(bad_missing))
@@ -286,6 +297,23 @@ check("template States to cover guidance names the four AI states",
       all(('"' + s + '"') in tpl for s in AI_STATES))
 check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
+check("the AI fixture SPEC has no core task line and the gate accepts it", "Core task" not in ai and spec_gate(ai) == [])
+check("template Goal guidance names both core task lines, the example, and that no line is valid",
+      "`Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`" in tpl
+      and "`Core task done when: <text a person sees on the screen once it is done>`" in tpl
+      and "Core task: Turn off text messages for overdue alerts, then save." in tpl
+      and "Core task done when: Saved. Overdue alerts: email only." in tpl
+      and "A SPEC with no Core task line is valid and is simply not walked." in tpl
+      and sections(tpl)[0] == HEADINGS)
+check("the template adds no Core task line outside the guidance comment",
+      "Core task" not in re.sub(r"<!--.*?-->", "", tpl, flags=re.S))
+check("spec-writing.md asks for the core task after the goal, naming no control and no screen, then what is on screen when done",
+      "ask for the core task in one sentence" in skill and "names no control and no screen" in skill
+      and "a control's name would give the path away" in skill
+      and "Then ask what is on the screen when the task is done" in skill
+      and "That answer may be left out." in skill
+      and "`Core task: <sentence>`" in skill and "`Core task done when: <text on the screen>`" in skill
+      and "it is then not walked" in skill)
 check("no em dashes in skill files, fixtures or template",
       all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl)))
 

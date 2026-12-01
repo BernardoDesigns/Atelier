@@ -12,7 +12,10 @@
 #   5. the three severity lines in critique-framing.md equal agents/critic.md
 #   6. skills/spec/SKILL.md is thin and spec-writing.md holds the interview literals
 #   7. an install that only ran `git pull` after v2.2.0 still resolves everything
-#      the commands point at, using only the links v2.2.0's setup.sh made
+#      the commands point at, using only the links v2.2.0's setup.sh made. The one
+#      exception is a short named list of optional agents (the walker), allowed to be
+#      missing only where the file that names it degrades to "not walked" and says to
+#      re-run setup.sh
 # What it does not prove: that a model follows any of it.
 #
 # Run: bash disciplines/tests/check.sh

@@ -1,0 +1,4 @@
+{ "baseUrl": "http://fixture.test", "slug": "gear-desk-clean",
+  "targets": [ { "state": "default", "url": "/" },
+               { "state": "settings", "url": "/settings.html" },
+               { "state": "notifications", "url": "/notifications.html" } ] }

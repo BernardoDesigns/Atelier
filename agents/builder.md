@@ -62,13 +62,25 @@ Only when the SPEC lists transitions under `Motion to cover`. If it says `none, 
 3. Make the baseline ONLY when `.atelier/motion-baseline/` holds no manifest for this plan's slug (`.atelier/motion-baseline/<slug>/manifest.json`). Then, BEFORE you edit any source, render the same plan once into it: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json --out .atelier/motion-baseline`, with the tokens flag when it applies. The definition of done compares against this render, so only motion you add can fail it. If a baseline manifest is already there (this is a revise pass), never render over it and never edit or delete it: a later pass would bake its own failures into it. The baseline belongs to the first pass of a build only. On a revise pass (you were sent findings to fix) never make one, even when none is there: the source already holds the first pass's edits, so it would not be a baseline. If the baseline cannot be made (the page does not exist yet, nothing answers at the base URL), say so in `.atelier/assumptions.md` and go on with no baseline. Never start a server to get one.
 4. Every later render goes to the default folder. Open the contact sheet of each transition (`<state>.<theme>.<bp>.motion-<name>.sheet.png`) and fix what you see against the SPEC, then render again.
 
+## Walk plan
+
+After the render, when the SPEC's Goal has a `Core task:` line, write `.atelier/walk-plan.json` with the Write tool, so the walker can try the task in the browser. Its keys:
+
+- `slug`: the render plan's slug. `baseUrl`: the one the render used.
+- `fixturesDir`: only when the render was made from a static folder (`--fixtures-dir`), the same folder.
+- `start`: the path where a person would begin, normally `/`.
+- `task`: the `Core task:` sentence verbatim and nothing else.
+- `doneWhen`: `{ "text": "<the text after Core task done when:>" }`, only when the SPEC has that line.
+
+Nothing else from the SPEC goes in the plan, and no other key: the walker must not learn the acceptance criteria, the states or the names of controls from it. The plan format is under Task walk in `~/.claude/atelier/render/README.md`. With no `Core task:` line, write no plan. You never run the walk: the parent session does.
+
 ## Tests
 
 Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done.
 
 ## Hand back
 
-Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, the test result, and anything you stopped on, including a split proposal.
+Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, and anything you stopped on, including a split proposal.
 
 ## Never
 

@@ -4,6 +4,9 @@
 
 Account owners choose which emails they receive, from the settings page.
 
+Core task: Stop getting the weekly summary email, then save.
+Core task done when: Saved. Weekly summary: off.
+
 ## User and core tension
 
 An account owner wants fewer emails but is afraid of missing a billing notice. Billing notices win if the two conflict.
