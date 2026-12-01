@@ -1,0 +1,1 @@
+- motion: demo default.light.sm transition card fails the tokens check, new in this build: element div.card, property rise, value easing ease-in.

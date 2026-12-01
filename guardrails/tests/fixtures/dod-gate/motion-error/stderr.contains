@@ -1,0 +1,1 @@
+- motion: demo default.light.sm transition menu has no frame strip (transition failed: Timeout 5000ms exceeded waiting for #menu). The SPEC names this motion, so there has to be a strip.

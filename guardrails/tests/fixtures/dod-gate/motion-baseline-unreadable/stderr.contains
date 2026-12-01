@@ -1,0 +1,2 @@
+- motion: .atelier/motion-baseline/demo/manifest.json is unreadable, so it is treated as no baseline and every motion failure for demo counts, old ones too.
+element div.card, property rise, value easing ease-in
