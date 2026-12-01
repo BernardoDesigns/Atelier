@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>infinite animation</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .spin { width: 30px; height: 30px; border: 3px solid #2a5bd7; border-top-color: transparent; border-radius: 50%; animation: spin 400ms cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p>Loading your things</p>
+  <div class="spin"></div>
+</main>
+</body>
+</html>

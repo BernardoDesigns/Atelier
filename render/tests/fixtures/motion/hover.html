@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hover-triggered transition</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .btn { display: inline-block; margin-top: 12px; font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; transition: transform 150ms ease-out; }
+  .btn:hover { transform: translateY(-4px); }
+  @media (prefers-reduced-motion: reduce) { .btn:hover { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <button class="btn" type="button">Hover me</button>
+</main>
+</body>
+</html>

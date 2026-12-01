@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>click that pushes content</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  #notice { height: 0; overflow: hidden; background: #e8eefc; }
+  #article { height: 420px; background: #f3f3f3; margin-top: 12px; padding: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <button id="open" type="button">Show notice</button>
+  <div id="notice">A notice</div>
+  <div id="article">Article body</div>
+</main>
+<script>
+  // Right after a real click, so the browser marks the shift as caused by input: it must still be counted.
+  document.getElementById('open').addEventListener('click', () => { document.getElementById('notice').style.height = '160px'; });
+</script>
+</body>
+</html>

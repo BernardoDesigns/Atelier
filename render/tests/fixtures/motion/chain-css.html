@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>two-stage CSS animation chain</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #box { width: 48px; height: 48px; border-radius: 8px; background: #2a5bd7; animation: one 250ms ease-out forwards; }
+  #box.two { animation: two 250ms ease-out forwards; }
+  @keyframes one { from { transform: translateX(0); } to { transform: translateX(120px); } }
+  @keyframes two { from { transform: translateX(120px) translateY(0); } to { transform: translateX(120px) translateY(80px); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chain</h1>
+  <div id="box"></div>
+</main>
+<script>
+  // Stage two starts from the animationend of stage one. A paused animation never fires it.
+  const box = document.getElementById('box');
+  box.addEventListener('animationend', (e) => { if (e.animationName === 'one') box.classList.add('two'); });
+</script>
+</body>
+</html>

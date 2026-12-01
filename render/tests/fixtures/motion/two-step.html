@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>setup, then a trigger</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  #panel { margin-top: 12px; padding: 12px; border: 1px solid #888; opacity: 0; transition: opacity 250ms ease-out; }
+  #panel.ready { opacity: 1; }
+  #box { margin-top: 12px; width: 48px; height: 48px; background: #2a5bd7; transition: transform 250ms ease-out; }
+  #box.go { transform: translateX(120px); }
+  @media (prefers-reduced-motion: reduce) { #box { transition: none; } #box.go { transform: none; opacity: 0.9; } }
+</style>
+</head>
+<body>
+<main>
+  <button id="prep" type="button">Prepare</button> <button id="go" type="button">Go</button>
+  <div id="panel">Prepared panel</div>
+  <div id="box"></div>
+</main>
+<script>
+  document.getElementById('prep').addEventListener('click', () => document.getElementById('panel').classList.add('ready'));
+  document.getElementById('go').addEventListener('click', () => document.getElementById('box').classList.add('go'));
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>primary covered by a click-catching layer</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid #888; border-radius: 8px; animation: rise 250ms ease-out both; }
+  #cta { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  /* Transparent, but it takes every click. */
+  #cover { position: fixed; inset: 0; background: transparent; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="card"><h1>Welcome back</h1><button id="cta" type="button">Continue</button></div>
+</main>
+<div id="cover"></div>
+</body>
+</html>
