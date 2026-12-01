@@ -84,16 +84,37 @@ const PAGE_INIT = String.raw`(() => {
     held: new WeakSet(), recs: new WeakMap(), pageState: new WeakMap(),
     animatedIds: new Set(), animProps: {}, observed: [], scrollDriven: [], stepErrors: 0,
     preLeft: new WeakSet(), pos: new WeakMap(), lastT: new WeakMap(), errored: new WeakSet(),
-    descs: {}, newDescs: {}, shifts: [], drained: 0, cur: 0, shiftSupported: false, obs: null,
+    descs: {}, newDescs: {}, paths: {}, newPaths: {}, shifts: [], drained: 0, cur: 0, shiftSupported: false, obs: null,
   });
   const idOf = (el) => {
     let id = M.ids.get(el);
     if (!id) { id = M.nextId++; M.ids.set(el, id); M.ords.set(el, M.nextOrd++); }
     return id;
   };
+  // Where an element sits, for violation keys. describe() gives "div" for every plain div, so two of them
+  // would share a key and an old violation on one could hide a new one on the other. The path runs from the
+  // nearest ancestor with an id (or from body) down to the element, with a position among same-tag siblings
+  // only where there is more than one: "#app>main>div[2]>p". It changes when the structure above the element
+  // changes, which makes an old violation look new. That errs toward blocking.
+  const pathOf = (el) => {
+    const parts = [];
+    for (let n = el, depth = 0; n && n.nodeType === 1 && depth < 16; n = parentOf(n), depth++) {
+      if (n.id) { parts.unshift('#' + n.id); break; }
+      const tag = n.tagName.toLowerCase();
+      if (tag === 'body' || tag === 'html') { parts.unshift(tag); break; }
+      const kids = n.parentNode && n.parentNode.children ? n.parentNode.children : [];
+      let same = 0, at = 0;
+      for (const k of kids) { if (k.tagName === n.tagName) { same++; if (k === n) at = same; } }
+      parts.unshift(same > 1 ? tag + '[' + at + ']' : tag);
+    }
+    return parts.join('>').slice(0, 240);
+  };
   const descOf = (el, suffix = '', key) => {
     const id = key || String(idOf(el));
-    if (!(id in M.descs)) { M.descs[id] = describe(el) + suffix; M.newDescs[id] = M.descs[id]; }
+    if (!(id in M.descs)) {
+      M.descs[id] = describe(el) + suffix; M.newDescs[id] = M.descs[id];
+      M.paths[id] = pathOf(el) + suffix; M.newPaths[id] = M.paths[id];
+    }
     return M.descs[id];
   };
   const round = (n) => Math.round(n * 100) / 100;
@@ -294,6 +315,7 @@ const PAGE_INIT = String.raw`(() => {
     const rec = {
       type, property,
       element: target ? descOf(target) + pseudo : '(no target)',
+      path: target ? M.paths[String(idOf(target))] + pseudo : '(no target)',
       duration: typeof timing.duration === 'number' ? timing.duration : 0,
       easings: [...easings],
       props: [...props],
@@ -403,14 +425,59 @@ const PAGE_INIT = String.raw`(() => {
     let stack = [];
     try { stack = document.elementsFromPoint(x, y); } finally { forced.remove(); }
     const idx = stack.findIndex((n) => insideOrHost(n, el));
+    // What counts as painted at this point. A box with a background or a background image is. An image or a
+    // video fills its box. An <svg> root and a <canvas> do NOT: a full-page <svg> or <canvas> that draws one
+    // small thing (a custom cursor, a glow) is an empty box everywhere else, and counting the box made the
+    // primary "covered" for ever on a real site. So:
+    //   - an <svg> root with no background is skipped; what it draws is in the stack as its own shapes, because
+    //     with pointer-events forced to auto an SVG shape is hit only where its fill or stroke is painted;
+    //   - an SVG shape counts when that fill or stroke is at least half opaque;
+    //   - a <canvas> counts when the pixel under the point can be read and is at least half opaque. When it
+    //     cannot be read (a WebGL buffer already cleared, a tainted canvas) it is NOT treated as a cover, and
+    //     the result says a canvas above was not inspected.
+    const alphaOf = (c) => {
+      if (!c || c === 'none') return 0;
+      if (c === 'transparent') return 0;
+      const m = /rgba?\(([^)]*)\)/.exec(c);
+      if (!m) return 1; // a url(#gradient) or a named paint: something is drawn
+      const p = m[1].split(/[,\/ ]+/).filter(Boolean);
+      return p.length >= 4 ? parseFloat(p[3]) : 1;
+    };
+    const shapePainted = (ncs) =>
+      alphaOf(ncs.fill) * parseFloat(ncs.fillOpacity || '1') >= 0.5 ||
+      (ncs.stroke !== 'none' && parseFloat(ncs.strokeWidth || '0') > 0 && alphaOf(ncs.stroke) * parseFloat(ncs.strokeOpacity || '1') >= 0.5);
+    const canvasAlphaAt = (cv) => {
+      try {
+        const cr = cv.getBoundingClientRect();
+        if (!(cr.width > 0 && cr.height > 0 && cv.width > 0 && cv.height > 0)) return 0;
+        const sx = Math.floor((x - cr.left) * (cv.width / cr.width)), sy = Math.floor((y - cr.top) * (cv.height / cr.height));
+        // Read through a 1x1 scratch canvas. Calling getContext on the page's own canvas could create a context
+        // of the wrong kind and break the page.
+        const tmp = document.createElement('canvas');
+        tmp.width = 1; tmp.height = 1;
+        const ctx = tmp.getContext('2d');
+        ctx.drawImage(cv, sx, sy, 1, 1, 0, 0, 1, 1);
+        return ctx.getImageData(0, 0, 1, 1).data[3];
+      } catch { return null; }
+    };
+    let canvasAbove = 0;
     for (const n of stack.slice(0, idx < 0 ? 0 : idx)) {
       if (insideOrHost(n, el) || n.contains(el)) continue;
       const ncs = getComputedStyle(n);
       if (ncs.visibility !== 'visible' || opacityOf(n) < 0.5) continue;
       const bg = ncs.backgroundColor;
       const clear = bg === 'rgba(0, 0, 0, 0)' || /,\s*0\)$/.test(bg);
-      const media = ['IMG', 'SVG', 'VIDEO', 'CANVAS', 'PICTURE'].includes(n.tagName.toUpperCase());
-      if (clear && ncs.backgroundImage === 'none' && !media) continue;
+      const tag = n.tagName.toUpperCase();
+      let painted = !(clear && ncs.backgroundImage === 'none');
+      if (!painted) {
+        if (tag === 'IMG' || tag === 'VIDEO') painted = true;
+        else if (tag === 'CANVAS') {
+          const a = canvasAlphaAt(n);
+          if (a === null || a < 128) { if (a === null || a === 0) canvasAbove++; }
+          else painted = true;
+        } else if (tag !== 'SVG' && typeof SVGGraphicsElement !== 'undefined' && n instanceof SVGGraphicsElement) painted = shapePainted(ncs);
+      }
+      if (!painted) continue;
       return { ok: false, why: 'covered by ' + describe(n) + (ncs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
     }
     // A curtain painted by a pseudo-element (body::after { position: fixed; inset: 0; ... }): the stack above
@@ -452,7 +519,7 @@ const PAGE_INIT = String.raw`(() => {
         return { ok: false, why: 'covered by ' + describe(n) + ps + (pcs.pointerEvents === 'none' ? ' (pointer-events: none)' : '') };
       }
     }
-    return { ok: true, why: '' };
+    return canvasAbove ? { ok: true, why: '', canvasAbove } : { ok: true, why: '' };
   };
 
   // Motion that moves no box and no transform: a clip-path reveal, a blur, a background or mask slide, an SVG
@@ -493,11 +560,12 @@ const PAGE_INIT = String.raw`(() => {
       }
     }
     const out = {
-      snap, newDescs: M.newDescs, animProps: M.animProps, shifts: M.shifts.slice(M.drained),
+      snap, newDescs: M.newDescs, newPaths: M.newPaths, animProps: M.animProps, shifts: M.shifts.slice(M.drained),
       usable: primary ? M.usable(primary) : null, truncated, iframes: document.querySelectorAll('iframe,frame').length,
       media, closedRoots: M.closedRoots,
     };
     M.newDescs = {};
+    M.newPaths = {};
     M.drained = M.shifts.length;
     return out;
   };
@@ -535,6 +603,11 @@ const sha = (...parts) => {
 function mergeDescs(samples) {
   const d = {};
   for (const s of samples) Object.assign(d, s.newDescs);
+  return d;
+}
+function mergePaths(samples) {
+  const d = {};
+  for (const s of samples) Object.assign(d, s.newPaths || {});
   return d;
 }
 
@@ -580,17 +653,53 @@ export function findMovement(samples) {
       see(id, 'paint', v[15], strDiffers);
     }
   }
-  const moved = new Map(); // element description -> Set of kinds
+  // One entry per element, not per description: two plain divs are two entries, told apart by their path.
+  const paths = mergePaths(samples);
+  const moved = new Map(); // element id -> Set of kinds
   for (const [k, n] of changes) {
     if (n < MIN_CHANGES) continue;
     const cut = k.lastIndexOf('|');
     const id = k.slice(0, cut);
-    const name = descs[id] || `#${id}`;
-    const set = moved.get(name) || new Set();
+    const set = moved.get(id) || new Set();
     set.add(k.slice(cut + 1));
-    moved.set(name, set);
+    moved.set(id, set);
   }
-  return [...moved].map(([element, set]) => ({ element, kinds: [...set].sort() }));
+  // An element that only rides along with a moving ancestor is a consequence, not a cause: when a card
+  // slides, every node inside it has a new position too. Listing them all buries the cause (a real page gave
+  // 450 entries for one sliding column) and makes the manifest too big to read. So an element whose ONLY
+  // kind is position, and whose offset from its nearest moving ancestor stays the same in every sample, is
+  // counted as carried and left out. It is safe for a later comparison between runs: such an element has no
+  // motion of its own, so anything new about it is new on the ancestor, which is listed. An element that
+  // changes size, transform or paint, or that drifts against its ancestor, is always listed.
+  const parentId = {};
+  for (const s of samples) for (const id of Object.keys(s.snap)) parentId[id] = String(s.snap[id][10]);
+  const movesPosition = (id) => moved.has(id) && moved.get(id).has('position');
+  const rigidWith = (id, anc) => {
+    let base = null;
+    for (const s of samples) {
+      const c = s.snap[id];
+      const a = s.snap[anc];
+      if (!c || !a || zeroBox(c) || zeroBox(a)) continue;
+      const off = [c[0] - a[0], c[1] - a[1]];
+      if (!base) { base = off; continue; }
+      if (Math.abs(off[0] - base[0]) > MOVE_EPSILON || Math.abs(off[1] - base[1]) > MOVE_EPSILON) return false;
+    }
+    return base !== null;
+  };
+  let carried = 0;
+  const out = [];
+  for (const [id, set] of moved) {
+    let rides = false;
+    if (set.size === 1 && set.has('position')) {
+      for (let p = parentId[id], n = 0; p && p !== '0' && n < 200; p = parentId[p], n++) {
+        if (movesPosition(p)) { rides = rigidWith(id, p); break; }
+      }
+    }
+    if (rides) { carried++; continue; }
+    out.push({ element: descs[id] || `#${id}`, path: paths[id] || descs[id] || `#${id}`, kinds: [...set].sort() });
+  }
+  out.carried = carried;
+  return out;
 }
 
 // Elements that changed with no Animation to explain it: JS-driven motion, or something possibly so.
@@ -656,6 +765,10 @@ export function findJsDriven(samples) {
   return [...changed].map((id) => descs[id] || `#${id}`);
 }
 
+// A violation's key is what a later gate compares between two runs. For tokens and reduced-motion it is built
+// from the element's PATH (see pathOf in the page script), not from its short description: every plain div
+// is "div", and a shared key would let an old violation on one hide a new one on another. `element` stays
+// the short description, for people; `path` is in the violation too.
 const stableKey = (element, property, value) => `${element}|${property}|${value}`;
 
 // What the run could not look at, for the details of the checks it affects.
@@ -702,12 +815,12 @@ export function checkTokens(tokens, cap) {
   for (const o of cap.observed) {
     if (!tokens.durations.some((d) => Math.abs(d - o.duration) < 0.01)) {
       const value = `${o.duration}ms`;
-      push({ key: stableKey(o.element, o.property, `duration ${value}`), kind: 'duration', element: o.element, property: o.property, value });
+      push({ key: stableKey(o.path || o.element, o.property, `duration ${value}`), kind: 'duration', element: o.element, path: o.path || o.element, property: o.property, value });
     }
     for (const easing of o.easings) {
       const norm = normalizeEasing(easing);
       if (!norm || !allowedEasings.has(norm)) {
-        push({ key: stableKey(o.element, o.property, `easing ${easing}`), kind: 'easing', element: o.element, property: o.property, value: easing });
+        push({ key: stableKey(o.path || o.element, o.property, `easing ${easing}`), kind: 'easing', element: o.element, path: o.path || o.element, property: o.property, value: easing });
       }
     }
   }
@@ -726,7 +839,7 @@ function animatedMotion(cap) {
   for (const o of cap.observed) {
     if (!(o.duration > NEGLIGIBLE_MS)) continue;
     const bad = (o.props.length ? o.props : ['(unknown)']).filter((p) => !REDUCED_ALLOWED.has(p));
-    for (const property of bad) out.push({ element: o.element, property, value: `${o.duration}ms` });
+    for (const property of bad) out.push({ element: o.element, path: o.path || o.element, property, value: `${o.duration}ms` });
   }
   return out;
 }
@@ -742,14 +855,14 @@ export function checkReducedMotion(normal, reduced) {
     return withUnchecked({ status: 'not-checked', reason: 'the normal run has no movement (only opacity or colour changes), so there is nothing to remove under reduced motion' }, normal, keys);
   }
   const violations = [
-    ...animatedMotion(reduced).map((m) => ({ key: stableKey(m.element, m.property, m.value), kind: 'animation', ...m })),
-    ...reduced.movement.map((m) => ({ key: stableKey(m.element, 'movement', m.kinds.join('+')), kind: 'movement', element: m.element, property: 'movement', value: m.kinds.join('+') })),
+    ...animatedMotion(reduced).map((m) => ({ key: stableKey(m.path, m.property, m.value), kind: 'animation', ...m })),
+    ...reduced.movement.map((m) => ({ key: stableKey(m.path || m.element, 'movement', m.kinds.join('+')), kind: 'movement', element: m.element, path: m.path || m.element, property: 'movement', value: m.kinds.join('+') })),
   ];
   if (violations.length > 0) {
     return withUnchecked({
       status: 'fail',
       reason: `${violations.length} animation(s) or moving element(s) remain with prefers-reduced-motion: reduce`,
-      details: { normalMovingElements: normal.movement.length, normalAnimations: normalAnimated.length, violations },
+      details: { normalMovingElements: normal.movement.length, normalAnimations: normalAnimated.length, carriedElements: reduced.movement.carried || 0, violations },
     }, normal, keys);
   }
   const have = new Set(reduced.content);
@@ -823,11 +936,15 @@ export function checkLoadBudget(tokens, transition, primary, cap) {
   let i = rows.length - 1;
   while (i > 0 && rows[i - 1].usable.ok) i--;
   const measuredMs = rows[i].t;
-  const details = { ...base, measuredMs };
+  // A <canvas> above the primary whose pixel could not be read, or read as empty, is not counted as a cover
+  // (see M.usable). Say so, so a pass is not read as "nothing was above it".
+  const canvasAbove = Math.max(0, ...rows.map((s) => s.usable.canvasAbove || 0));
+  const details = { ...base, measuredMs, ...(canvasAbove ? { unchecked: { canvasAbove: { count: canvasAbove, note: 'a canvas sits above the primary; its pixel there read as empty or could not be read, so it was not counted as a cover' } } } : {}) };
   const flips = flipFlops ? `; it flipped between usable and not ${flipFlops} time(s) before then` : '';
+  const cnote = canvasAbove ? `; ${canvasAbove} canvas layer(s) above it not inspected` : '';
   return measuredMs <= budget
-    ? { status: 'pass', reason: `${primary} was usable ${measuredMs}ms after the load event and stayed usable, budget ${budget}ms${flips}`, details }
-    : { status: 'fail', reason: `${primary} was usable ${measuredMs}ms after the load event, over the ${budget}ms budget${flips}`, details };
+    ? { status: 'pass', reason: `${primary} was usable ${measuredMs}ms after the load event and stayed usable, budget ${budget}ms${flips}${cnote}`, details }
+    : { status: 'fail', reason: `${primary} was usable ${measuredMs}ms after the load event, over the ${budget}ms budget${flips}${cnote}`, details };
 }
 
 // A load-budget result is only trusted when a second capture measures the same moment. Real-time work after

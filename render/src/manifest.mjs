@@ -42,7 +42,9 @@
 //         "status": "pass" | "fail" | "not-checked", "reason": "<one line>",
 //         "details": { ... },                  // per check; failures carry "violations"
 //       } } }
-// A violation is { "key": "<element>|<property>|<value>", "element": "<desc>", "property": "<name>", "value": "<v>" },
+// A violation is { "key": "<path>|<property>|<value>", "element": "<desc>", "path": "<where it sits>", "property": "<name>", "value": "<v>" }
+// for tokens and reduced-motion (the key uses the element's path, so two plain divs differ; see README), and
+// { "key": "<element>|<property>|<value>", "element": "<desc>", "property": "<name>", "value": "<v>" } for the rest,
 // where the key is stable between runs so a later gate can compare them. tokens adds "kind": "duration" | "easing".
 // Frames of a target without the `motion` key are never written, and its shots carry no `motion` field.
 import { mkdir, writeFile } from 'node:fs/promises';

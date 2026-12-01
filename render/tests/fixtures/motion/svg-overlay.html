@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a full-page svg layer that draws one small thing</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #cta { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  /* A custom-cursor style layer: it covers the whole page, ignores the pointer, and draws one dot far from
+     the button. Its box is over the button; nothing it paints is. */
+  #layer { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Welcome back</h1>
+  <button id="cta" type="button">Continue</button>
+</main>
+<svg id="layer" aria-hidden="true"><circle cx="340" cy="700" r="8" fill="#2a5bd7" /></svg>
+</body>
+</html>

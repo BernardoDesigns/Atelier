@@ -81,8 +81,9 @@ test('an animation the page keeps paused is token-checked, listed as pagePaused,
   const t = motion(Q.manifest, 'paused');
   expect(t.pagePaused).toEqual([{ element: 'div.reveal', property: 'rise' }]);
   expect(t.checks.tokens.details.animations).toBe(2);
-  // Only the card and its heading move. The reveal block would add one more if it were stepped.
-  expect(t.checks['reduced-motion'].details.normalMovingElements).toBe(2);
+  // Only the card moves; its heading rides along with it and is counted as carried, not listed. The reveal
+  // block would add one more if it were stepped.
+  expect(t.checks['reduced-motion'].details.normalMovingElements).toBe(1);
 });
 
 test('a scroll-driven animation is not stepped and is listed under unchecked.scrollDriven', () => {

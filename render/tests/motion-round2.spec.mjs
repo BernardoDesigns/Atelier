@@ -178,8 +178,8 @@ test('an animation the page keeps paused and starts 300ms in begins stepping the
   const t = motion(S.manifest, 'paused-later');
   expect(t.pagePaused).toBeUndefined();
   expect(t.checks.tokens.details.animations).toBe(2);
-  // The card, its heading and the revealed block all move.
-  expect(t.checks['reduced-motion'].details.normalMovingElements).toBe(3);
+  // The card and the revealed block both move. The card's heading rides along and is carried, not listed.
+  expect(t.checks['reduced-motion'].details.normalMovingElements).toBe(2);
 });
 
 test('several animation names on one element: the paused one is matched by name, not position', () => {
