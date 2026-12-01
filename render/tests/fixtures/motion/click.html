@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>click-triggered transition</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #111; background: #111; color: #fff; border-radius: 6px; }
+  /* Reserved space, so opening it does not shift the page. */
+  #slot { height: 140px; margin-top: 12px; }
+  #panel { padding: 16px; border: 1px solid #888; border-radius: 8px; opacity: 0; transform: translateY(-12px); transition: opacity 250ms ease-out, transform 250ms ease-out; }
+  #panel.open { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #panel { transform: none; transition: opacity 150ms ease-out; } }
+</style>
+</head>
+<body>
+<main>
+  <button id="open" type="button">Open details</button>
+  <div id="slot"><div id="panel"><h2>Details</h2><p>Everything you wanted to know.</p></div></div>
+</main>
+<script>
+  document.getElementById('open').addEventListener('click', () => document.getElementById('panel').classList.add('open'));
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "durations": [150, 250, 400],
+  "easings": ["ease-out", "cubic-bezier(0.4, 0, 0.2, 1)"],
+  "loadBudgetMs": 600,
+  "layoutShiftMax": 0.05
+}

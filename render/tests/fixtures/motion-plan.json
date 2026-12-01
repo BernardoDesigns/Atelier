@@ -1,0 +1,22 @@
+{
+  "baseUrl": "http://fixture.test",
+  "slug": "motion-demo",
+  "targets": [
+    { "state": "clean", "url": "/clean.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "bad-easing", "url": "/bad-easing.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "bad-duration", "url": "/bad-duration.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "no-reduced", "url": "/no-reduced.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "shift", "url": "/shift.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 1000 }] } },
+    { "state": "late", "url": "/late.html",
+      "motion": { "primary": "#cta", "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "raf", "url": "/raf.html",
+      "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "tween", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "click", "url": "/click.html",
+      "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "open", "trigger": [{ "click": "#open" }], "windowMs": 600 }] } }
+  ]
+}

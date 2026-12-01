@@ -31,9 +31,72 @@ Install (self-contained, touches nothing outside `render/`):
 - Motion: settled after the finished phase and after hover, not removed. Finite CSS animations and transitions are finished, so a `forwards` animation (sheet slide-in) is shot at its end state; infinite ones (skeleton pulse, spinner) cannot finish and are paused at their first keyframe (`currentTime` 0). Transitions are then switched off. The harness does not use `animation: none` (that reverts to the base style, which is not the end state), and the screenshot uses Playwright's `animations: 'allow'` so the held frame is not cancelled.
 - Order on Storybook frames: story content, finished phase, error checks, theme check, setup, hover, settle motion, theme check, shot, axe. The page also waits for network idle (2s cap, never fails a shot).
 
+## Motion mode (opt-in)
+Stills settle every animation, so motion is never looked at. A target that carries a `motion` key gets a frame strip per transition and four mechanical checks. A target without the key behaves exactly as before: same shots, same manifest, no `motion` fields.
+```json
+{ "state": "welcome", "url": "/welcome",
+  "motion": { "primary": "#cta",
+              "shots": [ { "theme": "light", "bp": "sm" }, { "theme": "light", "bp": "lg" } ],
+              "transitions": [ { "name": "entrance", "trigger": "load", "windowMs": 800, "frames": 6 },
+                               { "name": "open-menu", "trigger": [ { "click": "#menu" } ] } ] } }
+```
+- `transitions` (required, at least one): `name` (letters, digits, `-`, `_`, unique per target), `trigger`, `windowMs` (100 to 3000, default 1000), `frames` (5 to 8, default 6).
+- `trigger`: `"load"` (the page load itself, an entrance) or a non-empty array of setup steps (`click`, `fill`, `hover`; `wait` is not allowed) that start it. For a step trigger the target's own `setup` runs first to reach the starting state, with all motion settled, then the trigger steps run and the window starts. Animations the trigger creates start at 0, whichever step created them.
+- `primary` (optional): CSS selector of the primary action, used by the load-budget check.
+- `shots` (optional): which theme and breakpoint combinations get a strip. Default light at `sm` and light at `lg`, to keep volume and time down. Other shots of the target are still taken as usual, without motion.
+- Storybook frame targets are not supported yet: every check on them is `not-checked` with the reason `motion mode does not support Storybook targets yet`, and no strip is written.
+
+Tokens file, passed with `--motion-tokens <file>` (conventionally `atelier.motion.json` at the host repo root):
+```json
+{ "durations": [150, 250, 400], "easings": ["ease-out", "cubic-bezier(0.4, 0, 0.2, 1)"], "loadBudgetMs": 600, "layoutShiftMax": 0.05 }
+```
+`durations` (ms) and `easings` (CSS strings) are required. `0` is always allowed. Easings are compared after normalising: `ease-out` equals `cubic-bezier(0, 0, .58, 1)`, and `0.40` equals `.4`. Accepted: `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier(x1, y1, x2, y2)` with x in 0..1, `steps(...)`, `linear(...)`. `loadBudgetMs` defaults to 600, `layoutShiftMax` to 0.05 (a unitless layout-shift score, summed over the whole transition). A bad tokens file or a bad `motion` block is a harness error: exit 2, one stderr line, like a bad plan.
+
+Output per transition, next to the stills:
+```
+<state>.<theme>.<bp>.motion-<name>.f0.png ... f5.png     one frame each
+<state>.<theme>.<bp>.motion-<name>.sheet.png             contact sheet: frames left to right, time in ms under each (open this one)
+<state>.<theme>.<bp>.motion-<name>.reduced-first.png / .reduced-last.png   the prefers-reduced-motion run
+```
+Frames are evenly spaced across the window, the first at 0 and the last at `windowMs`. The sheet is composed in a blank browser page, so there is no extra dependency.
+
+Manifest: each shot that has motion gets a `motion` list, and the manifest gets a top-level `motion` summary:
+```json
+{ "state": "welcome", "theme": "light", "bp": "sm", "path": "welcome.light.sm.png", "status": "ok",
+  "motion": [ { "name": "entrance", "trigger": "load", "windowMs": 800,
+    "frameTimes": [0, 160, 320, 480, 640, 800],
+    "frames": ["welcome.light.sm.motion-entrance.f0.png", "..."],
+    "contactSheet": "welcome.light.sm.motion-entrance.sheet.png",
+    "reducedFrames": { "first": "welcome.light.sm.motion-entrance.reduced-first.png", "last": "welcome.light.sm.motion-entrance.reduced-last.png" },
+    "deterministic": true,
+    "checks": {
+      "tokens": { "status": "fail", "reason": "1 off-token value(s) in 1 animation(s)",
+                  "details": { "animations": 1, "violations": [ { "key": "div.card|rise|easing ease-in", "kind": "easing", "element": "div.card", "property": "rise", "value": "ease-in" } ] } },
+      "reduced-motion": { "status": "pass", "reason": "...", "details": { "normalMovingElements": 4 } },
+      "layout-shift": { "status": "pass", "reason": "layout shift 0 is at or under the ceiling 0.05", "details": { "total": 0, "ceiling": 0.05, "entries": 0 } },
+      "load-budget": { "status": "pass", "reason": "#cta was usable at 200ms, budget 600ms", "details": { "primary": "#cta", "budgetMs": 600, "measuredMs": 200, "resolutionMs": 25 } } } } ] }
+```
+Top level: `"motion": { "transitions": 1, "checks": { "tokens": { "pass": 0, "fail": 1, "not-checked": 0 }, "reduced-motion": {...}, "layout-shift": {...}, "load-budget": {...} } }`. A violation has a stable `key` (`<element>|<property>|<value>`), so two runs can be compared. Check failures are data: they never change the exit code, as with axe and overflow.
+
+The four checks (status `pass`, `fail` or `not-checked`, always with a `reason`):
+- `tokens`: every CSS animation, CSS transition and Web Animation seen during the transition has a duration and an easing from the tokens file. Delay is not checked. A CSS animation's easing is read from its keyframes (the `animation-timing-function`), a transition's from its timing function. A violation names the element (same description as `overflowBy`, pseudo-elements add `::before`), the animation name or transition property, and the value. No tokens file: `not-checked`, never `pass`. Motion that changed an element's style with no Animation object on it or on an ancestor is JS-driven and cannot be checked: it is listed under `details.unchecked.jsDriven` with a count. If nothing checkable was seen, the status is `not-checked` (JS-driven motion alone never gives `pass`).
+- `reduced-motion`: the transition is run again with `prefers-reduced-motion: reduce`. `pass` when the normal run has movement (an element's box moved, resized or got a new transform between samples, more than 0.5px) and the reduced run has none (opacity and colour changes are allowed) and the content the normal run ends with (visible text, images, controls) is present and visible at the end of the reduced run. `fail` when the same movement still happens, or content is missing. No movement in the normal run: `not-checked`.
+- `layout-shift`: the sum of the browser's `layout-shift` entries from the start of the window to 500ms after its end (for a load transition, including the load itself) against `layoutShiftMax` (default 0.05, also used without a tokens file). Transforms do not shift layout, which is right. Entries are counted even when they follow an input, so a click that pushes content is caught.
+- `load-budget`: only for a `load` transition with `motion.primary`. Samples every 25ms until `max(windowMs, budget + 1000)` (at most 12s) and takes the first time the primary is usable: in the viewport, not `visibility: hidden`, effective opacity (the product up the ancestor chain) at least 0.9, `pointer-events` not `none`, and a hit test at the centre of its visible part returns it or a descendant. `pass` when that time is at or under `loadBudgetMs` (default 600, also used without a tokens file). `measuredMs` has 25ms resolution. A primary that is never usable in the scan is `fail`. Otherwise `not-checked`.
+
+How time is controlled, and what is deterministic. Two mechanisms run together, checked on Chromium under Playwright 1.65.1:
+- CSS animations, CSS transitions and Web Animations are paused and stepped by setting each Animation's `currentTime` from `document.getAnimations()`. A page rule `animation-play-state: paused` holds CSS animations from the first frame, a `transitionrun` listener pauses transitions as they appear, and `Element.animate` is wrapped so a script-created animation starts paused.
+- JavaScript-driven motion (`setTimeout`, `setInterval`, `requestAnimationFrame`, `Date.now`, `performance.now`) runs on Playwright's `page.clock`, installed before navigation, paused at once and advanced with `runFor` between samples. The clock does not control `document.timeline`, CSS or Web Animation playback, video, workers or the network, which is why the first mechanism exists. Playwright's clock leaves `performance.now()` and the fake `requestAnimationFrame` 0 or 1ms off from run to run (real milliseconds between its install and pause leak in), so the harness rebases `performance.now()` on the fake `Date` and rebuilds `requestAnimationFrame` on the fake `setTimeout`, on 16ms boundaries. Without that, a tween read 1ms apart between two runs.
+- `layout-shift` entries do fire while stepping, because a real frame is rendered after each step (a 1x1 screenshot between strip frames). So they are measured in the same pass, not in a separate real-time pass.
+- Each capture runs in its own browser context: the fake clock belongs to the context and would freeze timers (axe, the next target) in any page that shared it.
+- `deterministic` is `true` for CSS and Web Animation motion, and for JS motion that only uses the fake clock. A transition with JS-driven motion is captured a second time and compared (every sample and frame), so for those the flag is measured. It is `false` when the page reads something the clock does not control, for example `document.timeline.currentTime`; those frames are best effort and `determinismNote` says so. `null`: nothing was captured. CSS-only transitions are not re-run to verify; the test suite checks that two runs of a fixture give byte-identical frames.
+- Limits: an animation is assumed to start when it is first seen, at the sample where it appears (50ms resolution, 25ms for a load transition with `primary`); a late-started animation can be off by up to that. Animations present before the trigger of a step transition are settled (finite ones finished, infinite ones held at their first frame) and not part of it. Keyframe easings that differ per keyframe are each checked. Samples cover at most 800 elements.
+
+Cost: each transition per shot is a normal capture, a reduced-motion capture, and for JS-driven motion a verification capture. A sample is about 30ms, so expect roughly 2 to 6 seconds per transition per shot.
+
 ## Commands
 ```
-node render/cli.mjs [--plan .atelier/render-plan.json] [--out .atelier/renders] [--fixtures-dir <dir>]
+node render/cli.mjs [--plan .atelier/render-plan.json] [--out .atelier/renders] [--fixtures-dir <dir>] [--motion-tokens <file>]
 node render/cli.mjs storybook --index <storybook-static/index.json | http://localhost:6006/index.json> \
      --base-url <url> --slug <slug> [--out .atelier/render-plan.json] [--include <glob>]... [--exclude <glob>]...
 ```
