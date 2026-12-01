@@ -28,6 +28,10 @@ An account owner wants fewer emails but is afraid of missing a billing notice. B
 
 none, not data-driven
 
+## Motion to cover
+
+none, no motion
+
 ## Visual baseline
 
 none, first build
@@ -59,10 +63,12 @@ Quality gates, by ID and name (see `quality.md`):
 - G8 Readability
 - G9 PR hygiene
 - G10 Taste
+- G11 Motion
 
 Build-session artefacts the PR gate checks:
 
 - Screenshots rendered for every state under States to cover
+- A frame strip for every transition under Motion to cover
 - The assumptions log, `.atelier/assumptions.md`, reviewed at /wrap
 - A passing test run, recorded in `.atelier/tests.json`
 - A reviewed critique, `.atelier/critique.md`, ending in a `Verdict:` line

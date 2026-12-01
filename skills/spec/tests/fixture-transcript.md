@@ -29,6 +29,11 @@ A: No. The categories are fixed in the app.
 Q: Then Data to cover is "none, not data-driven". Good?
 A: Good.
 
+Q: Does anything on this screen move?
+A: No. A toggle just flips.
+Q: Then Motion to cover is "none, no motion". Good?
+A: Good.
+
 Q: Is there a baseline?
 A: No, first build.
 

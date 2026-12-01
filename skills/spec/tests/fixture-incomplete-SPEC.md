@@ -18,6 +18,10 @@ Something.
 
 none, not data-driven
 
+## Motion to cover
+
+none, no motion
+
 ## Visual baseline
 
 none, first build

@@ -37,6 +37,11 @@ A support agent wants to skim fast but cannot afford to act on a wrong summary. 
 - Counts: 0, 1 and many, where many means 40 or more
 - Fixture source: a saved response from GET /v1/threads, kept in tests/fixtures/threads.json
 
+## Motion to cover
+
+- list-entrance | state: default | starts: page load | primary: the first thread row
+- edit-open | state: overridden | starts: click on the Edit summary button
+
 ## Visual baseline
 
 none, first build
@@ -68,10 +73,12 @@ Quality gates, by ID and name (see `quality.md`):
 - G8 Readability
 - G9 PR hygiene
 - G10 Taste
+- G11 Motion
 
 Build-session artefacts the PR gate checks:
 
 - Screenshots rendered for every state under States to cover
+- A frame strip for every transition under Motion to cover
 - The assumptions log, `.atelier/assumptions.md`, reviewed at /wrap
 - A passing test run, recorded in `.atelier/tests.json`
 - A reviewed critique, `.atelier/critique.md`, ending in a `Verdict:` line
