@@ -12,6 +12,10 @@ Built by [Bernardo Garcia](https://www.bellwetherdesigns.io), a product designer
 
 What each version brought, in plain English. Newest first. The full technical detail is in [CHANGELOG.md](CHANGELOG.md). Every new version gets an entry here; [RELEASING.md](RELEASING.md) has the checklist.
 
+**[2.2.0](https://github.com/BernardoDesigns/atelier/releases/tag/v2.2.0), December 1, 2026: the camera learns to film**
+
+Until now the agents judged a screen from still photos, so they could not see how it moves. Now the camera films each animation as a strip of frames, and the reviewer reads the strip. Four things are checked on every one: that the timing matches the project's own motion settings, that the movement stops for people who have asked their device for less motion, that nothing on the page jumps, and that the main button is ready to use quickly. Work is only stopped for motion problems it introduced, not for ones the project already had. The spec now also asks two new questions before anything is built: what awkward real-world content the screen has to survive, such as a very long name or an empty list, and what should happen when the screen shows something an AI wrote that is slow, wrong or unsure. And a mistake that keeps coming back can now be turned into an automatic check. The first one is in: a page that is wider than the phone screen is now caught every time. The motion checks were tried on one real website and they are still noisy on pages with a lot of movement, so I treat them as a first version.
+
 **[2.1.1](https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.1), November 22, 2026: a code check that can't be fooled**
 
 While the agents build, an automatic check reads every change for coding mistakes and stops them when it finds one. On one common kind of project that check was looking in the wrong place. It found nothing to read, and reported that everything was fine, while the project had more than a hundred mistakes in it. Now it runs the same full check the project's own tools run, and if it can't run at all it says so instead of passing. It also notes the mistakes a project already has when work starts, so the agents are only stopped for the ones they add, including a mistake in a file they never opened but broke from somewhere else.
@@ -102,8 +106,8 @@ SPEC.md ──▶ Builder ──▶ render harness ──▶ Critic ──▶ ve
 ```
 
 - **Builder** (`agents/builder.md`, Sonnet): reads the SPEC in a fresh session, builds it on a branch with the host design system, keeps an assumptions log, and renders every state. It writes files with Write and Edit only, and reports changed lines at every hand-back. Over about 400 lines of source it hands back a split proposal instead of continuing.
-- **Render harness** (`render/`): screenshots every state in light and dark at 375, 768 and 1280, runs axe on each shot, and writes a manifest. Shots are clipped to the viewport width, and horizontal overflow is reported in the manifest (`overflowX`, `overflowBy`), not hidden. It never starts a server. For a Storybook story of a wide component, skip `layout: "centered"` if you want to see it in a narrow container, because a centred story root shrinks to its content.
-- **Critic** (`agents/critic.md`, Opus, read-only): scores the ten gates and five principles, leads with the core tension, and cites a screenshot or a diff location for every finding.
+- **Render harness** (`render/`): screenshots every state in light and dark at 375, 768 and 1280, runs axe on each shot, and writes a manifest. Shots are clipped to the viewport width, and horizontal overflow is reported in the manifest (`overflowX`, `overflowBy`), not hidden. It never starts a server. For a Storybook story of a wide component, skip `layout: "centered"` if you want to see it in a narrow container, because a centred story root shrinks to its content. With a `motion` key on a target it also films each transition as a frame strip and runs four motion checks (tokens, reduced motion, layout shift, load budget); see `render/README.md`.
+- **Critic** (`agents/critic.md`, Opus, read-only): scores the gates (G11 Motion only when the SPEC names motion) and five principles, leads with the core tension, and cites a screenshot, a frame strip or a diff location for every finding.
 - **`/wrap`**: Critic review, assumption check, a one-line verdict (`1 fix, 2 disagree, A2 wrong`), learning proposals, then the build PR.
 - **Never makes a PR on its own.** `/build` stops at a report. The PR comes at the end of `/wrap`.
 
@@ -118,7 +122,7 @@ Hooks installed by `setup.sh` (`guardrails/install.sh --enforce`) keep the loop 
 | Conventions injector | Adds `conventions.md` to context before UI file edits | `--enforce`, a `/build` session |
 | Fast gate | Runs the repo's real typecheck (`tsc -b --force --noEmit` for a solution-style tsconfig, `tsc --noEmit` otherwise) and lints the edited file, and reports only the errors the Builder added, measured against a baseline taken when the build opened | `--enforce`, a `/build` session |
 | Bash write nudge | Blocks a Bash command that writes a file into the repo and points at Write and Edit | `--enforce`, a `/build` session |
-| Definition-of-done gates | The Stop gate nudges once; the PR gate blocks `gh pr create` until screenshots, assumptions, a recorded passing test run, a reviewed critique and a clean lane exist | `--enforce`, a `/build` session |
+| Definition-of-done gates | The Stop gate nudges once; the PR gate blocks `gh pr create` until screenshots, assumptions, a recorded passing test run, a reviewed critique and a clean lane exist, no shot overflows sideways, and no motion check fails that did not fail in the baseline | `--enforce`, a `/build` session |
 | Lane guard | Blocks edits to `auth/`, `api/`, `payments/`, `lib/shared/` and any extra `protected` paths in `.claude/lane-rules.json` | `--enforce` for the hook, `guardrails/lane-guard-init.sh` for the deny rules |
 
 When `/build` opens a build, whatever an earlier build left in `.atelier/` moves to `.atelier/archive/<timestamp>-<branch>/`, so an old build can't satisfy the gates. The archive is yours to keep or delete.
@@ -153,7 +157,7 @@ Four files at the root hold the standards the agents work to:
 
 | File | What it is |
 |---|---|
-| `quality.md` | Production-grade rubric: gates G1 to G10 and principles P1 to P5 |
+| `quality.md` | Production-grade rubric: gates G1 to G11 and principles P1 to P5 |
 | `taste.md` | Judgment items, interpreted rather than followed literally |
 | `conventions.md` | Literal standards, each answerable yes or no |
 | `failures.md` | Known traps: things models get wrong, and tool behavior that bites |
@@ -164,7 +168,7 @@ The only way these files change is a pull request: `/wrap` proposes new items, a
 
 ### The failure ledger: `failures.md`
 
-Each entry has the trap, how it shows up, and what to do instead. There are 28 so far, all drafts. It's the file you add to when the same mistake happens twice.
+Each entry has the trap, how it shows up, and what to do instead. There are 40 so far, all drafts but one. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
 ---
 
@@ -172,7 +176,7 @@ Each entry has the trap, how it shows up, and what to do instead. There are 28 s
 
 ### The SPEC template
 
-`templates/SPEC.md` is the handoff document for a build: eight headings (goal, user and core tension, acceptance criteria, states to cover, visual baseline, out of scope and protected paths, definition of done, open questions). The states list is the one the render plan and the Critic read, so it's not optional.
+`templates/SPEC.md` is the handoff document for a build: ten headings (goal, user and core tension, acceptance criteria, states to cover, data to cover, motion to cover, visual baseline, out of scope and protected paths, definition of done, open questions). The states list is the one the render plan and the Critic read, so it's not optional. Data to cover names the awkward content the build has to survive, and Motion to cover names each transition the harness films. A SPEC written before these two headings still builds.
 
 ### `/spec`
 
@@ -300,12 +304,12 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `agents/builder.md` | Builds a SPEC on a branch, logs assumptions, runs the render loop |
 | `agents/critic.md` | Read-only critic, scores a build against the rubric and principles |
 | `agents/tests/check.sh` | Checks for the agents and the two commands, run with `bash agents/tests/check.sh` |
-| `quality.md` | Production-grade rubric (gates G1 to G10, principles P1 to P5), draft thresholds |
+| `quality.md` | Production-grade rubric (gates G1 to G11, principles P1 to P5), draft thresholds |
 | `taste.md` | Judgment items, each tagged with its source, draft |
 | `conventions.md` | Literal standards, each with a yes/no check, draft |
 | `global/CLAUDE.md` | Shared agent rules, imported from your own CLAUDE.md |
 | `failures.md` | Known traps and how to avoid them, read by the Critic and the Builder, draft |
-| `templates/SPEC.md` | SPEC template, eight headings |
+| `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
 | `skills/spec/` | `spec` skill: interview that produces a SPEC.md |
