@@ -23,7 +23,7 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 
 ## Atelier commands and disciplines
 
-- This is about Atelier's own slash commands (`/eames`, `/rand`, `/design-director`, `/build`, `/wrap`) and its `spec` skill. It says nothing about shell commands or about other tools' commands and skills.
+- This is about Atelier's own slash commands (`/eames`, `/rand`, `/design-director`, `/build`, `/wrap`, `/tend`) and its `spec` skill. It says nothing about shell commands or about other tools' commands and skills.
 - Disciplines are plain markdown files in the Atelier checkout, read by path through `~/.claude/atelier/disciplines/<name>.md`. They are not skills and need no setup link.
 - An Atelier command may read a discipline. An Atelier command never invokes another Atelier command.
 - The Design Director is the one exception, because routing to `/eames` or `/rand` is its whole job.
