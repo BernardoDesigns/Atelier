@@ -35,27 +35,38 @@
 # Known false positives: a heredoc body whose line starts with `gh pr create`.
 # Known false negatives: backtick substitution, `xargs gh pr create`, aliases and
 # shell functions, a script that calls gh internally, `gh api` or another client
-# creating a PR, and a PR opened in the web UI. If the command can't be parsed
-# but contains the words gh pr create, it is treated as a PR create.
+# creating a PR, and a PR opened in the web UI; `gh pr new` (an alias of create) and
+# `gh pr -R o/r create` are not detected. If the command can't be parsed (an unbalanced
+# quote, for example a heredoc commit message with an apostrophe before the create) but
+# contains the words gh pr create, it is treated as a PR create and BLOCKED with its own
+# reason ("could not read this command to find the PR body"), so a heredoc whose text
+# holds those words blocks too.
 #
 # One more requirement, only here (the Stop nudge never checks it): the PR body must
 # carry two filled lines, each starting at column 0:
 #   Merge danger: one-way door. <reason>     (or: two-way door)
 #   How to undo: <steps>
 # The body is found in the same segment that holds gh pr create: `--body-file <path>`,
-# `--body-file=<path>` or `-F <path>` (a relative path is read from the hook input's cwd),
-# or `--body <text>`, `--body=<text>` or `-b <text>`. The check lives in dod_pr_body in
-# dod-check.sh. Its reasons join the definition-of-done reasons in one message. Blocked:
-# no body given at all (`gh pr create --fill` or `--web` with no body too); a body file that
-# is missing or unreadable; `-F -` (stdin cannot be read); no Merge danger line; a door that
+# `--body-file=<path>`, `-F <path>`, `-F=<path>` or `-F<path>`, or `--body <text>`,
+# `--body=<text>`, `-b <text>` and the same forms. gh posts the FILE when both a file and a
+# text body are given, in any order, so when any file flag is present the last file flag's
+# file is checked and the text is ignored. A relative file path is read from the hook
+# input's cwd; if a cd or pushd comes earlier in the same command a relative path is
+# blocked (the gate cannot tell which file gh reads), and an absolute path passes. The check
+# lives in dod_pr_body in dod-check.sh. Its reasons join the definition-of-done reasons in
+# one message. Blocked: no body given at all (`gh pr create --fill` or `--web` with no body
+# too); a command that cannot be parsed; a body file that is missing or unreadable; `-F -`
+# (stdin cannot be read); a relative path after a cd; no Merge danger line; a door that
 # is neither one-way door nor two-way door; no reason after it; no How to undo line, or an
-# empty one; a <placeholder> left in either line.
+# empty one; a <placeholder> left in either line (any text in angle brackets counts).
 # Known gaps: a PR opened in the web UI or through `gh api` is not seen; the gate checks
 # that the lines are filled, not that they are true; `gh pr edit` afterwards is not checked;
 # a body built by a command substitution that writes the file in the same command is read
 # before that command runs, so the file must exist already; a real reason that mentions a
 # tag in angle brackets (such as <Dialog>) reads as a placeholder; only the first PR create
-# in one command is read.
+# in one command is read; a short-flag cluster such as `-dF file` is not read; the two
+# lines inside an HTML comment pass though GitHub hides them; when `Merge danger:` appears
+# twice the first one is read.
 #
 # Third job, same hook, build session only: the Bash WRITE NUDGE
 # (atelier_bash_write_nudge below). The Builder must create and change files with
@@ -493,7 +504,8 @@ def segments(toks):
 
 
 def is_pr_create(seg, depth):
-    # None when the segment does not create a PR, else the words after `gh pr create`.
+    # None when the segment does not create a PR, else (words after `gh pr create`, False, False).
+    # A segment that only changes folder (cd, pushd) is reported as "cd" so scan can note it.
     i = 0
     while i < len(seg):
         t = seg[i]
@@ -509,7 +521,9 @@ def is_pr_create(seg, depth):
         j = 0
         while j < len(rest) and (rest[j] in ("-R", "--repo", "--hostname") or rest[j].startswith(("--repo=", "--hostname="))):
             j += 1 if "=" in rest[j] else 2
-        return rest[j + 2:] if rest[j:j + 2] == ["pr", "create"] else None
+        return (rest[j + 2:], False, False) if rest[j:j + 2] == ["pr", "create"] else None
+    if prog in ("cd", "pushd"):
+        return "cd"
     if depth < 3 and prog in SHELLS:
         for k, r in enumerate(rest):
             if r.startswith("-") and not r.startswith("--") and "c" in r[1:] and k + 1 < len(rest):
@@ -520,16 +534,20 @@ def is_pr_create(seg, depth):
 
 
 def scan(text, depth=0):
-    # None for no PR create, else the words after `gh pr create` (the first create found).
+    # None for no PR create, else (words after `gh pr create`, a cd or pushd came first,
+    # the command could not be parsed). Only the first create found is read.
     # A command that cannot be parsed but holds the words counts as a create with no words.
     try:
         toks = tokens(text)
     except ValueError:
-        return [] if re.search(r"\bgh\s+pr\s+create\b", text) else None
+        return ([], False, True) if re.search(r"\bgh\s+pr\s+create\b", text) else None
+    seen_cd = False
     for s in segments(toks):
         r = is_pr_create(s, depth)
-        if r is not None:
-            return r
+        if r == "cd":
+            seen_cd = True
+        elif r is not None:
+            return (r[0], r[1] or seen_cd, r[2])
     return None
 
 
@@ -538,7 +556,7 @@ if found is None:
     print("no")
 else:
     print("yes")
-    print(json.dumps(found))
+    print(json.dumps({"args": found[0], "cd": found[1], "unparsed": found[2]}))
 '
 is_pr=$(python3 -I -c "$DETECT" <<<"$command" 2>/dev/null) || {
     echo "Atelier PR gate: couldn't check this command (is python3 installed?), so it is blocked in a build session." >&2

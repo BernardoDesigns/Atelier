@@ -1,2 +1,2 @@
 stdin
-pass --body-file .atelier/pr-body.md
+write the body to a file and pass --body-file <file>

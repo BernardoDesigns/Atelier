@@ -1533,6 +1533,19 @@ wrap_learning_pr_body() {
 }
 check "wrap: step 5 writes the PR body from the template to .atelier/pr-body.md, passes --body-file, drafts both lines, asks before one-way door" wrap_pr_body
 check "wrap: the learning PR in step 4 gets its own body file with the same two lines" wrap_learning_pr_body
+wrap_door_unsure() {
+  has "$WRAP" 'If you are not sure which door it is, ask. Never write `two-way door` to avoid asking.' \
+    && has "$WRAP" 'A data migration, a deletion, or anything sent to people is one-way even when the code itself reverts.'
+}
+check "wrap: when unsure which door, ask; never write two-way door to skip the question; migration, deletion, sent to people are one-way" wrap_door_unsure
+check_not "self-test: a wrap with the unsure-ask sentence cut fails the door check" \
+  has <(sed 's/Never write `two-way door` to avoid asking\.//' "$WRAP") 'Never write `two-way door` to avoid asking.'
+placeholder_wording() {
+  local w='Any text in angle brackets counts as a placeholder, so write component names and links without them.'
+  has "$WRAP" "$w" && grep -Fq 'Any text in angle brackets counts as a placeholder' "$PR_TEMPLATE" \
+    && grep -Fq 'Any text in <angle brackets> counts as a placeholder, so write component names and links without them.' "$ROOT/guardrails/dod-check.sh"
+}
+check "wrap, template and gate: any text in angle brackets counts as a placeholder, said the same way" placeholder_wording
 check_not "self-test: a wrap that passes the body inline fails the body-file check" \
   has <(sed 's/--body-file .atelier\/pr-body.md/--body "x"/' "$WRAP") 'gh pr create --title "<title>" --body-file .atelier/pr-body.md'
 pr_template_lines() {

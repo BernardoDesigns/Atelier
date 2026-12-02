@@ -11,6 +11,10 @@ Merge danger is exactly "one-way door" or "two-way door", then a full stop, then
   something sent to people.
   Two-way door: a revert or a flag restores the old behaviour.
 How to undo is the steps to back it out: the commit to revert, the flag to turn off.
+If you are not sure which door it is, ask. A data migration, a deletion, or anything sent
+to people is one-way even when the code reverts.
+Any text in angle brackets counts as a placeholder, so write component names and links
+without them (FilterBar, not the tag form).
 
 A filled example (indented here so the gate does not count it):
     Merge danger: two-way door. The new filter ships behind a flag, and with it off the table is as before.

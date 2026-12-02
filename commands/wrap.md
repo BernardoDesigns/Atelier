@@ -175,7 +175,7 @@ How to undo: <the steps, for example the commit to revert or the flag to turn of
 
 `Merge danger:` is exactly `one-way door` or `two-way door`, then a full stop, then a reason. One-way means merging cannot be cleanly undone: a data migration, a deleted thing, something sent to people. Two-way means a revert or a flag restores the old behaviour. Draft both lines from the diff and the SPEC.
 
-Before you write `one-way door`, ask the user and wait: it is a big decision. Say what makes it one-way and ask if they agree. `two-way door` you write and show in the session. The PR gate blocks the PR create when the body is missing, when either line is missing or empty, or when a `<placeholder>` is left in one. Pass the body with `--body-file`, so the gate can read it.
+Before you write `one-way door`, ask the user and wait: it is a big decision. Say what makes it one-way and ask if they agree. `two-way door` you write and show in the session. If you are not sure which door it is, ask. Never write `two-way door` to avoid asking. A data migration, a deletion, or anything sent to people is one-way even when the code itself reverts. Any text in angle brackets counts as a placeholder, so write component names and links without them. The PR gate blocks the PR create when the body is missing, when either line is missing or empty, or when a `<placeholder>` is left in one. Pass the body with `--body-file`, so the gate can read it.
 
 Last act of step 5, once the PR exists: close the session by renaming the marker. The script does the rename (never a delete), refuses if the build belongs to another session, and keeps the file's contents, `sessionId` included, in `.atelier/session.closed.json`. Run it as the only command on the line:
 
