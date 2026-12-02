@@ -1011,7 +1011,8 @@ build_kill_lines() {
     && has "$BUILD" 'or by a comma only when the next word is `keep` or `kill`; a comma inside a reason stays in the reason' \
     && has "$BUILD" 'Killing every option one by one is fine' && ! has "$BUILD" 'at least one is kept' \
     && has "$BUILD" 'Never parse the reply by eye' \
-    && has "$BUILD" 'bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt opt-1 opt-2 ...' \
+    && has "$BUILD" 'bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt --out .atelier/kill-lines.md --spec <SPEC path> opt-1 opt-2 ...' \
+    && has "$BUILD" 'never write or edit that file by hand' \
     && has "$BUILD" 'run it again with `--partial`' \
     && has "$BUILD" 'on that second reply and never on the first' \
     && has "$BUILD" 'half a reason is not the owner'"'"'s' \
@@ -1037,6 +1038,9 @@ wrap_kill_lines() {
     && has "$WRAP" 'A `kept` or `undecided` option never feeds a proposal' \
     && has "$WRAP" '`killed (all)` rows are ONE verdict about the whole set: offer it once, tagged `wrap:<yyyy-mm-dd> kill all`' \
     && has "$WRAP" '"my generalisation of your reason"' \
+    && has "$WRAP" 'if it is kept the marker goes into its `Source:` line too' \
+    && has "$WRAP" '`Source: wrap:2026-12-01 kill opt-3 (my generalisation)`' \
+    && has "$WRAP" 'a line the owner reworded with `becomes` is the owner'"'"'s and takes no marker' \
     && has "$WRAP" 'A weak candidate may target `failures.md` only, never `taste.md` or `conventions.md`' \
     && ! has "$WRAP" 'only differ in skin' \
     && has "$WRAP" 'to `.atelier/archive/kill-lines-<yyyy-mm-dd>.md` beside it with `mv`, so the same kill lines are never offered twice' \
@@ -1179,6 +1183,64 @@ kill_file_needs_path() { # --file with no path exits 2 at once (it used to loop)
   [ "$?" -eq 2 ]
 }
 check "kill lines: --file with no path is refused" kill_file_needs_path
+# --out: the parser writes the whole kill-lines file, so nobody copies a reason by hand.
+kill_out_writes() { # reply-file expected-file: the file is the two header lines plus stdout, byte for byte
+  local d got want
+  d=$(mktemp -d) || return 1
+  # shellcheck disable=SC2086
+  got=$(KILL_DATE=2026-12-01 bash "$PK" --file "$1" --out "$d/kill-lines.md" --spec specs/rentals/SPEC.md $KILL_IDS) || { rm -rf "$d"; return 1; }
+  want=$(printf 'SPEC: specs/rentals/SPEC.md\nRun: 2026-12-01\n%s' "$(cat "$2")")
+  [ "$got" = "$(cat "$2")" ] && [ "$(cat "$d/kill-lines.md")" = "$want" ]
+  local rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+kill_out_partial_writes() {
+  local d rc
+  d=$(mktemp -d) || return 1
+  # shellcheck disable=SC2086
+  KILL_DATE=2026-12-01 bash "$PK" --partial --file "$1" --out "$d/kill-lines.md" --spec specs/rentals/SPEC.md $KILL_IDS >/dev/null || { rm -rf "$d"; return 1; }
+  [ "$(tail -n +3 "$d/kill-lines.md")" = "$(cat "$2")" ]
+  rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+kill_out_refused_writes_nothing() { # a refused reply leaves no file
+  local d rc
+  d=$(mktemp -d) || return 1
+  # shellcheck disable=SC2086
+  KILL_DATE=2026-12-01 bash "$PK" --file "$1" --out "$d/kill-lines.md" --spec specs/rentals/SPEC.md $KILL_IDS >/dev/null 2>&1
+  [ "$?" -eq 1 ] && [ ! -e "$d/kill-lines.md" ]
+  rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+kill_out_never_overwrites() { # an existing file is refused with exit 2 and left as it was
+  local d rc
+  d=$(mktemp -d) || return 1
+  printf 'old run\n' > "$d/kill-lines.md"
+  # shellcheck disable=SC2086
+  KILL_DATE=2026-12-01 bash "$PK" --file "$1" --out "$d/kill-lines.md" --spec specs/rentals/SPEC.md $KILL_IDS >/dev/null 2>&1
+  [ "$?" -eq 2 ] && [ "$(cat "$d/kill-lines.md")" = "old run" ]
+  rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+kill_out_needs_spec() {
+  local d rc
+  d=$(mktemp -d) || return 1
+  # shellcheck disable=SC2086
+  bash "$PK" --file "$1" --out "$d/kill-lines.md" $KILL_IDS >/dev/null 2>&1
+  [ "$?" -eq 2 ] && [ ! -e "$d/kill-lines.md" ]
+  rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+check "kill lines: --out writes SPEC, Run and the option lines, the same bytes as stdout" kill_out_writes "$FIX/kill-good-2.txt" "$FIX/kill-good-2.expected"
+check "kill lines: --out with --partial writes the partial lines" kill_out_partial_writes "$FIX/kill-partial-wrapped.txt" "$FIX/kill-partial-wrapped.expected"
+check "kill lines: --out writes nothing when the reply is refused" kill_out_refused_writes_nothing "$FIX/kill-bad-no-reason.txt"
+check "kill lines: --out never overwrites an existing file" kill_out_never_overwrites "$FIX/kill-good-2.txt"
+check "kill lines: --out without --spec is refused" kill_out_needs_spec "$FIX/kill-good-2.txt"
 check "kill lines: a reason is recorded verbatim, commas and all" \
   bash -c 'grep -Fq "too many clicks to see one rental, and I lose the list" "$1"' _ "$FIX/kill-good-2.expected"
 
