@@ -1641,7 +1641,7 @@ tend_guards() {
     && has "$1" 'close it: `~/.claude/atelier/guardrails/session-close.sh` as the only command on the line'
 }
 tend_marker_lifecycle() {
-  has "$1" 'write `.atelier/tend-opened` with the Write tool' && has "$1" '`none`: this run opens the marker' \
+  has "$1" 'write `.atelier/tend-opened` with the Write tool' && has "$1" '`none`: read and sort first' \
     && has "$1" '`mine` and `.atelier/tend-opened` exists' && has "$1" '`mine` and no `.atelier/tend-opened`' \
     && has "$1" '`other`, `unowned` or `unknown`: stop' && has "$1" 'do not touch the marker' \
     && ! has "$1" 'refresh'
@@ -1676,9 +1676,22 @@ tend_checks_current_head() {
   has "$1" "always read them for the PR's current head" && has "$1" 'puts that thread back in play' \
     && has "$1" 'gh pr checks <n> --watch' && has "$1" 'is expected output, not an error'
 }
+tend_no_checks_yet() {
+  has "$1" 'no checks reported' && has "$1" 'run it again, up to three times' \
+    && has "$1" 'as not yet checked, never as passed'
+}
+tend_list_is_a_step() {
+  has "$1" 'This is a step, not a summary for the end' && has "$1" 'The first edit comes after it' \
+    && has "$1" 'A review with an empty body is not an item'
+}
 tend_archive_plan() {
   has "$1" "jq -r '.command // empty' .atelier/tests.json" && has "$1" "jq -r '.spec // empty' .atelier/session.closed.json" \
     && has "$1" '--plan <archive folder>/render-plan.json' && has "$1" 'This command never starts one'
+}
+tend_second_pass() {
+  has "$1" 'A pass with nothing to fix opens nothing, archives nothing and goes to Report' \
+    && has "$1" 'read the newest `tests.json` under `.atelier/archive/`' \
+    && has "$1" 'the newest one under `.atelier/archive/` that holds `render-plan.json`'
 }
 tend_lane_source() {
   has "$1" '.claude/lane-rules.json' && has "$1" '`auth/`, `api/`, `payments/`, `lib/shared/`' \
@@ -1692,7 +1705,8 @@ tend_all() {
     && tend_no_force_push "$1" && tend_bounded "$1" && tend_guards "$1" && tend_short "$1" && tend_no_em_dash "$1" \
     && tend_marker_lifecycle "$1" && tend_every_exit_report "$1" && tend_stop_nudge "$1" && tend_closing_leaves "$1" \
     && tend_no_push_on_red "$1" && tend_authors "$1" && tend_reply_prefix_before_note "$1" && tend_checks_current_head "$1" \
-    && tend_archive_plan "$1" && tend_lane_source "$1"
+    && tend_archive_plan "$1" && tend_lane_source "$1" && tend_no_checks_yet "$1" && tend_list_is_a_step "$1" \
+    && tend_second_pass "$1"
 }
 # A self-test pair on real files: the unmutated copy must pass the check, and the copy
 # changed by the sed expression must fail it. A check fed a pipe can be read once only,
@@ -1727,6 +1741,9 @@ check "tend: no push on red, no note" tend_no_push_on_red "$TEND"
 check "tend: only owner, member or collaborator comments are fixed unasked; content weighed against the SPEC" tend_authors "$TEND"
 check "tend: replies start with Tend: and come before the note" tend_reply_prefix_before_note "$TEND"
 check "tend: checks read for the current head, wait on the new head, pending and failing exits are expected" tend_checks_current_head "$TEND"
+check "tend: no checks reported after a push is retried, then reported as not yet checked" tend_no_checks_yet "$TEND"
+check "tend: the sorted list is a step before the first edit, an empty review body is not an item" tend_list_is_a_step "$TEND"
+check "tend: a pass with nothing to fix opens nothing, and a later pass finds the test command and render plan in the archive" tend_second_pass "$TEND"
 check "tend: test command and SPEC read before opening, render plan from the archive folder" tend_archive_plan "$TEND"
 check "tend: protected paths come from lane-rules.json or the four defaults, the lane guard does not use the marker" tend_lane_source "$TEND"
 check "tend: under 80 lines"                                tend_short "$TEND"
@@ -1744,6 +1761,12 @@ tend_pair "self-test: tend without a description fails the frontmatter check (an
   tend_frontmatter_description_only 's/^description:/model: opus/'
 tend_pair "self-test: tend that closes without saying so fails the guards check (and the clean copy passes)" \
   tend_guards 's/close it: `~\/.claude\/atelier\/guardrails\/session-close.sh`/stop/'
+tend_pair "self-test: tend that reports unstarted checks as passed fails (and the clean copy passes)" \
+  tend_no_checks_yet 's/as not yet checked, never as passed/as passed/'
+tend_pair "self-test: tend that opens the marker on a pass with nothing to fix fails (and the clean copy passes)" \
+  tend_second_pass 's/opens nothing, archives nothing and goes to Report/opens the marker/'
+tend_pair "self-test: tend whose sorted list can come last fails (and the clean copy passes)" \
+  tend_list_is_a_step 's/The first edit comes after it\.//'
 tend_pair "self-test: tend without the mine-and-not-ours rule fails the lifecycle check (and the clean copy passes)" \
   tend_marker_lifecycle 's/`mine` and no `.atelier\/tend-opened`/`mine`/'
 tend_pair "self-test: tend that pushes on red fails (and the clean copy passes)" \
