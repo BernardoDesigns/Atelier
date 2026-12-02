@@ -1,0 +1,51 @@
+<!--
+The body of the build PR that /wrap opens. Write it to .atelier/pr-body.md and pass it
+with --body-file. Delete this comment first. Fill every <placeholder>, then remove the
+sections that have nothing in them.
+
+The two lines at the bottom are required. Each starts at the left edge of its own line.
+The PR gate blocks the PR until both are there and filled.
+
+Merge danger is exactly "one-way door" or "two-way door", then a full stop, then a reason.
+  One-way door: merging cannot be cleanly undone. A data migration, a deleted thing,
+  something sent to people.
+  Two-way door: a revert or a flag restores the old behaviour.
+How to undo is the steps to back it out: the commit to revert, the flag to turn off.
+If you are not sure which door it is, ask. A data migration, a deletion, or anything sent
+to people is one-way even when the code reverts.
+Any text in angle brackets counts as a placeholder, so write component names and links
+without them (FilterBar, not the tag form).
+
+A filled example (indented here so the gate does not count it):
+    Merge danger: two-way door. The new filter ships behind a flag, and with it off the table is as before.
+    How to undo: turn off the `table-filter` flag, or revert the merge commit.
+-->
+
+## Critique
+
+<The Critic's verdict line and the ranked findings, one line each.>
+
+## Verdicts
+
+<The user's verdict on each finding and each assumption, as given in /wrap step 3.>
+
+## Deferred
+
+<Findings marked `later`. Delete this section when there are none.>
+
+## Not addressed
+
+<Findings with no verdict token. Delete this section when there are none.>
+
+## Learning
+
+<Link to the learning PR from step 4, or "no learning PR". Delete the line when step 4 did not run.>
+
+## Learning proposals, undecided
+
+<The proposals the user did not answer, verbatim. Delete this section when there are none.>
+
+## Merge danger
+
+Merge danger: <one-way door or two-way door>. <why it is, or why it is safe to back out>
+How to undo: <the steps, for example the commit to revert or the flag to turn off>

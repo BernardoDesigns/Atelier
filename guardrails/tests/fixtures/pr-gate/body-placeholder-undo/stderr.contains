@@ -1,0 +1,2 @@
+'How to undo:' line still holds a <placeholder>
+Any text in <angle brackets> counts as a placeholder, so write component names and links without them.

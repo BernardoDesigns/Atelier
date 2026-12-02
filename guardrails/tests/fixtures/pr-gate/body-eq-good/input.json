@@ -1,0 +1,1 @@
+{"cwd":"{{CWD}}","session_id":"sess-build","tool_name":"Bash","tool_input":{"command":"gh pr create --title x --body=\"Merge danger: one-way door. The data migration drops a column.\nHow to undo: restore the column from the backup.\""}}

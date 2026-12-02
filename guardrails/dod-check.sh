@@ -4,6 +4,10 @@
 #
 #   dod_missing <atelier-dir>   sets $DOD_MISSING to one line per missing artefact
 #                               (empty when everything is there)
+#   dod_pr_body <cwd> <args>    the PR body requirement (Merge danger and How to undo lines).
+#                               Called by pr-gate.sh only, because it needs the PR command to
+#                               find the body in. dod_missing and the Stop nudge never run it.
+#                               See the comment above the function, at the end of this file.
 #
 #   screenshots  renders/<slug>/manifest.json with at least one .png beside it
 #   overflow     no shot in renders/<slug>/manifest.json has overflowX above 0 (the
@@ -502,4 +506,135 @@ dod_missing() {
     [ "$n" -le 20 ] || DOD_MISSING="$DOD_MISSING
 - lane: and $((n - 20)) more files under protected paths. Revert them all and tell the user."
     DOD_MISSING=$(printf '%s\n' "$DOD_MISSING" | sed '/^$/d')
+}
+
+# The jq program that finds the PR body in the words after `gh pr create` (see dod_pr_body).
+# Its input is {"args": [...], "cd": bool, "unparsed": bool}. It prints
+# {"kind": "file" | "text" | "none", "value": <path or text>}. File and text bodies are
+# tracked apart, the last of each wins, and a file flag beats any text: gh posts the file when
+# both are given, whatever the order. A flag that takes a value but is not a body flag has its
+# value skipped, so a title that happens to read "-F" is not taken for a flag. `-F=path` and
+# `-b=text` read as path and text, the way pflag reads them.
+DOD_PR_BODY_JQ='
+def valflags: ["-t","--title","-B","--base","-H","--head","-a","--assignee","-l","--label","-m","--milestone","-p","--project","-r","--reviewer","-T","--template","--recover"];
+.args as $a
+| reduce range(0; ($a | length)) as $i ({skip: false, file: null, text: null};
+    if .skip then .skip = false
+    else $a[$i] as $t
+      | if ($t == "--body-file" or $t == "-F") then .file = ($a[$i + 1] // "") | .skip = true
+        elif ($t | startswith("--body-file=")) then .file = ($t | ltrimstr("--body-file="))
+        elif ($t == "--body" or $t == "-b") then .text = ($a[$i + 1] // "") | .skip = true
+        elif ($t | startswith("--body=")) then .text = ($t | ltrimstr("--body="))
+        elif ($t | test("^-F.")) then .file = ($t[2:] | ltrimstr("="))
+        elif ($t | test("^-b.")) then .text = ($t[2:] | ltrimstr("="))
+        elif any(valflags[]; . == $t) then .skip = true
+        else . end
+    end)
+| if .file != null then {kind: "file", value: .file}
+  elif .text != null then {kind: "text", value: .text}
+  else {kind: "none", value: ""} end'
+
+_dod_trim() { # <text>; prints it without leading or trailing whitespace
+    local s=$1
+    s="${s#"${s%%[![:space:]]*}"}"
+    s="${s%"${s##*[![:space:]]}"}"
+    printf '%s' "$s"
+}
+
+# The PR body requirement, for pr-gate.sh only (dod-gate.sh never calls it, because the
+# Stop nudge has no command to read a body from).
+#
+#   dod_pr_body <cwd> <info-json>   sets $PR_BODY_MISSING to one line per problem (empty when
+#                                   the body carries both required lines, filled)
+#
+# <info-json> is {"args": [...], "cd": bool, "unparsed": bool}: the words after
+# `gh pr create` in the segment that creates the PR (pr-gate.sh cuts them out with the same
+# shlex parse that finds the PR create), whether a cd or pushd came earlier in the command,
+# and whether the command could not be parsed at all. The body comes from `--body-file
+# <path>`, `--body-file=<path>`, `-F <path>`, `-F=<path>` or `-F<path>`, or from `--body
+# <text>`, `--body=<text>`, `-b <text>` and the same forms. When any file flag is present the
+# last file flag's file is read and the text is ignored (gh posts the file in that case, in
+# any order). A relative path is read from <cwd>, the hook input's cwd, and a leading ~/ is
+# expanded; after a cd or pushd a relative path is blocked, since the gate cannot tell which
+# file gh will read. The two required lines start at column 0:
+#   Merge danger: one-way door. <reason>      (or: two-way door)
+#   How to undo: <steps>
+# The first line of each kind is the one read. Any text in angle brackets on either line
+# counts as a placeholder and fails (a real reason that mentions <Dialog> too).
+# It checks that the lines are filled, not that they are true.
+dod_pr_body() { # <cwd> <info-json>
+    local cwd=$1 info=$2 kind val path body md hu rest door reason cdflag unparsed re='<[^<>]+>'
+    local note=" Any text in <angle brackets> counts as a placeholder, so write component names and links without them."
+    PR_BODY_MISSING=""
+    unparsed=$(jq -r '.unparsed // false' <<<"$info" 2>/dev/null) || unparsed=false
+    if [ "$unparsed" = true ]; then
+        PR_BODY_MISSING="- pr body: could not read this command to find the PR body. Run gh pr create --body-file .atelier/pr-body.md as a command on its own."
+        return 0
+    fi
+    cdflag=$(jq -r '.cd // false' <<<"$info" 2>/dev/null) || cdflag=false
+    kind=$(jq -r "$DOD_PR_BODY_JQ | .kind" <<<"$info" 2>/dev/null) || kind=none
+    [ -n "$kind" ] || kind=none
+    val=$(jq -r "$DOD_PR_BODY_JQ | .value" <<<"$info" 2>/dev/null) || val=""
+    case "$kind" in
+        file)
+            if [ "$val" = "-" ]; then
+                PR_BODY_MISSING="- pr body: --body-file - reads the body from stdin, and the gate cannot read stdin. Write the body to a file and pass --body-file <file> (for the build PR, .atelier/pr-body.md)."
+                return 0
+            fi
+            path=$val
+            case "$path" in
+                "~/"*) path="$HOME/${path#\~/}" ;;
+                /*) ;;
+                *)
+                    if [ "$cdflag" = true ] && [ -n "$val" ]; then
+                        PR_BODY_MISSING="- pr body: the body file path '$(printf '%s' "$val" | tr -c '[:print:]' ' ' | cut -c1-160)' is relative and the command changes folder first, so the gate cannot tell which file gh will read. Pass an absolute path."
+                        return 0
+                    fi
+                    path="$cwd/$path"
+                    ;;
+            esac
+            if [ -z "$val" ] || [ ! -f "$path" ] || [ ! -r "$path" ]; then
+                PR_BODY_MISSING="- pr body: the body file '$(printf '%s' "$val" | tr -c '[:print:]' ' ' | cut -c1-160)' does not exist or cannot be read. Write it first, then pass it with --body-file (for the build PR, .atelier/pr-body.md)."
+                return 0
+            fi
+            body=$(cat "$path" 2>/dev/null) || body=""
+            ;;
+        text) body=$val ;;
+        *)
+            PR_BODY_MISSING="- pr body: no body was given. Write the body to a file and pass it with --body-file <file> (for the build PR, write it from templates/pr.md to .atelier/pr-body.md)."
+            return 0
+            ;;
+    esac
+
+    body=$(printf '%s\n' "$body" | tr -d '\r')
+    md=$(printf '%s\n' "$body" | grep -m1 -e '^Merge danger:')
+    hu=$(printf '%s\n' "$body" | grep -m1 -e '^How to undo:')
+
+    if [ -z "$md" ]; then
+        PR_BODY_MISSING="- pr body: no line starting 'Merge danger:'. Add: Merge danger: two-way door. <why it is safe to back out>   (or: one-way door)"
+    elif [[ $md =~ $re ]]; then
+        PR_BODY_MISSING="- pr body: the 'Merge danger:' line still holds a <placeholder>. Replace it with the real text.$note"
+    else
+        rest=$(_dod_trim "${md#Merge danger:}")
+        door=$(_dod_trim "${rest%%.*}")
+        if [ "$door" != "one-way door" ] && [ "$door" != "two-way door" ]; then
+            PR_BODY_MISSING="- pr body: the 'Merge danger:' line must say 'one-way door' or 'two-way door', then a full stop, then a reason."
+        else
+            reason=""
+            [[ $rest == *.* ]] && reason=$(_dod_trim "${rest#*.}")
+            [ -n "$reason" ] || PR_BODY_MISSING="- pr body: the 'Merge danger:' line has no reason after the door. Add a full stop and why it is one-way or two-way."
+        fi
+    fi
+
+    if [ -z "$hu" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: no line starting 'How to undo:'. Add: How to undo: <the commit to revert or the flag to turn off>"
+    elif [[ $hu =~ $re ]]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the 'How to undo:' line still holds a <placeholder>. Replace it with the real steps.$note"
+    elif [ -z "$(_dod_trim "${hu#How to undo:}")" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the 'How to undo:' line is empty. Say how to back this out, for example the commit to revert or the flag to turn off."
+    fi
+    PR_BODY_MISSING=$(printf '%s\n' "$PR_BODY_MISSING" | sed '/^$/d')
 }

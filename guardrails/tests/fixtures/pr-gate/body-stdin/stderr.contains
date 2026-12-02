@@ -1,0 +1,2 @@
+stdin
+write the body to a file and pass --body-file <file>
