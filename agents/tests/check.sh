@@ -3,6 +3,8 @@
 #
 #   bash agents/tests/check.sh                          run every check
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
+#   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
+#   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
 #
 # Paths can be overridden for testing:
 #   BUILDER, CRITIC, WRAP, BUILD, CRITIQUE_TEMPLATE, ASSUMPTIONS_TEMPLATE
@@ -62,6 +64,7 @@ validate_critique() {
     function fail(m) { print "  " m; bad = 1 }
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
+    function base(p) { sub(/^.*\//, "", p); return p }
     BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = "" }
     /^## / {
       if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
@@ -112,7 +115,7 @@ validate_critique() {
       if (tto !~ /^(AC[0-9]+|scope creep|spec gap)$/) fail("trace row Traces to must be AC<n>, scope creep or spec gap: " $0)
       tfile = twhere; sub(/:[0-9]+(-[0-9]+)?$/, "", tfile)
       if (tto == "scope creep") { nsc++; scfile[nsc] = tfile; scrow[nsc] = $0 }
-      if (tto == "spec gap") { nsg++; sgloc[nsg] = twhere; sgrow[nsg] = $0 }
+      if (tto == "spec gap") { nsg++; sgloc[nsg] = twhere; sgfile[nsg] = tfile; sgrow[nsg] = $0 }
       next
     }
     sec == "Trace" && /^Criteria with no change:/ {
@@ -230,14 +233,17 @@ validate_critique() {
         }
         # The match is by file only. It cannot tell whether the finding is really about scope creep,
         # or about the change in the row: any finding on the same file (or naming it) satisfies the row.
+        # A file is named by its full path or by its file name alone: the Critic is told to write the
+        # full path, but a shortened one ("status-tag.tsx:3") is the same file to a reader, and a
+        # critique that is right must not fail on how a path is spelled. The line is not compared.
         for (i = 1; i <= nsc; i++) {
           found = 0
-          for (j = 1; j <= nf; j++) if (scfile[i] != "" && (fdfile[j] == scfile[i] || index(freason[j], scfile[i]) > 0)) found = 1
+          for (j = 1; j <= nf; j++) if (scfile[i] != "" && (fdfile[j] == scfile[i] || index(freason[j], base(scfile[i])) > 0)) found = 1
           if (!found) fail("scope creep row has no finding whose Diff line or reason names " scfile[i] ": " scrow[i])
         }
         for (i = 1; i <= nsg; i++) {
           for (j = 1; j <= nf; j++) if (fdloc[j] == sgloc[i] && fscope[j]) fail("spec gap row at " sgloc[i] " is also a scope creep finding (finding " j ")")
-          if (index(drift, sgloc[i]) == 0) fail("spec gap row at " sgloc[i] " is not named under Spec drift")
+          if (index(drift, base(sgfile[i])) == 0) fail("spec gap row at " sgloc[i] " is not named under Spec drift")
         }
       }
       if (walk > 1) fail("more than one Walk section")
@@ -360,6 +366,32 @@ validate_ranking() {
   ' "$1"
 }
 
+# Validate a diverge reply: several critiques in one file, then a Ranking. Each critique runs from a
+# "## Core tension" line to its own Verdict line; text between critiques (an option heading) is left out.
+# Every critique is validated on its own, then the Ranking. Prints reasons, returns 1 on any failure.
+validate_diverge() {
+  local file=$1 tmp n i bad=0 out
+  tmp=$(mktemp -d) || return 1
+  n=$(awk -v dir="$tmp" '
+    /^## Core tension[ ]*$/ { k++; on = 1 }
+    on { print > (dir "/critique-" k ".md") }
+    on && /^Verdict:/ { on = 0; close(dir "/critique-" k ".md") }
+    END { print k + 0 }
+  ' "$file")
+  if [ "$n" -lt 2 ]; then echo "  a diverge reply needs one critique per option, found $n"; bad=1; fi
+  i=1
+  while [ "$i" -le "$n" ]; do
+    if ! out=$(validate_critique "$tmp/critique-$i.md"); then
+      bad=1
+      printf '%s\n' "$out" | sed "s/^  /  critique $i: /"
+    fi
+    i=$((i + 1))
+  done
+  validate_ranking "$file" || bad=1
+  rm -rf "$tmp"
+  return $bad
+}
+
 PASS=0
 FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "PASS  $1"; }
@@ -377,6 +409,14 @@ check_not() {
 
 if [ "${1-}" = "--validate-critique" ]; then
   validate_critique "${2:?file required}" "${3-}"
+  exit $?
+fi
+if [ "${1-}" = "--validate-ranking" ]; then
+  validate_ranking "${2:?file required}"
+  exit $?
+fi
+if [ "${1-}" = "--validate-diverge" ]; then
+  validate_diverge "${2:?file required}"
   exit $?
 fi
 
@@ -917,6 +957,54 @@ check "fixture: critique-good-trace-no-diff.md validates with the literal body a
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fxq "No diff given, nothing traced" "$1" && ! grep -Fq "| Change |" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-no-diff.md"
 check "fixture: a scope creep row matches a finding whose reason names its file, and Trace sits before Motion" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "app/orders/table.css" "$1" && grep -Fq "Diff: app/orders/table.tsx:31" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-motion-reason-match.md"
+check "fixture: a scope creep finding and a spec gap line that name the file without its folder, at another line, validate" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "(config.ts:9)" "$1" && grep -Fq "(export.ts:20)" "$1" && ! grep -Fq "Diff:" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-short-paths.md"
+check "validator: --validate-ranking is a command of its own, passes a good Ranking and rejects a bad one" \
+  bash -c 'bash "$0" --validate-ranking "$1/ranking-good.md" >/dev/null && ! bash "$0" --validate-ranking "$1/ranking-bad-no-top-pick.md" >/dev/null' "$HERE/check.sh" "$FIX"
+# A diverge reply is put together here from the single-critique fixtures, with an option heading between them.
+diverge_reply() {
+  local out=$1; shift
+  local i=1 f
+  : > "$out"
+  for f in "$@"; do
+    case "$f" in
+      ranking-*) cat "$FIX/$f" >> "$out" ;;
+      *) printf '# opt-%s\n\n' "$i" >> "$out"; cat "$FIX/$f" >> "$out"; printf '\n' >> "$out"; i=$((i + 1)) ;;
+    esac
+  done
+}
+DIVTMP=$(mktemp -d)
+diverge_reply "$DIVTMP/good.md" critique-good-walk-notwalked.md critique-good-trace.md ranking-good.md
+diverge_reply "$DIVTMP/bad-second.md" critique-good.md critique-bad-major-pass.md ranking-good.md
+diverge_reply "$DIVTMP/one.md" critique-good.md ranking-good.md
+diverge_reply "$DIVTMP/no-ranking.md" critique-good.md critique-good-trace.md
+check "validator: --validate-diverge passes a reply of two good critiques, option headings between them, and a good Ranking" \
+  bash "$HERE/check.sh" --validate-diverge "$DIVTMP/good.md"
+check "validator: --validate-diverge names the critique that fails, and only that one" \
+  bash -c 'out=$(bash "$0" --validate-diverge "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -q "^  critique 2: " && ! printf "%s\n" "$out" | grep -q "critique 1:"' "$HERE/check.sh" "$DIVTMP/bad-second.md"
+check "validator: --validate-diverge rejects a reply with one critique" \
+  bash -c 'out=$(bash "$0" --validate-diverge "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "one critique per option, found 1"' "$HERE/check.sh" "$DIVTMP/one.md"
+check "validator: --validate-diverge rejects a reply with no Ranking" \
+  bash -c 'out=$(bash "$0" --validate-diverge "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "no Ranking section"' "$HERE/check.sh" "$DIVTMP/no-ranking.md"
+rm -rf "$DIVTMP"
+build_checks_every_critique() {
+  has "$BUILD" 'Then check it, on every pass, as the only command on the line: `bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md`' \
+    && has "$BUILD" 'send those lines back to the Critic, unchanged, once' \
+    && has "$BUILD" 'Never edit the critique yourself to make it pass' \
+    && has "$BUILD" 'a critique that fails the check still counts' \
+    && has "$BUILD" '`critique check: passed`, or `critique check: failed` with the reasons it printed on the last pass' \
+    && has "$BUILD" '`bash ~/.claude/atelier/agents/tests/check.sh --validate-diverge .atelier/critique.md`, which checks every option'"'"'s critique and the Ranking'
+}
+check "build: the critique check runs on every pass and on a diverge reply, is sent back once, and is reported" build_checks_every_critique
+critic_paths_and_focus_trap() {
+  has "$CRITIC" 'Write a file'"'"'s path in full, exactly as the diff spells it, wherever you name a file' \
+    && has "$CRITIC" 'its reason still names the changed file by the full path in the row'"'"'s Where cell' \
+    && has "$CRITIC" 'with the same full path as the row'"'"'s Where cell' \
+    && has "$CRITIC" 'does not trap it (Tab or Shift+Tab can leave it while it is open) is a `blocker`, not a major' \
+    && has "$CRITIQUE_TEMPLATE" 'An overlay that should hold focus and does not trap it is a `blocker`' \
+    && has "$CRITIQUE_TEMPLATE" 'A file is always named by its full path'
+}
+check "critic: full file paths everywhere a file is named, and a missing focus trap is a blocker" critic_paths_and_focus_trap
 check "fixture: a Traces to cell with free text is rejected" \
   rejects_with critique-bad-trace-free-text.md "Traces to must be AC<n>, scope creep or spec gap"
 check "fixture: a scope creep row with no finding about its file is rejected" \
