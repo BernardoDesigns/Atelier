@@ -58,6 +58,21 @@ cat > "$stubs/cloudflared" <<'EOF'
 # fake quick tunnel: prints a URL, then sits there until killed
 echo $$ >> "$STUB_DIR/cf.pids"
 echo "$*" >> "$STUB_DIR/cf.args"
+# STUB_CF_FAIL=N: the first N starts fail the way trycloudflare.com sometimes does
+if [ -n "${STUB_CF_FAIL:-}" ]; then
+  n=$(cat "$STUB_DIR/cf.tries" 2>/dev/null || echo 0)
+  n=$((n + 1))
+  echo "$n" > "$STUB_DIR/cf.tries"
+  if [ "$n" -le "$STUB_CF_FAIL" ]; then
+    echo "2026-01-01T00:00:00Z ERR failed to parse quick Tunnel ID: invalid UUID length: 0"
+    exit 1
+  fi
+fi
+# STUB_CF_HANG=1: never prints a URL and never quits, like an offline machine
+if [ -n "${STUB_CF_HANG:-}" ]; then
+  trap 'exit 0' TERM INT
+  while :; do sleep 1; done
+fi
 echo "INF  https://stub-$$-tunnel.trycloudflare.com"
 trap 'exit 0' TERM INT
 while :; do sleep 1; done
@@ -188,6 +203,7 @@ assert_clean() { # case dir
 stub_env() { # exports shared by the pty cases
   export STUB_DIR="$1" CLAUDE_MODE="$2" DEV_PORT="$port" DEV_OPEN=none
   export ZDOTDIR="$work/zdot" COUNT="$1/count" PATH="$stubs:$PATH" STUB_SRV="$work/srv.py"
+  export DEV_CF_FAILLOG="$1/cf-failures.log" # never the real ~/Library/Logs one
 }
 
 # case NAME CLAUDE_MODE ACTION : runs cc in a real zsh on a pty, then checks.
@@ -461,6 +477,74 @@ host_case() {
   assert_clean "$T-host-$label" "$ddir"
 }
 
+# trycloudflare.com hands back an empty tunnel ID twice, then works: devup
+# retries, says why each miss happened, and ends up with one live tunnel
+retry_suite() {
+  local T=$1 out last tun flog="$ddir/cf-failures.log" sumout sumerr
+  echo "== tunnel retry after \"invalid UUID length: 0\", in $T"
+  reset_state
+  : > "$ddir/cf.args"; rm -f "$ddir/cf.tries" "$flog"
+  tun_cmd() { # runs `tunnel` in the shell under test; stdout and stderr kept apart
+    (stub_env "$ddir" wait; runsh '. "$1"; tunnel "$2"' _ "$script" "$port" > "$ddir/tunnel.out" 2> "$ddir/tunnel.err")
+    sumout="$(cat "$ddir/tunnel.out")"; sumerr="$(cat "$ddir/tunnel.err")"
+  }
+  tun_cmd
+  check "$T: failures: no failure log, tunnel prints no summary" test -z "$sumerr"
+  out="$(STUB_CF_FAIL=2 dev "$work/site")"
+  check "$T: retry: cloudflared was started three times" test "$(wc -l < "$ddir/cf.args" | tr -d ' ')" = 3
+  check "$T: retry: two failed attempts reported" test "$(echo "$out" | grep -c 'tunnel attempt [12]/4 failed')" = 2
+  check "$T: retry: the failure line names the UUID error" test "$(echo "$out" | grep -c 'invalid UUID length: 0')" = 2
+  check "$T: retry: no third failure reported" test -z "$(echo "$out" | grep 'attempt 3/4 failed')"
+  check "$T: retry: did not give up" test -z "$(echo "$out" | grep "didn't produce a URL")"
+  last="$(echo "$out" | url_in)"
+  check "$T: retry: a URL was printed" test -n "$last"
+  check "$T: retry: the URL file holds it" test "$(cat "/tmp/tunnel-url-$port" 2>/dev/null)" = "$last"
+  check "$T: retry: exactly one tunnel process alive" test "$(alive_count "$ddir/cf.pids")" = 1
+  tun="$(tail -1 "/tmp/devstack-$port.pids" 2>/dev/null)"
+  check "$T: retry: the last tracked PID is the live tunnel" alive "$tun"
+  check "$T: retry: failed attempts' PIDs are not left in the pidfile" test "$(grep -cE '^[0-9]+$' "/tmp/devstack-$port.pids")" = 2
+
+  check "$T: failures: one line per failed attempt" test "$(wc -l < "$flog" 2>/dev/null | tr -d ' ')" = 2
+  check "$T: failures: attempt 1 logged with time, port and ERR line" \
+    awk -F '\t' -v p="$port" 'NR==1 && $1 ~ /^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ && $2==p && $3=="1/4" && $4 ~ / ERR .*invalid UUID length: 0$/ {ok=1} END {exit !ok}' "$flog"
+  check "$T: failures: attempt 2 logged" awk -F '\t' 'NR==2 && $3=="2/4" {ok=1} END {exit !ok}' "$flog"
+
+  tun_cmd
+  check "$T: failures: tunnel stdout is still just the URL" test "$sumout" = "$last"
+  check "$T: failures: summary is one line" test "$(printf '%s\n' "$sumerr" | wc -l | tr -d ' ')" = 1
+  check "$T: failures: summary counts 2" test "$(echo "$sumerr" | grep -c 'tunnel failures: 2 logged.*last 2: .*try 1/4: failed to parse.*; .*try 2/4: ')" = 1
+  # with more than three, only the last three are shown, oldest first
+  printf '2026-01-0%sT00:00:00Z\t1\t1/4\tx ERR marker-%s\n' 1 a 2 b 3 c >> "$flog"
+  tun_cmd
+  check "$T: failures: summary counts 5" test "$(echo "$sumerr" | grep -c 'tunnel failures: 5 logged')" = 1
+  check "$T: failures: shows the last three, in order" test "$(echo "$sumerr" | grep -c 'last 3: [^;]*marker-a; [^;]*marker-b; [^;]*marker-c$')" = 1
+  check "$T: failures: older entries left out" test -z "$(echo "$sumerr" | grep 'try 1/4: failed to parse')"
+
+  # the default path, under a fake HOME so the real log is never touched
+  local fakehome="$work/home-$T"
+  mkdir -p "$fakehome/Library/Logs"
+  check "$T: failures: default log is \$HOME/Library/Logs/cftunnel-failures.log" \
+    test "$( (unset DEV_CF_FAILLOG; export HOME="$fakehome"; runsh '. "$1"; _dev_cf_faillog' _ "$script") )" = "$fakehome/Library/Logs/cftunnel-failures.log"
+  printf '2026-01-01T00:00:00Z\t1\t1/4\tx ERR marker-home\n' > "$fakehome/Library/Logs/cftunnel-failures.log"
+  sumerr="$( (stub_env "$ddir" wait; unset DEV_CF_FAILLOG; export HOME="$fakehome"; runsh '. "$1"; tunnel "$2"' _ "$script" "$port") 2>&1 >/dev/null)"
+  check "$T: failures: summary shows the default path with ~" test "$(echo "$sumerr" | grep -c 'tunnel failures: 1 logged in ~/Library/Logs/cftunnel-failures.log, last 1: .*marker-home$')" = 1
+  down
+  assert_clean "$T-retry" "$ddir"
+
+  # a cloudflared that hangs is not the empty-ID case: one attempt, no retry
+  reset_state
+  : > "$ddir/cf.args"; rm -f "$flog"
+  out="$(STUB_CF_HANG=1 dev "$work/site")"
+  check "$T: hang: cloudflared was started once" test "$(wc -l < "$ddir/cf.args" | tr -d ' ')" = 1
+  check "$T: hang: the failure says there was no output" test "$(echo "$out" | grep -c 'tunnel attempt 1/4 failed: no output$')" = 1
+  check "$T: hang: gave up" has "didn't produce a URL"
+  check "$T: hang: one failure logged" test "$(wc -l < "$flog" 2>/dev/null | tr -d ' ')" = 1
+  check "$T: hang: no tunnel process alive" test "$(alive_count "$ddir/cf.pids")" = 0
+  check "$T: hang: its PID is not left in the pidfile" test -z "$(grep -xF "$(tail -1 "$ddir/cf.pids")" "/tmp/devstack-$port.pids" 2>/dev/null)"
+  down
+  assert_clean "$T-hang" "$ddir"
+}
+
 # _dev_cf_pattern must match a tunnel started with or without the flag, either
 # flag order, and nothing for another port
 echo "== _dev_cf_pattern"
@@ -482,10 +566,12 @@ T=bash
 leftover_suite bash
 multi_suite bash
 host_suite bash
+retry_suite bash
 T=zsh
 leftover_suite zsh
 multi_suite zsh
 host_suite zsh
+retry_suite zsh
 
 echo "== the server outlives the shell that ran devup (pty)"
 # case NAME FOLDER ACTION: devup in an interactive zsh, then close the window
