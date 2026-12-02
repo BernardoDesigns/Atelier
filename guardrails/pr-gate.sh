@@ -38,6 +38,25 @@
 # creating a PR, and a PR opened in the web UI. If the command can't be parsed
 # but contains the words gh pr create, it is treated as a PR create.
 #
+# One more requirement, only here (the Stop nudge never checks it): the PR body must
+# carry two filled lines, each starting at column 0:
+#   Merge danger: one-way door. <reason>     (or: two-way door)
+#   How to undo: <steps>
+# The body is found in the same segment that holds gh pr create: `--body-file <path>`,
+# `--body-file=<path>` or `-F <path>` (a relative path is read from the hook input's cwd),
+# or `--body <text>`, `--body=<text>` or `-b <text>`. The check lives in dod_pr_body in
+# dod-check.sh. Its reasons join the definition-of-done reasons in one message. Blocked:
+# no body given at all (`gh pr create --fill` or `--web` with no body too); a body file that
+# is missing or unreadable; `-F -` (stdin cannot be read); no Merge danger line; a door that
+# is neither one-way door nor two-way door; no reason after it; no How to undo line, or an
+# empty one; a <placeholder> left in either line.
+# Known gaps: a PR opened in the web UI or through `gh api` is not seen; the gate checks
+# that the lines are filled, not that they are true; `gh pr edit` afterwards is not checked;
+# a body built by a command substitution that writes the file in the same command is read
+# before that command runs, so the file must exist already; a real reason that mentions a
+# tag in angle brackets (such as <Dialog>) reads as a placeholder; only the first PR create
+# in one command is read.
+#
 # Third job, same hook, build session only: the Bash WRITE NUDGE
 # (atelier_bash_write_nudge below). The Builder must create and change files with
 # the Write and Edit tools, because the conventions injector, the fast gate and the
@@ -428,7 +447,7 @@ fi
 grep -qE 'gh' <<<"$command" && grep -qE 'pr' <<<"$command" && grep -qE 'create' <<<"$command" || exit 0
 
 DETECT='
-import re, shlex, sys
+import json, re, shlex, sys
 
 cmd = sys.stdin.read()
 SKIP = {"env", "sudo", "time", "command", "exec", "nohup", "!", "{", "then", "do", "else", "builtin"}
@@ -474,6 +493,7 @@ def segments(toks):
 
 
 def is_pr_create(seg, depth):
+    # None when the segment does not create a PR, else the words after `gh pr create`.
     i = 0
     while i < len(seg):
         t = seg[i]
@@ -482,37 +502,50 @@ def is_pr_create(seg, depth):
             continue
         break
     if i >= len(seg):
-        return False
+        return None
     prog = seg[i].rsplit("/", 1)[-1]
     rest = seg[i + 1:]
     if prog == "gh":
         j = 0
         while j < len(rest) and (rest[j] in ("-R", "--repo", "--hostname") or rest[j].startswith(("--repo=", "--hostname="))):
             j += 1 if "=" in rest[j] else 2
-        return rest[j:j + 2] == ["pr", "create"]
+        return rest[j + 2:] if rest[j:j + 2] == ["pr", "create"] else None
     if depth < 3 and prog in SHELLS:
         for k, r in enumerate(rest):
             if r.startswith("-") and not r.startswith("--") and "c" in r[1:] and k + 1 < len(rest):
                 return scan(rest[k + 1], depth + 1)
     if depth < 3 and prog == "eval":
         return scan(" ".join(rest), depth + 1)
-    return False
+    return None
 
 
 def scan(text, depth=0):
+    # None for no PR create, else the words after `gh pr create` (the first create found).
+    # A command that cannot be parsed but holds the words counts as a create with no words.
     try:
         toks = tokens(text)
     except ValueError:
-        return bool(re.search(r"\bgh\s+pr\s+create\b", text))
-    return any(is_pr_create(s, depth) for s in segments(toks))
+        return [] if re.search(r"\bgh\s+pr\s+create\b", text) else None
+    for s in segments(toks):
+        r = is_pr_create(s, depth)
+        if r is not None:
+            return r
+    return None
 
 
-print("yes" if scan(cmd) else "no")
+found = scan(cmd)
+if found is None:
+    print("no")
+else:
+    print("yes")
+    print(json.dumps(found))
 '
 is_pr=$(python3 -I -c "$DETECT" <<<"$command" 2>/dev/null) || {
     echo "Atelier PR gate: couldn't check this command (is python3 installed?), so it is blocked in a build session." >&2
     exit 2
 }
+pr_args=${is_pr#*$'\n'}
+is_pr=${is_pr%%$'\n'*}
 [ "$is_pr" = yes ] || exit 0
 
 # shellcheck source=dod-check.sh
@@ -521,11 +554,13 @@ if ! . "$(dirname "$0")/dod-check.sh"; then
     exit 2
 fi
 dod_missing "$a"
-[ -n "$DOD_MISSING" ] || exit 0
+dod_pr_body "$cwd" "$pr_args"
+all_missing=$(printf '%s\n%s\n' "$DOD_MISSING" "$PR_BODY_MISSING" | sed '/^$/d')
+[ -n "$all_missing" ] || exit 0
 
 {
     echo "Atelier PR gate: this PR can't be created yet. Missing:"
-    printf '%s\n' "$DOD_MISSING"
+    printf '%s\n' "$all_missing"
     echo "Finish these, then create the PR. If you cannot, tell the user; only the user can open a PR without them."
 } >&2
 exit 2

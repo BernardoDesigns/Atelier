@@ -1,0 +1,3 @@
+- assumptions:
+- pr body: no line starting 'Merge danger:'
+- pr body: no line starting 'How to undo:'

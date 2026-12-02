@@ -42,6 +42,8 @@ newrepo() { # <complete> [branch]
     fi
     # The marker names SPEC.md and the motion check reads it: an older SPEC with no Motion to cover heading.
     printf '# SPEC: demo\n\n## Goal\n\nA demo.\n' >"$r/SPEC.md"
+    # The PR gate also wants a body with both lines. The default PR command below passes this file.
+    printf 'Merge danger: two-way door. A revert restores the old screen.\nHow to undo: revert the merge commit.\n' >"$r/.atelier/pr-body.md"
     echo base >"$r/README.md"; mkdir -p "$r/src" "$r/auth" "$r/payments" "$r/api" "$r/lib/shared"
     echo a >"$r/src/a.ts"; echo a >"$r/auth/login.ts"; echo a >"$r/lib/shared/util.ts"
     git -C "$r" add README.md src auth lib
@@ -55,7 +57,7 @@ commit_file() { # <repo> <path>
 
 # expect <name> <hook> <repo> <want: pass|block> [stderr needle] [sid] [extra] [command]
 expect() {
-    local name=$1 hook=$2 repo=$3 want=$4 needle=${5:-} sid=${6:-sess-build} extra=${7:-"{}"} cmd=${8:-"gh pr create --fill"} got=pass
+    local name=$1 hook=$2 repo=$3 want=$4 needle=${5:-} sid=${6:-sess-build} extra=${7:-"{}"} cmd=${8:-"gh pr create --body-file .atelier/pr-body.md"} got=pass
     gate "$hook" "$repo" "$sid" "$extra" "$cmd"
     [ "$RC" -eq 2 ] && got=block
     if [ "$RC" -ne 0 ] && [ "$RC" -ne 2 ]; then no "$name" "exit $RC"; return; fi

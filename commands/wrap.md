@@ -142,10 +142,10 @@ bash WT/packaging/tests/check.sh
 ```
 
 Do not commit until both checks pass. The packaging check builds the claude.ai bundles from the contract files, and it fails on wording that only works in Claude Code, such as a slash command name inside an item. If it fails on a line this PR added, reword that line (for example "the wrap review" for the command name), tell the user what changed, and run both checks again. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
-4. Commit by file name: the changed contract file or files, `taste-review/state.json`, and for a check proposal its script and test files, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo:
+4. Commit by file name: the changed contract file or files, `taste-review/state.json`, and for a check proposal its script and test files, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo. This PR is created from the build session too, so the PR gate reads its body like the build PR's. Write the body to a file first, with the Write tool: `.atelier/learning-pr-body.md` for `mine` or `unowned` (scratch: never stage or commit it), or a temp file outside any repo for `none` or `other`. The body holds the accepted lines and why, and the same two lines the build PR carries, `Merge danger:` and `How to undo:` (the form and the rules are in step 5). A learning PR is usually a two-way door: reverting it restores the old files. Give `--body-file` an absolute path, because the command may run from `WT`:
 
 ```
-gh pr create --title "<title>" --body "<accepted lines and why>"
+gh pr create --title "<title>" --body-file <absolute path of the body file>
 ```
 
 5. Report the PR URL. The build's own PR in step 5 links to it.
@@ -156,11 +156,26 @@ This is the only way those four files change.
 
 If this session had no build, there is no host PR: stop here.
 
-Only now create the PR for the build, in the host repo. Check the branch is not `main` first. The description holds the critique summary, the user's verdicts (findings and assumptions), the deferred findings under "Deferred", any findings with no token under "Not addressed", and a link to the learning PR from step 4 if there is one, and any proposals the user left undecided, verbatim, under "Learning proposals, undecided".
+Only now create the PR for the build, in the host repo. Check the branch is not `main` first. The description holds the critique summary, the user's verdicts (findings and assumptions), the deferred findings under "Deferred", any findings with no token under "Not addressed", and a link to the learning PR from step 4 if there is one, and any proposals the user left undecided, verbatim, under "Learning proposals, undecided". It also holds the two merge lines below.
+
+Write the description from the template `~/.claude/atelier/templates/pr.md` to `.atelier/pr-body.md` with the Write tool, then create the PR from that file. `.atelier/pr-body.md` is scratch, like `critique.md`: never stage or commit it.
 
 ```
-gh pr create --title "<title>" --body "<description>"
+gh pr create --title "<title>" --body-file .atelier/pr-body.md
 ```
+
+### Merge danger and how to undo
+
+The body carries these two lines, each on its own line starting at the left edge:
+
+```
+Merge danger: two-way door. <why it is safe to back out>
+How to undo: <the steps, for example the commit to revert or the flag to turn off>
+```
+
+`Merge danger:` is exactly `one-way door` or `two-way door`, then a full stop, then a reason. One-way means merging cannot be cleanly undone: a data migration, a deleted thing, something sent to people. Two-way means a revert or a flag restores the old behaviour. Draft both lines from the diff and the SPEC.
+
+Before you write `one-way door`, ask the user and wait: it is a big decision. Say what makes it one-way and ask if they agree. `two-way door` you write and show in the session. The PR gate blocks the PR create when the body is missing, when either line is missing or empty, or when a `<placeholder>` is left in one. Pass the body with `--body-file`, so the gate can read it.
 
 Last act of step 5, once the PR exists: close the session by renaming the marker. The script does the rename (never a delete), refuses if the build belongs to another session, and keeps the file's contents, `sessionId` included, in `.atelier/session.closed.json`. Run it as the only command on the line:
 

@@ -1,0 +1,2 @@
+stdin
+pass --body-file .atelier/pr-body.md

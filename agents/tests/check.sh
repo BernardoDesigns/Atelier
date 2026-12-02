@@ -23,6 +23,7 @@ WRAP="${WRAP:-$ROOT/commands/wrap.md}"
 BUILD="${BUILD:-$ROOT/commands/build.md}"
 CRITIQUE_TEMPLATE="${CRITIQUE_TEMPLATE:-$ROOT/templates/critique.md}"
 ASSUMPTIONS_TEMPLATE="${ASSUMPTIONS_TEMPLATE:-$ROOT/templates/assumptions.md}"
+PR_TEMPLATE="${PR_TEMPLATE:-$ROOT/templates/pr.md}"
 
 # ---- helpers ---------------------------------------------------------------
 
@@ -474,7 +475,7 @@ builder_size_rule() {
 build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" && grep -Fq 'over 400' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less'"
 builder_source_only() {
   has "$BUILDER" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$BUILDER" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -497,9 +498,15 @@ source_pathspec_counts_source_only() {
     printf 'a\n' > app/__tests__/z.ts
     printf 'a\nb\n' > lib/data/fixtures/more.ts
     printf 'a\n' > lib/data/fixtures.ts
+    printf 'a\nb\nc\n' > app/page.css
+    printf 'a\nb\n' > app/page.module.css
+    printf 'a\n' > app/theme.scss
+    printf 'a\n' > app/theme.sass
+    printf 'a\n' > app/theme.less
     git add -A && git commit -q -m feat
     printf 'x\n' >> app/page.tsx
     printf 'x\nx\n' >> app/page.test.tsx
+    printf 'x\n' >> app/page.module.css
     committed=$(eval "git diff --shortstat main...HEAD $SRC_PATHSPEC")
     pending=$(eval "git diff --shortstat HEAD $SRC_PATHSPEC")
     echo "$committed" | grep -q '1 file changed, 3 insertions(+), 1 deletion(-)' || exit 1
@@ -1503,6 +1510,38 @@ template_walk_section() {
 check "template: Walk section after Trace with the facts line, the table, the not-walked body and a worked example with a Walk finding" template_walk_section
 check "wrap: step 1 names Walk: among the evidence lines" has "$WRAP" '(`Screenshot:`, `Diff:` or `Walk:`)'
 
+# The build PR body: written from templates/pr.md to .atelier/pr-body.md, with two required lines.
+wrap_pr_body() {
+  has "$WRAP" 'Write the description from the template `~/.claude/atelier/templates/pr.md` to `.atelier/pr-body.md` with the Write tool' \
+    && has "$WRAP" 'gh pr create --title "<title>" --body-file .atelier/pr-body.md' \
+    && has "$WRAP" '`.atelier/pr-body.md` is scratch, like `critique.md`: never stage or commit it' \
+    && has "$WRAP" 'Merge danger: two-way door. <why it is safe to back out>' \
+    && has "$WRAP" 'How to undo: <the steps, for example the commit to revert or the flag to turn off>' \
+    && has "$WRAP" 'exactly `one-way door` or `two-way door`, then a full stop, then a reason' \
+    && has "$WRAP" 'Draft both lines from the diff and the SPEC' \
+    && has "$WRAP" 'Before you write `one-way door`, ask the user and wait' \
+    && has "$WRAP" '`two-way door` you write and show in the session' \
+    && has "$WRAP" 'The PR gate blocks the PR create'
+}
+wrap_learning_pr_body() {
+  local s4
+  s4=$(sed -n '/^## Step 4/,/^## Step 5/p' "$WRAP")
+  grep -Fq '`.atelier/learning-pr-body.md`' <<<"$s4" \
+    && grep -Fq 'the same two lines the build PR carries, `Merge danger:` and `How to undo:`' <<<"$s4" \
+    && grep -Fq -- '--body-file <absolute path of the body file>' <<<"$s4" \
+    && ! grep -Fq -- '--body "<accepted lines and why>"' <<<"$s4"
+}
+check "wrap: step 5 writes the PR body from the template to .atelier/pr-body.md, passes --body-file, drafts both lines, asks before one-way door" wrap_pr_body
+check "wrap: the learning PR in step 4 gets its own body file with the same two lines" wrap_learning_pr_body
+check_not "self-test: a wrap that passes the body inline fails the body-file check" \
+  has <(sed 's/--body-file .atelier\/pr-body.md/--body "x"/' "$WRAP") 'gh pr create --title "<title>" --body-file .atelier/pr-body.md'
+pr_template_lines() {
+  grep -Eq '^Merge danger: ' "$PR_TEMPLATE" && grep -Eq '^How to undo: ' "$PR_TEMPLATE" \
+    && grep -Fq 'one-way door' "$PR_TEMPLATE" && grep -Fq 'two-way door' "$PR_TEMPLATE" \
+    && grep -Fq 'Merge danger: two-way door. The new filter ships behind a flag' "$PR_TEMPLATE"
+}
+check "template: pr.md has both required lines at the left edge, both door words and a filled example" pr_template_lines
+
 # The validator, on the Walk section. Each bad fixture fails for exactly one reason.
 check "fixture: critique-good-walk.md validates, with a Walk finding whose step has a row, after a no-diff Trace" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Walk: .atelier/walk/gear-desk-flawed/step-02.png" "$1" && grep -Fq "| 2 |" "$1" && grep -Fxq "No diff given, nothing traced" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk.md"
@@ -1550,7 +1589,7 @@ check "readme: the walk in the build loop, Core task, the Walk section and Walk:
 
 no_em_dash() { ! grep -q '—' "$@"; }
 check "no em dashes in agents, templates, commands" \
-  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE"
+  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE" "$PR_TEMPLATE"
 check "no em dashes in the diverge fixtures or the new test scripts" \
   bash -c '! grep -rq "—" "$1" "$2" "$3"' _ "$DIVERGE" "$PK" "$HERE/check-diverge-fixtures.py"
 check "no em dashes in the walk-build fixtures, the walk critique fixtures or the walker" \

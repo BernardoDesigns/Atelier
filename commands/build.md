@@ -41,7 +41,7 @@ If the user changes what is wanted while the build is running (a new requirement
    - the trace summary from the Critic's Trace section: how many changes trace to a criterion, how many are scope creep, how many are spec gaps, and the criteria with no change
    - when the SPEC has motion: how many transitions have a frame strip, and which checks failed or were not checked (read from the Critic's Motion section)
    - the walk: the outcome as the walker claimed it, whether the tool's own done check was met, and the counts of unsure steps, backtracks and dead ends from the log's `summary`, plus the Builder's note when it said the core task names a control or a place, so the walk was not blind on that point; or the `not walked` line
-   - the source lines and the total lines from the Builder's last hand-back (the numbers it ran `git diff --shortstat` for; tests, stories and fixtures do not count as source), and a note if the source lines are over 400
+   - the source lines and the total lines from the Builder's last hand-back (the numbers it ran `git diff --shortstat` for; tests, stories, fixtures and stylesheets do not count as source), and a note if the source lines are over 400
    - the line "Run /wrap to close."
 
 ## Diverge mode
