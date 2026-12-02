@@ -5,8 +5,13 @@
 #   parse-kill-lines.sh [--partial] --file <reply file> opt-1 opt-2 ...
 #   parse-kill-lines.sh [--partial] "<reply text>" opt-1 opt-2 ...
 #
+#   parse-kill-lines.sh [--partial] --file <reply file> --out <kill-lines file> --spec <SPEC path> opt-1 ...
+#
 # The reply comes from a file (the safe form: no quoting on the command line) or as the first
 # argument. The rest are the option ids in ranking order.
+# --out writes the whole kill-lines file itself: `SPEC: <path>`, `Run: <date>`, then the option
+# lines. It needs --spec, never overwrites an existing file, and writes nothing when the reply is
+# refused. The option lines still go to stdout.
 # Output: one line per option, in ranking order, in the shape of .atelier/kill-lines.md:
 #   - opt-<n> | kept
 #   - opt-<n> | killed | <reason> | <yyyy-mm-dd>
@@ -35,9 +40,17 @@
 
 partial=0
 file=""
+out=""
+spec=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --partial) partial=1; shift ;;
+    --out)
+      if [ "$#" -lt 2 ]; then echo "--out needs a path" >&2; exit 2; fi
+      out=$2; shift 2 ;;
+    --spec)
+      if [ "$#" -lt 2 ]; then echo "--spec needs a path" >&2; exit 2; fi
+      spec=$2; shift 2 ;;
     --file)
       if [ "$#" -lt 2 ]; then echo "--file needs a path" >&2; exit 2; fi
       file=$2; shift 2 ;;
@@ -58,6 +71,26 @@ if [ "${#ids[@]}" -eq 0 ]; then
   echo "no option ids given" >&2
   exit 2
 fi
+if [ -n "$out" ]; then
+  if [ -z "$spec" ]; then echo "--out needs --spec <SPEC path> for the file's first line" >&2; exit 2; fi
+  case "$spec" in *$'\n'*) echo "--spec holds a new line" >&2; exit 2 ;; esac
+  if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
+elif [ -n "$spec" ]; then
+  echo "--spec is only for --out" >&2; exit 2
+fi
+
+# The option lines are gathered, then printed, and with --out also written to the file under its two
+# header lines. So the file's rows are the parser's own bytes: nobody copies a reason by hand.
+lines=""
+add() { lines="$lines$1"$'\n'; }
+finish() {
+  printf '%s' "$lines"
+  if [ -n "$out" ]; then
+    if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
+    { printf 'SPEC: %s\nRun: %s\n' "$spec" "$today"; printf '%s' "$lines"; } > "$out" || { echo "cannot write $out" >&2; exit 2; }
+  fi
+  exit 0
+}
 
 trim() {
   local s=$1
@@ -159,16 +192,16 @@ fi
 if [ "$partial" -eq 1 ]; then
   for i in "${!ids[@]}"; do
     if [ -n "$kill_all" ]; then
-      printf -- '- %s | killed (all) | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
+      add "- ${ids[$i]} | killed (all) | $kill_all | $today"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = keep ]; then
-      printf -- '- %s | kept\n' "${ids[$i]}"
+      add "- ${ids[$i]} | kept"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = kill ] && [ "${cut[$i]}" -eq 0 ]; then
-      printf -- '- %s | killed | %s | %s\n' "${ids[$i]}" "${reason[$i]}" "$today"
+      add "- ${ids[$i]} | killed | ${reason[$i]} | $today"
     else
-      printf -- '- %s | undecided\n' "${ids[$i]}"
+      add "- ${ids[$i]} | undecided"
     fi
   done
-  exit 0
+  finish
 fi
 
 if [ -n "$problem" ]; then
@@ -178,9 +211,9 @@ fi
 
 if [ -n "$kill_all" ]; then
   for i in "${!ids[@]}"; do
-    printf -- '- %s | killed (all) | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
+    add "- ${ids[$i]} | killed (all) | $kill_all | $today"
   done
-  exit 0
+  finish
 fi
 
 missing=""
@@ -194,8 +227,9 @@ fi
 
 for i in "${!ids[@]}"; do
   if [ "${decision[$i]}" = keep ]; then
-    printf -- '- %s | kept\n' "${ids[$i]}"
+    add "- ${ids[$i]} | kept"
   else
-    printf -- '- %s | killed | %s | %s\n' "${ids[$i]}" "${reason[$i]}" "$today"
+    add "- ${ids[$i]} | killed | ${reason[$i]} | $today"
   fi
 done
+finish
