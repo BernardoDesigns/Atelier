@@ -17,5 +17,6 @@ global/CLAUDE.md|/build|1|the rule text itself lists Atelier's commands, it invo
 global/CLAUDE.md|/design-director|1|the rule text itself lists Atelier's commands, it invokes nothing
 global/CLAUDE.md|/eames|2|the rule text lists the commands, and names the router's targets in the exception
 global/CLAUDE.md|/rand|2|the rule text lists the commands, and names the router's targets in the exception
+global/CLAUDE.md|/tend|1|the rule text lists the commands, it invokes nothing
 global/CLAUDE.md|/wrap|2|the rule text lists the commands, and gives "type /wrap next" as the example of not invoking
 disciplines/spec-writing.md|/build|1|says an older SPEC is still a valid input to the command the user types next
