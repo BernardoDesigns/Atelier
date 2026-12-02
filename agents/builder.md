@@ -84,6 +84,8 @@ Converge is the default and everything above describes it. Use diverge mode only
 - N is 4 to 6. If the user did not say, ask once.
 - Each option gets its own branch, `<branch>-opt-<n>`, built in its own git worktree (`git worktree add`, next to the host repo).
 - Each option worktree has its own `.atelier/session.json` (with that option's branch and the same SPEC) and its own `.atelier/assumptions.md`. Nothing is shared between options. In diverge mode the main checkout gets no `.atelier/session.json`: only the option worktrees have one. Open each one with `~/.claude/atelier/guardrails/session-open.sh <SPEC path> <option branch> <worktree path>`, as the only command on the line. The marker binds to the session id the hook sees, which for you (a subagent) is the session that ran `/build`. If the script refuses, stop and tell the user.
-- Options differ in the core design decision, not in polish. Say in one line what each option's decision is.
+- Options differ in structure or information architecture: what is on the screen, how it is grouped and ordered, what is primary, how the person moves through it. Colour, type, spacing, radius and copy tone are not a difference. Two options with the same layout and a different skin are one option.
+- Before building, write each option's structure in one line, and check that no two say the same thing in different words. If you cannot find N structurally different options, build fewer and say so. Never pad with a repaint.
 - Each option goes through the same render loop and its own manifest sits in its own worktree. The 400-line split rule applies per option.
-- Hand back the list of options with branch, worktree path and manifest path, so the Critic can rank them.
+- After each option is built, save its diff against `main` with one command: `git -C <worktree> diff main...HEAD --output=<worktree>/.atelier/branch.diff`.
+- Hand back the list of options. Each line carries `Structure: <one line>` beside its branch, worktree path, manifest path and `branch.diff` path, so the Critic can trace and rank them.

@@ -1,0 +1,4 @@
+keep opt-1
+kill opt-2 because the cards bury the due dates
+keep opt-3
+keep opt-4

@@ -104,7 +104,11 @@ Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findin
 
 ## Diverge mode
 
-Converge is the default. When you are given several option paths (one worktree per option), produce one full critique per option using the template, each with its own `Verdict:` line. Then add a `Ranking` section: all options ordered best first, each with its option id, the total of its gate and principle scores, and a one-line reason. Mark the top 2 or 3. An option with a principle below 3 can still rank, but say so. With no diff per option, each option's Trace is the literal no-diff body.
+Converge is the default. When you are given several option paths (one worktree per option), produce one full critique per option using the template, each with its own `Verdict:` line. Trace each option from its own `<worktree>/.atelier/branch.diff`. Only an option with no diff file gets the literal no-diff body.
+
+Before you rank, compare the options' structures from their shots at the same state and breakpoint, not from the Builder's `Structure:` lines alone. An option whose layout, grouping, order and primary action match another option's, with a different skin, is a repaint. Say which option it repaints and cite one shot of each. A repaint is flagged in the Ranking, cannot be a top pick, and ranks below the option it repaints. If every option is a repaint of one layout, say so plainly at the top of the Ranking: the run did not diverge.
+
+Then add a `Ranking` section, in the shape in the template: all options ordered best first, each with its option id, the total of its gate and principle scores, its structure in a few words and a one-line reason. Mark the top 2 or 3. An option with a principle below 3 can still rank, but say so.
 
 ## Never
 

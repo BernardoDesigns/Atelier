@@ -84,11 +84,14 @@ The verdict is `revise` whenever any principle scores below 3, or any finding is
 
 ## Ranking
 
-Optional. Diverge mode only, placed after the per-option critiques. Order best first. Each row: option id, total of the gate and principle scores, a one-line reason. Mark the top 2 or 3.
+Optional. Diverge mode only, placed after the per-option critiques. Order best first. Each row: option id, total of the gate and principle scores, the option's structure in a few words, a one-line reason. Mark the top 2 or 3. A repaint (an option whose layout, grouping, order and primary action match another option's, seen in their shots at the same state and breakpoint) carries `repaint of opt-<m>` in place of `top pick`, ranks below the option it repaints, wherever its total would put it, and is never a top pick. Mark at least one and at most three top picks, unless the run did not diverge. A cell cannot contain ` | `, because the pipe separates the cells. When every option but one is a repaint of that one, the first line of the Ranking says `The run did not diverge.` and that sentence is used only then. A `Repaints:` line follows the list, naming each repaint and one shot of each option.
 
-1. opt-<n> | total <sum> | <one-line reason> | top pick
-2. opt-<n> | total <sum> | <one-line reason> | top pick
-3. opt-<n> | total <sum> | <one-line reason>
+1. opt-<n> | total <sum> | <structure, a few words> | <one-line reason> | top pick
+2. opt-<n> | total <sum> | <structure> | <one-line reason> | top pick
+3. opt-<n> | total <sum> | <structure> | <one-line reason>
+4. opt-<n> | total <sum> | <structure> | <one-line reason> | repaint of opt-<m>
+
+Repaints: <opt-<n> of opt-<m> (<shot path of opt-<n>>, <shot path of opt-<m>)>, one per repaint separated by `; `, or none
 
 # Example
 

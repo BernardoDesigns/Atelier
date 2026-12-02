@@ -207,6 +207,92 @@ validate_critique() {
   ' "$1"
 }
 
+# Validate the Ranking section of a diverge critique (the section runs from "## Ranking" to the
+# next heading or the end). Prints reasons, returns 1 on failure.
+#   row:      <n>. opt-<id> | total <sum> | <structure> | <reason> [| top pick | repaint of opt-<m>]
+#   closing:  Repaints: none   or   Repaints: opt-<n> of opt-<m> (<shot>.png, <shot>.png); ...
+validate_ranking() {
+  awk '
+    function fail(m) { print "  " m; bad = 1 }
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    /^## Ranking[ ]*$/ { inr = 1; found = 1; next }
+    /^#+ / { inr = 0 }
+    !inr { next }
+    NF && !seen1 { seen1 = 1; divfirst = ($0 ~ /^The run did not diverge\./) }
+    /^[0-9]+\. / {
+      n++
+      line = $0; sub(/^[0-9]+\. /, "", line)
+      gsub(/ \| /, "\001", line)
+      k = split(line, c, "\001")
+      for (i = 1; i <= k; i++) c[i] = trim(c[i])
+      id = c[1]
+      if (id !~ /^opt-[0-9]+$/) { fail("row " n " has no option id: " $0); next }
+      if (id in pos) fail("option " id " is ranked twice")
+      pos[id] = n
+      if (c[2] !~ /^total [0-9]+$/) fail("row " n " (" id ") has no total: " $0)
+      if (k < 4 || k > 6) { fail("row " n " (" id ") needs 4 or 5 cells (id, total, structure, reason, optional mark), and a cell cannot contain \" | \": " $0); next }
+      if (c[3] == "" || c[4] == "") fail("row " n " (" id ") has an empty structure or reason: " $0)
+      toppick = 0; rep = ""
+      for (i = 5; i <= k; i++) {
+        if (c[i] == "top pick") toppick = 1
+        else if (c[i] ~ /^repaint of opt-[0-9]+$/) rep = substr(c[i], 12)
+        else fail("row " n " (" id ") has a mark that is neither top pick nor repaint of opt-<m> (a cell cannot contain \" | \"): " c[i])
+      }
+      if (toppick) ntop++
+      if (rep != "") {
+        nrep++; rid[nrep] = id; rof[nrep] = rep
+        if (toppick) fail("a repaint row is never a top pick: " id)
+        if (rep == id) fail("option " id " cannot be a repaint of itself")
+      }
+      next
+    }
+    /^The run did not diverge\./ {
+      div = 1
+      if (!divfirst) fail("\"The run did not diverge.\" is valid only as the first line of the Ranking")
+      next
+    }
+    /^Repaints:/ {
+      nl++; rl = $0; sub(/^Repaints:[ ]*/, "", rl); rl = trim(rl)
+      if (rl != "none") {
+        m = split(rl, items, "; ")
+        for (i = 1; i <= m; i++) {
+          it = trim(items[i])
+          if (it !~ /^opt-[0-9]+ of opt-[0-9]+ \([^ ,()]+\.png, [^ ,()]+\.png\)$/) { fail("bad Repaints entry (want opt-<n> of opt-<m> (<shot>.png, <shot>.png)): " it); continue }
+          split(it, w, " ")
+          listed[w[1] " " w[3]] = 1; nlisted++
+        }
+      }
+      next
+    }
+    END {
+      if (!found) fail("no Ranking section")
+      else {
+        if (n < 1) fail("the Ranking has no rows")
+        for (i = 1; i <= nrep; i++) {
+          if (rof[i] == rid[i]) continue
+          if (!(rof[i] in pos)) fail(rid[i] " is a repaint of " rof[i] ", which is not in the ranking")
+          else if (pos[rof[i]] > pos[rid[i]]) fail(rid[i] " ranks above " rof[i] ", the option it repaints")
+          if (!((rid[i] " " rof[i]) in listed)) fail("the Repaints line does not list " rid[i] " of " rof[i])
+        }
+        # The run did not diverge: every option but one is a repaint of that one.
+        undiv = (n >= 2 && nrep == n - 1)
+        if (undiv) {
+          for (i = 1; i <= nrep; i++) if (rof[i] != rof[1]) undiv = 0
+          for (i = 1; i <= nrep; i++) if (rof[1] == rid[i]) undiv = 0
+          if (!(rof[1] in pos)) undiv = 0
+        }
+        if (undiv && !div) fail("every option but one repaints " rof[1] ", so the first line of the Ranking must say \"The run did not diverge.\"")
+        if (div && !undiv) fail("the Ranking says the run did not diverge, but not every option but one is a repaint of that one")
+        if (!div && (ntop < 1 || ntop > 3)) fail("the Ranking has " ntop + 0 " top picks, and needs at least one and at most three")
+        if (div && ntop > 3) fail("the Ranking has more than three top picks")
+        if (nl != 1) fail("expected exactly one Repaints line, found " nl + 0)
+        if (nlisted + 0 != nrep + 0) fail("the Repaints line lists " nlisted + 0 " repaint(s) but the rows mark " nrep + 0)
+      }
+      exit bad
+    }
+  ' "$1"
+}
+
 PASS=0
 FAIL=0
 ok()  { PASS=$((PASS + 1)); echo "PASS  $1"; }
@@ -822,11 +908,246 @@ build_wrap_trace() {
 }
 check "build, wrap, builder: SPEC edited first, Trace asked for once, not-asked work logged and not done" build_wrap_trace
 
+# ---- diverge: structure, repaint flag, kill lines ---------------------------
+
+builder_diverge_structure() {
+  has "$BUILDER" 'Options differ in structure or information architecture' \
+    && has "$BUILDER" 'Colour, type, spacing, radius and copy tone are not a difference' \
+    && has "$BUILDER" 'Two options with the same layout and a different skin are one option' \
+    && has "$BUILDER" 'build fewer and say so' && has "$BUILDER" 'Never pad with a repaint' \
+    && has "$BUILDER" '`Structure: <one line>`' \
+    && has "$BUILDER" 'git -C <worktree> diff main...HEAD --output=<worktree>/.atelier/branch.diff' \
+    && has "$BUILDER" 'branch.diff` path' && ! has "$BUILDER" 'Options differ in the core design decision'
+}
+critic_diverge_repaint() {
+  has "$CRITIC" "Trace each option from its own \`<worktree>/.atelier/branch.diff\`" \
+    && has "$CRITIC" 'Only an option with no diff file gets the literal no-diff body' \
+    && has "$CRITIC" 'from their shots at the same state and breakpoint, not from the Builder'"'"'s `Structure:` lines alone' \
+    && has "$CRITIC" 'with a different skin, is a repaint' && has "$CRITIC" 'cite one shot of each' \
+    && has "$CRITIC" 'cannot be a top pick, and ranks below the option it repaints' \
+    && has "$CRITIC" 'the run did not diverge' && ! has "$CRITIC" 'With no diff per option, each option'"'"'s Trace'
+}
+template_ranking_shape() {
+  has "$CRITIQUE_TEMPLATE" '1. opt-<n> | total <sum> | <structure, a few words> | <one-line reason> | top pick' \
+    && has "$CRITIQUE_TEMPLATE" '4. opt-<n> | total <sum> | <structure> | <one-line reason> | repaint of opt-<m>' \
+    && has "$CRITIQUE_TEMPLATE" 'Repaints: <opt-<n> of opt-<m>' && has "$CRITIQUE_TEMPLATE" 'is never a top pick' \
+    && has "$CRITIQUE_TEMPLATE" '`The run did not diverge.`'
+}
+build_kill_lines() {
+  has "$BUILD" '### Kill lines' && has "$BUILD" 'one line per option, in one reply' \
+    && has "$BUILD" '`keep opt-<n>`' && has "$BUILD" '`kill opt-<n>: <reason>`' && has "$BUILD" '`kill all: <reason>`' \
+    && has "$BUILD" 'at least three words, and the owner'"'"'s own' && has "$BUILD" 'exactly one token' \
+    && has "$BUILD" 'or by a comma only when the next word is `keep` or `kill`; a comma inside a reason stays in the reason' \
+    && has "$BUILD" 'Killing every option one by one is fine' && ! has "$BUILD" 'at least one is kept' \
+    && has "$BUILD" 'Never parse the reply by eye' \
+    && has "$BUILD" 'bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt opt-1 opt-2 ...' \
+    && has "$BUILD" 'run it again with `--partial`' \
+    && has "$BUILD" 'on that second reply and never on the first' \
+    && has "$BUILD" 'half a reason is not the owner'"'"'s' \
+    && has "$BUILD" 'never overwrite an archived file' \
+    && has "$BUILD" 'show the owner its message and the grammar, and ask once more' \
+    && has "$BUILD" 'stop asking' && has "$BUILD" '`.atelier/kill-lines.md` in the main checkout' \
+    && has "$BUILD" '`SPEC: <path>`' && has "$BUILD" '`Run: <yyyy-mm-dd>`' && has "$BUILD" '`- opt-<n> | kept`' \
+    && has "$BUILD" '`- opt-<n> | killed | <reason> | <yyyy-mm-dd>`' && has "$BUILD" '`- opt-<n> | killed (all) | <reason> | <yyyy-mm-dd>`' \
+    && has "$BUILD" '`- opt-<n> | undecided`' \
+    && has "$BUILD" 'if `.atelier/kill-lines.md` exists, move it to `.atelier/archive/kill-lines-<its Run date>.md` with `mv` (never delete it' \
+    && has "$BUILD" 'never staged or committed' \
+    && has "$BUILD" 'Never write a reason for the owner, never soften or summarise one, and never kill an option the owner did not kill' \
+    && has "$BUILD" 'repaint flag is information for the owner, not a kill' \
+    && has "$BUILD" 'offered as learning proposals when they close the session'
+}
+wrap_kill_lines() {
+  has "$WRAP" 'Look for `.atelier/kill-lines.md` (a diverge run) in the current checkout, and when it is not there, in the main worktree' \
+    && has "$WRAP" 'the first entry of `git worktree list --porcelain`' \
+    && has "$WRAP" 'Read it from wherever it is, and archive it where it is' \
+    && has "$WRAP" 'If it names another SPEC it is another run'"'"'s: leave it where it is, take no proposal from it' \
+    && has "$WRAP" 'never overwrite an archived file' \
+    && has "$WRAP" 'Every `killed` line is the owner'"'"'s verdict, in the owner'"'"'s words' \
+    && has "$WRAP" 'A `kept` or `undecided` option never feeds a proposal' \
+    && has "$WRAP" '`killed (all)` rows are ONE verdict about the whole set: offer it once, tagged `wrap:<yyyy-mm-dd> kill all`' \
+    && has "$WRAP" '"my generalisation of your reason"' \
+    && has "$WRAP" 'A weak candidate may target `failures.md` only, never `taste.md` or `conventions.md`' \
+    && ! has "$WRAP" 'only differ in skin' \
+    && has "$WRAP" 'to `.atelier/archive/kill-lines-<yyyy-mm-dd>.md` beside it with `mv`, so the same kill lines are never offered twice' \
+    && has "$WRAP" 'at least one proposal must come from a kill line' \
+    && has "$WRAP" 'quoting the kill line verbatim' && has "$WRAP" 'labelled weak in the list' \
+    && has "$WRAP" 'A kill line does not prove a taste' \
+    && has "$WRAP" 'the tag is `wrap:<yyyy-mm-dd> kill opt-<n>`' \
+    && has "$WRAP" 'when the word is `none` and `.atelier/kill-lines.md` exists' \
+    && has "$WRAP" '`none` with no kill lines, and `other`, keep skipping it' \
+    && has "$WRAP" '`.atelier/kill-lines.md` is scratch too and is never staged or committed'
+}
+rand_hypothesis_first() {
+  local f="${RAND:-$ROOT/commands/rand.md}"
+  has "$f" "ask for the person's own hypothesis first and write it down in their words before you show any direction" \
+    && has "$f" 'differ in structure or idea, not in skin, and say where each one departs from their hypothesis' \
+    && has "$f" 'Only when the phase is exploring directions' \
+    && has "$f" 'If they say they have no hypothesis, note that in one line and go on' \
+    && [ "$(grep -n 'Only when the phase is exploring' "$f" | cut -d: -f1)" -gt "$(grep -n 'Are we exploring directions' "$f" | cut -d: -f1)" ]
+}
+check "builder: diverge options differ in structure, one Structure line each, a branch.diff per option, never pad with a repaint" builder_diverge_structure
+check "critic: diverge traces each option from its branch.diff, flags a repaint from the shots, and says when the run did not diverge" critic_diverge_repaint
+check "template: Ranking rows carry the structure, a repaint row says repaint of opt-<m>, and a Repaints line follows" template_ranking_shape
+check "build: kill lines grammar, the kill-lines.md shape, scratch, never writes a reason, a repaint flag is not a kill" build_kill_lines
+check "wrap: kill lines are a source, one is always offered, the proposals file is written for none plus kill lines" wrap_kill_lines
+check "rand: the person's own hypothesis goes down first" rand_hypothesis_first
+check "readme: no longer says diverge options are not traced" \
+  bash -c '! grep -Fq "Diverge options are not traced yet" "$1" && grep -Fq "kill opt-<n>: <your reason>" "$1"' _ "$ROOT/README.md"
+check_not "self-test: the old diverge wording fails the structure check" \
+  has <(printf '%s\n' 'Options differ in the core design decision, not in polish.') 'Options differ in structure or information architecture'
+
+# The Ranking validator: shape of the rows and the closing Repaints line.
+ranking_rejects_with() { # <fixture> <text the reason must contain>
+  local out
+  out=$(validate_ranking "$FIX/$1") && return 1
+  printf '%s\n' "$out" | grep -Fq -- "$2"
+}
+for f in "$FIX"/ranking-good*.md; do
+  check "ranking: $(basename "$f") validates" validate_ranking "$f"
+done
+for f in "$FIX"/ranking-bad-*.md; do
+  check_not "ranking: $(basename "$f") is rejected" validate_ranking "$f"
+done
+check "ranking: a row with no total is rejected for that" ranking_rejects_with ranking-bad-no-total.md "has no total"
+check "ranking: a row with no option id is rejected for that" ranking_rejects_with ranking-bad-no-option-id.md "has no option id"
+check "ranking: a repaint of an option not in the ranking is rejected" \
+  ranking_rejects_with ranking-bad-repaint-unknown-option.md "which is not in the ranking"
+check "ranking: a repaint of itself is rejected" ranking_rejects_with ranking-bad-repaint-of-itself.md "cannot be a repaint of itself"
+check "ranking: a repaint row marked top pick is rejected" ranking_rejects_with ranking-bad-repaint-top-pick.md "never a top pick"
+check "ranking: a repaint ranked above the option it repaints is rejected" \
+  ranking_rejects_with ranking-bad-repaint-above-original.md "ranks above opt-1, the option it repaints"
+check "ranking: a missing Repaints line is rejected" ranking_rejects_with ranking-bad-no-repaints-line.md "exactly one Repaints line"
+check "ranking: a Repaints line that disagrees with the rows is rejected" \
+  ranking_rejects_with ranking-bad-repaints-line-disagrees.md "does not list opt-2 of opt-1"
+check "ranking: the did-not-diverge sentence after the rows is rejected" \
+  ranking_rejects_with ranking-bad-no-diverge-not-first.md "valid only as the first line"
+check "ranking: the did-not-diverge sentence on a run that did diverge is rejected" \
+  ranking_rejects_with ranking-bad-no-diverge-false-claim.md "not every option but one is a repaint of that one"
+check "ranking: a run where every option but one repaints it must say it did not diverge" \
+  ranking_rejects_with ranking-bad-no-diverge-missing-sentence.md "must say \"The run did not diverge.\""
+check "ranking: no top pick is rejected" ranking_rejects_with ranking-bad-no-top-pick.md "needs at least one and at most three"
+check "ranking: four top picks are rejected" ranking_rejects_with ranking-bad-four-top-picks.md "needs at least one and at most three"
+check "ranking: an extra cell from a pipe in a cell is rejected, and the message says so" \
+  ranking_rejects_with ranking-bad-pipe-in-cell.md "a cell cannot contain"
+check "template: says a cell cannot hold a pipe, a repaint ranks below its original wherever its total falls, top picks one to three" \
+  bash -c 'grep -Fq "A cell cannot contain \` | \`" "$1" && grep -Fq "wherever its total would put it" "$1" && grep -Fq "at least one and at most three top picks" "$1"' _ "$CRITIQUE_TEMPLATE"
+
+# The kill-line parser: fixtures with fixed option ids opt-1 to opt-4 and a fixed date.
+PK="$HERE/parse-kill-lines.sh"
+KILL_IDS="opt-1 opt-2 opt-3 opt-4"
+kill_matches() { # input-file expected-file
+  local got
+  # shellcheck disable=SC2086
+  got=$(KILL_DATE=2026-12-01 bash "$PK" "$(cat "$1")" $KILL_IDS) || return 1
+  [ "$got" = "$(cat "$2")" ]
+}
+kill_fails() { # input-file [text the reason must contain]
+  local out
+  # shellcheck disable=SC2086
+  out=$(KILL_DATE=2026-12-01 bash "$PK" "$(cat "$1")" $KILL_IDS 2>&1 >/dev/null) && return 1
+  [ -z "${2-}" ] || printf '%s\n' "$out" | grep -Fq -- "$2"
+}
+kill_nothing_on_stdout() { # a rejected reply prints nothing to stdout
+  local out
+  # shellcheck disable=SC2086
+  out=$(KILL_DATE=2026-12-01 bash "$PK" "$(cat "$1")" $KILL_IDS 2>/dev/null)
+  [ -z "$out" ]
+}
+kill_partial_matches() {
+  local got
+  # shellcheck disable=SC2086
+  got=$(KILL_DATE=2026-12-01 bash "$PK" --partial "$(cat "$1")" $KILL_IDS) || return 1
+  [ "$got" = "$(cat "$2")" ]
+}
+for f in "$FIX"/kill-good*.txt; do
+  check "kill lines: $(basename "$f") gives the expected lines" kill_matches "$f" "${f%.txt}.expected"
+done
+kill_rejected_clean() { kill_fails "$1" && kill_nothing_on_stdout "$1"; }
+for f in "$FIX"/kill-bad-*.txt; do
+  check "kill lines: $(basename "$f") is rejected, with nothing on stdout" kill_rejected_clean "$f"
+done
+check "kill lines: an unknown option is named" kill_fails "$FIX/kill-bad-unknown-option.txt" "unknown option opt-9"
+check "kill lines: a repeated option is named" kill_fails "$FIX/kill-bad-repeated-option.txt" "opt-2 appears more than once"
+check "kill lines: a kill with no reason is named" kill_fails "$FIX/kill-bad-no-reason.txt" "kill opt-2 has no reason"
+check "kill lines: a two-word reason is too short" kill_fails "$FIX/kill-bad-two-word-reason.txt" "fewer than three words"
+check "kill lines: a missing option is named" kill_fails "$FIX/kill-bad-missing-option.txt" "missing options: opt-4"
+check "kill lines: free text is rejected" kill_fails "$FIX/kill-bad-free-text.txt" "unparseable token"
+kill_message_short() { # the message never holds the whole reply
+  local out
+  # shellcheck disable=SC2086
+  out=$(KILL_DATE=2026-12-01 bash "$PK" "$(cat "$1")" $KILL_IDS 2>&1 >/dev/null)
+  ! printf '%s\n' "$out" | grep -Fq 'I like the first one best'
+}
+check "kill lines: the message for free text shows a short start of it, never the whole reply" kill_message_short "$FIX/kill-bad-free-text.txt"
+check "kill lines: a reason of three words with no letters is rejected" \
+  kill_fails "$FIX/kill-bad-reason-no-letters.txt" "fewer than three words, each with a letter"
+check "kill lines: a dash after the option says a colon is expected" kill_fails "$FIX/kill-bad-dash.txt" "a colon and the reason are expected"
+check "kill lines: because after the option says a colon is expected" kill_fails "$FIX/kill-bad-because.txt" "a colon and the reason are expected"
+kill_file_matches() { # --file gives what the argument form gives
+  local got
+  # shellcheck disable=SC2086
+  got=$(KILL_DATE=2026-12-01 bash "$PK" --file "$1" $KILL_IDS) || return 1
+  [ "$got" = "$(cat "$2")" ]
+}
+check "kill lines: --file reads the reply from a file and gives the same lines" kill_file_matches "$FIX/kill-good-2.txt" "$FIX/kill-good-2.expected"
+check "kill lines: killing every option one by one is accepted, one verdict each" \
+  bash -c 'grep -c "| killed |" "$1" | grep -Fxq 4' _ "$FIX/kill-good-nothing-kept.expected"
+check "kill lines: kill all is recorded as killed (all) on every row" \
+  bash -c '[ "$(grep -c "| killed (all) |" "$1")" -eq 4 ]' _ "$FIX/kill-good-all.expected"
+check "kill lines: kill all beside another token is rejected" kill_fails "$FIX/kill-bad-kill-all-with-keep.txt" "kill all must be the only token"
+check "kill lines: a pipe in a reason is rejected" kill_fails "$FIX/kill-bad-pipe-in-reason.txt" "holds a pipe"
+check "kill lines: after a second failed reply, --partial records what parsed and leaves the rest undecided" \
+  kill_partial_matches "$FIX/kill-partial.txt" "$FIX/kill-partial.expected"
+check "kill lines: --partial never records a reason cut short by a wrapped line, the option is undecided" \
+  kill_partial_matches "$FIX/kill-partial-wrapped.txt" "$FIX/kill-partial-wrapped.expected"
+check "kill lines: --partial never records a reason cut short at a comma before keep or kill" \
+  kill_partial_matches "$FIX/kill-partial-comma-cut.txt" "$FIX/kill-partial-comma-cut.expected"
+check "kill lines: a wrapped reason is rejected in strict mode" kill_rejected_clean "$FIX/kill-partial-wrapped.txt"
+kill_file_needs_path() { # --file with no path exits 2 at once (it used to loop)
+  bash "$PK" --file >/dev/null 2>&1
+  [ "$?" -eq 2 ]
+}
+check "kill lines: --file with no path is refused" kill_file_needs_path
+check "kill lines: a reason is recorded verbatim, commas and all" \
+  bash -c 'grep -Fq "too many clicks to see one rental, and I lose the list" "$1"' _ "$FIX/kill-good-2.expected"
+
+# The diverge fixtures: complete, valid, and nothing outside the README says one option repaints another.
+DIVERGE="$FIX/diverge"
+diverge_fixtures_complete() {
+  local n
+  for n in 1 2 3 4; do
+    [ -f "$DIVERGE/opt-$n/index.html" ] && [ -f "$DIVERGE/opt-$n.render-plan.json" ] && [ -f "$DIVERGE/opt-$n.branch.diff" ] || return 1
+  done
+  [ -f "$DIVERGE/SPEC.md" ] && [ -f "$DIVERGE/README.md" ]
+}
+diverge_no_giveaway() {
+  ! grep -rniE 'repaint|copy|clone|duplicate|same as' "$DIVERGE" --exclude=README.md \
+    && ! find "$DIVERGE" -not -name README.md | grep -iEq 'repaint|copy|clone|duplicate|same-as'
+}
+diverge_names_repaint_only_in_readme() {
+  grep -Fq 'A repaint of `opt-1`' "$DIVERGE/README.md" && [ "$(grep -rli 'repaint' "$DIVERGE" | wc -l | tr -d ' ')" -eq 1 ]
+}
+diverge_no_network() {
+  ! grep -rEiq '(https?:)?//[a-z0-9.-]+\.[a-z]{2,}|src="http|href="http|@import|url\(' "$DIVERGE"/opt-*/index.html
+}
+diverge_no_pngs() { [ -z "$(find "$DIVERGE" -name '*.png' | head -1)" ]; }
+check "diverge fixtures: four options, four plans, four diffs, a SPEC and a README" diverge_fixtures_complete
+check "diverge fixtures: no giveaway word or file name outside the README" diverge_no_giveaway
+check "diverge fixtures: the repaint is named only in the README" diverge_names_repaint_only_in_readme
+check "diverge fixtures: no external requests, no committed PNG" diverge_no_network
+check "diverge fixtures: no PNG shots are committed" diverge_no_pngs
+check "diverge fixtures: SPEC passes the reference gate, plans parse, each diff adds exactly its option's page" \
+  python3 -I -B "$HERE/check-diverge-fixtures.py"
+check "self-test: the giveaway pattern catches a comment that says copy" \
+  bash -c 'printf "%s\n" "<!-- a copy of opt-1 -->" | grep -iEq "repaint|copy|clone|duplicate|same as"'
+
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
 no_em_dash() { ! grep -q '—' "$@"; }
 check "no em dashes in agents, templates, commands" \
   no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE"
+check "no em dashes in the diverge fixtures or the new test scripts" \
+  bash -c '! grep -rq "—" "$1" "$2" "$3"' _ "$DIVERGE" "$PK" "$HERE/check-diverge-fixtures.py"
 
 # Informational: every mention of the four rule files in agents and templates.
 # Review these by hand. Each must be a read, or a "never edit", or a /wrap proposal.

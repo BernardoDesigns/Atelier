@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rentals out now</title>
+<style>
+:root{--bg:#fff;--fg:#1d2330;--mut:#5d6677;--line:#dde1e8;--acc:#1f5fd1;--bad:#b3261e}
+[data-theme=dark]{--bg:#12151c;--fg:#e8ebf2;--mut:#98a1b3;--line:#2a303c;--acc:#7aa7ff;--bad:#ff8a80}
+body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:0 0 16px;color:var(--mut)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.late{color:var(--bad);font-weight:600}
+button{font:inherit;padding:6px 12px;border:1px solid var(--acc);background:var(--acc);color:var(--bg);border-radius:4px;cursor:pointer}
+@media(max-width:640px){body{padding:16px}.id{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Rentals out now</h1>
+<p>8 rentals out, as of Mon 30 Nov, 14:00</p>
+<table>
+<thead><tr><th class="id">Rental</th><th>Renter</th><th>Gear</th><th>Due</th><th></th></tr></thead>
+<tbody>
+<tr><td class="id">R-1041</td><td>Ilse Brandvold</td><td>Sony FX3 body and cage</td><td class="late">Fri 27 Nov, 3 days late</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1043</td><td>Tomas Ekwueme</td><td>Aputure 600d and stand</td><td class="late">Sat 28 Nov, 2 days late</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1046</td><td>Priya Valcourt</td><td>DJI RS 3 Pro gimbal</td><td class="late">Sun 29 Nov, 1 day late</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1049</td><td>Kofi Lindqvist</td><td>Sennheiser MKH 416 and boom</td><td>Mon 30 Nov, 17:00</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1050</td><td>Beatriz Hallworth</td><td>Canon CN-E 35mm prime</td><td>Mon 30 Nov, 18:00</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1052</td><td>Anselm Duarte</td><td>Zoom F6 recorder</td><td>Wed 2 Dec</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1054</td><td>Noor Castellanos</td><td>Atomos Ninja V, two units</td><td>Fri 4 Dec</td><td><button>Mark returned</button></td></tr>
+<tr><td class="id">R-1057</td><td>Jonas Marchetti</td><td>Manfrotto tripod kit</td><td>Mon 7 Dec</td><td><button>Mark returned</button></td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

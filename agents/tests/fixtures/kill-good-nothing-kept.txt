@@ -1,0 +1,4 @@
+kill opt-1: the table is too plain for a desk
+kill opt-2: the cards bury the due dates
+kill opt-3: the detail pane is too wide
+kill opt-4: it is the first table in a new coat

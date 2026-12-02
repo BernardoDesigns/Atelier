@@ -1,0 +1,5 @@
+keep opt-1
+kill opt-2: grouping buries the due dates
+keep opt-2
+kill opt-3: the detail pane is too wide
+keep opt-4

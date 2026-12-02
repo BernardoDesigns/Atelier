@@ -1,0 +1,47 @@
+diff --git a/app/rentals/index.html b/app/rentals/index.html
+new file mode 100644
+--- /dev/null
++++ b/app/rentals/index.html
+@@ -0,0 +1,42 @@
++<!doctype html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Rentals out now</title>
++<style>
++:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--mut:#5d6677;--line:#dde1e8;--acc:#1f5fd1;--bad:#b3261e}
++[data-theme=dark]{--bg:#0e1117;--card:#181c25;--fg:#e8ebf2;--mut:#98a1b3;--line:#2a303c;--acc:#7aa7ff;--bad:#ff8a80}
++body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
++h1{font-size:22px;margin:0 0 4px}
++h2{font-size:15px;margin:28px 0 10px;display:flex;gap:8px;align-items:baseline}
++h2 span{color:var(--mut);font-weight:400}
++.over h2{color:var(--bad)}
++.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
++article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
++article b{display:block}
++article small{color:var(--mut)}
++article p{margin:10px 0}
++button{font:inherit;width:100%;padding:8px;border:0;background:var(--acc);color:var(--card);border-radius:6px;cursor:pointer}
++</style>
++</head>
++<body>
++<main>
++<h1>Rentals out now</h1>
++<section class="over"><h2>Overdue <span>3 rentals</span></h2><div class="grid">
++<article><b>Ilse Brandvold</b><small>R-1041</small><p>Sony FX3 body and cage<br>Was due Fri 27 Nov, 3 days late</p><button>Mark returned</button></article>
++<article><b>Tomas Ekwueme</b><small>R-1043</small><p>Aputure 600d and stand<br>Was due Sat 28 Nov, 2 days late</p><button>Mark returned</button></article>
++<article><b>Priya Valcourt</b><small>R-1046</small><p>DJI RS 3 Pro gimbal<br>Was due Sun 29 Nov, 1 day late</p><button>Mark returned</button></article>
++</div></section>
++<section><h2>Due today <span>2 rentals</span></h2><div class="grid">
++<article><b>Kofi Lindqvist</b><small>R-1049</small><p>Sennheiser MKH 416 and boom<br>Due 17:00</p><button>Mark returned</button></article>
++<article><b>Beatriz Hallworth</b><small>R-1050</small><p>Canon CN-E 35mm prime<br>Due 18:00</p><button>Mark returned</button></article>
++</div></section>
++<section><h2>Later <span>3 rentals</span></h2><div class="grid">
++<article><b>Anselm Duarte</b><small>R-1052</small><p>Zoom F6 recorder<br>Due Wed 2 Dec</p><button>Mark returned</button></article>
++<article><b>Noor Castellanos</b><small>R-1054</small><p>Atomos Ninja V, two units<br>Due Fri 4 Dec</p><button>Mark returned</button></article>
++<article><b>Jonas Marchetti</b><small>R-1057</small><p>Manfrotto tripod kit<br>Due Mon 7 Dec</p><button>Mark returned</button></article>
++</div></section>
++</main>
++</body>
++</html>

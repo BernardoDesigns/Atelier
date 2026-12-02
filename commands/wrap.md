@@ -61,7 +61,13 @@ If the critique also had a finding 4, it was not mentioned, so it goes under "No
 
 ## Step 4. Learning proposals
 
-Draw proposals only from the user's verdicts and corrections in this session. Never from your own opinion, and never from the Critic. Each proposal names its target file and quotes the exact line it would add:
+Draw proposals only from the user's verdicts and corrections in this session. Never from your own opinion, and never from the Critic.
+
+Look for `.atelier/kill-lines.md` (a diverge run) in the current checkout, and when it is not there, in the main worktree: the first entry of `git worktree list --porcelain`, run as the only command on the line. A kept option is wrapped in its own worktree, and the diverge run wrote the file in the main one. Read it from wherever it is, and archive it where it is. Use it only when it belongs to the build being wrapped: when this checkout has `.atelier/session.json`, the file's `SPEC:` line must name the same SPEC file as the marker's `spec` (the same file, however the path is spelled). If it names another SPEC it is another run's: leave it where it is, take no proposal from it, do not archive it, and tell the owner in one line. Every `killed` line is the owner's verdict, in the owner's words, and a source for proposals exactly like a verdict or a correction. A `kept` or `undecided` option never feeds a proposal, and neither does the Critic's repaint flag: it is the owner's verdict only when the owner's own kill reason says it. `killed (all)` rows are ONE verdict about the whole set: offer it once, tagged `wrap:<yyyy-mm-dd> kill all`.
+
+When any option was killed, at least one proposal must come from a kill line: the reason that says the most about how the owner judges, one that would apply to the next build too. Offer it, quoting the kill line verbatim, with its target file and the exact line it would add. The line stays close to the owner's own words. If you have to generalise beyond what the reason says, say so in the proposal ("my generalisation of your reason"). If every kill reason is about this one screen only, say so and still offer the one that comes closest, labelled weak in the list. A weak candidate may target `failures.md` only, never `taste.md` or `conventions.md`. A kill line does not prove a taste, so the bar for `taste.md` stays high. A kill reason usually fits `taste.md` (a judgment) or `failures.md` (a trap): say which and why. Like every proposal, nothing from a kill line is kept without a pick.
+
+Each proposal names its target file and quotes the exact line it would add:
 
 - `~/.claude/atelier/failures.md`: a trap that bit this build. Low bar.
 - `~/.claude/atelier/conventions.md`: the user set an exact, yes-or-no standard. Medium bar.
@@ -72,7 +78,7 @@ If the session produced no proposals, say so in one line, write no file, ask not
 
 Otherwise list them numbered, then ask the user to pick. Parse the reply with the grammar below. A reply that is not a pick is never read as "none".
 
-Before you ask, write the numbered proposals to `.atelier/learning-proposals.md`, each with its target file and the exact quoted line, so they outlive the session. This file is scratch, like `critique.md`: never stage or commit it. Key this on the opening check's word. For `mine` or `unowned`, write the file. For `none` or `other`, skip it and tell the user you skipped it: there is no folder of this session's to write into, and you never write into another session's folder.
+Before you ask, write the numbered proposals to `.atelier/learning-proposals.md`, each with its target file and the exact quoted line, so they outlive the session. This file is scratch, like `critique.md`: never stage or commit it. `.atelier/kill-lines.md` is scratch too and is never staged or committed. Key this on the opening check's word. For `mine` or `unowned`, write the file. For `none` or `other`, skip it and tell the user you skipped it: there is no folder of this session's to write into, and you never write into another session's folder. One exception: when the word is `none` and `.atelier/kill-lines.md` exists, this is a diverge run, the folder belongs to it, and you write the file. `none` with no kill lines, and `other`, keep skipping it.
 
 ### Pick grammar
 
@@ -92,10 +98,12 @@ Rules:
 
 Example: `keep 1, 3` keeps proposals 1 and 3 and drops the rest. `ok` is not an answer.
 
+Once the owner has answered the pick (kept some, `none`, or left them undecided after the second ask), or step 4 ended with nothing to pick, move the `kill-lines.md` you read to `.atelier/archive/kill-lines-<yyyy-mm-dd>.md` beside it with `mv`, so the same kill lines are never offered twice. The date is the file's `Run:` date. If that name is taken add `-2`, `-3` and so on: never overwrite an archived file.
+
 Never write accepted lines into the working tree of `~/.claude/atelier`. That checkout is live config and its `main` branch changes only through pull requests. Instead:
 
 1. In `~/.claude/atelier`, create a branch `learn/<yyyy-mm-dd>-<short-slug>` in a new git worktree (`git worktree add`). The worktree lives at `~/.claude/atelier/.claude/worktrees/learn-<yyyy-mm-dd>-<slug>` (that path is git-ignored locally in the Atelier checkout), never under a temp or scratch directory: a worktree in a folder that later gets cleaned leaves a dangling entry. Call it `WT` below.
-2. Apply the accepted lines in `WT`, in the item format each file documents in its own header and in `skills/taste-review/SKILL.md` ("What an item is"). A new item takes the next free number in its file (one above the highest `### F<n>`, `### C<n>` or `### T<n>` there, gaps from cut items are never reused) and `Status: draft`. It goes at the end of the file. In `taste.md` that is under the heading `## From builds`; if an older checkout lacks that heading, add it first. Every item carries a `Source:` line, and the check rejects free text. For an item born from a verdict in this session use the wrap form: `Source: wrap:<yyyy-mm-dd> finding <n>` or `Source: wrap:<yyyy-mm-dd> assumption A<n>`. One filled example per file:
+2. Apply the accepted lines in `WT`, in the item format each file documents in its own header and in `skills/taste-review/SKILL.md` ("What an item is"). A new item takes the next free number in its file (one above the highest `### F<n>`, `### C<n>` or `### T<n>` there, gaps from cut items are never reused) and `Status: draft`. It goes at the end of the file. In `taste.md` that is under the heading `## From builds`; if an older checkout lacks that heading, add it first. Every item carries a `Source:` line, and the check rejects free text. For an item born from a verdict in this session use the wrap form: `Source: wrap:<yyyy-mm-dd> finding <n>` or `Source: wrap:<yyyy-mm-dd> assumption A<n>`. For an item born from a kill line, the tag is `wrap:<yyyy-mm-dd> kill opt-<n>`, or `wrap:<yyyy-mm-dd> kill all` for a `kill all` verdict. One filled example per file:
 
 ```
 ### F<n>
