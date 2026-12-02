@@ -17,7 +17,7 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 
 A finding with none of the four evidence lines is invalid and is left out.
 
-Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. The one exception: a scope creep change the person can see or rely on, or one that touches a protected path or something the SPEC lists under Out of scope, is `major` even when nothing is broken. Code hygiene (dead code, unused exports, naming) is minor at most.
+Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. The one exception: a scope creep change the person can see or rely on, or one that touches a protected path or something the SPEC lists under Out of scope, is `major` even when nothing is broken. Code hygiene (dead code, unused exports, naming) is minor at most. An overlay that should hold focus and does not trap it is a `blocker`. A file is always named by its full path, as the diff spells it, in findings, Spec drift and the Trace table.
 
 One finding per root cause. A problem that shows in both a screenshot and the diff, or again as a knock-on effect, is one finding with its best evidence line.
 
