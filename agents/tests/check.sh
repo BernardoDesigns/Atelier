@@ -1013,6 +1013,9 @@ build_kill_lines() {
     && has "$BUILD" 'Never parse the reply by eye' \
     && has "$BUILD" 'bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt opt-1 opt-2 ...' \
     && has "$BUILD" 'run it again with `--partial`' \
+    && has "$BUILD" 'on that second reply and never on the first' \
+    && has "$BUILD" 'half a reason is not the owner'"'"'s' \
+    && has "$BUILD" 'never overwrite an archived file' \
     && has "$BUILD" 'show the owner its message and the grammar, and ask once more' \
     && has "$BUILD" 'stop asking' && has "$BUILD" '`.atelier/kill-lines.md` in the main checkout' \
     && has "$BUILD" '`SPEC: <path>`' && has "$BUILD" '`Run: <yyyy-mm-dd>`' && has "$BUILD" '`- opt-<n> | kept`' \
@@ -1028,6 +1031,8 @@ wrap_kill_lines() {
   has "$WRAP" 'Look for `.atelier/kill-lines.md` (a diverge run) in the current checkout, and when it is not there, in the main worktree' \
     && has "$WRAP" 'the first entry of `git worktree list --porcelain`' \
     && has "$WRAP" 'Read it from wherever it is, and archive it where it is' \
+    && has "$WRAP" 'If it names another SPEC it is another run'"'"'s: leave it where it is, take no proposal from it' \
+    && has "$WRAP" 'never overwrite an archived file' \
     && has "$WRAP" 'Every `killed` line is the owner'"'"'s verdict, in the owner'"'"'s words' \
     && has "$WRAP" 'A `kept` or `undecided` option never feeds a proposal' \
     && has "$WRAP" '`killed (all)` rows are ONE verdict about the whole set: offer it once, tagged `wrap:<yyyy-mm-dd> kill all`' \
@@ -1164,6 +1169,16 @@ check "kill lines: kill all beside another token is rejected" kill_fails "$FIX/k
 check "kill lines: a pipe in a reason is rejected" kill_fails "$FIX/kill-bad-pipe-in-reason.txt" "holds a pipe"
 check "kill lines: after a second failed reply, --partial records what parsed and leaves the rest undecided" \
   kill_partial_matches "$FIX/kill-partial.txt" "$FIX/kill-partial.expected"
+check "kill lines: --partial never records a reason cut short by a wrapped line, the option is undecided" \
+  kill_partial_matches "$FIX/kill-partial-wrapped.txt" "$FIX/kill-partial-wrapped.expected"
+check "kill lines: --partial never records a reason cut short at a comma before keep or kill" \
+  kill_partial_matches "$FIX/kill-partial-comma-cut.txt" "$FIX/kill-partial-comma-cut.expected"
+check "kill lines: a wrapped reason is rejected in strict mode" kill_rejected_clean "$FIX/kill-partial-wrapped.txt"
+kill_file_needs_path() { # --file with no path exits 2 at once (it used to loop)
+  bash "$PK" --file >/dev/null 2>&1
+  [ "$?" -eq 2 ]
+}
+check "kill lines: --file with no path is refused" kill_file_needs_path
 check "kill lines: a reason is recorded verbatim, commas and all" \
   bash -c 'grep -Fq "too many clicks to see one rental, and I lose the list" "$1"' _ "$FIX/kill-good-2.expected"
 
@@ -1272,10 +1287,13 @@ build_walk_step() {
     && has "$BUILD" 'run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
     && has "$BUILD" 'Run only the `walker` agent type. If it is missing (no such agent in this install), refused with zero tools, or its tool fails to start, never run another agent type in its place and never walk the prototype yourself, with any tool' \
     && has "$BUILD" 'do not count it as a pass, record `not walked: <the reason>` and go on' \
-    && has "$BUILD" 'A log with zero steps, or one the walker said it could not open, is `not walked: the walk tool could not open the prototype`, and its path is not given to the Critic' \
+    && has "$BUILD" 'no log, no `step-00.png`, or a walker that said it could not open the prototype is `not walked: the walk tool could not open the prototype`, and no path is given to the Critic' \
+    && has "$BUILD" 'A log with `step-00.png` and zero steps is a walk' \
+    && has "$BUILD" 'and go to step 3 without running the walker' \
+    && has "$BUILD" 'so an earlier pass'"'"'s log can never stand in for this one'"'"'s. Only then run the `walker` subagent' \
     && has "$BUILD" 'plus the Builder'"'"'s note when it said the core task names a control or a place' \
     && has "$BUILD" 'so the reason says to re-run it from the Atelier checkout, which links `~/.claude/agents/walker.md`' \
-    && has "$BUILD" 'With no plan, record `not walked: the SPEC has no Core task line`' \
+    && has "$BUILD" 'With no plan, record `not walked: the SPEC has no Core task line` (or `not walked: the Builder wrote no walk plan` when the SPEC has the line) and go to step 3' \
     && has "$BUILD" 'pre-filter for real user sessions, never a replacement' \
     && has "$BUILD" 'the walk log path (`.atelier/walk/<slug>/log.json`) or the `not walked` line' \
     && has "$BUILD" 'or no `## Walk` section when it was given a walk log, send it back once' \

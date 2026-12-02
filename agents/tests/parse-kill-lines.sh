@@ -28,7 +28,8 @@
 # stdout. The message for a missing option lists which options are missing. The message for a token
 # that is not a token shows its first 40 characters, never the whole reply.
 # --partial is for the second failed reply: record what parsed, mark every option without one
-# valid token undecided, never guess, exit 0.
+# valid token undecided, never guess, exit 0. A kill followed by text that is not a token is
+# undecided too: that text may be the rest of the reason, and half a reason is not the owner's.
 #
 # Plain indexed arrays only: macOS ships bash 3.2.
 
@@ -37,7 +38,9 @@ file=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --partial) partial=1; shift ;;
-    --file) file=${2-}; shift 2 ;;
+    --file)
+      if [ "$#" -lt 2 ]; then echo "--file needs a path" >&2; exit 2; fi
+      file=$2; shift 2 ;;
     *) break ;;
   esac
 done
@@ -87,7 +90,7 @@ tokens=$(printf '%s\n' "$reply" | awk '
     s = $0
     while (1) {
       ls = tolower(s)
-      if (match(ls, /,[ \t]*(keep|kill)[ \t]+(opt-[0-9]+|all)/)) {
+      if (match(ls, /,[ \t]*(keep[ \t]+opt-[0-9]+|kill[ \t]+(opt-[0-9]+|all))/)) {
         rs = RSTART
         emit(substr(s, 1, rs - 1))
         s = substr(s, rs + 1)
@@ -95,16 +98,22 @@ tokens=$(printf '%s\n' "$reply" | awk '
     }
   }')
 
-count=(); decision=(); reason=()
-for i in "${!ids[@]}"; do count[$i]=0; decision[$i]=""; reason[$i]=""; done
+count=(); decision=(); reason=(); cut=()
+for i in "${!ids[@]}"; do count[$i]=0; decision[$i]=""; reason[$i]=""; cut[$i]=0; done
 kill_all=""
 problem=""
 note() { if [ -z "$problem" ]; then problem=$1; fi; }
 ntok=0
+# The option whose kill token came just before this one, or -1. Text that is not a token right after
+# a kill may be the rest of its reason (a wrapped line, or a comma split), so that reason may be cut
+# short: the option is marked and --partial leaves it undecided instead of recording half a reason.
+last_kill=-1
 
 while IFS= read -r tok; do
   [ -z "$tok" ] && continue
   ntok=$((ntok + 1))
+  prev_kill=$last_kill
+  last_kill=-1
   verb=""; id=""; why=""
   if [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)\.?$ ]]; then
     id=${BASH_REMATCH[1]}; verb=keep
@@ -117,6 +126,7 @@ while IFS= read -r tok; do
   elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+|all) ]]; then
     note "after '${BASH_REMATCH[0]}' a colon and the reason are expected: kill opt-<n>: <reason>"; continue
   else
+    if [ "$prev_kill" -ge 0 ]; then cut[$prev_kill]=1; last_kill=$prev_kill; fi
     short=${tok:0:40}
     [ "${#tok}" -gt 40 ] && short="$short..."
     note "unparseable token: '$short' (expected keep opt-<n>, kill opt-<n>: <reason>, or kill all: <reason>)"; continue
@@ -138,6 +148,7 @@ while IFS= read -r tok; do
   if [ "${count[$pos]}" -gt 1 ]; then note "option $id appears more than once"; continue; fi
   decision[$pos]=$verb
   reason[$pos]=$why
+  if [ "$verb" = kill ]; then last_kill=$pos; fi
 done <<< "$tokens"
 
 if [ -n "$kill_all" ] && [ "$ntok" -ne 1 ]; then
@@ -151,7 +162,7 @@ if [ "$partial" -eq 1 ]; then
       printf -- '- %s | killed (all) | %s | %s\n' "${ids[$i]}" "$kill_all" "$today"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = keep ]; then
       printf -- '- %s | kept\n' "${ids[$i]}"
-    elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = kill ]; then
+    elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = kill ] && [ "${cut[$i]}" -eq 0 ]; then
       printf -- '- %s | killed | %s | %s\n' "${ids[$i]}" "${reason[$i]}" "$today"
     else
       printf -- '- %s | undecided\n' "${ids[$i]}"

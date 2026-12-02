@@ -1,0 +1,4 @@
+- opt-1 | kept
+- opt-2 | killed | it fails the scan, keep all of it calmer next time | 2026-12-01
+- opt-3 | kept
+- opt-4 | kept
