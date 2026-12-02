@@ -338,7 +338,10 @@ devup() {
     # parse quick Tunnel ID: invalid UUID length: 0") and cloudflared exits at
     # once. That's on Cloudflare's side and usually clears quickly, so try up
     # to 4 times with a growing pause instead of giving up on the first miss.
-    local attempt=1 cfpid errline
+    # Only a cloudflared that quit on its own is retried: one still hanging
+    # after 15s gives up at once, like before, so a dead network doesn't hold
+    # cc up for over a minute.
+    local attempt=1 cfpid errline quit w
     while [ "$attempt" -le 4 ]; do
       : > "$cflog"
       # cloudflared forwards the public hostname as the Host header, which Vite and
@@ -362,13 +365,27 @@ devup() {
       done
       [ -n "$url" ] && break
 
-      kill "$cfpid" 2>/dev/null
-      # keep the reason before the next attempt empties the log
+      # keep the reason before a shutdown adds its own lines and before the
+      # next attempt empties the log
       errline=$(grep ' ERR ' "$cflog" 2>/dev/null | tail -1)
       [ -z "$errline" ] && errline=$(grep -v ' INF ' "$cflog" 2>/dev/null | tail -1)
+      quit=1
+      kill -0 "$cfpid" 2>/dev/null && quit=0
+      # stop it and wait until it's gone, so it can't write into the next
+      # attempt's log
+      kill "$cfpid" 2>/dev/null
+      w=0
+      while kill -0 "$cfpid" 2>/dev/null && [ "$w" -lt 10 ]; do sleep 0.3; w=$((w+1)); done
+      kill -0 "$cfpid" 2>/dev/null && kill -9 "$cfpid" 2>/dev/null
+      # devdown kills every PID in the pidfile, so a dead one must not stay
+      # there for the system to hand to some other process
+      grep -vxF "$cfpid" "$pidfile" > "$pidfile.tmp" 2>/dev/null
+      mv -f "$pidfile.tmp" "$pidfile"
+
       mkdir -p "$(dirname "$(_dev_cf_faillog)")" 2>/dev/null
       printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$port" "$attempt/4" "${errline:-no output}" >> "$(_dev_cf_faillog)"
-      echo "  tunnel attempt $attempt/4 failed: $errline"
+      echo "  tunnel attempt $attempt/4 failed: ${errline:-no output}"
+      [ "$quit" = 1 ] || break
       [ "$attempt" -lt 4 ] && sleep $((attempt * 3))
       attempt=$((attempt+1))
     done
@@ -443,8 +460,10 @@ tunnel() {
   local faillog
   faillog="$(_dev_cf_faillog)"
   if [ -s "$faillog" ]; then
-    awk -F '\t' -v f="$faillog" -v h="$HOME" '
-      BEGIN { if (h != "" && index(f, h "/") == 1) f = "~" substr(f, length(h) + 1) }
+    # paths go in through the environment: awk -v would mangle a backslash
+    _DEV_F="$faillog" _DEV_H="$HOME" awk -F '\t' '
+      BEGIN { f = ENVIRON["_DEV_F"]; h = ENVIRON["_DEV_H"]
+              if (h != "" && index(f, h "/") == 1) f = "~" substr(f, length(h) + 1) }
       { n++; m = $4; sub(/^.* ERR /, "", m); l[n % 3] = $1 " :" $2 " try " $3 ": " m }
       END {
         s = ""; first = (n > 3) ? n - 2 : 1

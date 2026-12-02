@@ -68,6 +68,11 @@ if [ -n "${STUB_CF_FAIL:-}" ]; then
     exit 1
   fi
 fi
+# STUB_CF_HANG=1: never prints a URL and never quits, like an offline machine
+if [ -n "${STUB_CF_HANG:-}" ]; then
+  trap 'exit 0' TERM INT
+  while :; do sleep 1; done
+fi
 echo "INF  https://stub-$$-tunnel.trycloudflare.com"
 trap 'exit 0' TERM INT
 while :; do sleep 1; done
@@ -198,7 +203,7 @@ assert_clean() { # case dir
 stub_env() { # exports shared by the pty cases
   export STUB_DIR="$1" CLAUDE_MODE="$2" DEV_PORT="$port" DEV_OPEN=none
   export ZDOTDIR="$work/zdot" COUNT="$1/count" PATH="$stubs:$PATH" STUB_SRV="$work/srv.py"
-  export DEV_CF_FAILLOG="$1/cf-failures.log" # never the real /tmp one
+  export DEV_CF_FAILLOG="$1/cf-failures.log" # never the real ~/Library/Logs one
 }
 
 # case NAME CLAUDE_MODE ACTION : runs cc in a real zsh on a pty, then checks.
@@ -497,6 +502,7 @@ retry_suite() {
   check "$T: retry: exactly one tunnel process alive" test "$(alive_count "$ddir/cf.pids")" = 1
   tun="$(tail -1 "/tmp/devstack-$port.pids" 2>/dev/null)"
   check "$T: retry: the last tracked PID is the live tunnel" alive "$tun"
+  check "$T: retry: failed attempts' PIDs are not left in the pidfile" test "$(grep -cE '^[0-9]+$' "/tmp/devstack-$port.pids")" = 2
 
   check "$T: failures: one line per failed attempt" test "$(wc -l < "$flog" 2>/dev/null | tr -d ' ')" = 2
   check "$T: failures: attempt 1 logged with time, port and ERR line" \
@@ -524,6 +530,19 @@ retry_suite() {
   check "$T: failures: summary shows the default path with ~" test "$(echo "$sumerr" | grep -c 'tunnel failures: 1 logged in ~/Library/Logs/cftunnel-failures.log, last 1: .*marker-home$')" = 1
   down
   assert_clean "$T-retry" "$ddir"
+
+  # a cloudflared that hangs is not the empty-ID case: one attempt, no retry
+  reset_state
+  : > "$ddir/cf.args"; rm -f "$flog"
+  out="$(STUB_CF_HANG=1 dev "$work/site")"
+  check "$T: hang: cloudflared was started once" test "$(wc -l < "$ddir/cf.args" | tr -d ' ')" = 1
+  check "$T: hang: the failure says there was no output" test "$(echo "$out" | grep -c 'tunnel attempt 1/4 failed: no output$')" = 1
+  check "$T: hang: gave up" has "didn't produce a URL"
+  check "$T: hang: one failure logged" test "$(wc -l < "$flog" 2>/dev/null | tr -d ' ')" = 1
+  check "$T: hang: no tunnel process alive" test "$(alive_count "$ddir/cf.pids")" = 0
+  check "$T: hang: its PID is not left in the pidfile" test -z "$(grep -xF "$(tail -1 "$ddir/cf.pids")" "/tmp/devstack-$port.pids" 2>/dev/null)"
+  down
+  assert_clean "$T-hang" "$ddir"
 }
 
 # _dev_cf_pattern must match a tunnel started with or without the flag, either

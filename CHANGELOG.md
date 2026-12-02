@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `devup` retries the quick tunnel up to 4 times, pausing 3, 6 and 9 seconds between tries, when trycloudflare.com hands back an empty tunnel ID (`failed to parse quick Tunnel ID: invalid UUID length: 0`) and cloudflared quits. Each miss prints one `tunnel attempt N/4 failed:` line and stops waiting as soon as cloudflared has exited.
+- `devup` retries the quick tunnel up to 4 times, pausing 3, 6 and 9 seconds between tries, when trycloudflare.com hands back an empty tunnel ID (`failed to parse quick Tunnel ID: invalid UUID length: 0`) and cloudflared quits. Each miss prints one `tunnel attempt N/4 failed:` line and stops waiting as soon as cloudflared has exited. Only a cloudflared that quit on its own is retried: one still hanging after 15 seconds gives up at once, as before. A failed attempt is stopped and waited for before the next one starts, and its PID comes out of the pidfile, so `devdown` never kills a PID the system has since reused.
 - Every failed attempt is appended to `~/Library/Logs/cftunnel-failures.log` (time, port, attempt, the ERR line) before the next try empties the tunnel log, so the reason survives a reboot. `DEV_CF_FAILLOG` moves it.
 - `tunnel` prints a one-line summary of that file when it isn't empty: how many failures, where they're logged (`~/Library/Logs/cftunnel-failures.log`), and the last 3. It goes to stderr, so `$(tunnel)` is still just the URL.
-- `tests/dev-aliases/check.sh`: a stub cloudflared that fails twice with the UUID error and works on the third try, in bash and zsh, plus checks on the failure log and the summary. The suite writes its failure log to its own temp dir.
+- `tests/dev-aliases/check.sh`: a stub cloudflared that fails twice with the UUID error and works on the third try, and one that hangs and is not retried, in bash and zsh, plus checks on the failure log and the summary. The suite writes its failure log to its own temp dir.
 
 ### Fixed
 
