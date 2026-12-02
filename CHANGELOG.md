@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-02
+
+Scope and evidence. The Critic now traces every change in the diff back to the SPEC and calls out what nobody asked for, a blind walker tries the SPEC's core task in a browser before the Critic judges, diverge options have to differ in structure and the owner's kill lines feed `/wrap`, and the spec interview reads the repo before it asks. Shared know-how moved into disciplines that Eames, Rand and the spec skill all read. A minor release: nothing stops working after a `git pull`, but an existing install has to re-run `setup.sh` once to get the walk. PRs #75 to #81, plus the fixes in this release PR.
+
+### Added
+
+- `disciplines/`, three plain markdown files read by path through `~/.claude/atelier/disciplines/`: `interview.md`, `spec-writing.md` (the SPEC contract, moved out of the spec skill) and `critique-framing.md`. `commands/eames.md` and `commands/rand.md` carry the same `## Disciplines` block, and `skills/spec/SKILL.md` is a thin entry point. One rule in `global/CLAUDE.md`: an Atelier command reads disciplines and never invokes another Atelier command, the Design Director excepted. New suite `disciplines/tests/check.sh`. (#75)
+- Task walk tool under `render/`: `src/walk.mjs`, a hand-written stdio MCP server (`walk-mcp.mjs`, no new dependency) and a CLI for scripted walks. Seven tools: `look`, `click`, `type`, `press`, `scroll`, `back`, `finish`. Every acting tool takes `why` and `sure`. The agent sees a viewport shot and an outline of what a sighted person could act on, never source. Plan in `.atelier/walk-plan.json`, log in `.atelier/walk/<slug>/log.json` with `step-NN.png` beside it. It never starts a server or opens a port. (#76)
+- Critic `## Trace` section. It numbers the SPEC's acceptance criteria by position and gives each change in the diff exactly one of `AC<n>`, `scope creep` or `spec gap`. Scope creep is a numbered finding with a `Diff:` line, `major` when the person can see or rely on the change or when it touches a protected path or something Out of scope. A spec gap is one line under Spec drift and never forces `revise`. (#77)
+- Calibration defect D16 (an out-of-scope change) and decoy X04 (a supporting change that looks unrelated). The sheet counts 12 Critic-detectable defects and 4 decoys. (#77)
+- Spec interview homework. A short read-only look at the host repo before the first question, said back once as `Found:` and `Not found:` lines. A heading the repo answers is not asked. Every question left carries a `Recommended:` line with its source. Acceptance criteria, States to cover, Out of scope, protected paths and gate exceptions always need the owner's explicit yes, and anything written on a non-answer is listed under Open questions as not confirmed. A proof kit under `skills/spec/tests/homework/`. (#78)
+- Diverge on structure. Builder options differ in structure or information architecture, each hands back a `Structure:` line and its own diff, and it builds fewer rather than pad with a repaint. The Critic traces each option, compares structures from the shots, and flags a repaint in the Ranking as `repaint of opt-<m>`: never a top pick, ranked below the one it repaints. (#79)
+- Kill lines. After a diverge ranking `/build` asks for one line per option, `keep opt-<n>`, `kill opt-<n>: <reason>` or `kill all: <reason>`, and runs `agents/tests/parse-kill-lines.sh` on the reply, never parsing by eye. The parser writes `.atelier/kill-lines.md` itself with `--out <file> --spec <path>`, never overwrites, and writes nothing on a refused reply. `/wrap` step 4 treats each `killed` line as the owner's verdict and a source for learning proposals, with `Source: wrap:<date> kill opt-<n>` or `wrap:<date> kill all`. A kept line that generalised the reason ends its tag with ` (my generalisation)`. (#79, #81)
+- Rand, exploring directions: it asks for the person's own hypothesis first and writes it down in their words. (#79)
+- Blind task walk in the build loop. A SPEC may carry `Core task:` and `Core task done when:` under Goal. A new agent, `agents/walker.md`, has only the walk server's seven tools and is handed the prompt `Walk the prototype.` and nothing else. `/build` walks between the Builder and the Critic on every pass, only when the walk plan matches the SPEC's line exactly, and only with the `walker` agent type: never a stand-in. When it cannot walk the build goes on with `not walked: <reason>`, which is never a pass. (#80)
+- Critic `## Walk` section and a fourth evidence kind, `Walk: .atelier/walk/<slug>/step-NN.png`. Severity comes from the step shots, not the walker's word. A clean walk never raises a score, and `Not walked` is never a finding. (#80)
+- `/build` checks every critique. After each Critic pass it runs `agents/tests/check.sh --validate-critique .atelier/critique.md`, and on a diverge reply `--validate-diverge`, which checks every option's critique and the Ranking. Reasons are sent back to the Critic once. `/build` never edits a critique to make it pass, and the report says `critique check: passed` or `failed` with the reasons. `--validate-ranking` is also a command of its own now.
+
+### Changed
+
+- Every Eames and Rand critique follows the critique-framing discipline: core tension first, findings ranked by threat to it, three severity levels. In Claude Code and in the claude.ai zips, which now bundle `interview.md` and `critique-framing.md`. (#75)
+- `/spec` uses what the session already knows whenever it is typed, and reads two discipline files before its first question. Eames and Rand run the spec interview themselves when asked, and never unasked. (#75)
+- A requirement change mid-build goes into the SPEC first, on the owner's yes, and only then to the Builder. The Builder builds what the SPEC asks and nothing beside it, and logs what it noticed and did not do. (#77)
+- Visible scope creep forces `revise`, even when nothing is broken. (#77)
+- A `/spec` session can be longer: it asks fewer questions about facts and more for an explicit call. (#78)
+- `setup.sh` links `agents/walker.md`. An install that only pulled says `not walked` and names the re-run until `setup.sh` is run again. (#80)
+- The Critic writes a file's full path, as the diff spells it, wherever it names one. The validator's two Trace cross-checks (a scope creep row has a finding about its file, a spec gap row is named under Spec drift) now match on the file name, so a shortened path in prose no longer fails a critique that is right. In the 2026-12-02 calibration run three of five correct critiques failed the old check for that reason.
+- A dialog, drawer, menu or other overlay that should hold focus and does not trap it is a `blocker`. It was graded `major`.
+
+### Known limits
+
+Critic calibration, re-scored on the five frozen tickets on 2026-12-02, before the last two changes above: 10 of 12 planted defects caught, 0 of 3 planted decoys flagged, precision 10 of 10, every verdict `revise`. D16 was caught. One run per ticket, with the Critic prompt handed to a general agent.
+
+- **No cross-state consistency pass. A v2.4 item.** D12, two different reds on the trigger and the confirm button of one flow, has been missed in all three calibration runs, and D10, group headings that differ between states, in the last two. Catching either needs two shots compared side by side, and the Critic prompt has no step that does that.
+- No real diverge run and no `/build` with the installed walker yet. Both were proved on fixtures and by handing the agent text to Claude Code. The kill-line flow, the plan check, the "never a stand-in" rule and the not-walked branches are prose in the commands, with tests that the wording is there.
+- The critique check and the focus-trap rule are new in this release and were not re-scored. The check validates shape, not truth: it cannot tell whether every change has a Trace row or whether the Critic opened the walk shots. `/wrap` does not run it.
+- The file-name match is by name only, so two files of the same name in different folders satisfy each other's rows.
+- `Done check: unknown` is in the Critic, the template, the validator and one fixture, and the walk tool cannot produce it.
+- `/wrap` from an option worktree looks for kill lines in the first worktree git lists, so it misses a diverge run started from a linked worktree.
+- The walk plan is compared with the `Core task:` line by eye. A mismatch fails safe to not walked.
+- A trailing comma is dropped from a kill reason, and a reply with CRLF line ends is refused.
+- `critic.md` says "top 2 or 3" beside the template's one-to-three rule for top picks.
+- The Builder's word list for "the core task names a control" includes "page" and "tab", so expect some false notes.
+- The generalisation marker depends on the model saying it generalised.
+- Up to three walks per build, each a Sonnet agent with up to 30 steps. Diverge options are not walked.
+- The walk tool sees the viewport only: no iframes, shadow DOM, inner scroll areas, drag, hover or file upload. A purely visual change reads as no change, and `doneWhen` checks the page, not the data.
+- The spec homework was proved on one ticket, one fixture repo and a scripted user. Its transcript checker matches wording.
+- The rule that a command never invokes another is checked by counting slash-command mentions, so an invocation in plain words rests on review.
+- Eames and Rand were not run through a full session on the changed disciplines.
+
 ## [2.2.0] - 2026-12-01
 
 Contracts and motion. A SPEC now names the awkward data and the motion a build has to cover, the render harness films each transition and checks it, and the definition of done blocks on sideways overflow and on motion failures the build added. `/wrap` can propose turning a repeat mistake into a script, and the first one is shipped: F28 is retired into the overflow check. A minor release: the SPEC template gains two headings, and SPECs written before it still build. It also carries everything merged since 2.1.1.
@@ -343,6 +393,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.3.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.3.0
 [2.2.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.2.0
 [2.1.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.1
 [2.1.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.0
