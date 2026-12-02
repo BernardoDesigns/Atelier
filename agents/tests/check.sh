@@ -1680,9 +1680,25 @@ tend_no_checks_yet() {
   has "$1" 'no checks reported' && has "$1" 'run it again, up to three times' \
     && has "$1" 'as not yet checked, never as passed'
 }
+# A check is only called passed from a read of the pushed head: the note and replies go up
+# before the checks run, exit 0 from the watch is not a pass, and the Report says so too.
+tend_check_truth() {
+  has "$1" 'Never say a check passes or is fixed' && has "$1" 'so it never says a check passes' \
+    && has "$1" 'After every push, the last one included, read the checks for the new head' \
+    && has "$1" 'gh pr view <n> --json headRefOid' && has "$1" 'exit 0 is not a pass' \
+    && has "$1" 'only `pass` is passed' && has "$1" 'With `--json` it exits 0 even when a check fails' \
+    && has "$1" 'With no such read, say not yet checked' && has "$1" 'A local pass is never worded as the check passing' \
+    && has "$1" 'A watch that is cut off is reported as pending' \
+    && [ "$(grep -n 'With no such read, say not yet checked' "$1" | head -1 | cut -d: -f1)" -gt "$(grep -n '^## Report' "$1" | head -1 | cut -d: -f1)" ]
+}
 tend_list_is_a_step() {
   has "$1" 'This is a step, not a summary for the end' && has "$1" 'The first edit comes after it' \
-    && has "$1" 'A review with an empty body is not an item'
+    && has "$1" 'A review with an empty body is not an item' \
+    && has "$1" 'Not before the sorted list is posted, and only when step 2 says to open' \
+    && has "$1" 'No edit before the sorted list is posted and the marker is open' \
+    && has "$1" 'list it first, one line with its sort' \
+    && has "$1" 'Start over from Read what is open, the sorted list included' \
+    && has "$1" 'or an item that waits for the user'"'"'s yes'
 }
 tend_archive_plan() {
   has "$1" "jq -r '.command // empty' .atelier/tests.json" && has "$1" "jq -r '.spec // empty' .atelier/session.closed.json" \
@@ -1706,7 +1722,7 @@ tend_all() {
     && tend_marker_lifecycle "$1" && tend_every_exit_report "$1" && tend_stop_nudge "$1" && tend_closing_leaves "$1" \
     && tend_no_push_on_red "$1" && tend_authors "$1" && tend_reply_prefix_before_note "$1" && tend_checks_current_head "$1" \
     && tend_archive_plan "$1" && tend_lane_source "$1" && tend_no_checks_yet "$1" && tend_list_is_a_step "$1" \
-    && tend_second_pass "$1"
+    && tend_second_pass "$1" && tend_check_truth "$1"
 }
 # A self-test pair on real files: the unmutated copy must pass the check, and the copy
 # changed by the sed expression must fail it. A check fed a pipe can be read once only,
@@ -1742,7 +1758,8 @@ check "tend: only owner, member or collaborator comments are fixed unasked; cont
 check "tend: replies start with Tend: and come before the note" tend_reply_prefix_before_note "$TEND"
 check "tend: checks read for the current head, wait on the new head, pending and failing exits are expected" tend_checks_current_head "$TEND"
 check "tend: no checks reported after a push is retried, then reported as not yet checked" tend_no_checks_yet "$TEND"
-check "tend: the sorted list is a step before the first edit, an empty review body is not an item" tend_list_is_a_step "$TEND"
+check "tend: a check is called passed only from a read of the pushed head; the note, the replies and the Report never claim it otherwise" tend_check_truth "$TEND"
+check "tend: the sorted list comes before the marker opens, before the first edit, on a resumed run and before a second fix" tend_list_is_a_step "$TEND"
 check "tend: a pass with nothing to fix opens nothing, and a later pass finds the test command and render plan in the archive" tend_second_pass "$TEND"
 check "tend: test command and SPEC read before opening, render plan from the archive folder" tend_archive_plan "$TEND"
 check "tend: protected paths come from lane-rules.json or the four defaults, the lane guard does not use the marker" tend_lane_source "$TEND"
@@ -1765,6 +1782,16 @@ tend_pair "self-test: tend that reports unstarted checks as passed fails (and th
   tend_no_checks_yet 's/as not yet checked, never as passed/as passed/'
 tend_pair "self-test: tend that opens the marker on a pass with nothing to fix fails (and the clean copy passes)" \
   tend_second_pass 's/opens nothing, archives nothing and goes to Report/opens the marker/'
+tend_pair "self-test: tend that takes exit 0 from the watch as a pass fails (and the clean copy passes)" \
+  tend_check_truth 's/exit 0 is not a pass/exit 0 is a pass/'
+tend_pair "self-test: tend whose note may say a check is fixed fails (and the clean copy passes)" \
+  tend_check_truth 's/Never say a check passes or is fixed\.//'
+tend_pair "self-test: tend whose Report has no check status rule fails (and the clean copy passes)" \
+  tend_check_truth 's/With no such read, say not yet checked\.//'
+tend_pair "self-test: tend that may open the marker before the list fails (and the clean copy passes)" \
+  tend_list_is_a_step 's/Not before the sorted list is posted, and only when step 2 says to open\.//'
+tend_pair "self-test: tend whose second fix skips the list fails (and the clean copy passes)" \
+  tend_list_is_a_step 's/list it first, one line with its sort, //'
 tend_pair "self-test: tend whose sorted list can come last fails (and the clean copy passes)" \
   tend_list_is_a_step 's/The first edit comes after it\.//'
 tend_pair "self-test: tend without the mine-and-not-ours rule fails the lifecycle check (and the clean copy passes)" \
