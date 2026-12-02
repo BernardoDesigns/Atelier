@@ -227,6 +227,11 @@ EOF
   [ -n "$_DEV_OWN_TUNNEL" ] || rm -f "/tmp/tunnel-url-$port"
 }
 
+# Every failed tunnel attempt, across ports, one tab-separated line each:
+# time, port, attempt/4, the ERR line cloudflared printed.
+# Kept in ~/Library/Logs, not /tmp, so it lasts past a reboot and shows in Console.
+_dev_cf_faillog() { printf '%s' "${DEV_CF_FAILLOG:-$HOME/Library/Logs/cftunnel-failures.log}"; }
+
 devup() {
   local detected port kind
   detected="$(_dev_detect)"
@@ -313,33 +318,62 @@ devup() {
   _dev_reconcile "$port"
   local mine="$_DEV_OWN_TUNNEL"
 
+  local url="" j
   if [ -n "$mine" ]; then
     echo "tunnel for :$port already running (pid $mine)"
+    # it may still be coming up, so give it the old 15 seconds to print the URL
+    j=0
+    while [ "$j" -lt 15 ]; do
+      url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$cflog" 2>/dev/null | tail -1)
+      [ -n "$url" ] && break
+      sleep 1; j=$((j+1))
+    done
   else
     # warn about foreign tunnels so a stale one doesn't confuse the URL
     local foreign
     foreign=$(pgrep -f "$(_dev_cf_pattern "$port")" 2>/dev/null | tr '\n' ' ')
     [ -n "$foreign" ] && echo "  note: other cloudflared on :$port ($foreign) — run devdown $port to clear"
 
-    : > "$cflog"
-    # cloudflared forwards the public hostname as the Host header, which Vite and
-    # Storybook refuse. Present as localhost instead, except where
-    # _dev_tunnel_public says to keep the old behavior.
-    if _dev_tunnel_public "$port"; then
-      nohup cloudflared tunnel --protocol http2 --url "$origin" < /dev/null > "$cflog" 2>&1 & disown
-    else
-      nohup cloudflared tunnel --protocol http2 --http-host-header "localhost:$port" --url "$origin" < /dev/null > "$cflog" 2>&1 & disown
-    fi
-    echo "$!" >> "$pidfile"
+    # trycloudflare.com sometimes hands back an empty tunnel ID ("failed to
+    # parse quick Tunnel ID: invalid UUID length: 0") and cloudflared exits at
+    # once. That's on Cloudflare's side and usually clears quickly, so try up
+    # to 4 times with a growing pause instead of giving up on the first miss.
+    local attempt=1 cfpid errline
+    while [ "$attempt" -le 4 ]; do
+      : > "$cflog"
+      # cloudflared forwards the public hostname as the Host header, which Vite and
+      # Storybook refuse. Present as localhost instead, except where
+      # _dev_tunnel_public says to keep the old behavior.
+      if _dev_tunnel_public "$port"; then
+        nohup cloudflared tunnel --protocol http2 --url "$origin" < /dev/null > "$cflog" 2>&1 & disown
+      else
+        nohup cloudflared tunnel --protocol http2 --http-host-header "localhost:$port" --url "$origin" < /dev/null > "$cflog" 2>&1 & disown
+      fi
+      cfpid=$!
+      echo "$cfpid" >> "$pidfile"
+
+      # --- wait for the URL (stop early once cloudflared has quit) ---
+      j=0
+      while [ "$j" -lt 15 ]; do
+        url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$cflog" 2>/dev/null | tail -1)
+        [ -n "$url" ] && break
+        kill -0 "$cfpid" 2>/dev/null || break
+        sleep 1; j=$((j+1))
+      done
+      [ -n "$url" ] && break
+
+      kill "$cfpid" 2>/dev/null
+      # keep the reason before the next attempt empties the log
+      errline=$(grep ' ERR ' "$cflog" 2>/dev/null | tail -1)
+      [ -z "$errline" ] && errline=$(grep -v ' INF ' "$cflog" 2>/dev/null | tail -1)
+      mkdir -p "$(dirname "$(_dev_cf_faillog)")" 2>/dev/null
+      printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$port" "$attempt/4" "${errline:-no output}" >> "$(_dev_cf_faillog)"
+      echo "  tunnel attempt $attempt/4 failed: $errline"
+      [ "$attempt" -lt 4 ] && sleep $((attempt * 3))
+      attempt=$((attempt+1))
+    done
   fi
 
-  # --- wait for the URL ---
-  local url="" j=0
-  while [ "$j" -lt 15 ]; do
-    url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$cflog" 2>/dev/null | tail -1)
-    [ -n "$url" ] && break
-    sleep 1; j=$((j+1))
-  done
   if [ -z "$url" ]; then
     echo "tunnel didn't produce a URL — check $cflog"
     return 1
@@ -404,6 +438,19 @@ tunnel() {
     command -v pbcopy >/dev/null 2>&1 && printf '%s' "$(cat "$urlfile")" | pbcopy
   else
     echo "no tunnel URL recorded for :$port — is one running?"
+  fi
+  # one line on stderr, so $(tunnel) is still just the URL
+  local faillog
+  faillog="$(_dev_cf_faillog)"
+  if [ -s "$faillog" ]; then
+    awk -F '\t' -v f="$faillog" -v h="$HOME" '
+      BEGIN { if (h != "" && index(f, h "/") == 1) f = "~" substr(f, length(h) + 1) }
+      { n++; m = $4; sub(/^.* ERR /, "", m); l[n % 3] = $1 " :" $2 " try " $3 ": " m }
+      END {
+        s = ""; first = (n > 3) ? n - 2 : 1
+        for (i = first; i <= n; i++) s = s (s == "" ? "" : "; ") l[i % 3]
+        printf "tunnel failures: %d logged in %s, last %d: %s\n", n, f, n - first + 1, s
+      }' "$faillog" >&2
   fi
 }
 
