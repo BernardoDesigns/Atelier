@@ -1,0 +1,4 @@
+keep opt-1
+kill opt-2: it fails the scan, keep all of it calmer next time
+keep opt-3
+keep opt-4

@@ -1,0 +1,3 @@
+kill opt-2: the cards are worse, keep opt-1 as the base
+keep opt-3
+keep opt-4
