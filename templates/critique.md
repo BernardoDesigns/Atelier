@@ -1,6 +1,6 @@
 # Critique
 
-The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Motion, then the Verdict line. Trace and Motion are optional in a critique written before they existed, and strict when present. Scores are whole numbers from 1 to 5.
+The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Motion, then the Verdict line. Trace, Walk and Motion are optional in a critique written before they existed, and strict when present. Scores are whole numbers from 1 to 5.
 
 ## Core tension
 
@@ -13,8 +13,9 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 - `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste.
 - `Diff: <file>:<line>` for anything about the code.
 - `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition, copied from the manifest's `contactSheet` value (or, when that is null, the first `.f<n>.png` frame file the manifest lists).
+- `Walk: .atelier/walk/<slug>/step-NN.png` for anything the task walk found: the shot of the one step that shows the problem, which also has a row in the Walk table.
 
-A finding with none of the three evidence lines is invalid and is left out.
+A finding with none of the four evidence lines is invalid and is left out.
 
 Severity: `blocker` means the person cannot finish the SPEC's task or loses their work. `major` means it breaks a SPEC acceptance criterion, an accessibility requirement, or something the person sees or relies on. Everything else is `minor`. The one exception: a scope creep change the person can see or rely on, or one that touches a protected path or something the SPEC lists under Out of scope, is `major` even when nothing is broken. Code hygiene (dead code, unused exports, naming) is minor at most.
 
@@ -26,6 +27,8 @@ One finding per root cause. A problem that shows in both a screenshot and the di
    Diff: <file>:<line>
 3. Severity: <blocker | major | minor>. <One-line reason: the element, property and value.>
    Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png
+4. Severity: <blocker | major | minor>. <One-line reason: what the walker did and what the shot shows.>
+   Walk: .atelier/walk/<slug>/step-NN.png
 
 ## Rubric scores
 
@@ -70,6 +73,16 @@ One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Sco
 Criteria with no change: <AC<n>, ... or none>
 Not traced: <n> files (tests, stories, fixtures, render plan, formatting)
 
+## Walk
+
+<The task walk is a pre-filter for real user sessions, never a replacement: the walker reads labels literally and has no sense of how a screen feels. Write what the walker did and what the shot shows, never that a person "would" struggle on the strength of the walk alone. A clean walk never raises a score. The body is one of two things. With no walk log, the single line `Not walked: <reason>`, which is never drift and never a finding. With a log, one line of facts copied from the log in exactly this shape, then a table with one row per step that was unsure, a backtrack, a dead end or an error, then two or three sentences on what that adds up to. A walk whose summary is clean (no unsure, backtrack, dead end or error, and the done check met or not given) gets the facts line and one sentence, no table. `Outcome: done` with `Done check: not met` is always said in words. Every `Walk:` evidence line in the findings names a step that has a row here. The Critic opens each row's step shot and the one before it before it judges the step. `Done check` is `unknown` when the check was given but the walk ended before it could run. Every `Walk:` line names the same slug. One finding per root cause holds across evidence kinds. A cell cannot contain ` | `, and a pipe inside a cell is escaped as `\|`.>
+
+Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | not given | invalid | unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>
+
+| Step | What the walker did | Why it says it did | What the shot shows |
+|---|---|---|---|
+| <n> | <the action and the control, from the log> | <the walker's `why`> | <what the screen shows after the step, from the shot> |
+
 ## Motion
 
 <One table row per transition under Motion to cover, then a line or two on what each strip shows against the SPEC: does the transition happen, in the stated order, and does anything block the primary action. A SPEC transition with no manifest entry still gets a row: all four cells `not-checked`, Deterministic `null`, "no entry in the manifest" in the last column. A failure that was already in the baseline is marked "pre-existing" in the last column. Say plainly what was not verified. Never score whether the motion feels right, that stays with the owner. "No motion in the SPEC" is a valid one-line body.>
@@ -111,7 +124,9 @@ The user needs to change many settings quickly but must never lose an edit by ac
    Diff: lib/shared/format.ts:18
 4. Severity: major. The saved toast slides in with `ease-in` on `div.toast` (animation `rise`), which is not a motion token, so the tokens check fails.
    Frames: .atelier/renders/settings/saved.light.sm.motion-toast-in.sheet.png
-5. Severity: minor. The helper text is crowded against the input at the narrowest width.
+5. Severity: major. The walker finished the task only by a detour: the header link "Preferences" promises notification switches and opens the profile page without them, and the switches sit under "Settings", which no label points to. That breaks what the person relies on to finish the task, finding the switches from the header.
+   Walk: .atelier/walk/settings/step-02.png
+6. Severity: minor. The helper text is crowded against the input at the narrowest width.
    Screenshot: .atelier/renders/settings/default.light.sm.png
 
 ## Rubric scores
@@ -127,7 +142,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | G7 Lane | 2 | Finding 3 edits `lib/shared/format.ts`, a protected path. |
 | G8 Readability | 4 | Clear names. |
 | G9 PR hygiene | 4 | Under 400 lines. One scope creep change (finding 3), 5 files not traced. |
-| G10 Taste | 3 | See principle scores. |
+| G10 Taste | 3 | See principle scores. Finding 5 is a navigation detour the walk found. |
 | G11 Motion | 3 | The toast easing fails the tokens check, the rest passes. |
 
 ## Principle scores
@@ -159,6 +174,17 @@ Spec gap: the save retries once on a network error (app/settings/save.ts:60). Th
 
 Criteria with no change: AC4
 Not traced: 5 files (tests, stories, fixtures, render plan, formatting)
+
+## Walk
+
+Outcome: done | Done check: met | Steps: 6 | Unsure: 2 | Backtracks: 1 | Dead ends: 0 | Rejected: 0
+
+| Step | What the walker did | Why it says it did | What the shot shows |
+|---|---|---|---|
+| 2 | Clicked the link "Preferences" in the header | "Preferences sounds like where notification switches live" | The profile page: name, photo and a password link, no switches. The link does not lead where its label says. |
+| 3 | Went back | "Not here, try another entry" | The page before step 2, header and a "Settings" link in view. |
+
+The walker reached the switches only after one wrong entry and one step back, and the done check was met. The shots bear out the detour: "Preferences" and "Settings" both read as the place for this, and only one is. This is a pre-filter, so it says what the walker did and not how a person would feel.
 
 ## Motion
 

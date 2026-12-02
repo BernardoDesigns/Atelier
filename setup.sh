@@ -101,7 +101,7 @@ fi
 # running under set -e must handle that.
 # Links when the destination is absent or already a link into this repo.
 # A real file or folder, or a link pointing elsewhere, is left with a warning.
-# Skills and the Builder and Critic agents are linked below.
+# Skills and the Builder, Critic and Walker agents are linked below.
 link_into() {
     local src=$1 dir=$2 dest
     dest="$dir/$(basename "$src")"
@@ -134,15 +134,15 @@ else
     done
 fi
 
-# --- Agents: link the Builder and the Critic into ~/.claude/agents/, file by file ---
+# --- Agents: link the Builder, the Critic and the Walker into ~/.claude/agents/, file by file ---
 # Same rules as the skills: beside whatever is there, never replacing the
 # directory, not from a linked git worktree. A link that already points at the
 # right file is fine and is left alone; a real file or a link elsewhere is
 # skipped with a warning by link_into.
 if [ "$IN_LINKED_WORKTREE" = 1 ]; then
-    echo "WARNING: $REPO_DIR is a linked git worktree, so the builder and critic agents were not linked into ~/.claude/agents. Run setup.sh from the main checkout for this step."
+    echo "WARNING: $REPO_DIR is a linked git worktree, so the builder, critic and walker agents were not linked into ~/.claude/agents. Run setup.sh from the main checkout for this step."
 else
-    for AGENT in builder critic; do
+    for AGENT in builder critic walker; do
         AGENT_LINK="$CLAUDE_DIR/agents/$AGENT.md"
         if [ -L "$AGENT_LINK" ] && [ "$(readlink "$AGENT_LINK")" = "$REPO_DIR/agents/$AGENT.md" ]; then
             echo "Already linked: ~/.claude/agents/$AGENT.md -> $REPO_DIR/agents/$AGENT.md"

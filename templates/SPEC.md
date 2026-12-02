@@ -2,7 +2,11 @@
 
 ## Goal
 
-<!-- One or two sentences: what this build makes possible, and for whom. Example: "People can change their notification preferences without leaving the settings page." -->
+<!-- One or two sentences: what this build makes possible, and for whom. Example: "People can change their notification preferences without leaving the settings page."
+When the build has a task a person can try, add up to two lines under the goal sentences. `Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`, and optionally `Core task done when: <text a person sees on the screen once it is done>`. Example:
+Core task: Turn off text messages for overdue alerts, then save.
+Core task done when: Saved. Overdue alerts: email only.
+A SPEC with no Core task line is valid and is simply not walked. -->
 
 ## User and core tension
 

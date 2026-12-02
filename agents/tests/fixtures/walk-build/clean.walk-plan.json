@@ -1,0 +1,8 @@
+{
+  "slug": "gear-desk-clean",
+  "baseUrl": "http://fixture.test",
+  "fixturesDir": "<fill in: the folder of the clean prototype, render/tests/fixtures/walk/clean>",
+  "start": "/",
+  "task": "Turn off text messages for overdue alerts, then save.",
+  "doneWhen": { "text": "Saved. Overdue alerts: email only." }
+}

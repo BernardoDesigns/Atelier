@@ -161,6 +161,8 @@ The walk is a small browser tool, not an agent. Code lives in `src/walk.mjs` (th
 
 In live mode (no `fixturesDir`) same-origin documents are also fetched with redirects off, and a `Location` that leaves the origin is refused with the same 204. That path needs a real server answering a redirect, and the tests never open a port, so it is **untested**: the tests cover the pure check (`redirectLeaves`), the origin guard after the action (with a route that fulfils a 302 to another origin, which the browser then follows on its own) and the 204 for other navigations. Treat the live redirect fetch as unverified until it is run against a real prototype.
 
+The agent that drives it is `agents/walker.md`, linked into `~/.claude/agents/` by `setup.sh`. Its frontmatter gives it the seven walk tools and nothing else (`tools: mcp__walk__*`) and declares `walk-mcp.mjs` as an inline stdio server, started through `sh -c` with `$HOME` because a tilde is not expanded there, so no global MCP registration is needed. `/build` runs it after each Builder pass when the SPEC has a `Core task:` line, and hands the Critic the log. Where the walker or the tool can't be started, the build records `not walked` and goes on.
+
 ### Plan
 `.atelier/walk-plan.json` in the working directory, or `--plan <file>`:
 ```json
