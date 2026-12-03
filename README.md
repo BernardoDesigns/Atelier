@@ -278,6 +278,10 @@ Two gauges on one fuel tank, so I always know how much of my Max plan is left. D
 
 Neither piece makes a network call, reads a login token, or pulls in third-party code. I built this instead of installing a usage bar that read my credentials and auto-updated itself.
 
+## Extras (on trial)
+
+Five opt-in add-ons, each with its own on and off switch: a setup audit that reads your own past sessions, a reply style that leads with what needs you, a planner link so a chat can plan and Claude Code can build without copy-paste, an article intake skill, and a prompt-cache countdown above the prompt. Nothing is on until you run `bash extras/extras.sh on <name|all>`, and `off` is a full uninstall. Details in [`extras/README.md`](extras/README.md).
+
 ---
 
 ## New machine setup
@@ -299,6 +303,7 @@ Then open a new terminal. `setup.sh`:
 - adds a source line to `.zshrc`
 - adds the Aurora billboard to `env.CLAUDE_CODE_PLUGIN_DIRS` (and removes retired mod folders from it) in `~/.claude/settings.json` without touching any other key, and removes the old `statusLine` entry if it's still there
 - merges the guardrails into `~/.claude/settings.json`: ask before destructive commands, before any write outside the current repo, and before curl/wget reaches anything but localhost or a `cc` tunnel. It also installs the build-session hooks (`--enforce`, see Breaking changes above; undo with `bash guardrails/install.sh --relax`)
+- re-applies whichever extras this machine had on (none until you turn one on)
 - builds the Aurora HUD and starts it at login (skip with `bash setup.sh --no-hud`)
 - backs up any existing file it would replace (timestamped), and is safe to re-run
 
@@ -361,4 +366,11 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `mcp/install.sh` | Installs and registers them at user scope (`--dry-run` to preview). Tests: `bash mcp/tests/check.sh` |
 | `mcp/awwwards/preferences.json` | Awwwards MCP preferences, copied to a new machine only if it has none |
 | `mcp/awwwards/VETTED.md` | Vetting record for the pinned Awwwards version: what was read, provenance, flags. Re-vet on every bump |
+| `extras/extras.sh` | `status`, `on <name|all>`, `off <name|all>` for the five opt-in extras. Details and tests in `extras/README.md` |
+| `extras/output-styles/atelier-brief.md` | The Atelier Brief output style |
+| `extras/planner-link/inbox.sh` | SessionStart hook that hands a planner's note to the next session |
+| `skills/setup-audit/` | `/setup-audit` skill and its read-only transcript digest |
+| `skills/article-intake/` | `/article-intake` skill |
+| `skills/checkpoint/` | `/checkpoint` skill: a status report for the planner |
+| `aurora-usage/cache-clock/` | Prompt-cache countdown mod, with tests |
 | `setup.sh` | Idempotent installer |
