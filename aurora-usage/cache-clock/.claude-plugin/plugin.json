@@ -1,0 +1,10 @@
+{
+  "name": "cache-clock",
+  "version": "0.1.0",
+  "description": "Prompt-cache countdown above the prompt: how long until the conversation stops being cached, with a Compact button once it has gone cold. /cache-clock on|off|ttl 1h|5m|status",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Bernardo"
+  },
+  "license": "MIT"
+}

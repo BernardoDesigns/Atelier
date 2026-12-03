@@ -293,6 +293,15 @@ else
     echo "WARNING: some MCP servers did not install. Everything else carries on."
 fi
 
+# --- Extras: re-apply the opt-in add-ons this machine had on ---
+# Nothing is on until you turn it on: bash extras/extras.sh on <name|all>.
+# This only re-applies what ~/.claude/atelier-extras.json says, so a git pull
+# plus setup.sh keeps the same extras on. Turn one off (a full uninstall):
+#     bash extras/extras.sh off <name>
+if [ -x "$REPO_DIR/extras/extras.sh" ] && command -v jq >/dev/null 2>&1; then
+    bash "$REPO_DIR/extras/extras.sh" sync || echo "WARNING: the extras sync did not finish. Check with: bash $REPO_DIR/extras/extras.sh status"
+fi
+
 # --- Render harness: the dependencies /build needs to take screenshots ---
 # Installs into render/ only (node_modules and a Chromium download, about 150MB).
 # Runs when npm exists. A failure never fails setup: it prints the commands to
