@@ -332,3 +332,27 @@ Shows up as: The page shifts when the container takes the focus, by how much dep
 Instead: Pass `preventScroll: true`, and check that the test fails without it, because some positions don't move at all.
 Source: wrap:2026-11-24 finding 1
 Status: draft
+
+### F41
+Name: Centred on the line box, high to the eye
+Trap: An icon beside a label is centred on the line box (1lh, align-items: center) and the Critic passes it as centred, but it still reads high next to the letters.
+Shows up as: The owner sees the icon sit high on one-line tags after the Critic called it centred on every pass.
+Instead: Judge icon and label alignment optically, against the text's cap or x-height, in the shot at 2x, not from the CSS box.
+Source: wrap:2026-12-05
+Status: draft
+
+### F42
+Name: A done-when that describes an answer
+Trap: The SPEC's "Core task done when" says what the walker should conclude, not text the screen shows.
+Shows up as: The walk's done check reports "not met" on every pass while the walker's answer is right.
+Instead: in the interview, make done-when text the page shows once the task is done. For a find or compare task, keep done-when as the expected answer, mark it 'checked by reading the walker's answer, not the done check', and compare by hand.
+Source: wrap:2026-12-05
+Status: draft
+
+### F43
+Name: Scope read from a plan row, not the code
+Trap: SPEC homework takes "Storybook only" or "no app page uses it" from an older plan row, after a later PR put the component on a live page.
+Shows up as: A wrong G9 no-flag reason, a missing baseline for the live page and no real-app check in the Definition of done.
+Instead: Before saying where a component shows, search the app for its imports and check the latest merged PRs.
+Source: wrap:2026-12-05
+Status: draft
