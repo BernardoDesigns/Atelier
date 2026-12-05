@@ -90,7 +90,8 @@
 #   assumptions  assumptions.md, non-empty
 #   tests        tests.json reporting {"pass": true}, written by run-tests.sh (it
 #                carries a numeric exitCode; a hand-written file without one is
-#                treated as not recorded)
+#                treated as not recorded), and recorded no earlier than the last
+#                commit (ranAt against git's committer time; skipped with no commit)
 #   critique     critique.md, non-empty, with a line starting "Verdict:"
 #   lane         no file under a protected path is changed on the branch or in the
 #                working tree. Computed from git in the host repo (the parent of
@@ -486,6 +487,17 @@ dod_missing() {
     elif ! jq -e '.pass == true' "$a/tests.json" >/dev/null 2>&1; then
         DOD_MISSING="$DOD_MISSING
 - tests: .atelier/tests.json doesn't report {\"pass\": true}. Fix the failures and run the tests again through ~/.claude/atelier/guardrails/run-tests.sh <command>."
+    else
+        # The record must describe what ships: a commit after the run, comment fixes
+        # included, leaves it stale (F44). Skipped when the repo has no commit yet or
+        # ranAt can't be read as an ISO 8601 UTC time.
+        local ran head
+        ran=$(jq -r '.ranAt | fromdateiso8601' "$a/tests.json" 2>/dev/null)
+        head=$(git -C "$(dirname "$a")" log -1 --format=%ct 2>/dev/null)
+        if [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ]; then
+            DOD_MISSING="$DOD_MISSING
+- tests: .atelier/tests.json was recorded before the last commit, so it doesn't describe what ships. Run the tests again through ~/.claude/atelier/guardrails/run-tests.sh <command>."
+        fi
     fi
 
     if [ ! -s "$a/critique.md" ] || ! grep -qE '^Verdict:' "$a/critique.md"; then

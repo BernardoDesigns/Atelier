@@ -356,3 +356,17 @@ Shows up as: A wrong G9 no-flag reason, a missing baseline for the live page and
 Instead: Before saying where a component shows, search the app for its imports and check the latest merged PRs.
 Source: wrap:2026-12-05
 Status: draft
+
+### F44
+Name: Test record older than the last commit
+Source: wrap:2026-12-05 finding 1
+Check: The definition-of-done check `guardrails/dod-check.sh` (tests) fails a build when tests.json's ranAt is earlier than the last commit, tested by `guardrails/tests/fixtures/dod-gate/tests-older-than-head`.
+Status: retired
+
+### F45
+Name: A metric tuned between two engines
+Trap: A measured value is set to the middle of two engines' results, and a third engine is never measured, so it can land at the edge of the tolerance with nothing saying so.
+Shows up as: One engine 0.4px off against a 0.5px tolerance while the code comment reads as if the value were settled.
+Instead: Measure every engine the check runs before settling a value, and write each engine's number beside it.
+Source: wrap:2026-12-05 finding 2
+Status: draft
