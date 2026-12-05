@@ -447,3 +447,15 @@ At the wrap review, assumptions are listed in two groups, "needs my decision" fi
 Source: wrap:2026-11-23
 Check: Are the assumptions split into those two groups, with the needs-decision group first?
 Status: draft
+
+### C74
+Every id an `aria-describedby` or `aria-labelledby` names resolves to an element on the page, and a test checks it, above all when the id comes from a library component's internals.
+Source: wrap:2026-12-05 finding 4
+Check: Does a test assert that every id in each aria-describedby and aria-labelledby resolves to an element?
+Status: draft
+
+### C75
+A focus test checks the focus ring itself, its colour against the focus token in each theme, never only that some outline exists.
+Source: wrap:2026-12-05
+Check: Does each focus test compare the focused element's outline colour with the focus token?
+Status: draft

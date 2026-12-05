@@ -370,3 +370,43 @@ Shows up as: One engine 0.4px off against a 0.5px tolerance while the code comme
 Instead: Measure every engine the check runs before settling a value, and write each engine's number beside it.
 Source: wrap:2026-12-05 finding 2
 Status: draft
+
+### F46
+Name: A last-pass fix that creates a major
+Trap: On the last revise pass, a fix to a minor finding changes focus, layout or shared styles and creates a major that no pass is left to catch.
+Shows up as: Pass 3 replaced Carbon's focus ring with an error outline to stop a 4px shift, and the focus test only checked that some outline existed.
+Instead: On the last pass, send majors only. A minor whose fix touches focus, layout or shared styles waits, unless its states are re-rendered and compared with the previous pass.
+Source: wrap:2026-12-05
+Status: draft
+
+### F47
+Name: A rule in the brief that the SPEC doesn't hold
+Trap: A rule given in the session brief, not in the SPEC, can contradict the plan, and the Builder never sees it.
+Shows up as: The brief asked Carbon's own pairs to opt into the alignment mixins, which the plan gave to a later measure-only ticket, and the SPEC said nothing either way.
+Instead: Before the build starts, check every rule the brief adds against the SPEC and the plan. A new rule goes through a SPEC edit first, and a contradiction goes back to the owner.
+Source: wrap:2026-12-05
+Status: draft
+
+### F48
+Name: Real-app steps that point at the wrong place
+Trap: Steps for a real-app check name a terminal or place the owner can't see, because nobody checked how the server runs.
+Shows up as: "The sign-in link prints in the dev server's terminal" when the server ran from a managed function and wrote to a log file.
+Instead: Before writing real-app steps, check the process on the port and where its output goes, and name the actual file or screen.
+Source: wrap:2026-12-05
+Status: draft
+
+### F49
+Name: An estimate with no room for revise passes
+Trap: A SPEC estimate is compared with the split line as it is, with no room for what revise passes add.
+Shows up as: About 300 estimated, 380 on pass 1, 413 on pass 2, and a size exception at the end.
+Instead: record each PR's estimate and actual size, and apply the project's own measured correction factor (median actual over estimate from past PRs) before comparing with the split line. Until there are five data points, use 1.4 and say so.
+Source: wrap:2026-12-05
+Status: draft
+
+### F50
+Name: Motion that the harness can't film
+Trap: A SPEC lists transitions under Motion to cover on a target the render harness can't film, so the definition-of-done check can never pass.
+Shows up as: "motion mode does not support Storybook targets yet" on every entry, and the session blocked on frame strips.
+Instead: When writing Motion to cover, check that the harness can film the target. If it can't, write the stated exception and the Playwright layout checks into the SPEC up front.
+Source: wrap:2026-12-05
+Status: draft
