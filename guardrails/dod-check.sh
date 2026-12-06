@@ -44,7 +44,10 @@
 #                does: the two must stay in step) with a motion entry of that name. A bullet that
 #                starts with "page load" also blocks when that entry's load-budget is
 #                not-checked with the reason "no motion.primary selector in the plan" (the SPEC
-#                names a primary action, so the plan must carry motion.primary). When
+#                names a primary action, so the plan must carry motion.primary). A bullet that
+#                ends "| not filmable: <reason>" (three words or more, else it blocks) needs
+#                neither, and the PR gate wants it listed under "## Not checked" instead (see
+#                dod_pr_body). If it was filmed anyway, its checks below still count. When
 #                atelier.motion.json exists next to .atelier/, any entry whose tokens check is
 #                not-checked with a reason starting "no motion tokens file given" blocks (the
 #                flag was left off). Two entries with one name on one shot block (the baseline
@@ -231,8 +234,13 @@ else empty end
 # Awk program that reads a SPEC and prints its Motion to cover block, one row per line, fields
 # split by the ASCII unit separator: NOHEAD (no such heading: an older SPEC), NONE (the literal
 # none, no motion), EMPTY (heading with nothing in it), BAD<US>line (a line that is not a
-# transition bullet), or T<US>name<US>state<US>starts<US>primary. HTML comments are skipped.
+# transition bullet), SHORT<US>line (a "not filmable" reason under three words), or
+# T<US>name<US>state<US>starts<US>primary<US>not-filmable reason. HTML comments are skipped.
+# A bullet may end "| not filmable: <reason>". The reason rule is real_reason() in
+# skills/spec/tests/spec_gate.py: three or more words with a letter in them. The two must stay
+# in step, and guardrails/tests/reason-parity.sh feeds both the same reasons to prove it.
 DOD_SPEC_AWK='
+function words(s,   n, i, w, c) { n = split(s, w, /[ \t\f\v]+/); c = 0; for (i = 1; i <= n; i++) if (w[i] ~ /[A-Za-z]/) c++; return c }
 BEGIN { US = sprintf("%c", 31); inc = 0; inb = 0; found = 0; nt = 0; nn = 0; nb = 0 }
 {
   line = $0; out = ""
@@ -260,8 +268,13 @@ BEGIN { US = sprintf("%c", 31); inc = 0; inb = 0; found = 0; nt = 0; nn = 0; nb 
   if (line !~ /^- /) { print "BAD" US line; nb++; next }
   item = substr(line, 3)
   k = split(item, p, / \| /)
+  nf = ""
+  if (k > 1 && p[k] ~ /^not filmable:/) {
+    nf = substr(p[k], 14); gsub(/^[ \t]+|[ \t]+$/, "", nf); k--
+    if (words(nf) < 3) { print "SHORT" US line; nb++; next }
+  }
   if (k < 3 || k > 4 || p[2] !~ /^state: ./ || p[3] !~ /^starts: ./ || (k == 4 && p[4] !~ /^primary: ./) || p[1] !~ /^[A-Za-z0-9_-]+$/) { print "BAD" US line; nb++; next }
-  print "T" US p[1] US substr(p[2], 8) US substr(p[3], 9) US (k == 4 ? substr(p[4], 10) : "")
+  print "T" US p[1] US substr(p[2], 8) US substr(p[3], 9) US (k == 4 ? substr(p[4], 10) : "") US nf
   nt++
 }
 END {
@@ -397,10 +410,11 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
         fi
     else
         srows=$(awk "$DOD_SPEC_AWK" "$specp" 2>/dev/null) || srows="BAD${US}the SPEC could not be parsed"
-        while IFS="$US" read -r bullet name sstate sstarts sprim; do
+        while IFS="$US" read -r bullet name sstate sstarts sprim snf; do
             [ -n "$bullet" ] || continue
             case "$bullet" in
                 NOHEAD|NONE) continue ;;
+                SHORT) dod_motion_add "- motion: the Motion to cover block of $spec marks a transition not filmable with a reason under three words ($(printf '%s' "$name" | tr -c '[:print:]' ' ' | cut -c1-120)). Say why the harness can't film it in three words or more."; continue ;;
                 EMPTY) dod_motion_add "- motion: the Motion to cover block of $spec is empty, so the gate can't tell whether motion was promised. Write the transitions, or none, no motion."; continue ;;
                 BAD) dod_motion_add "- motion: the Motion to cover block of $spec has a line the gate can't read ($(printf '%s' "$name" | tr -c '[:print:]' ' ' | cut -c1-120)). Write each one as: - <name> | state: <state> | starts: <trigger> [| primary: <action>]"; continue ;;
             esac
@@ -413,7 +427,11 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
                 hit=1
                 [ "$pls" = "not-checked" ] && [ "$plr" = "no motion.primary selector in the plan" ] && pnl=1
             done <<<"$pairs"
-            if [ "$hit" -eq 0 ]; then
+            # A transition the SPEC marks not filmable needs no strip and no primary. If one was
+            # filmed anyway, the manifest checks above still judged it.
+            if [ -n "$snf" ]; then
+                :
+            elif [ "$hit" -eq 0 ]; then
                 dod_motion_add "- motion: the SPEC names transition $name (state $sstate), but no shot has a motion entry named $name for state $sslug, so nothing filmed it. Add it to the motion block of that state's target in the render plan, then render again."
             elif [ "$pnl" -eq 1 ] && [ "${sstarts#page load}" != "$sstarts" ]; then
                 dod_motion_add "- motion: the SPEC names the primary action ($sprim) for page load transition $name (state $sstate), but the plan has no motion.primary, so the load budget was not checked. Set primary in the motion block, then render again."
@@ -647,6 +665,31 @@ dod_pr_body() { # <cwd> <info-json>
     elif [ -z "$(_dod_trim "${hu#How to undo:}")" ]; then
         PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: the 'How to undo:' line is empty. Say how to back this out, for example the commit to revert or the flag to turn off."
+    fi
+    # A transition the SPEC marks not filmable has no strip, so the PR says so. Only when the SPEC
+    # has one: a PR with none needs no Not checked section.
+    local spec specp nrow nname nrest nbad="" nall=""
+    spec=$(jq -r '.spec // empty' "$cwd/.atelier/session.json" 2>/dev/null)
+    case "$spec" in
+        "") specp="" ;;
+        /*) specp=$spec ;;
+        "~/"*) specp="$HOME/${spec#\~/}" ;;
+        *) specp="$cwd/$spec" ;;
+    esac
+    if [ -n "$specp" ] && [ -r "$specp" ]; then
+        while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do
+            [ "$nrow" = T ] && [ -n "$nrest" ] || continue
+            nall="$nall${nall:+, }$nname"
+            printf '%s\n' "$body" | grep -Eq "^- ${nname}: not filmable, [^[:space:]]" \
+                || nbad="$nbad${nbad:+, }$nname"
+        done < <(awk "$DOD_SPEC_AWK" "$specp" 2>/dev/null)
+        if [ -n "$nall" ] && ! printf '%s\n' "$body" | grep -q '^## Not checked[[:space:]]*$'; then
+            PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the SPEC marks $nall not filmable, and the body has no '## Not checked' section. Add it, with one line each: - <name>: not filmable, <the SPEC's reason>"
+        elif [ -n "$nbad" ]; then
+            PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the SPEC marks $nbad not filmable, and '## Not checked' has no line for it. Add one line each: - <name>: not filmable, <the SPEC's reason>"
+        fi
     fi
     PR_BODY_MISSING=$(printf '%s\n' "$PR_BODY_MISSING" | sed '/^$/d')
 }
