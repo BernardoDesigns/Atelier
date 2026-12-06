@@ -256,3 +256,9 @@ A message that explains why something is missing also says what that means for t
 Source: wrap:2026-11-24 assumption A2
 Status: draft
 Applied as: Flag a reason that stops at the cause when it can add the consequence, such as "so it isn't showing any".
+
+### T42
+A size built from the system's tokens, with its reason in a comment, is not a raw size.
+Source: wrap:2026-12-05 finding 3
+Status: draft
+Applied as: Don't flag a token-derived size as a raw-size violation when a comment says why the component's own size doesn't fit. Flag it when the reason is missing.
