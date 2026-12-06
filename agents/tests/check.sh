@@ -845,6 +845,27 @@ check "builder: archive/ is earlier output, not to be read or used" \
 check "builder: says not to read the archive" has "$BUILDER" 'do not read it or use anything in it'
 check "build: diverge mode ranks with one Critic call" build_diverge
 check "build: under 60 lines"                    test "$(wc -l < "$BUILD")" -lt 60
+# Preflight (Canon rehearsal findings 14 and 19): the installed checkout is compared with origin/main,
+# a product rule in the /build message has to be in the SPEC, a process note never stops the build,
+# and a line that could be either is asked about in one line, never a stop.
+build_preflight() { # <build.md>
+  has "$1" 'Preflight, before anything else. First run `~/.claude/atelier/guardrails/live-check.sh` as the only command on the line' \
+    && has "$1" '(`~/.claude/atelier`, link followed, never this repo)' \
+    && has "$1" 'Exit 1 means stop' && has "$1" 'Exit 0 means go on' && has "$1" 'GitHub couldn'"'"'t be reached' \
+    && has "$1" 'A product rule (what is built, how it looks or behaves), for example "every new pill opts into the alignment mixins", must already be in the SPEC' \
+    && has "$1" '`Not in the SPEC: <rule>. Edit the SPEC first, or drop it.`' \
+    && has "$1" 'A process note (how to run this session), for example "Storybook is up" or "skip demo mode", is never a rule and never stops the build' \
+    && has "$1" 'When you can'"'"'t tell which one a line is, ask the user in one line, `Product rule or process note: <line>?`, and wait for the answer instead of stopping'
+}
+check "build: preflight runs live-check, stops on a product rule not in the SPEC, never on a process note such as skip demo mode, asks in one line when unsure" build_preflight "$BUILD"
+check "build: preflight comes before the session opens" \
+  test "$(grep -n '^Preflight, before anything else' "$BUILD" | cut -d: -f1)" -lt "$(grep -n '^Before the Builder starts, bind a marker' "$BUILD" | cut -d: -f1)"
+check_not "self-test: a build whose preflight stops on an unclear line instead of asking fails" \
+  build_preflight <(sed 's/ask the user in one line, `Product rule or process note: <line>?`, and wait for the answer instead of stopping/stop the build/' "$BUILD")
+check_not "self-test: a build that lets skip demo mode stop the build fails" \
+  build_preflight <(sed 's/ or "skip demo mode"//' "$BUILD")
+check_not "self-test: a build with no live-check fails" \
+  build_preflight <(sed 's/live-check\.sh/x.sh/' "$BUILD")
 
 # ---- verdict parser fixtures ------------------------------------------------
 
