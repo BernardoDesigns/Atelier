@@ -141,7 +141,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | G6 Visual | 3 | Matches baseline at lg, drifts at sm. |
 | G7 Lane | 2 | Finding 3 edits `lib/shared/format.ts`, a protected path. |
 | G8 Readability | 4 | Clear names. |
-| G9 PR hygiene | 4 | Under 400 lines. One scope creep change (finding 3), 5 files not traced. |
+| G9 PR hygiene | 4 | Under the stop line and the cap. One scope creep change (finding 3), 5 files not traced. |
 | G10 Taste | 3 | See principle scores. Finding 5 is a navigation detour the walk found. |
 | G11 Motion | 3 | The toast easing fails the tokens check, the rest passes. |
 
