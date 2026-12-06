@@ -46,7 +46,7 @@ If the source number is over 400, hand back with a split proposal INSTEAD of con
 
 ## Render loop
 
-1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC.
+1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC. Give `"scale": 2` to every target whose state shows an icon beside a label the build adds or changes, so the Critic can judge its alignment at 2x.
 2. Run the render harness: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json`. See `~/.claude/atelier/render/README.md` for the plan format and options; do not invent flags.
 3. Read the screenshots and the manifest. Fix what is wrong against the SPEC, then render again.
 4. Revise at most 2 to 3 loops, then hand back.

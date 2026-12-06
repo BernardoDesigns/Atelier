@@ -11,6 +11,8 @@
 //       "error": "<reason, only when status is not ok>",
 //       "overflowX": n,          // only on shots with a PNG: px the document is wider than the viewport, 0 when none
 //       "overflowBy": "<desc>",   // only when overflowX > 0 and an element could be named
+//       "path2x": "<state>.<theme>.<bp>@2x.png",  // only for a target with "scale": 2 whose 2x still was taken
+//       "error2x": "<reason>",   // only when that 2x still failed; status stays as the 1x shot set it
 //       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
 //   ],
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },

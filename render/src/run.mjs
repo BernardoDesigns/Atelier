@@ -432,6 +432,43 @@ async function cleanSlugDir(outDir, slugDir) {
   }
 }
 
+// Opt-in 2x still for a target with "scale": 2: the same state, set up the same way, shot again at
+// deviceScaleFactor 2 in a context of its own, for judging icon and label alignment by eye (failures.md
+// F41). The 1x shot stays the one every check reads; a 2x that fails only adds error2x, never changes status.
+async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, slugDir }) {
+  const file = `${target.state}.${theme}.${bp}@2x.png`;
+  const context = await browser.newContext({
+    viewport: { width, height: VIEWPORT_HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, bypassCSP: true,
+  });
+  try {
+    if (fixturesDir) await installFixtureRoutes(context, plan.baseUrl, fixturesDir);
+    await context.addInitScript(initScript(theme));
+    const page = await context.newPage();
+    page.setDefaultNavigationTimeout(NAV_TIMEOUT);
+    const response = await page.goto(targetUrl(target, plan.baseUrl, theme), { waitUntil: 'load' });
+    if (response && response.status() >= 400) throw new Error(`HTTP ${response.status()}`);
+    const isStory = isStoryFrame(target.url, plan.baseUrl);
+    await waitUntilReady(page, target, plan.baseUrl);
+    if (isStory) await assertStoryTheme(page, theme, 3000);
+    await applySetup(page, target.setup);
+    await applyHover(page, target, isStory);
+    await page.evaluate(SETTLE_MOTION);
+    await page.addStyleTag({ content: NO_TRANSITIONS });
+    await page.evaluate(reapplyScript(theme));
+    if (isStory) await assertStoryTheme(page, theme, 0);
+    let height = VIEWPORT_HEIGHT;
+    try {
+      height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, VIEWPORT_HEIGHT);
+    } catch {}
+    await page.screenshot({ path: path.join(slugDir, file), fullPage: true, clip: { x: 0, y: 0, width, height }, animations: 'allow' });
+    return { path2x: file };
+  } catch (err) {
+    return { error2x: String(err.message).split('\n')[0] };
+  } finally {
+    await context.close();
+  }
+}
+
 export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null } = {}) {
   const plan = validatePlan(rawPlan);
   if (!fixturesDir) await probe(plan.baseUrl);
@@ -522,6 +559,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
             }
           } finally {
             await page.close();
+          }
+          if (target.scale === 2 && shot.status === 'ok') {
+            Object.assign(shot, await shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, slugDir }));
           }
           // Opt-in motion mode: only for a target with a `motion` key and only for the theme and breakpoint
           // combinations it lists. A shot whose still failed gets not-checked entries saying so, never nothing.

@@ -94,6 +94,42 @@ test('overflowBy names the element that really overflows, not a wrapped table or
   expect(s.overflowBy).toBe('div#real.real');
 });
 
+test('scale 2 adds a 2x still per theme and breakpoint beside the 1x one; no scale adds none', async () => {
+  const dir = await mkTmp();
+  const planFile = path.join(dir, 'plan-scaled.json');
+  await writeFile(planFile, JSON.stringify({ baseUrl: 'http://fixture.test', slug: 'scaled', targets: [
+    { state: 'fits', url: '/fits.html', scale: 2 },
+    { state: 'tall', url: '/tall.html' },
+  ] }));
+  const out = path.join(dir, 'renders');
+  const res = await runCli(['--plan', planFile, '--out', out, '--fixtures-dir', fixtures('viewport')]);
+  expect(res.code, res.stdout + res.stderr).toBe(0);
+  const manifest = JSON.parse(await readFile(path.join(out, 'scaled', 'manifest.json'), 'utf8'));
+  for (const theme of ['light', 'dark']) {
+    for (const [bp, w] of Object.entries(WIDTH)) {
+      const s = shot(manifest, 'fits', theme, bp);
+      expect(s.status).toBe('ok');
+      expect(s.path2x).toBe(`fits.${theme}.${bp}@2x.png`);
+      expect('error2x' in s).toBe(false);
+      const one = size(await readFile(path.join(out, 'scaled', s.path)));
+      const two = size(await readFile(path.join(out, 'scaled', s.path2x)));
+      expect(one.w).toBe(w);
+      expect(two).toEqual({ w: w * 2, h: one.h * 2 });
+      expect('path2x' in shot(manifest, 'tall', theme, bp)).toBe(false);
+    }
+  }
+  expect(manifest.shots).toHaveLength(12); // the 2x stills are not extra shot entries
+});
+
+test('scale must be 1 or 2', async () => {
+  const dir = await mkTmp();
+  const planFile = path.join(dir, 'plan-bad-scale.json');
+  await writeFile(planFile, JSON.stringify({ baseUrl: 'http://fixture.test', slug: 'bad', targets: [{ state: 'fits', url: '/fits.html', scale: 3 }] }));
+  const res = await runCli(['--plan', planFile, '--out', path.join(dir, 'renders'), '--fixtures-dir', fixtures('viewport')]);
+  expect(res.code).not.toBe(0);
+  expect(res.stdout + res.stderr).toContain('"scale" must be 1 or 2');
+});
+
 test('a measurement that throws still gives an ok shot at the viewport width, without overflowX', async () => {
   const { res, manifest, png } = await render('throws', ['throws']);
   expect(res.code, res.stdout + res.stderr).toBe(0);

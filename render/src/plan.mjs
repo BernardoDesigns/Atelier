@@ -1,7 +1,8 @@
 // Render plan loading and validation.
 //
 // Plan shape:
-//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[] } ] }
+//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2 } ] }
+// scale 2 adds a <state>.<theme>.<bp>@2x.png beside every still of that target (see run.mjs, shoot2x).
 // Setup steps (run in order after the page loads, before the screenshot):
 //   { click: "<css selector>" }
 //   { fill: ["<css selector>", "<value>"] }
@@ -91,8 +92,12 @@ export function validatePlan(plan) {
       if (!Array.isArray(t.setup)) throw new PlanError(`${where} "setup" must be an array`);
       t.setup.forEach((s, j) => validateStep(s, `${where}.setup[${j}]`));
     }
+    if (t.scale !== undefined && t.scale !== 1 && t.scale !== 2) throw new PlanError(`${where} "scale" must be 1 or 2`);
     const motion = t.motion === undefined ? null : validateMotion(t.motion, `${where}.motion`);
-    return { state, url: t.url, ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}) };
+    return {
+      state, url: t.url, ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}),
+      ...(t.scale === 2 ? { scale: 2 } : {}),
+    };
   });
   return { baseUrl: plan.baseUrl, slug: plan.slug, targets };
 }
