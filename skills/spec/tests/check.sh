@@ -371,6 +371,20 @@ check("env-keys.sh prints key names only, marks empty ones, and names a missing 
                                       "KB_MODE", "not found"], r.stdout)
 check("env-keys.sh never prints a value from the file", "dummyvalue" not in r.stdout + r.stderr, r.stdout)
 
+# R5 item 10: a done-when line quotes each string, every one must be on the page, and each is proven
+# in the PR body or owed.
+_pr, _wrap = read(os.path.join(root, "templates", "pr.md")), read(os.path.join(root, "commands", "wrap.md"))
+check("spec-writing.md and the template teach the quoted done-when strings joined with +",
+      'Core task done when: "Quoted from source" + "Answering as of January 10, 2026"' in skill
+      and "Every quoted string has to be on the page at once" in skill and "Every quoted string has to be on the page at once" in read(tpl_p))
+check("spec-writing.md's homework looks for each quoted string in the repo and says Not found: for a missing one",
+      "look for each quoted string in the repo's existing stories, fixtures and source, and say a `Not found:` line" in skill)
+check("templates/pr.md keeps Done when, proven for every PR, free-form with no SPEC, and Owed with a three-word reason",
+      "## Done when, proven" in _pr and "Every PR keeps this section" in _pr and "With no SPEC, write them free-form" in _pr
+      and "## Owed" in _pr and "in three words or more" in _pr)
+check("wrap.md fills Done when, proven from a walk log that met its check after the last commit, or Owed",
+      "met its check and ended after the last commit" in _wrap and 'under "Owed" with why in three words or more' in _wrap)
+
 # One size rule: spec-writing.md's Size section states it in full, and nowhere else may.
 # A cap or stop line (a bare 400 or 350, never a timing like 400ms), the factor (x 1.4, never WCAG 1.4.11),
 # or the pathspec.

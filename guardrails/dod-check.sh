@@ -571,6 +571,81 @@ _dod_trim() { # <text>; prints it without leading or trailing whitespace
     printf '%s' "$s"
 }
 
+# Reads a PR body and DOD_DW (the done-when strings, one per line). Prints one row per string:
+# P proven (a "- \"<string>\": " line under "## Done when, proven" with two backtick spans, the
+# command and its output), O owed (the same start under "## Owed" with a reason of three words or
+# more, the words() rule of DOD_SPEC_AWK and spec_gate.py), Q owed with a short reason, N neither.
+DOD_DONE_WHEN_AWK='
+function words(s,   n, i, w, c) { n = split(s, w, /[ \t\f\v]+/); c = 0; for (i = 1; i <= n; i++) if (w[i] ~ /[A-Za-z]/) c++; return c }
+BEGIN { US = sprintf("%c", 31); n = split(ENVIRON["DOD_DW"], want, "\n") }
+/^## / { sec = $0; sub(/^## /, "", sec); sub(/[ \t]+$/, "", sec); next }
+{
+  for (i = 1; i <= n; i++) {
+    p = "- \"" want[i] "\": "
+    if (want[i] == "" || index($0, p) != 1) continue
+    rest = substr($0, length(p) + 1)
+    if (sec == "Done when, proven" && rest ~ /`[^`]+`.*`[^`]+`/) got[i] = "P"
+    else if (sec == "Owed" && got[i] != "P" && got[i] != "O") got[i] = (words(rest) >= 3 ? "O" : "Q")
+  }
+}
+END { for (i = 1; i <= n; i++) if (want[i] != "") print (i in got ? got[i] : "N") US want[i] }'
+
+# The SPEC's Goal line "Core task done when:" (item 10). Each quoted string in it, or the whole
+# text when it quotes nothing, is proven in the PR body or owed. A proof is trusted only against
+# the walk log at .atelier/walk/<walk plan slug>/log.json, and only when that log ended after the
+# last commit (the stale-record rule tests.json uses), met its done check, and checked the string.
+# A SPEC without the line needs none of this.
+_dod_done_when() { # <cwd> <spec path> <body>
+    local cwd=$1 dline dlist row s none="" short="" proven="" slug log endt head why checked
+    dline=$(tr -d '\r' < "$2" | awk '/^## /{ g = ($0 ~ /^## Goal[ \t]*$/); next } g && /^Core task done when: /{ sub(/^Core task done when: /, ""); print; exit }')
+    [ -n "$dline" ] || return 0
+    dlist=$(printf '%s\n' "$dline" | grep -o '"[^"]*"' | sed 's/^"//; s/"$//; /^$/d')
+    [ -n "$dlist" ] || dlist=$dline
+    if ! printf '%s\n' "$3" | grep -q '^## Done when, proven[[:space:]]*$'; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the SPEC has a Core task done when line, and the body has no '## Done when, proven' section. Add it, with one line per string: - \"<string>\": \`<command>\` printed \`<output>\`, or list the string under '## Owed' with why."
+        return 0
+    fi
+    while IFS="$(printf '\037')" read -r row s; do
+        case "$row" in
+            P) proven="$proven$s"$'\n' ;;
+            Q) short="$short${short:+, }\"$s\"" ;;
+            N) none="$none${none:+, }\"$s\"" ;;
+        esac
+    done < <(printf '%s\n' "$3" | DOD_DW="$dlist" awk "$DOD_DONE_WHEN_AWK")
+    [ -z "$none" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the SPEC's done-when $none is neither proven under '## Done when, proven' nor listed under '## Owed'. Add - \"<string>\": \`<command>\` printed \`<output>\`, or the same start under Owed with why."
+    [ -z "$short" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: $short is listed under '## Owed' with a reason under three words. Say why it can't be proven yet in three words or more."
+    [ -n "$proven" ] || return 0
+    slug=$(jq -r '.slug // empty' "$cwd/.atelier/walk-plan.json" 2>/dev/null)
+    log="$cwd/.atelier/walk/$slug/log.json"
+    if [ -z "$slug" ] || [ ! -r "$log" ]; then
+        why="there is no walk log at .atelier/walk/<the walk plan's slug>/log.json"
+    else
+        endt=$(jq -r '.endedAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601' "$log" 2>/dev/null)
+        head=$(git -C "$cwd" log -1 --format=%ct 2>/dev/null)
+        if ! [[ $endt =~ ^[0-9]+$ ]]; then
+            why="the walk log has no endedAt time the gate can read"
+        elif [[ $head =~ ^[0-9]+$ ]] && [ "$endt" -lt "$head" ]; then
+            why="the walk log ended before the last commit, so it doesn't describe what ships"
+        elif ! jq -e '.doneWhen.met == true' "$log" >/dev/null 2>&1; then
+            why="the walk log's doneWhen.met is not true"
+        fi
+    fi
+    if [ -n "${why:-}" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the done-when strings are under 'Done when, proven', but $why. Walk again on what ships, or move them under '## Owed' with why."
+        return 0
+    fi
+    checked=$(jq -r '.doneWhen | if .all then .all[] elif .text then .text else empty end' "$cwd/.atelier/walk-plan.json" 2>/dev/null)
+    while IFS= read -r s; do
+        [ -n "$s" ] && ! printf '%s\n' "$checked" | grep -Fqx -- "$s" && PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: \"$s\" is under 'Done when, proven', but the walk plan's doneWhen never checked it. Put it in doneWhen.all and walk again, or move it under '## Owed' with why."
+    done <<<"$proven"
+    return 0
+}
+
 # The PR body requirement, for pr-gate.sh only (dod-gate.sh never calls it, because the
 # Stop nudge has no command to read a body from).
 #
@@ -690,6 +765,7 @@ dod_pr_body() { # <cwd> <info-json>
             PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: the SPEC marks $nbad not filmable, and '## Not checked' has no line for it. Add one line each: - <name>: not filmable, <the SPEC's reason>"
         fi
+        _dod_done_when "$cwd" "$specp" "$body"
     fi
     PR_BODY_MISSING=$(printf '%s\n' "$PR_BODY_MISSING" | sed '/^$/d')
 }

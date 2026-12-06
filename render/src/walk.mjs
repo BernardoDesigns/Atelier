@@ -79,13 +79,19 @@ export function validateWalkPlan(plan, { allowOutside = false } = {}) {
     const d = plan.doneWhen;
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('"doneWhen" must be an object like {"text":"Saved"}');
     const keys = Object.keys(d);
-    if (keys.length === 0) throw bad('"doneWhen" needs at least one of text, selector, urlPath');
+    if (keys.length === 0) throw bad('"doneWhen" needs at least one of text, all, selector, urlPath');
     for (const k of keys) {
-      if (!['text', 'selector', 'urlPath'].includes(k)) throw bad(`"doneWhen" has an unknown key "${k}" (use text, selector or urlPath)`);
-      if (typeof d[k] !== 'string' || !d[k]) throw bad(`"doneWhen.${k}" must be a non-empty string`);
+      if (!['text', 'all', 'selector', 'urlPath'].includes(k)) throw bad(`"doneWhen" has an unknown key "${k}" (use text, all, selector or urlPath)`);
+      if (k === 'all') {
+        // every string must be on the page at once: the SPEC's Core task done when: "A" + "B"
+        if (!Array.isArray(d.all) || d.all.length === 0 || !d.all.every((s) => typeof s === 'string' && s.trim())) {
+          throw bad('"doneWhen.all" must be a non-empty list of non-empty strings, like ["Saved", "Email only"]');
+        }
+      } else if (typeof d[k] !== 'string' || !d[k]) throw bad(`"doneWhen.${k}" must be a non-empty string`);
     }
+    if (d.text !== undefined && d.all !== undefined) throw bad('"doneWhen" takes text or all, not both');
     if (d.urlPath !== undefined && !d.urlPath.startsWith('/')) throw bad('"doneWhen.urlPath" must begin with "/"');
-    doneWhen = { ...d };
+    doneWhen = { ...d, ...(d.all ? { all: [...d.all] } : {}) };
   }
   let maxSteps = WALK_DEFAULTS.maxSteps;
   if (plan.maxSteps !== undefined) {
@@ -138,7 +144,7 @@ export async function loadWalkPlan(file = WALK_DEFAULTS.plan, opts) {
 // VISIBLE text (or a visible label for a field); what is only announced (aria-label, title, hidden text,
 // alt) is reported separately. Elements are kept in a page-side list so a ref can find them again; nothing
 // is written into the page's markup.
-// mode "done": the doneWhen text and selector, against what is visible on the page (not only the viewport).
+// mode "done": the doneWhen text, every string in all, and selector, against what is visible on the page (not only the viewport).
 function probe(arg) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -236,10 +242,12 @@ function probe(arg) {
 
   if (arg.mode === 'done') {
     const out = {};
-    if (arg.text !== undefined) {
+    if (arg.text !== undefined || arg.all !== undefined) {
       let all = '';
       if (document.body) textNodes((n) => { if (textVisible(n)) all += n.nodeValue + ' '; });
-      out.text = squash(all).includes(squash(arg.text));
+      all = squash(all);
+      if (arg.text !== undefined) out.text = all.includes(squash(arg.text));
+      if (arg.all !== undefined) out.all = arg.all.every((s) => all.includes(squash(s)));
     }
     if (arg.selector !== undefined) out.selector = [...document.querySelectorAll(arg.selector)].some(elVisible);
     return out;
@@ -1350,8 +1358,9 @@ export class Walk {
     if (!d) return null;
     if (!this.#page || this.#page.isClosed()) return null;
     try {
-      const inPage = await this.#evalRetry(probe, { mode: 'done', text: d.text, selector: d.selector });
+      const inPage = await this.#evalRetry(probe, { mode: 'done', text: d.text, all: d.all, selector: d.selector });
       if (d.text !== undefined && !inPage.text) return false;
+      if (d.all !== undefined && !inPage.all) return false;
       if (d.selector !== undefined && !inPage.selector) return false;
       if (d.urlPath !== undefined && new URL(this.#page.url()).pathname !== d.urlPath) return false;
       return true;

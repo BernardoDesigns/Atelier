@@ -88,8 +88,9 @@ for name in ("clean", "flawed"):
             problems.append("%s walk plan: keys are %r" % (name, sorted(walk)))
         if walk.get("task") != task:
             problems.append("%s walk plan: task is not the SPEC's Core task, verbatim" % name)
-        if walk.get("doneWhen") != {"text": done}:
-            problems.append("%s walk plan: doneWhen is not just the SPEC's done text" % name)
+        quoted = re.findall(r'"([^"]+)"', done or "")
+        if walk.get("doneWhen") != ({"all": quoted} if quoted else {"text": done}):
+            problems.append("%s walk plan: doneWhen is not just the SPEC's done text (or its quoted strings as all)" % name)
         if walk.get("start") != "/":
             problems.append("%s walk plan: start is not /" % name)
         if render is not None and (walk.get("slug") != render.get("slug") or walk.get("baseUrl") != render.get("baseUrl")):
