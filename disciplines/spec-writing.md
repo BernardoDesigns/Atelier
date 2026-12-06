@@ -27,6 +27,7 @@ What to look for, and the heading each answer feeds:
 - Which of the four protected paths (`auth/`, `api/`, `payments/`, `lib/shared/`) exist in this repo, and whether the request seems to need one. Feeds Out of scope and protected paths.
 - The feature flag convention, and the test and e2e scripts. Feeds Definition of done.
 - A ticket, brief or issue text the user pointed at. Feeds Goal and Acceptance criteria.
+- The project status file `docs/atelier-status.md`, when it exists. Say back its `Next` line and its `Owed` lines, and flag before the first question any `Owed` line this ticket depends on. Feeds Goal and Open questions.
 
 How to use what you found:
 

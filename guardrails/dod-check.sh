@@ -508,10 +508,11 @@ dod_missing() {
     else
         # The record must describe what ships: a commit after the run, comment fixes
         # included, leaves it stale (F44). Skipped when the repo has no commit yet or
-        # ranAt can't be read as an ISO 8601 UTC time.
+        # ranAt can't be read as an ISO 8601 UTC time. A commit that only touches /wrap's
+        # docs/atelier-status.md changes nothing that ships, so it is not counted.
         local ran head
         ran=$(jq -r '.ranAt | fromdateiso8601' "$a/tests.json" 2>/dev/null)
-        head=$(git -C "$(dirname "$a")" log -1 --format=%ct 2>/dev/null)
+        head=$(dod_last_code_commit "$(dirname "$a")")
         if [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ]; then
             DOD_MISSING="$DOD_MISSING
 - tests: .atelier/tests.json was recorded before the last commit, so it doesn't describe what ships. Run the tests again through ~/.claude/atelier/guardrails/run-tests.sh <command>."
@@ -571,6 +572,12 @@ _dod_trim() { # <text>; prints it without leading or trailing whitespace
     printf '%s' "$s"
 }
 
+# The committer time of the last commit that touches anything but docs/atelier-status.md, which
+# /wrap commits after the tests and the walk (docs/PLAN.md, P1). Empty with no such commit.
+dod_last_code_commit() { # <dir in the repo>
+    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude)docs/atelier-status.md' 2>/dev/null
+}
+
 # Reads a PR body and DOD_DW (the done-when strings, one per line). Prints one row per string:
 # P proven (a "- \"<string>\": " line under "## Done when, proven" with two backtick spans, the
 # command and its output), O owed (the same start under "## Owed" with a reason of three words or
@@ -624,7 +631,7 @@ _dod_done_when() { # <cwd> <spec path> <body>
         why="there is no walk log at .atelier/walk/<the walk plan's slug>/log.json"
     else
         endt=$(jq -r '.endedAt | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601' "$log" 2>/dev/null)
-        head=$(git -C "$cwd" log -1 --format=%ct 2>/dev/null)
+        head=$(dod_last_code_commit "$cwd")
         if ! [[ $endt =~ ^[0-9]+$ ]]; then
             why="the walk log has no endedAt time the gate can read"
         elif [[ $head =~ ^[0-9]+$ ]] && [ "$endt" -lt "$head" ]; then

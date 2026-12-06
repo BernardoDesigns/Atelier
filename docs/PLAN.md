@@ -4,7 +4,7 @@ Planned changes that need a design before any rule or code. Each entry says what
 
 ## P1. A project status file written by `/wrap`
 
-**Status:** planned, approved 2026-12-06 (Canon rehearsal R5, item 2). Built in `feat/wrap-status-tend-note` after this file merges.
+**Status:** built in `feat/wrap-status-tend-note`, approved 2026-12-06 (Canon rehearsal R5, item 2). Waiting on the Done when below.
 
 **Why.** Between sessions, the state of a project lived in a status file outside any repo. It fell behind GitHub three times in one rehearsal (Canon findings 1, 6 and 18), and a ticket split lived only in an agent's memory (finding 7). The session that merges or wraps never wrote it, so the next gate always found it stale.
 
@@ -17,7 +17,8 @@ Planned changes that need a design before any rule or code. Each entry says what
   - `## Decisions`: one dated line per owner call made in this session that outlives the PR (a split, a scope cut, an exception), newest last. Older lines stay.
   - `## Splits`: one line per ticket split, with what each half carries and its estimate. A split decided in a session goes here the same day.
 - **It never holds a commit hash, a PR's state or a branch head.** `/wrap` runs before the merge, so any of those would be stale the moment the owner merges. Whoever needs heads or PR states reads them from GitHub at that moment.
-- A check rejects the file when it has a run of 7 or more hex characters, the words `merged`, `open PR` or `head is`, more than 40 lines, or a missing section. It runs before the commit, and a failing file is fixed, never committed.
+- A check, `guardrails/status-check.sh`, rejects the file when it has a run of 7 or more hex characters with at least one digit and at least one a-f letter (so "defaced" and a date like 2026-12-06 pass), a PR-state phrase (`#12 merged`, `#12 is open`, `open PR`, `PR #12 is`, `head is`, `branch head`; the bare word "merged", as in "merged the two tickets", passes), more than 40 lines, a missing or out-of-order section, or a `## Next` that isn't one line. It runs before the commit, and a failing file is fixed, never committed.
+- The commit that carries the file ships nothing, so the definition-of-done checks don't count it when they ask whether the tests or the walk ran after the last commit.
 - Readers: `/build`'s preflight and the spec interview's homework read the file when it exists and say back its `Next` and `Owed` lines. A ticket that depends on something under `Owed` is flagged before work starts (finding 1).
 - A project with no file is fine: the first `/wrap` creates it.
 
