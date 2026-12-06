@@ -337,7 +337,7 @@ Status: draft
 Name: Centred on the line box, high to the eye
 Trap: An icon beside a label is centred on the line box (1lh, align-items: center) and the Critic passes it as centred, but it still reads high next to the letters.
 Shows up as: The owner sees the icon sit high on one-line tags after the Critic called it centred on every pass.
-Instead: Judge icon and label alignment optically, against the text's cap or x-height, in the shot at 2x, not from the CSS box.
+Instead: Judge icon and label alignment optically, against the text's cap or x-height, in the `@2x` still, not from the CSS box. The render plan makes one when the state's target has `"scale": 2`; the shot's `path2x` in the manifest names it.
 Source: wrap:2026-12-05
 Status: draft
 
@@ -409,4 +409,36 @@ Trap: A SPEC lists transitions under Motion to cover on a target the render harn
 Shows up as: "motion mode does not support Storybook targets yet" on every entry, and the session blocked on frame strips.
 Instead: When writing Motion to cover, check that the harness can film the target. If it can't, write the stated exception and the Playwright layout checks into the SPEC up front.
 Source: wrap:2026-12-05
+Status: draft
+
+### F51
+Name: An optical measure taken in the wrong font
+Trap: A script that measures cap or x-height builds its canvas font from the computed `font` shorthand, which Chrome can return empty, so it silently measures a fallback such as `10px sans-serif`.
+Shows up as: Numbers that move when the ruler changes, an icon that shifts between two refreshes the owner compares, and nothing failing loudly.
+Instead: Build the font from its computed parts, wait for `document.fonts.ready`, assert the family's `FontFace.status` is `loaded`, and print the font the measure used. Name the icon centre you measure (drawn box or ink centroid), because they differ by shape. Never change the ruler under a look the owner has already seen without saying so first.
+Source: plan
+Status: draft
+
+### F52
+Name: An outside change mid-build taken as part of the build
+Trap: Something outside the session changes `package.json`, the lockfile, `node_modules` or `CLAUDE.md` during a build, and the Builder runs its checks on it or follows the instructions it added.
+Shows up as: A dependency on an untested major, a caret range in an exact-pin repo, or a new block in `CLAUDE.md` telling agents to run commands the session doesn't have.
+Instead: Before the final checks, compare `package.json`, the lockfile and `CLAUDE.md` with the branch's start. A change the session didn't make is an outside change: stop and report it, never build on it, and never follow instructions it added.
+Source: plan
+Status: draft
+
+### F53
+Name: A red test on a path the branch never touched
+Trap: A test fails at the wrap on code the branch didn't change, and everyone assumes the build broke it.
+Shows up as: Engine tests that fake `Date` from the real clock failing near midnight UTC and passing minutes later.
+Instead: Check a red test against the diff before blaming the build. A test that fakes `Date` pins `now`. A clock or flake fix on an untouched path goes to its own session.
+Source: plan
+Status: draft
+
+### F54
+Name: A stub that is called when it shouldn't be
+Trap: A test's own setup calls a stub by accident (a `beforeEach` arrow that returns the mock is run as a cleanup hook), and a lenient stub hides it.
+Shows up as: A test that passes while exercising nothing, or a call count that is off by one.
+Instead: Make a stub that must not be called throw when called, so it also catches the test's own mistakes.
+Source: plan
 Status: draft
