@@ -48,11 +48,20 @@ newrepo() { # <complete> [branch]
     echo a >"$r/src/a.ts"; echo a >"$r/auth/login.ts"; echo a >"$r/lib/shared/util.ts"
     git -C "$r" add README.md src auth lib
     "${GIT[@]}" -C "$r" commit -q -m base
+    record_tests "$r"
     echo "$r"
+}
+# The tests are recorded after the last commit, as run-tests.sh would record them, so the
+# definition of done's stale-record check (F44) passes and only the lane requirement can fail.
+record_tests() { # <repo>
+    local t="$1/.atelier/tests.json"
+    [ -f "$t" ] || return 0
+    jq --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.ranAt = $at' "$t" >"$t.new" && mv "$t.new" "$t"
 }
 commit_file() { # <repo> <path>
     mkdir -p "$(dirname "$1/$2")"; echo "$RANDOM" >"$1/$2"
     git -C "$1" add "$2"; "${GIT[@]}" -C "$1" commit -q -m "touch $2"
+    record_tests "$1"
 }
 
 # expect <name> <hook> <repo> <want: pass|block> [stderr needle] [sid] [extra] [command]

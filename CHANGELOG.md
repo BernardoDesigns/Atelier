@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `guardrails/tests/loop-gaps.sh`: the lane-gate fixtures now record their tests after their last commit, as `run-tests.sh` would. The definition of done's stale-record check (F44, #89) was blocking six clean-branch cases with "tests.json was recorded before the last commit". The check itself is unchanged.
 - `devup` with a tunnel already running waits up to 15 seconds for its URL again, instead of reading the log once and giving up when the tunnel was still coming up.
 
 ## [2.3.0] - 2026-12-02
