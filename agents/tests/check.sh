@@ -1497,6 +1497,9 @@ critic_walk_duties() {
     && has "$CRITIC" 'A clean walk is not evidence that the screen is easy, and it never raises a score' \
     && has "$CRITIC" 'the single line `Not walked: <reason>`' \
     && has "$CRITIC" '`Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked' \
+    && has "$CRITIC" 'A SPEC that says `Core task: none, visual-only` is never walked: write `Not walked: visual-only, proof is <its Proof: line>`' \
+    && has "$CRITIC" 'A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.' \
+    && has "$BUILDER" 'A state marked `| not applicable until <ticket>: <reason>` is the one exception: build nothing for it and give it no render target.' \
     && has "$CRITIC" '`unknown` when `given` is true and `met` is null with no `invalid` (the walk ended before the check could run)' \
     && has "$CRITIC" 'One finding per root cause holds across evidence kinds: when the same misleading label shows in a state shot and in the walk, write one finding with its best evidence line' \
     && has "$CRITIC" 'promises something the screen it leads to does not deliver, or the controls sit somewhere no label points to, and that breaks an acceptance criterion or something the person relies on to finish the task (name which' \

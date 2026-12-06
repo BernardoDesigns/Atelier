@@ -259,6 +259,96 @@ for label, block, want in [
     got = spec_gate(with_motion(ai, block))
     check("reducer rejects " + label, any(want in g for g in got), str(got))
 
+# Stated exceptions (Canon rehearsal R5, findings 9, 11, 17, 21). Each carries a real reason (three
+# words or more), a not-applicable state names a ticket ID, a visual-only Proof names something
+# checkable, and the gate's pass line lists every exception the SPEC used.
+exceptions, active_states = g.exceptions, g.active_states
+EX_NA = "- low confidence | not applicable until S6: confidence scores arrive with the S6 model\n"
+EX_GOAL = "fix it when it is wrong.\n"
+EX_VISUAL = EX_GOAL + "\nCore task: none, visual-only\nProof: the icon sits on the cap height in default.light.sm@2x.png\n"
+EX_COUNTS = "Counts: 0, 1 and many, where many means 40 or more"
+EX_COVER = "Counts: 0 covered by handed off: zero threads is always the handoff card; 1 and many, where many means 40 or more"
+EX_UNFILMED = ("- list-entrance | state: default | starts: page load | primary: the first thread row"
+               " | not filmable: the harness skips Storybook targets\n"
+               "- edit-open | state: overridden | starts: click on the Edit summary button\n")
+na_ok = ai.replace("- low confidence\n", EX_NA)
+cover_ok = ai.replace("- empty\n", "- handed off\n").replace(EX_COUNTS, EX_COVER)
+visual_ok = ai.replace(EX_GOAL, EX_VISUAL)
+unfilmed_ok = with_motion(ai, EX_UNFILMED)
+all_four = with_motion(visual_ok.replace("- low confidence\n", EX_NA).replace("- empty\n", "- handed off\n")
+                       .replace(EX_COUNTS, EX_COVER), EX_UNFILMED)
+for label, text, line in [
+    ("an AI state not applicable until a ticket", na_ok, "Exceptions: 1 not applicable (low confidence until S6)"),
+    ("count 0 covered by another state, with no empty state", cover_ok, "Exceptions: 1 count covered (0 by handed off)"),
+    ("a visual-only build with a checkable Proof", visual_ok, "Exceptions: 1 visual-only"),
+    ("a transition marked not filmable", unfilmed_ok, "Exceptions: 1 not filmable (list-entrance)"),
+    ("all four at once", all_four, "Exceptions: 1 not applicable (low confidence until S6), 1 count covered (0 by handed off),"
+                                   " 1 visual-only, 1 not filmable (list-entrance)"),
+    ("no exception", ai, "Exceptions: none"),
+]:
+    check("gate accepts " + label + " and its pass line says so",
+          spec_gate(text) == [] and exceptions(text) == line, f"{spec_gate(text)} / {exceptions(text)}")
+check("a not-applicable state keeps its bare name but gets no render",
+      "low confidence" in state_names(sections(na_ok)[1]) and "low confidence" not in active_states(sections(na_ok)[1]))
+check("a visual-only Proof may name a `command` or a `check` in place of a shot",
+      spec_gate(ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: `bash tests/align.sh` prints 0 failed\n")) == [])
+
+for label, text, want in [
+    ("a not-applicable state with no ticket", ai.replace("- low confidence\n", "- low confidence | not applicable until : scores arrive with the model\n"), "needs a ticket ID"),
+    ("a not-applicable state whose ticket is a word, not an ID", ai.replace("- low confidence\n", "- low confidence | not applicable until later: scores arrive with the model\n"), "needs a ticket ID"),
+    ("a not-applicable state with an empty reason", ai.replace("- low confidence\n", "- low confidence | not applicable until S6:\n"), "needs a real reason"),
+    ("a not-applicable state with a one-word reason", ai.replace("- low confidence\n", "- low confidence | not applicable until S6: later\n"), "needs a real reason"),
+    ("a not-applicable state that is not an AI state", ai.replace("- empty\n", "- empty | not applicable until S6: nothing here is ever empty\n"), "only an AI state"),
+    ("free text after a state name", ai.replace("- low confidence\n", "- low confidence | maybe later\n"), "not a stated exception"),
+    ("a transition on a state marked not applicable", ai.replace("- overridden\n", "- overridden | not applicable until S6: reviewer overrides arrive in S6\n"), "unknown state"),
+    ("count 0 covered with an empty reason", cover_ok.replace(": zero threads is always the handoff card;", ":;"), "needs a real reason"),
+    ("count 0 covered with a one-word reason", cover_ok.replace("zero threads is always the handoff card", "always"), "needs a real reason"),
+    ("count 0 covered by a state not in the list", ai.replace(EX_COUNTS, EX_COVER), "States to cover: handed off"),
+    ("count 0 covered with no reason at all", ai.replace("- empty\n", "- handed off\n").replace(EX_COUNTS, "Counts: 0 covered by handed off; 1 and many"), "write count 0 as"),
+    ("a visual-only build with no Proof line", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\n"), "needs a Proof: line"),
+    ("a visual-only Proof that is empty", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof:\n"), "needs a real reason"),
+    ("a visual-only Proof of one word", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: eyeballed\n"), "needs a real reason"),
+    ("a visual-only Proof that is prose only", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: the owner looks at it and agrees it lines up\n"), "names nothing checkable"),
+    ("a visual-only build with a done-when line", visual_ok.replace("Core task: none, visual-only\n", "Core task: none, visual-only\nCore task done when: Saved\n"), "no Core task done when"),
+    ("a not-filmable transition with an empty reason", with_motion(ai, "- edit-open | state: overridden | starts: click on the Edit summary button | not filmable:\n"), "needs a real reason"),
+    ("a not-filmable transition with a one-word reason", with_motion(ai, "- edit-open | state: overridden | starts: click on the Edit summary button | not filmable: storybook\n"), "needs a real reason"),
+]:
+    got = spec_gate(text)
+    check("gate rejects " + label, any(want in p for p in got), str(got))
+
+check("spec-writing.md teaches the four exception forms, each with a real reason, on the user's yes",
+      "`- overridden | not applicable until <ticket>: <reason>`" in skill and "The ticket is an ID" in skill
+      and "`Counts: 0 covered by <state>: <reason>; 1 and many, ...`" in skill
+      and "`Core task: none, visual-only`" in skill and "`Proof: <what shows it is right>`" in skill
+      and "prose alone (\"it looks aligned\") does not count" in skill
+      and "`| not filmable: <reason>`" in skill
+      and skill.count("at least three words") >= 4 and skill.count("on the user's yes") >= 3)
+check("spec-writing.md runs the gate after writing and reads the Exceptions line back",
+      "python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py <path>" in skill
+      and "read its `Exceptions:` line back to the user" in skill)
+_tpl = read(tpl_p)
+check("template names the four exception forms in its guidance comments only",
+      "Core task: none, visual-only" in _tpl and "not applicable until S6" in _tpl and "0 covered by <state>" in _tpl
+      and "| not filmable:" in _tpl and "not applicable" not in re.sub(r"<!--.*?-->", "", _tpl, flags=re.S))
+
+# Run as a command: the pass line, or one line per problem and exit 1.
+import subprocess, tempfile
+def gate_cli(text):
+    with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        r = subprocess.run([sys.executable, "-I", "-B", gate_p, f.name], capture_output=True, text=True)
+    finally:
+        os.unlink(f.name)
+    return r.returncode, r.stdout
+code, out = gate_cli(all_four)
+check("the gate command prints one Exceptions line and exits 0 on a pass",
+      code == 0 and out == exceptions(all_four) + "\n", f"{code} {out!r}")
+code, out = gate_cli(ai.replace("- low confidence\n", "- low confidence | not applicable until S6: later\n"))
+check("the gate command prints its problems and exits 1 on a fail, with no Exceptions line",
+      code == 1 and out.startswith("SPEC gate: States to cover: not applicable needs a real reason") and "Exceptions" not in out,
+      f"{code} {out!r}")
+
 # Backward compatibility: eight headings (no Data to cover), nine (no Motion to cover).
 nine = read(nine_p)
 check("nine-heading fixture SPEC has the nine old headings", sections(nine)[0] == NINE_HEADINGS, str(sections(nine)[0]))
