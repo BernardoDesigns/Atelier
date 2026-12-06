@@ -331,6 +331,85 @@ check("template names the four exception forms in its guidance comments only",
       "Core task: none, visual-only" in _tpl and "not applicable until S6" in _tpl and "0 covered by <state>" in _tpl
       and "| not filmable:" in _tpl and "not applicable" not in re.sub(r"<!--.*?-->", "", _tpl, flags=re.S))
 
+# R5 spec grammar: the two honest triggers (finding 10), announce and focus (2, 4b), manual checks
+# against the environment by key name only (8), and one size rule stated once (#88).
+for label, trig, ok in [
+    ("typing in a named control", "typing in the question box", True),
+    ("a response of a named kind after a click", "response 429 after click on Ask", True),
+    ("an answer response after a click", "response answer after click on the Ask button", True),
+    ("typing in with no control", "typing in", False),
+    ("a response with no kind", "response after click on Ask", False),
+    ("a response with no control", "response 429 after click on", False),
+    ("a response with no click", "response 429", False),
+]:
+    got = spec_gate(with_motion(ai, f"- a | state: default | starts: {trig}\n"))
+    check(("gate accepts " if ok else "gate rejects ") + label,
+          (got == []) if ok else any("no trigger" in p for p in got), str(got))
+got = spec_gate(with_motion(ai, "- a | state: default | starts: typing in the box | primary: Save\n"))
+check("gate rejects a primary field on a typing trigger", any("primary only" in p for p in got), str(got))
+check("spec-writing.md and the template teach both new triggers",
+      "`typing in <control>`" in skill and "`response <kind> after click on <control>`" in skill
+      and '"typing in" a named control' in read(tpl_p) and "response 429 after click on Ask" in read(tpl_p))
+check("spec-writing.md asks out loud what is announced and where focus lands, and which wins",
+      "ask out loud what a screen reader hears and where the focus lands" in skill
+      and "`announced: <what is heard, or nothing>`" in skill and "`focus: <where it lands, or stays>`" in skill
+      and "ask which one wins" in skill)
+check("spec-writing.md checks each manual DoD check's needs by key name only, never a value",
+      "Do not open env files, secrets, keys or credentials. The one exception is key names" in skill
+      and "never a value, so you never read the file itself" in skill
+      and "`Not found: <KEY> in <env file> (needed by DoD: <the check>)`, never with a value" in skill
+      and "set it up first, as a step of the check, or drop the check" in skill)
+
+import tempfile
+root = os.path.dirname(os.path.dirname(os.path.abspath(tpl_p)))
+envk = os.path.join(root, "skills", "spec", "env-keys.sh")
+envf = os.path.join(os.path.dirname(gate_p), "fixture-env-local.txt")
+r = subprocess.run(["bash", envk, envf, os.path.join(os.path.dirname(gate_p), "no-such.env")], capture_output=True, text=True)
+lines = [l.split(": ", 1)[1] for l in r.stdout.splitlines()]
+check("env-keys.sh prints key names only, marks empty ones, and names a missing file",
+      r.returncode == 0 and lines == ["AUTH_GITHUB_ID", "AUTH_GITHUB_SECRET", "AUTH_SECRET (empty)", "ALLOWLIST (empty)",
+                                      "KB_MODE", "not found"], r.stdout)
+check("env-keys.sh never prints a value from the file", "dummyvalue" not in r.stdout + r.stderr, r.stdout)
+
+# One size rule: spec-writing.md's Size section states it in full, and nowhere else may.
+# A cap or stop line (a bare 400 or 350, never a timing like 400ms), the factor (x 1.4, never WCAG 1.4.11),
+# or the pathspec.
+SIZE_RULE = re.compile(r"exclude,glob|(?<![\d.])(?:400|350)(?!\.?\d|\s*m?s\b|px)|(?:\bx|×|\bby|\buse)\s*1\.4(?!\.?\d)|1\.4\s*×")
+def size_copies(paths):
+    out = []
+    for p in paths:
+        for n, line in enumerate(read(p).splitlines(), 1):
+            if SIZE_RULE.search(line):
+                out.append(f"{os.path.relpath(p, root)}:{n}")
+    return out
+scan = [p for pat in ("agents/*.md", "commands/*.md", "templates/*.md", "disciplines/*.md", "skills/*/SKILL.md",
+                      "global/*.md", "quality.md", "taste.md", "conventions.md", "failures.md")
+        for p in sorted(glob.glob(os.path.join(root, pat))) if os.path.basename(p) != "spec-writing.md"]
+size_sec = skill.split("\n## Size\n", 1)[1].split("\n## ", 1)[0] if "\n## Size\n" in skill else ""
+check("spec-writing.md's Size section states the whole rule: what counts, what is left out, the cap, x 1.4, the revise room",
+      "git diff --shortstat <base>...HEAD -- . ':(exclude,glob)**/*.test.*'" in size_sec and "test files" in size_sec
+      and "stylesheets" in size_sec and "**The cap:** 400 source lines" in size_sec
+      and "multiplied by 1.4 (F49)" in size_sec and "the cap less 50, 350 source lines" in size_sec
+      and "Stop and ask past 350." in size_sec and len(size_copies([specw_p])) > 0)
+check("no other instruction file restates the size numbers (" + str(len(scan)) + " files scanned)",
+      len(scan) > 20 and size_copies(scan) == [], str(size_copies(scan)))
+check("the template, critic.md, builder.md, build.md, quality.md and F49 point at the Size section by name",
+      all("Size section of" in read(os.path.join(root, f)) for f in
+          ("templates/SPEC.md", "agents/critic.md", "agents/builder.md", "commands/build.md", "quality.md", "failures.md")))
+with tempfile.TemporaryDirectory() as d:
+    planted = []
+    for i, text in enumerate(["Hand back a split proposal past 400 source lines.", "Multiply the estimate x 1.4.",
+                              "git diff --shortstat HEAD -- . ':(exclude,glob)**/*.css'", "Stop and ask past 350."]):
+        p = os.path.join(d, f"copy{i}.md")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("Some text.\n" + text + "\n")
+        planted.append(p)
+    benign = os.path.join(d, "benign.md")
+    with open(benign, "w", encoding="utf-8") as f:
+        f.write("WCAG 1.4.11 non-text contrast.\nAbout 1.4x low on a draft.\nA 4000 ms wait.\n400ms feels transactional.\n")
+    check("self-test: the copy check catches a planted cap, factor, pathspec and stop line, and passes WCAG 1.4.11",
+          len(size_copies(planted)) == 4 and size_copies([benign]) == [], str(size_copies(planted + [benign])))
+
 # Run as a command: the pass line, or one line per problem and exit 1.
 import subprocess, tempfile
 def gate_cli(text):

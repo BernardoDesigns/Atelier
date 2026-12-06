@@ -1,0 +1,8 @@
+# A stand-in for a host repo's .env.local, for env-keys.sh. Every value is a dummy, and the test
+# fails if any of them is printed.
+AUTH_GITHUB_ID=Iv1.dummyvalue7f3a
+export AUTH_GITHUB_SECRET="dummyvalue-c41e"
+
+AUTH_SECRET=
+ALLOWLIST=''
+KB_MODE = mock-dummyvalue

@@ -399,7 +399,7 @@ Status: draft
 Name: An estimate with no room for revise passes
 Trap: A SPEC estimate is compared with the split line as it is, with no room for what revise passes add.
 Shows up as: About 300 estimated, 380 on pass 1, 413 on pass 2, and a size exception at the end.
-Instead: record each PR's estimate and actual size, and apply the project's own measured correction factor (median actual over estimate from past PRs) before comparing with the split line. Until there are five data points, use 1.4 and say so.
+Instead: record each PR's estimate and actual size, and apply the correction factor and the revise room in the Size section of `disciplines/spec-writing.md` before comparing with the split line.
 Source: wrap:2026-12-05
 Status: draft
 

@@ -84,7 +84,7 @@ Trace the diff back to the SPEC, so you can say what was built that nobody asked
 5. A spec gap is not a finding. It goes under Spec drift as one line: what the change does, the `<file>:<line>` with the same full path as the row's Where cell, and the criterion the SPEC would need. It is a note for the SPEC's author, not a fault of the Builder, and it never forces `revise` on its own.
 6. The reverse direction stays in Spec drift: a criterion with no change that serves it is drift from the SPEC. A criterion with no change never gets a table row, so write each one as `AC<n>` only on the `Criteria with no change:` line of the Trace section, and name it in Spec drift as before, quoting the criterion's first words there so a reader can check the number.
 
-G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. There is no gate of its own for the Trace.
+G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. Judge the size by the Size section of `~/.claude/atelier/disciplines/spec-writing.md`, the same count the Builder reports, and say in the note whether it is under the SPEC's stop line and the cap. There is no gate of its own for the Trace.
 
 ## Walk
 

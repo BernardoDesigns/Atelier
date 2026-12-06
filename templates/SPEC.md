@@ -43,7 +43,7 @@ A visual-only build nobody can try says `Core task: none, visual-only`, then a l
 
 ## Motion to cover
 
-<!-- Every transition on this screen that moves, one bullet each. The render harness films each one and the Critic reads the frame strip. A bullet has four fields in this order, split by " | ": the transition name (letters, digits, "-" and "_"), the state it belongs to (a name from States to cover), what starts it ("page load", or "click on" or "hover on" a named control), and for a page load only, the primary action that must become usable (a name, or a CSS selector if you know it). Example:
+<!-- Every transition on this screen that moves, one bullet each. The render harness films each one and the Critic reads the frame strip. A bullet has four fields in this order, split by " | ": the transition name (letters, digits, "-" and "_"), the state it belongs to (a name from States to cover), what starts it ("page load", "click on" or "hover on" a named control, "typing in" a named control, or "response <kind> after click on" a named control, such as "response 429 after click on Ask"), and for a page load only, the primary action that must become usable (a name, or a CSS selector if you know it). Example:
 - entrance | state: default | starts: page load | primary: the Save changes button
 - open-menu | state: default | starts: click on the account menu button
 A transition the harness cannot film ends with " | not filmable: <reason of three words or more>".
@@ -72,7 +72,7 @@ Protected paths:
 
 ## Definition of done
 
-<!-- Done means the quality gates in quality.md pass and the build-session artefacts exist. Trim a gate only with a reason written here. Example: "G9: split proposed, the diff is over 400 lines." -->
+<!-- Done means the quality gates in quality.md pass and the build-session artefacts exist. Trim a gate only with a reason written here. G9 carries the size line, written as the Size section of disciplines/spec-writing.md says. A check a person does by hand names what it needs (an env key by name, a script, an account). -->
 
 Quality gates, by ID and name (see `quality.md`):
 
