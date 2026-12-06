@@ -1839,6 +1839,68 @@ check_not "self-test: tend with an em dash fails" \
 check_not "self-test: a tend file over the line cap fails" \
   tend_short <(cat "$TEND" "$TEND" "$TEND")
 
+# ---- project status file (docs/PLAN.md P1) and the tend note (R5 item 15) ----------
+
+STATUS_CHECK="$ROOT/guardrails/status-check.sh"
+NOTE_CHECK="$ROOT/guardrails/tend-note-check.sh"
+STMP=$(mktemp -d)
+# st <name> <next line> <extra Decisions line> [<extra lines at the end>]: a status file built
+# like fixtures/status/good.md, with one thing changed.
+st() {
+  printf '# Atelier status\n\n## Next\n\n%s\n\n## Owed\n\n- The past-date fixture: owed to S4b-2b.\n\n## Decisions\n\n- 2026-12-06: merged the two tickets into one.\n%s\n\n## Splits\n\n- S4b-2 into 2a and 2b.\n%s' \
+    "$2" "$3" "${4:-}" > "$STMP/$1.md"
+}
+# st_says <file> ok | st_says <file> fail <text the output must hold>
+st_says() {
+  local out code
+  out=$(bash "$STATUS_CHECK" "$1" 2>&1); code=$?
+  if [ "$2" = ok ]; then [ "$code" -eq 0 ] && [ "$out" = "status: ok" ]; else [ "$code" -eq 1 ] && printf '%s\n' "$out" | grep -Fq -- "$3"; fi
+}
+check "status: the good fixture passes, with \"defaced\", a 2026-12-06 date and \"merged the two tickets\" in it" \
+  bash -c 'grep -q defaced "$1" && grep -q "2026-12-06" "$1" && grep -q "merged the two tickets" "$1" && [ "$(bash "$2" "$1")" = "status: ok" ]' _ "$FIX/status/good.md" "$STATUS_CHECK"
+st plain 'S4b-2b; the owner picks the copy.' '- 2026-12-06: kept 1234567 visits as the sample.'
+check "status: seven digits and no letter is not a hash" st_says "$STMP/plain.md" ok
+st hex 'S4b-2b; the owner picks the copy.' '- 2026-12-06: branched from a1b2c3d.'
+check "status: a 7-character run with a digit and an a-f letter fails as a commit hash" st_says "$STMP/hex.md" fail '"a1b2c3d" looks like a commit hash'
+st merged 'S4b-2b, once #12 merged.' ''
+check "status: \"#12 merged\" fails as a PR state" st_says "$STMP/merged.md" fail 'states a PR or a branch head'
+st openpr 'Review the open PR for 2a.' ''
+check "status: \"open PR\" fails as a PR state" st_says "$STMP/openpr.md" fail 'states a PR or a branch head'
+st head 'S4b-2b.' '- 2026-12-06: the main head is the 2a merge.'
+check "status: \"head is\" fails as a branch head" st_says "$STMP/head.md" fail 'states a PR or a branch head'
+st long 'S4b-2b.' '' "$(printf -- '- line\n%.0s' $(seq 1 30))"
+check "status: 41 lines or more fails" st_says "$STMP/long.md" fail 'keep it to 40 or fewer'
+st twonext $'S4b-2b.\nThen S5.' ''
+check "status: a two-line Next fails" st_says "$STMP/twonext.md" fail '## Next has 2 lines'
+printf '# Atelier status\n\n## Next\n\nS4b-2b.\n\n## Decisions\n\n- 2026-12-06: a call.\n\n## Owed\n\n- x: owed to S5.\n' > "$STMP/order.md"
+check "status: a missing or out-of-order section fails" st_says "$STMP/order.md" fail 'they must be ## Next, ## Owed, ## Decisions, ## Splits'
+
+# note_says <file> ok | note_says <file> fail
+note_says() {
+  local out code
+  out=$(bash "$NOTE_CHECK" "$1" 2>&1); code=$?
+  if [ "$2" = ok ]; then [ "$code" -eq 0 ] && [ "$out" = "tend note: ok" ]; else [ "$code" -eq 1 ] && printf '%s\n' "$out" | grep -Fq 'the note talks about checks before they were read'; fi
+}
+check "tend note: \"This repo has no CI\" fails with \"the note talks about checks before they were read\"" note_says "$FIX/tend-note/no-ci.md" fail
+check "tend note: a clean note with \"double-check the copy\" and \"the size check\" passes" \
+  bash -c 'grep -q "double-check the copy" "$1" && grep -q "the size check" "$1"' _ "$FIX/tend-note/good.md"
+check "tend note: the clean note passes the check" note_says "$FIX/tend-note/good.md" ok
+for phrase in 'The checks pass on this head.' 'The lint check failed before, now fixed.' 'Checks are green.' 'CI is red on the old head.' \
+              'The workflow passed.' 'The pipeline is still running.'; do
+  printf 'Tend note, 2026-12-06\n\n- %s\n' "$phrase" > "$STMP/note.md"
+  check "tend note: \"$phrase\" fails" note_says "$STMP/note.md" fail
+done
+check "wrap: step 5 writes docs/atelier-status.md from the template, checks it, and commits it by name before the PR" \
+  bash -c 'grep -Fq "Write \`docs/atelier-status.md\` in the host repo" "$1" && grep -Fq "templates/atelier-status.md" "$1" \
+    && grep -Fq "guardrails/status-check.sh docs/atelier-status.md" "$1" && grep -Fq "Never commit a failing file" "$1" \
+    && grep -Fq "git add docs/atelier-status.md" "$1" && grep -Fq "never holds a commit hash, a PR" "$1"' _ "$WRAP"
+check "tend: the note says nothing about checks, and runs tend-note-check.sh before posting" \
+  bash -c 'grep -Fq "so it says nothing about checks at all: not that they pass, fail, are missing, or that the repo has none" "$1" \
+    && grep -Fq "guardrails/tend-note-check.sh .atelier/tend-note.md" "$1" && grep -Fq "Post it only after \`tend note: ok\`" "$1"' _ "$TEND"
+check "build and spec-writing read the status file's Next and Owed lines when it exists" \
+  bash -c 'grep -Fq "If the host repo has \`docs/atelier-status.md\`, say back its \`Next\` line and its \`Owed\` lines" "$1" \
+    && grep -Fq "The project status file \`docs/atelier-status.md\`, when it exists" "$2"' _ "$BUILD" "$SPECW"
+
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
 no_em_dash() { ! grep -q '—' "$@"; }
