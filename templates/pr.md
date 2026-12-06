@@ -37,6 +37,10 @@ A filled example (indented here so the gate does not count it):
 
 <Findings with no verdict token. Delete this section when there are none.>
 
+## Not checked
+
+<One line per transition the SPEC marks not filmable, as "- name: not filmable, the SPEC's reason". The PR gate blocks without it. Delete this section when there are none.>
+
 ## Learning
 
 <Link to the learning PR from step 4, or "no learning PR". Delete the line when step 4 did not run.>

@@ -156,7 +156,7 @@ This is the only way those four files change.
 
 If this session had no build, there is no host PR: stop here.
 
-Only now create the PR for the build, in the host repo. Check the branch is not `main` first. The description holds the critique summary, the user's verdicts (findings and assumptions), the deferred findings under "Deferred", any findings with no token under "Not addressed", and a link to the learning PR from step 4 if there is one, and any proposals the user left undecided, verbatim, under "Learning proposals, undecided". It also holds the two merge lines below.
+Only now create the PR for the build, in the host repo. Check the branch is not `main` first. The description holds the critique summary, the user's verdicts (findings and assumptions), the deferred findings under "Deferred", any findings with no token under "Not addressed", each transition the SPEC marks not filmable under "Not checked" as `- <name>: not filmable, <the SPEC's reason>` (the PR gate blocks without it), and a link to the learning PR from step 4 if there is one, and any proposals the user left undecided, verbatim, under "Learning proposals, undecided". It also holds the two merge lines below.
 
 Write the description from the template `~/.claude/atelier/templates/pr.md` to `.atelier/pr-body.md` with the Write tool, then create the PR from that file. `.atelier/pr-body.md` is scratch, like `critique.md`: never stage or commit it.
 
