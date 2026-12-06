@@ -9,6 +9,8 @@ This command runs the loop in the parent session. It never creates a PR, never s
 
 ## Open the build session
 
+Preflight, before anything else. First run `~/.claude/atelier/guardrails/live-check.sh` as the only command on the line. It compares the installed checkout `/build` runs from (`~/.claude/atelier`, link followed, never this repo) with `origin/main`. Exit 1 means stop and tell the user what it printed: the checkout is behind, or missing. Exit 0 means go on, and pass any warning it printed to the user in one line (GitHub couldn't be reached, ahead, not on main). Then read the `/build` message for anything beyond the SPEC path and diverge. A product rule (what is built, how it looks or behaves), for example "every new pill opts into the alignment mixins", must already be in the SPEC: find the line that holds it, and if none does, stop with `Not in the SPEC: <rule>. Edit the SPEC first, or drop it.` A process note (how to run this session), for example "Storybook is up" or "skip demo mode", is never a rule and never stops the build. When you can't tell which one a line is, ask the user in one line, `Product rule or process note: <line>?`, and wait for the answer instead of stopping.
+
 Before the Builder starts, bind a marker to this session. Skip this in diverge mode: there the main checkout gets no marker and each option worktree gets its own (see Diverge mode).
 
 1. Pick the branch name: the current branch (`git branch --show-current`) unless it is `main` or `master`, then `build/<short-slug-from-the-SPEC-name>`. The Builder will use that name.

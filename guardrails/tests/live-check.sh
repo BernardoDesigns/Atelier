@@ -1,0 +1,105 @@
+#!/bin/bash
+# Tests for live-check.sh. Prints PASS/FAIL lines for run.sh.
+# Each case builds a bare "origin" and a checkout in mktemp dirs, and points ATELIER_HOME at a
+# symlink to the checkout, the way ~/.claude/atelier is installed. No network, nothing real touched.
+
+G="$(cd "$(dirname "$0")/.." && pwd)"
+LC="$G/live-check.sh"
+ROOT=$(mktemp -d); ROOT=$(cd "$ROOT" && pwd -P)
+trap 'rm -rf "$ROOT"' EXIT
+pass=0; fail=0
+ok() { echo "PASS live-check/$1"; pass=$((pass + 1)); }
+no() { echo "FAIL live-check/$1: $2"; fail=$((fail + 1)); }
+expect() { if [ "$2" -eq 0 ]; then ok "$1"; else no "$1" "${3:-condition false}"; fi; }
+
+g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
+
+# setup <name>: origin.git with one commit on main, a checkout of it, and a link to the checkout.
+# Sets ORIGIN, CO (checkout) and LINK.
+setup() {
+    local d="$ROOT/$1" seed
+    mkdir -p "$d"
+    seed="$d/seed"; g init -q "$seed"; echo one >"$seed/f"; g -C "$seed" add f; g -C "$seed" commit -qm one
+    g clone -q --bare "$seed" "$d/origin.git"
+    ORIGIN="$d/origin.git"; CO="$d/checkout"; LINK="$d/atelier-link"
+    g clone -q "$ORIGIN" "$CO"
+    ln -s "$CO" "$LINK"
+}
+# push_upstream <n>: n new commits on origin's main, made from another clone.
+push_upstream() {
+    local other="$ROOT/other.$RANDOM" i
+    g clone -q "$ORIGIN" "$other"
+    for i in $(seq "$1"); do echo "$i" >>"$other/f"; g -C "$other" commit -qam "up $i"; done
+    g -C "$other" push -q origin main
+}
+# lc [args]: run live-check from an unrelated folder, with ATELIER_HOME on the link.
+lc() { (cd "$ROOT" && ATELIER_HOME="$LINK" bash "$LC" "$@") >"$ROOT/out" 2>&1; code=$?; out=$(cat "$ROOT/out"); }
+
+# 1. --where resolves the link to the checkout, not the caller's folder or the script's own repo
+setup where
+lc --where
+expect "where: follows the link to the installed checkout" "$([ "$code" -eq 0 ] && [ "$out" = "$CO" ]; echo $?)" "exit $code: $out"
+expect "where: not the folder it was called from" "$([ "$out" != "$ROOT" ]; echo $?)" "$out"
+expect "where: not the repo the script sits in" "$([ "$out" != "$(cd "$G/.." && pwd -P)" ]; echo $?)" "$out"
+expect "where: default is ~/.claude/atelier" "$(grep -Fq 'home=${ATELIER_HOME:-$HOME/.claude/atelier}' "$LC"; echo $?)"
+
+# 2. level: silent, exit 0
+setup level
+lc
+expect "level: exit 0 and no output" "$([ "$code" -eq 0 ] && [ -z "$out" ]; echo $?)" "exit $code: $out"
+
+# 3. behind: stop, exit 1, says how far and how to pull
+setup behind
+push_upstream 2
+lc
+expect "behind: exit 1" "$([ "$code" -eq 1 ]; echo $?)" "exit $code: $out"
+expect "behind: says 2 commits behind and names the checkout" "$(grep -Fq "Atelier is 2 commits behind origin/main ($CO is at" <<<"$out"; echo $?)" "$out"
+expect "behind: says to pull before building" "$(grep -Fq "Pull it before building: git -C $CO pull --ff-only origin main" <<<"$out"; echo $?)" "$out"
+setup behind1
+push_upstream 1
+lc
+expect "behind: one commit is singular" "$(grep -Fq "Atelier is 1 commit behind origin/main" <<<"$out"; echo $?)" "$out"
+
+# 4. ahead: warn, exit 0
+setup ahead
+echo local >>"$CO/f"; g -C "$CO" commit -qam local
+lc
+expect "ahead: exit 0 with one warning" "$([ "$code" -eq 0 ] && grep -Fq "is 1 commit ahead of origin/main" <<<"$out" && grep -Fq "Carrying on." <<<"$out"; echo $?)" "exit $code: $out"
+
+# 5. behind and ahead at once: behind wins, stop
+setup diverged
+push_upstream 1
+echo local >>"$CO/f"; g -C "$CO" commit -qam local
+lc
+expect "diverged: behind wins, exit 1" "$([ "$code" -eq 1 ] && grep -Fq "1 commit behind" <<<"$out"; echo $?)" "exit $code: $out"
+
+# 6. origin unreachable: warn and carry on, even when an old fetch says behind
+setup offline
+push_upstream 1
+g -C "$CO" fetch -q origin
+g -C "$CO" remote set-url origin "$ROOT/offline/nowhere.git"
+lc
+expect "offline: exit 0" "$([ "$code" -eq 0 ]; echo $?)" "exit $code: $out"
+expect "offline: says it couldn't reach GitHub and carries on" "$(grep -Fq "couldn't reach GitHub, so the Atelier checkout at $CO wasn't compared with origin/main. Carrying on." <<<"$out"; echo $?)" "$out"
+expect "offline: a stale origin/main is never used to stop" "$(! grep -Fq "behind" <<<"$out"; echo $?)" "$out"
+
+# 7. not on main: warn and carry on
+setup branch
+g -C "$CO" switch -q -c feature
+lc
+expect "branch: exit 0, says it is on feature, not main" "$([ "$code" -eq 0 ] && grep -Fq "is on feature, not main" <<<"$out"; echo $?)" "exit $code: $out"
+
+# 8. no checkout at all: stop
+setup gone
+rm "$LINK"
+lc
+expect "missing: exit 1 and says to run setup.sh" "$([ "$code" -eq 1 ] && grep -Fq "no Atelier checkout at $LINK" <<<"$out" && grep -Fq "setup.sh" <<<"$out"; echo $?)" "exit $code: $out"
+
+# 9. a folder that isn't a git checkout: warn and carry on
+setup plain
+rm "$LINK"; mkdir -p "$ROOT/plain/notgit"; ln -s "$ROOT/plain/notgit" "$LINK"
+lc
+expect "not git: exit 0 and says so" "$([ "$code" -eq 0 ] && grep -Fq "is not a git checkout" <<<"$out"; echo $?)" "exit $code: $out"
+
+echo "live-check: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]
