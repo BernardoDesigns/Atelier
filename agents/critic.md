@@ -68,7 +68,7 @@ When the SPEC lists the states `pending`, `failed`, `low confidence` and `overri
 2. Does it say how sure it is? Low confidence looks different from high confidence, and the difference is not colour alone.
 3. Does it say how to override it? The person can edit, reject or replace it, and can see that they did.
 
-Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC.
+Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.
 
 ## Trace
 
@@ -92,7 +92,7 @@ A blind agent, the walker, may have tried the SPEC's core task in the browser, a
 
 The section sits after Trace and before Motion. Its body is one of two things:
 
-- With no log, the single line `Not walked: <reason>`, with the reason the parent session gave. `Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked.
+- With no log, the single line `Not walked: <reason>`, with the reason the parent session gave. `Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked. A SPEC that says `Core task: none, visual-only` is never walked: write `Not walked: visual-only, proof is <its Proof: line>`, then check that proof in the Gates (the shot it names, or the command or check it names) as you would a criterion.
 - With a log, one line of facts copied from the log, `Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid|unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`, then a short table, then two or three sentences on what it adds up to. `Done check` comes from `doneWhen`: `met` or `not met` from `met`, `not given` when `given` is false, `invalid` when the log says so, and `unknown` when `given` is true and `met` is null with no `invalid` (the walk ended before the check could run). The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`. A walk whose `summary` is clean (no unsure, backtrack, dead end or error, and the done check met or not given) gets the facts line and one sentence, no table.
 
 `Outcome: done` with `Done check: not met` is always reported in the section, in words ("the done check was not met"), whatever else is true.

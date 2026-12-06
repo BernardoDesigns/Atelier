@@ -6,7 +6,8 @@
 When the build has a task a person can try, add up to two lines under the goal sentences. `Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`, and optionally `Core task done when: <text a person sees on the screen once it is done>`. Example:
 Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
-A SPEC with no Core task line is valid and is simply not walked. -->
+A SPEC with no Core task line is valid and is simply not walked.
+A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk. -->
 
 ## User and core tension
 
@@ -20,7 +21,7 @@ A SPEC with no Core task line is valid and is simply not walked. -->
 
 ## States to cover
 
-<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output, add four more: "pending", "failed", "low confidence" and "overridden". Ugly data cases from Data to cover go here too, by the names given in that section. -->
+<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output, add four more: "pending", "failed", "low confidence" and "overridden". One that waits on a later ticket stays, written "- overridden | not applicable until S6: <reason of three words or more>", and is not rendered. Ugly data cases from Data to cover go here too, by the names given in that section. -->
 
 - default
 - hover
@@ -32,7 +33,7 @@ A SPEC with no Core task line is valid and is simply not walked. -->
 
 ## Data to cover
 
-<!-- The ugly data cases the screen has to survive, and where the fixtures come from. One line per case, then the source. Each case you list also becomes a state under States to cover, so the harness renders it: "longest string", "missing optional fields", "one item", "many items". Count 0 is the standard "empty" state, so it is not repeated. Fixtures are copied from a real API response or schema, never invented. A screen that shows no outside data says the literal words "none, not data-driven" and nothing else. Example:
+<!-- The ugly data cases the screen has to survive, and where the fixtures come from. One line per case, then the source. Each case you list also becomes a state under States to cover, so the harness renders it: "longest string", "missing optional fields", "one item", "many items". Count 0 is the standard "empty" state, so it is not repeated. If another state always shows count 0, write "Counts: 0 covered by <state>: <reason>; 1 and many, ..." and drop "empty". Fixtures are copied from a real API response or schema, never invented. A screen that shows no outside data says the literal words "none, not data-driven" and nothing else. Example:
 - Longest realistic string: customer name, 64 characters in the live data ("Hartmann-Lindqvist Schmidt Consulting and Partners GmbH & Co. KG")
 - Missing optional fields: phone and company are often absent, the row shows a dash
 - Counts: 0, 1 and many, where many means 200 or more
@@ -45,6 +46,7 @@ A SPEC with no Core task line is valid and is simply not walked. -->
 <!-- Every transition on this screen that moves, one bullet each. The render harness films each one and the Critic reads the frame strip. A bullet has four fields in this order, split by " | ": the transition name (letters, digits, "-" and "_"), the state it belongs to (a name from States to cover), what starts it ("page load", or "click on" or "hover on" a named control), and for a page load only, the primary action that must become usable (a name, or a CSS selector if you know it). Example:
 - entrance | state: default | starts: page load | primary: the Save changes button
 - open-menu | state: default | starts: click on the account menu button
+A transition the harness cannot film ends with " | not filmable: <reason of three words or more>".
 A screen with no motion says the literal words "none, no motion" and nothing else. -->
 
 - 

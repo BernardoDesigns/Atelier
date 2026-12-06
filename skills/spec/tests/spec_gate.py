@@ -2,9 +2,23 @@
 
 check.sh and homework/check_transcript.py both load this one file, so there is a single
 copy of the gate. Standard library only, no side effects on import.
+
+Run on a file, it is the gate the spec interview runs after writing a SPEC:
+    python3 -I -B spec_gate.py <SPEC.md>
+It prints one line per problem and exits 1, or prints the one Exceptions line and exits 0.
+
+Stated exceptions (Canon rehearsal findings 9, 11, 17 and 21). Each one carries a real reason,
+at least three words, so a gate is never passed by a shrug:
+    - overridden | not applicable until <ticket>: <reason>    an AI state, with a ticket ID
+    - Counts: 0 covered by <state>: <reason>; ...              count 0 shown by another state
+    Core task: none, visual-only  +  Proof: <reason>           nothing to walk; the proof names
+                                                               a .png path, a `command` or a check
+    - <name> | state: <s> | starts: <t> | not filmable: <reason>   the harness can't film it
 """
 
+import os
 import re
+import sys
 
 HEADINGS = ["Goal", "User and core tension", "Acceptance criteria", "States to cover",
             "Data to cover", "Motion to cover", "Visual baseline", "Out of scope and protected paths",
@@ -21,6 +35,26 @@ CASE_STATES = {
     "Counts": ["empty", "one item", "many items"],
 }
 PROTECTED = ["auth/", "api/", "payments/", "lib/shared/"]
+VISUAL_ONLY = "Core task: none, visual-only"
+NA_RE = re.compile(r"not applicable until (?P<ticket>[^:]*): ?(?P<reason>.*)")
+COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)")
+NOT_FILMABLE = "not filmable:"
+
+
+def real_reason(text):
+    """A reason is at least three words with letters in them: never empty, one word or "TBD"."""
+    return len([w for w in text.split() if re.search(r"[A-Za-z]", w)]) >= 3
+
+
+def ticket_id(text):
+    """A ticket ID is one token with a digit in it: S6, S4b-2b, #45, ALIGN-2. Never "later"."""
+    t = text.strip()
+    return bool(re.fullmatch(r"#?[A-Za-z0-9][A-Za-z0-9.#-]*", t)) and bool(re.search(r"\d", t))
+
+
+def checkable(text):
+    """A proof names something a reviewer can check: a .png path, a `command` or a `check name`."""
+    return bool(re.search(r"\S+\.png\b", text) or re.search(r"`[^`\s][^`]*`", text))
 
 
 def sections(text):
@@ -48,8 +82,58 @@ def meaningful(lines):
     return keep
 
 
-def state_names(body):
+def state_lines(body):
     return [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", []) if l.strip()]
+
+
+def state_names(body):
+    """Bare state names, an exception's annotation left off."""
+    return [l.split(" | ")[0].strip() for l in state_lines(body)]
+
+
+def state_exceptions(body):
+    """(problems, [(state, ticket)]) for the states marked not applicable until a ticket."""
+    problems, na = [], []
+    for line in state_lines(body):
+        name, sep, rest = line.partition(" | ")
+        if not sep:
+            continue
+        m = NA_RE.fullmatch(rest.strip())
+        if not m:
+            problems.append("States to cover: not a stated exception: " + line)
+        elif name.strip() not in AI_STATES:
+            problems.append("States to cover: only an AI state can be not applicable: " + line)
+        elif not ticket_id(m.group("ticket")):
+            problems.append("States to cover: not applicable needs a ticket ID: " + line)
+        elif not real_reason(m.group("reason")):
+            problems.append("States to cover: not applicable needs a real reason: " + line)
+        else:
+            na.append((name.strip(), m.group("ticket").strip()))
+    return problems, na
+
+
+def active_states(body):
+    """States that get a render: every state but the ones marked not applicable."""
+    na = {s for s, _ in state_exceptions(body)[1]}
+    return [s for s in state_names(body) if s not in na]
+
+
+def goal_gate(body):
+    """(problems, visual_only) for the Goal's Core task line. Visual-only needs a checkable Proof."""
+    lines = [l.strip() for l in body.get("Goal", [])]
+    if VISUAL_ONLY not in lines:
+        return [], False
+    problems = []
+    proofs = [l[len("Proof:"):].strip() for l in lines if l.startswith("Proof:")]
+    if not proofs:
+        problems.append("Goal: visual-only needs a Proof: line")
+    elif not real_reason(proofs[0]):
+        problems.append("Goal: visual-only Proof needs a real reason: " + proofs[0])
+    elif not checkable(proofs[0]):
+        problems.append("Goal: visual-only Proof names nothing checkable (a .png path, a `command` or a `check`): " + proofs[0])
+    if any(l.startswith("Core task done when:") for l in lines):
+        problems.append("Goal: visual-only has no Core task done when line")
+    return problems, True
 
 
 def data_gate(body):
@@ -73,10 +157,29 @@ def data_gate(body):
         problems.append("Data to cover: no cases")
     states = state_names(body)
     for label in cases:
-        for st in CASE_STATES[label]:
+        needed = CASE_STATES[label]
+        if label == "Counts" and "covered by" in cases[label]:
+            m = COVERED_RE.search(cases[label])
+            if not m:
+                problems.append("Data to cover: write count 0 as '0 covered by <state>: <reason>': " + cases[label].strip())
+            elif not real_reason(m.group("reason")):
+                problems.append("Data to cover: 0 covered by needs a real reason: " + cases[label].strip())
+            else:
+                needed = [m.group("state").strip()] + [s for s in needed if s != "empty"]
+        for st in needed:
             if st not in states:
                 problems.append("States to cover: " + st)
     return problems
+
+
+def count_cover(body):
+    """The state that covers count 0, or None."""
+    for l in meaningful(body.get("Data to cover", [])):
+        label, _, rest = re.sub(r"^- ", "", l).partition(":")
+        m = COVERED_RE.search(rest) if label == "Counts" else None
+        if m and real_reason(m.group("reason")):
+            return m.group("state").strip()
+    return None
 
 
 def motion_gate(body):
@@ -89,13 +192,16 @@ def motion_gate(body):
         return ["Motion to cover"]
     if lines == [NONE_MOTION]:
         return []
-    problems, names, states = [], set(), state_names(body)
+    problems, names, states = [], set(), active_states(body)
     for line in lines:
         if not line.startswith("- "):
             problems.append("Motion to cover: not a bullet: " + line)
             continue
         item = line[2:]
         parts = [p.strip() for p in item.split(" | ")]
+        if parts and parts[-1].startswith(NOT_FILMABLE):
+            if not real_reason(parts.pop()[len(NOT_FILMABLE):]):
+                problems.append("Motion to cover: not filmable needs a real reason: " + item)
         if len(parts) not in (3, 4):
             problems.append("Motion to cover: bullet needs name, state, starts: " + item)
             continue
@@ -131,6 +237,8 @@ def spec_gate(text):
     for h in ("Acceptance criteria", "States to cover"):
         if not meaningful(body.get(h, [])):
             missing.append(h)
+    missing.extend(goal_gate(body)[0])
+    missing.extend(state_exceptions(body)[0])
     missing.extend(data_gate(body))
     if "Motion to cover" in body:
         missing.extend(motion_gate(body))
@@ -147,3 +255,41 @@ def build_gate(text):
         if not meaningful(body.get(h, [])):
             missing.append(h)
     return missing
+
+
+def exceptions(text):
+    """The one line the gate prints on a pass: every stated exception the SPEC used."""
+    _, body = sections(text)
+    parts = []
+    na = state_exceptions(body)[1]
+    if na:
+        parts.append(f"{len(na)} not applicable (" + ", ".join(f"{s} until {t}" for s, t in na) + ")")
+    cover = count_cover(body)
+    if cover:
+        parts.append(f"1 count covered (0 by {cover})")
+    if goal_gate(body)[1]:
+        parts.append("1 visual-only")
+    unfilmed = [l[2:].split(" | ")[0] for l in meaningful(body.get("Motion to cover", []))
+                if l.startswith("- ") and l.split(" | ")[-1].strip().startswith(NOT_FILMABLE)]
+    if unfilmed:
+        parts.append(f"{len(unfilmed)} not filmable (" + ", ".join(unfilmed) + ")")
+    return "Exceptions: " + (", ".join(parts) if parts else "none")
+
+
+def main(argv):
+    if len(argv) != 2 or not os.path.isfile(argv[1]):
+        print("usage: spec_gate.py <SPEC.md>")
+        return 2
+    with open(argv[1], encoding="utf-8") as f:
+        text = f.read()
+    problems = spec_gate(text)
+    for p in problems:
+        print("SPEC gate: " + p)
+    if problems:
+        return 1
+    print(exceptions(text))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
