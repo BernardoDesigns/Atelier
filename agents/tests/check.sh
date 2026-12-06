@@ -1446,7 +1446,8 @@ builder_walk_plan() {
     && has "$BUILDER" '`fixturesDir`: only when the render was made from a static folder' \
     && has "$BUILDER" '`start`: the path where a person would begin, normally `/`' \
     && has "$BUILDER" 'the `Core task:` sentence verbatim and nothing else' \
-    && has "$BUILDER" '`doneWhen`: `{ "text":' && has "$BUILDER" 'only when the SPEC has that line' \
+    && has "$BUILDER" '`doneWhen`: only when the SPEC has a `Core task done when:` line' \
+    && has "$BUILDER" '`{ "all": [<each quoted string, without its quotes, in order>] }`. Otherwise `{ "text":' \
     && has "$BUILDER" 'Nothing else from the SPEC goes in the plan, and no other key' \
     && has "$BUILDER" 'must not learn the acceptance criteria, the states or the names of controls from it' \
     && has "$BUILDER" 'With no `Core task:` line, write no plan' && has "$BUILDER" 'You never run the walk' \
@@ -1462,7 +1463,7 @@ build_walk_step() {
   crit=$(grep -n '^3\. Run the `critic` subagent' "$BUILD" | head -1 | cut -d: -f1)
   [ -n "$walk" ] && [ -n "$crit" ] && [ "$walk" -lt "$crit" ] \
     && has "$BUILD" 'Walk, on every pass. The walk runs once per Builder pass, up to the plan'"'"'s step cap (30 by default), so up to three walks in a build' \
-    && has "$BUILD" 'walk only if the plan'"'"'s `task` equals the SPEC'"'"'s `Core task:` sentence exactly and its `doneWhen.text` equals the `Core task done when:` text (or both are absent)' \
+    && has "$BUILD" 'walk only if the plan'"'"'s `task` equals the SPEC'"'"'s `Core task:` sentence exactly and its `doneWhen` matches the `Core task done when:` line (`doneWhen.all` lists the line'"'"'s quoted strings in order when it has any, otherwise `doneWhen.text` equals the text; or both are absent)' \
     && has "$BUILD" 'record `not walked: the walk plan does not match the SPEC'"'"'s Core task line`' \
     && has "$BUILD" 'run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
     && has "$BUILD" 'Run only the `walker` agent type. If it is missing (no such agent in this install), refused with zero tools, or its tool fails to start, never run another agent type in its place and never walk the prototype yourself, with any tool' \

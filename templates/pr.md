@@ -21,6 +21,14 @@ A filled example (indented here so the gate does not count it):
     How to undo: turn off the `table-filter` flag, or revert the merge commit.
 -->
 
+## Done when, proven
+
+<Every PR keeps this section. One entry per thing the PR says is done: the command you ran and the line it printed. With no SPEC, write them free-form, the command in backticks and its output beside it. When the SPEC has a Core task done when line, one line per quoted string (or the whole text, if it quotes nothing), as - "the string": `the walk command` printed `the met line`. The PR gate checks each against the walk log, which must have met its check and ended after the last commit.>
+
+## Owed
+
+<What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Delete this section when nothing is owed.>
+
 ## Critique
 
 <The Critic's verdict line and the ranked findings, one line each.>

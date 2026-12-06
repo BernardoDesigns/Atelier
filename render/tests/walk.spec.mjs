@@ -94,6 +94,12 @@ test.describe('plan validation', () => {
     bad({ doneWhen: { urlPath: 'done' } }, 'begin with "/"');
     bad({ doneWhen: [] }, '"doneWhen"');
     expect(validateWalkPlan({ ...good, doneWhen: { text: 'Saved', urlPath: '/done' } }).doneWhen).toEqual({ text: 'Saved', urlPath: '/done' });
+    bad({ doneWhen: { all: [] } }, 'doneWhen.all');
+    bad({ doneWhen: { all: 'Saved' } }, 'doneWhen.all');
+    bad({ doneWhen: { all: ['Saved', ' '] } }, 'doneWhen.all');
+    bad({ doneWhen: { all: ['Saved', 3] } }, 'doneWhen.all');
+    bad({ doneWhen: { text: 'Saved', all: ['Saved'] } }, 'text or all, not both');
+    expect(validateWalkPlan({ ...good, doneWhen: { all: ['Saved', 'Email only'] } }).doneWhen).toEqual({ all: ['Saved', 'Email only'] });
   });
   test('out may leave the tree only with allowOutside', () => {
     expect(validateWalkPlan({ ...good, out: '/tmp/x' }, { allowOutside: true }).out).toBe('/tmp/x');
@@ -567,6 +573,26 @@ test('CLI says on stderr when doneWhen held before the first step, and the walk 
   expect(res.code, res.stderr).toBe(0);
   expect(res.stderr).toContain('doneWhen already held');
   expect(JSON.parse(res.stdout)).toMatchObject({ outcome: 'done', doneWhen: { met: null, invalid: 'held before the first step' } });
+});
+
+// doneWhen.all: the SPEC's Core task done when: "A" + "B". Every string has to be on the page at once.
+for (const [label, all, met, atStep] of [
+  ['both strings on the page', ['Saved.', 'Overdue alerts: email only.'], true, 4],
+  ['one string never on the page', ['Saved.', 'Overdue alerts: never'], false, null],
+]) {
+  test(`doneWhen.all with ${label} is met ${met}`, async () => {
+    const { plan, slugDir } = await planFor('clean', { doneWhen: { all } });
+    await runScript(await open(plan), await json(W('clean.script.json')));
+    expect((await readLog(slugDir)).doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: atStep, metAtEnd: met, met });
+  });
+}
+test('doneWhen.all counts only visible text, like text', async () => {
+  const { plan, slugDir } = await probePlan('hidden-done', { doneWhen: { all: ['All finished', 'Reveal'] } });
+  const walk = await open(plan);
+  await walk.look();
+  await click(walk, 'button', 'Reveal');
+  await walk.finish({ outcome: 'done' });
+  expect((await readLog(slugDir)).doneWhen).toMatchObject({ metAtStart: false, metAtStep: 1, met: true });
 });
 
 test('text that is not visible does not count, and a paragraph-only change is a change', async () => {

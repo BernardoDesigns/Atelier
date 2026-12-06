@@ -6,6 +6,7 @@
 When the build has a task a person can try, add up to two lines under the goal sentences. `Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`, and optionally `Core task done when: <text a person sees on the screen once it is done>`. Example:
 Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
+When more than one thing must be on the screen, quote each one and join them with " + ", for example: Core task done when: "Quoted from source" + "Answering as of January 10, 2026". Every quoted string has to be on the page at once.
 A SPEC with no Core task line is valid and is simply not walked.
 A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk. -->
 
