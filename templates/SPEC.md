@@ -8,7 +8,8 @@ Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
 When more than one thing must be on the screen, quote each one and join them with " + ", for example: Core task done when: "Quoted from source" + "Answering as of January 10, 2026". Every quoted string has to be on the page at once.
 A SPEC with no Core task line is valid and is simply not walked.
-A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk. -->
+A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk.
+If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state. -->
 
 ## User and core tension
 
@@ -22,7 +23,7 @@ A visual-only build nobody can try says `Core task: none, visual-only`, then a l
 
 ## States to cover
 
-<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output, add four more: "pending", "failed", "low confidence" and "overridden". One that waits on a later ticket stays, written "- overridden | not applicable until S6: <reason of three words or more>", and is not rendered. Ugly data cases from Data to cover go here too, by the names given in that section. -->
+<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output and the Button version line under Goal says the model is needed, add six more: "pending", "failed", "low confidence", "overridden", "out of scope" (the reply says what it won't do and offers the closest real control) and "answers with actions" (the reply carries real controls for the next step). One that waits on a later ticket stays, written "- overridden | not applicable until S6: <reason of three words or more>", and is not rendered. Ugly data cases from Data to cover go here too, by the names given in that section. -->
 
 - default
 - hover

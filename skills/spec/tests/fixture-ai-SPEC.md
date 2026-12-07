@@ -4,6 +4,8 @@
 
 Support agents read an AI summary of each customer thread, and fix it when it is wrong.
 
+Button version: a Show first and last message toggle that expands the row in place. Model needed for: condensing a long thread into two plain sentences.
+
 ## User and core tension
 
 A support agent wants to skim fast but cannot afford to act on a wrong summary. The agent's own judgment wins over the model's.
@@ -14,6 +16,8 @@ A support agent wants to skim fast but cannot afford to act on a wrong summary. 
 - [ ] A low confidence summary shows a visible warning in words.
 - [ ] The agent can replace a summary with their own text, and the row says it was edited.
 - [ ] A failed summary shows an error and a retry button.
+- [ ] A thread under legal hold says it won't be summarised and offers the Open thread button.
+- [ ] A summary that mentions a refund carries an Open refund button that opens the refund form for that thread.
 
 ## States to cover
 
@@ -29,6 +33,8 @@ A support agent wants to skim fast but cannot afford to act on a wrong summary. 
 - failed
 - low confidence
 - overridden
+- out of scope
+- answers with actions
 
 ## Data to cover
 

@@ -609,7 +609,12 @@ critic_ugly_data() {
 }
 critic_ai_output() {
   has "$CRITIC" 'Does it say what it is?' && has "$CRITIC" 'Does it say how sure it is?' \
-    && has "$CRITIC" 'Does it say how to override it?' && has "$CRITIC" '`pending`, `failed`, `low confidence` and `overridden`'
+    && has "$CRITIC" 'Does it say how to override it?' \
+    && has "$CRITIC" '`pending`, `failed`, `low confidence`, `overridden`, `out of scope` and `answers with actions`' \
+    && has "$CRITIC" 'Check each of the six states has a shot' \
+    && has "$CRITIC" 'offers a real control, the closest one the product has' \
+    && has "$CRITIC" 'the controls in the reply work, not just appear' \
+    && has "$CRITIC" 'A control that is drawn but does nothing is a finding'
 }
 critic_four_evidence_kinds() {
   # Exactly four evidence kinds: Screenshot, Diff, Frames (the contact sheet) and Walk (a walk step shot).
@@ -647,7 +652,7 @@ critic_motion_duties() {
     && has "$CRITIC" 'Score every rubric gate (`G1` to `G11`'
 }
 check "critic: reads Data to cover, checks the matching shots, cites the shot path" critic_ugly_data
-check "critic: asks the three AI output questions across the four AI states" critic_ai_output
+check "critic: asks the three AI output questions across the six AI states, a real control for out of scope, working controls for answers with actions" critic_ai_output
 check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
