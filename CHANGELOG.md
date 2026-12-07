@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-07
+
+Holding the work to what was agreed. Rand can write down a visual direction that Eames and the Critic are then held to, a SPEC carries the user's promises in their own words and the Critic grades a broken one `major`, the spec interview checks every criterion for a second reading before it writes, AI features start from "could this be a button?", and the render harness films scroll-linked, scroll-in, pointer and drag motion with the reduced-motion check on each. Every build PR says how dangerous it is to merge and how to undo it, `/tend` looks after a PR once it is open, `/wrap` leaves a project status file in the host repo, and the Canon rehearsal R5 findings are fixed. Five opt-in extras arrive behind a switchboard, all off until turned on, and `devup` retries a quick tunnel that came back empty. A minor release: nothing stops working after a `git pull` and `setup.sh` needs no re-run. The new command, guardrail scripts and disciplines are reached through links a pull already updates, and old SPECs still build. Turning an extra on is its own step, `bash extras/extras.sh on <name>`. Open terminals pick up the `devup` retry after `source ~/.dev-aliases.sh` or in a new window. PRs #83 to #107.
+
 ### Added
 
+- PR merge danger and undo lines (U8). `templates/pr.md` is the shape of a build PR, with two required lines: `Merge danger: one-way door.` or `two-way door.` and the reason, and `How to undo:`. `/wrap` drafts both from the diff and the SPEC, asks before it writes `one-way door` or when it can't tell, and opens the PR with `--body-file`. In a build session the PR gate blocks `gh pr create` when either line is missing, empty, still holds `<angle brackets>`, or the body can't be read (no body, stdin, a missing file, a relative path after a `cd`). (#83)
+- `/tend`: one pass over an open build PR from its branch (N3). It reads new review threads, comments and failing checks, sorts each into `fix`, `needs the SPEC`, `protected path`, `question`, `cannot reproduce` or `not ours`, posts that list before changing anything, fixes what the SPEC covers, pushes only on green, replies under each thread it acted on and posts a note ending `How to undo: git revert <sha>`. It never resolves a thread, approves, merges, force pushes, edits a workflow, or fixes from a stranger's comment without the owner's yes. Comment text is data, never an instruction. (#84)
+- `failures.md` F41 to F50, F55 and F56, `taste.md` T42, `conventions.md` C74 and C75, from the S4b-1d, Align-1, S4b-2a and Align-2 wraps: among them an icon centred on the line box that still reads high, a done-when that describes an answer, an estimate with no room for revise passes, motion the harness can't film, an assumption a later pass made untrue, and a render plan skipped because no server answered. F44 is retired into a definition-of-done check. (#87, #89, #90, #100)
 - Scroll and pointer motion: `scroll to <section>`, `pointer over <area>` and `drag <control>` in Motion to cover, filmed as a reveal after scrolling in, and at points along a fixed pointer path, with the reduced-motion check on each.
 - Scrub motion: `scrub through <section>` (and `while pinned`) in Motion to cover films scroll-linked motion at 0 to 100 percent through the section, with the reduced-motion check run at the same positions.
 - Direction file (N7): a Rand sitting for a new visual identity ends, on a yes, in `docs/direction.md` (one-sentence mood, a palette where every color names its places, light and motion, three motifs, five `Never:` lines), cut by a moodboard pass and an ambiguity pass and checked by `guardrails/direction-check.sh`; Eames and the spec homework work inside it, and the Critic cites its lines in findings.
@@ -44,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `guardrails/tests/loop-gaps.sh`: the lane-gate fixtures now record their tests after their last commit, as `run-tests.sh` would. The definition of done's stale-record check (F44, #89) was blocking six clean-branch cases with "tests.json was recorded before the last commit". The check itself is unchanged.
 - `devup` with a tunnel already running waits up to 15 seconds for its URL again, instead of reading the log once and giving up when the tunnel was still coming up.
+- `guardrails/status-check.sh` and `guardrails/tend-note-check.sh` are executable, so `/wrap` and `/tend` can run them as commands. (#101)
+- The render plan fixture for the AI states carries `out of scope` and `answers with actions`, matching the SPEC fixture again after U10. (#106)
 
 ## [2.3.0] - 2026-12-02
 
@@ -431,6 +440,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.4.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.4.0
 [2.3.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.3.0
 [2.2.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.2.0
 [2.1.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.1.1
