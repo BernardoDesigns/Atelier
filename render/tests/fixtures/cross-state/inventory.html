@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory</title>
+<link rel="stylesheet" href="/style.css">
+<script>
+  if (location.search.includes('planted')) document.documentElement.classList.add('planted');
+  // ?open on the URL shows the confirm dialog, as the ticket's "open" state does.
+  addEventListener('DOMContentLoaded', () => { document.getElementById('confirm').hidden = !location.search.includes('open'); });
+</script>
+</head>
+<body>
+<main>
+<h1>Inventory</h1>
+<label for="status">Status</label>
+<select id="status"><option>All</option><option>Out</option></select>
+<table>
+  <thead><tr><th>Item</th><th>Shelf</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Cinema camera body</th><td>A3</td><td><button class="destructive" aria-label="Retire">Retire</button></td></tr>
+    <tr><th scope="row">Shotgun microphone</th><td>B1</td><td><button class="destructive" aria-label="Retire">Retire</button></td></tr>
+  </tbody>
+</table>
+</main>
+<div class="overlay" id="confirm" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Retire cinema camera body?</h2>
+    <p>It leaves the active inventory. Its history stays on record.</p>
+    <button class="outline">Cancel</button>
+    <button class="destructive">Retire cinema camera body</button>
+  </div>
+</div>
+</body>
+</html>

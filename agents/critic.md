@@ -17,7 +17,7 @@ Open with the user's core tension. Read it from the SPEC heading "User and core 
 Read these, nothing else is needed:
 
 - The SPEC named in `.atelier/session.json`
-- `.atelier/renders/<slug>/manifest.json`, `axe.json` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
+- `.atelier/renders/<slug>/manifest.json`, `axe.json`, `cross-state.md` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text). The Trace needs it
 - The walk log, `.atelier/walk/<slug>/log.json`, and the `step-NN.png` shots beside it, when the parent session gives you a log path. Without one, the run was not walked
@@ -77,6 +77,18 @@ Check each of the six states has a shot and that the answers hold in all of them
 - `answers with actions`: the controls in the reply work, not just appear. Each one has to reach its next step, in the walk log or in the handler the diff wires to it. A control that is drawn but does nothing is a finding, with a `Walk:` or `Diff:` line.
 
 If the build shows model output but the SPEC lists none of the six states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.
+
+## Cross-state
+
+Some defects only show when the same element is compared across screens: a button that is 40px in one state and 36px in another, two reds on one kind of button. Do not hunt for these by eye. The render writes `cross-state.md` beside the manifest (the manifest's `crossState` key names it). It follows each named element, by role and name, through every state, theme and breakpoint, and lists under Candidates each difference nobody has explained yet: `size`, `type`, `text colour`, `background`, `border`, `position` (a jump of a few pixels), `near fills` (two close colours on one kind of control) and `flat type` (a heading set like the labels under it). Read it on every pass. With no such file (an older render), say `Cross-state: no table` in the P2 note and go on.
+
+Take the candidates one at a time, and open both shots a row names before you decide:
+
+- The SPEC or the direction file explains it: not a finding. A colour the SPEC lists for a disabled or pending state, two heights the SPEC states, a state the SPEC asks to look different. The row's Note says when an element is `disabled`, `on` or `busy` in one of the shots.
+- Nothing explains it, and the shots show it: a numbered finding. Say the element, both values and both shots in the reason, for example "The Save button is 40px tall in default and 36px in error (`error.light.md.png`)". Its one evidence line is the `Screenshot:` of the shot where it shows best, and the reason names the other shot by its file name. It is graded as any finding is, and it moves P2 Consistency, or G10 for `flat type`.
+- The shots show no difference a person could see: drop it and write nothing.
+
+Several rows with one cause (one button, three properties) are one finding. A row is a lead, never a verdict: no finding without opening both shots, and no finding the SPEC explains. End the P2 note with the count, `Cross-state: <n> candidates, <m> findings, <k> explained by the SPEC.`
 
 ## Trace
 

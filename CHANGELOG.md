@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
+- Critic cross-state pass: every render now writes `cross-state.md`, a table that follows each named element through every state, theme and breakpoint and lists the differences nobody has explained (size, type, colours, a small jump, two near reds, a heading set like its labels). The Critic turns each one the SPEC doesn't explain into a finding that names both shots. Calibration defects D10 and D12.
 - Host CI kit: `templates/ci/install.py` reads a host's `package.json` and lockfile and writes a workflow with only the checks it has scripts for, plus one `checks ok` check to require.
 
 ### Changed
