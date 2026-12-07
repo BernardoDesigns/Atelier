@@ -27,7 +27,7 @@ function statesFromSpec(text) {
 }
 
 const UGLY = ['longest string', 'missing optional fields', 'one item', 'many items'];
-const AI = ['pending', 'failed', 'low confidence', 'overridden'];
+const AI = ['pending', 'failed', 'low confidence', 'overridden', 'out of scope', 'answers with actions'];
 
 test('the plan from the AI and data SPEC has a target for every ugly case and AI state', async () => {
   const states = statesFromSpec(await readFile(specFile, 'utf8'));
@@ -52,7 +52,7 @@ test('the plan from the AI and data SPEC has a target for every ugly case and AI
 });
 
 test('rendering the fixture gives a shot for each ugly case and AI state, with the planted overflow at 375', async () => {
-  test.setTimeout(180000); // 12 states x 6 shots
+  test.setTimeout(210000); // 14 states x 6 shots
   const states = statesFromSpec(await readFile(specFile, 'utf8'));
   const dir = await mkTmp();
   const planFile = path.join(dir, 'plan.json');

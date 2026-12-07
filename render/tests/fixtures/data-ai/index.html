@@ -48,6 +48,12 @@
       if (kind === 'overridden') {
         return '<div><span class="tag">Edited by you</span><p class="summary">Password reset worked, customer still locked out. Escalate to accounts.</p><p class="note">The AI summary is hidden.</p><button type="button">Restore AI summary</button></div>';
       }
+      if (kind === 'scope') {
+        return '<div>' + label + '<p class="summary">This thread is an attachment only, so there is nothing to summarise.</p><p class="note">Show the first and last message instead.</p><button type="button">Show first and last message</button></div>';
+      }
+      if (kind === 'actions') {
+        return '<div>' + label + '<span class="tag">High confidence</span><p class="summary">' + TEXT + '</p><button type="button">Send reset link</button> <button type="button">Assign to accounts</button></div>';
+      }
       return '<div>' + label + '<span class="tag">High confidence</span><p class="summary">' + TEXT + '</p><button type="button">Write my own</button></div>';
     }
 
@@ -79,7 +85,9 @@
       'pending': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'pending' }]); },
       'failed': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'failed' }]); },
       'low-confidence': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'low' }]); },
-      'overridden': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'overridden' }]); }
+      'overridden': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'overridden' }]); },
+      'out-of-scope': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'scope' }]); },
+      'answers-with-actions': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'actions' }]); }
     };
 
     var key = new URLSearchParams(location.search).get('state') || 'default';

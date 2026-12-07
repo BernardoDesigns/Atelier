@@ -13,6 +13,8 @@
     { "state": "pending", "url": "/index.html?state=pending" },
     { "state": "failed", "url": "/index.html?state=failed" },
     { "state": "low confidence", "url": "/index.html?state=low-confidence" },
-    { "state": "overridden", "url": "/index.html?state=overridden" }
+    { "state": "overridden", "url": "/index.html?state=overridden" },
+    { "state": "out of scope", "url": "/index.html?state=out-of-scope" },
+    { "state": "answers with actions", "url": "/index.html?state=answers-with-actions" }
   ]
 }
