@@ -63,6 +63,9 @@
     { "state": "spin", "url": "/spin.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "scrub-css", "url": "/scrub-css.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "work", "trigger": { "scrub": "#work" } }] } },
     { "state": "scrub-ignored", "url": "/scrub-ignored.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "work", "trigger": { "scrub": "#work" } }] } },
-    { "state": "scrub-js", "url": "/scrub-js.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "story", "trigger": { "scrub": "#story", "range": "contain" } }] } }
+    { "state": "scrub-js", "url": "/scrub-js.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "story", "trigger": { "scrub": "#story", "range": "contain" } }] } },
+    { "state": "scroll-reveal", "url": "/scroll-reveal.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "reveal", "trigger": [{ "scroll": "#work" }], "windowMs": 600 }] } },
+    { "state": "pointer-follow", "url": "/pointer-follow.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "follow", "trigger": { "pointer": "#area" } }] } },
+    { "state": "drag", "url": "/drag.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "swipe", "trigger": { "drag": "#first", "by": [-200, 0] } }] } }
   ]
 }

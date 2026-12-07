@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scroll to: a reveal when the section enters the view</title>
+<script>if (location.search.includes('ignore-reduced')) document.documentElement.className = 'ignore';</script>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .spacer { height: 1400px; }
+  #work { padding: 24px; }
+  .card { max-width: 300px; padding: 20px; border: 1px solid #888; border-radius: 8px; opacity: 0; transform: translateY(24px);
+    transition: opacity 250ms ease-out, transform 250ms ease-out; }
+  .card.in { opacity: 1; transform: none; }
+  /* Reduced motion: a fade only. ?ignore-reduced drops this rule, so the card still rises. */
+  @media (prefers-reduced-motion: reduce) { html:not(.ignore) .card { transform: none; transition: opacity 150ms ease-out; } }
+</style>
+</head>
+<body>
+<div class="spacer"><p>Intro</p></div>
+<section id="work"><div class="card"><h2>Selected work</h2></div></section>
+<div class="spacer"></div>
+<script>
+  const card = document.querySelector('.card');
+  new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) e.target.classList.add('in');
+  }, { threshold: 0.2 }).observe(card);
+</script>
+</body>
+</html>

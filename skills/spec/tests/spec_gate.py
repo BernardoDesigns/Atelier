@@ -263,8 +263,9 @@ def motion_gate(body):
     """Motion to cover rule from SKILL.md: returns what is wrong with the block.
     One bullet per transition: - <name> | state: <state> | starts: <trigger> [| primary: <action>]
     A trigger is "page load", "click on <control>", "hover on <control>", "typing in <control>",
-    "response <kind> after click on <control>" or "scrub through <section>" (optionally ending
-    "while pinned"). A page load names its primary action. No other trigger has a primary field."""
+    "response <kind> after click on <control>", "scrub through <section>" (optionally ending
+    "while pinned"), "scroll to <section>", "pointer over <area>" or "drag <control>". A page load
+    names its primary action. No other trigger has a primary field."""
     lines = meaningful(body.get("Motion to cover", []))
     if not lines:
         return ["Motion to cover"]
@@ -293,7 +294,8 @@ def motion_gate(body):
             problems.append("Motion to cover: unknown state in: " + item)
         trig = starts[len("starts: "):].strip() if starts.startswith("starts: ") else ""
         is_load = trig == "page load"
-        named = [p for p in ("click on ", "hover on ", "typing in ") if trig.startswith(p) and trig[len(p):].strip()]
+        named = [p for p in ("click on ", "hover on ", "typing in ", "scroll to ", "pointer over ", "drag ")
+                 if trig.startswith(p) and trig[len(p):].strip()]
         if re.fullmatch(r"response \S+ after click on \S.*", trig):
             named = ["response"]
         if re.fullmatch(r"scrub through (?!while pinned$)\S.*", trig):
