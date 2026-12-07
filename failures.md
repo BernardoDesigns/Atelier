@@ -442,3 +442,19 @@ Shows up as: A test that passes while exercising nothing, or a call count that i
 Instead: Make a stub that must not be called throw when called, so it also catches the test's own mistakes.
 Source: plan
 Status: draft
+
+### F55
+Name: An assumption a later pass made untrue
+Trap: A revise pass changes the thing an earlier assumption describes, and the assumptions log still says the old fact.
+Shows up as: A log at the wrap review that reports a 17px reading the build already fixed, or says no render plan exists after one was made.
+Instead: Each pass rereads the assumptions its change touches and corrects them in the same pass, saying what changed and when.
+Source: wrap:2026-12-07 assumption A6
+Status: draft
+
+### F56
+Name: A render plan skipped because no server answered
+Trap: Nothing answers at the base URL, so the Builder skips the render plan and logs it as an assumption instead of stopping.
+Shows up as: No manifest and no scale 2 targets, and the gap found only when the session tries to close.
+Instead: With no base URL, stop and ask the owner to start the server. A missing render plan is never an assumption.
+Source: wrap:2026-12-07 assumption A8
+Status: draft
