@@ -234,6 +234,16 @@ const PAGE_INIT = String.raw`(() => {
     try { nativePause.call(a); } catch {}
     return a;
   };
+  // reverse() plays the animation through the browser's own play, not the wrapped one, so without this it runs
+  // backwards in real time until it is first stepped, and its frame 0 is no longer its end on a slow machine.
+  // Stepping honours the negative playbackRate, so it is held at its new start and marked as running.
+  const nativeReverse = Animation.prototype.reverse;
+  Animation.prototype.reverse = function () {
+    const r = nativeReverse.call(this);
+    M.pageState.set(this, 'running');
+    if (this.timeline instanceof DocumentTimeline) { try { nativePause.call(this); } catch {} }
+    return r;
+  };
 
   // Does the page itself want this animation running? A CSS animation: the page's own animation-play-state,
   // read with the hold switched off for one style read. Anything the page paused or played through the

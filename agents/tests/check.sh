@@ -1588,7 +1588,8 @@ build_walk_step() {
     && has "$BUILD" 'check it first, as the only command on the line: `python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py --walk-check <SPEC path> .atelier/walk-plan.json`' \
     && has "$BUILD" 'Never compare the lines by eye. Walk only if it exits 0. On any other exit, a missing stamp included' \
     && has "$BUILDER" 'Then stamp the plan, as the only command on the line: `python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py --walk-stamp <SPEC path> .atelier/walk-plan.json`' \
-    && has "$BUILDER" 'Never write or edit the hash file yourself' \
+    && has "$BUILDER" 'Never write or edit the hash file yourself. It is scratch, like the plan beside it: never stage or commit it.' \
+    && has "$BUILD" 'The hash file is scratch, like `critique.md`: never staged or committed' \
     && has "$BUILD" 'record `not walked: the walk plan does not match the SPEC'"'"'s Core task line`' \
     && has "$BUILD" 'run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
     && has "$BUILD" 'Run only the `walker` agent type. If it is missing (no such agent in this install), refused with zero tools, or its tool fails to start, never run another agent type in its place and never walk the prototype yourself, with any tool' \

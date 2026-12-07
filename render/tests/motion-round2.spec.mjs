@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(cleanupTmp);
@@ -11,33 +12,47 @@ const TOKENS = path.join(fixtures('motion-tokens'), 'atelier.motion.json');
 const LIGHT_SM = [{ theme: 'light', bp: 'sm' }];
 const load = (state, primary) => ({ state, url: `/${state}.html`, motion: { ...(primary ? { primary } : {}), shots: LIGHT_SM, transitions: [{ name: 't', trigger: 'load', windowMs: 800 }] } });
 const motion = (m, state) => m.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm').motion[0];
-const same = async (r1, f1, r2, f2) => (await r1.file(f1)).equals(await r2.file(f2));
+// Two frames differ: keep both in the test's output folder, so a CI failure uploads what it compared.
+const same = async (r1, f1, r2, f2) => {
+  const [a, b] = [await r1.file(f1), await r2.file(f2)];
+  if (a.equals(b)) return true;
+  for (const [f, buf] of [[f1, a], [f2, b]]) await writeFile(test.info().outputPath(f.replace(/[\\/]/g, '_')), buf);
+  return false;
+};
 
 let S;
 let T;
 let U;
+// One CLI run has a 120s limit in the helper, so the batches stay small enough to fit it on a slow CI runner
+// too (15 states in one run did not). A run that produced no manifest fails here, with the CLI's own words.
+const batch = async (slug, targets) => {
+  const r = await renderMotion(slug, targets, { tokens: TOKENS });
+  if (!r.manifest) throw new Error(`${slug}: no manifest (exit ${r.res.code})\n${r.res.stderr.slice(-2000)}`);
+  return r;
+};
 test.beforeAll(async () => {
   test.setTimeout(560000);
-  S = await renderMotion('motion-s', [
-    load('hero-mixed'),
-    load('translate-pseudo'),
-    load('left-pseudo'),
-    load('shimmer'),
-    load('translate-only'),
-    { state: 'replay', url: '/replay.html', motion: { shots: LIGHT_SM, transitions: [{ name: 't', trigger: [{ click: '#open' }], windowMs: 800 }] } },
-    load('modal', '#cta'),
-    load('curtain', '#cta'),
-    load('declarative'),
-    load('reverse'),
-    load('forward'),
-    load('pause-mid'),
-    load('paused-later'),
-    load('multi'),
-    load('shadow'),
-  ], { tokens: TOKENS });
-  T = await renderMotion('motion-t', [load('shadow'), load('declarative')], { tokens: TOKENS });
-  // Their own batch: each of these takes a second capture, and one CLI run has a 120s limit in the helper.
-  U = await renderMotion('motion-u', [load('media'), load('script-clip'), load('snap-clip'), load('script-fade'), load('bob')], { tokens: TOKENS });
+  const parts = [
+    await batch('motion-s1', [load('hero-mixed'), load('translate-pseudo'), load('left-pseudo'), load('shimmer'), load('translate-only')]),
+    await batch('motion-s2', [
+      { state: 'replay', url: '/replay.html', motion: { shots: LIGHT_SM, transitions: [{ name: 't', trigger: [{ click: '#open' }], windowMs: 800 }] } },
+      load('modal', '#cta'),
+      load('curtain', '#cta'),
+      load('declarative'),
+    ]),
+    // reverse and forward share a run: their frames are compared byte for byte, which holds only within one browser.
+    await batch('motion-s3', [load('reverse'), load('forward'), load('pause-mid'), load('paused-later'), load('multi'), load('shadow')]),
+  ];
+  S = {
+    manifest: { shots: parts.flatMap((p) => p.manifest.shots) },
+    file: async (f) => {
+      for (const p of parts) if (await p.exists(f)) return p.file(f);
+      throw new Error(`no batch of motion-s has ${f}`);
+    },
+  };
+  T = await batch('motion-t', [load('shadow'), load('declarative')]);
+  // Their own batch: each of these takes a second capture.
+  U = await batch('motion-u', [load('media'), load('script-clip'), load('snap-clip'), load('script-fade'), load('bob')]);
 });
 
 test('an Animation on one property does not hide a script writing another on the same element', () => {
