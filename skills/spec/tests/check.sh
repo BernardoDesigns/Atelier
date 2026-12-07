@@ -181,6 +181,56 @@ check("the same SPEC with the core task lines removed has no such line and the g
 check("a SPEC with a Core task and no done line is valid too",
       spec_gate(re.sub(r"^Core task done when:.*\n", "", fix, flags=re.M)) == [])
 
+# F42 (Canon rehearsal finding 13): a done-when that describes an answer can never fire. The gate
+# had no check on the done-when text before this; the fixture carries the real line from S4b-1d.
+f42 = spec_gate(read(os.path.join(os.path.dirname(gate_p), "fixture-done-when-answer-SPEC.md")))
+check("gate refuses the F42 done-when (the walker names quotes 1 and 2), and only for that",
+      len(f42) == 1 and "describes an answer, not text the screen shows (F42)" in f42[0], str(f42))
+DW = "Core task done when: Saved. Weekly summary: off."
+for label, line, ok in [
+    ("plain screen text", DW, True),
+    ("quoted strings joined with +", 'Core task done when: "Quoted from source" + "Answering as of January 10, 2026"', True),
+    ("a quoted string that says user", 'Core task done when: "User removed"', True),
+    ("the user knows the answer", "Core task done when: the user knows which plan is cheaper", False),
+    ("they pick a plan", "Core task done when: they pick the Pro plan", False),
+    ("the person identifies a row", "Core task done when: the person identifies the late rental", False),
+]:
+    got = spec_gate(fix.replace(DW, line))
+    check(("gate accepts a done-when of " if ok else "gate rejects a done-when where ") + label,
+          got == [] if ok else any("(F42)" in p for p in got), str(got))
+check("spec-writing.md runs the ambiguity pass before the SPEC is written, and counts out loud",
+      "## The ambiguity pass" in skill and skill.index("## The ambiguity pass") < skill.index("## The refusal rule")
+      and "could two Builders read this two ways?" in skill and "No adjective without a noun to hold it." in skill
+      and '"the answer shows within 2 seconds" is in' in skill
+      and "`Ambiguity pass: <n> lines checked, <m> changed.`" in skill
+      and "and the ambiguity pass is done:" in skill
+      and all(s in skill.split("## The ambiguity pass")[1].split("## The refusal rule")[0]
+              for s in ("`Core task:`", "`Core task done when:`", "`Button version:`", "every acceptance criterion", "`Recommended:`")))
+
+# U13: a SPEC split before any build names its riskiest slice.
+G9 = "- G9 PR hygiene\n"
+SPLIT = G9 + "\nSplit: PR 1 the streamed answer; PR 2 the countdown and retry\n"
+for label, text, want in [
+    ("a split with its riskiest slice", fix.replace(G9, SPLIT + "Riskiest slice: the streamed answer. Why riskiest: no citations means nothing to show\n"), None),
+    ("a split with no riskiest slice", fix.replace(G9, SPLIT), "needs 'Riskiest slice:"),
+    ("a riskiest slice with one-word parts", fix.replace(G9, SPLIT + "Riskiest slice: answers. Why riskiest: hard\n"), "three words or more"),
+]:
+    got = spec_gate(text)
+    check(("gate accepts " if want is None else "gate rejects ") + label,
+          got == [] if want is None else any(want in p for p in got), str(got))
+
+# U11 homework sample: three planted ambiguous lines and the flags the pass should raise. The pass is
+# judgment, so no runner checks a model against it; this only keeps the sample honest. Owed: the
+# portfolio redo's first /spec, run against the sample.
+amb = os.path.join(os.path.dirname(gate_p), "ambiguity")
+amb_spec, amb_flags = read(os.path.join(amb, "planted-SPEC.md")), read(os.path.join(amb, "expected-flags.md"))
+quoted = re.findall(r"^Line: `(.+)`$", amb_flags, flags=re.M)
+check("ambiguity sample: the planted SPEC passes the gate, so only judgment can catch it",
+      spec_gate(amb_spec) == [], str(spec_gate(amb_spec)))
+check("ambiguity sample: three flags, each quoting a line of the planted SPEC exactly, each with a Recommended: rewrite",
+      len(quoted) == 3 and all(q in amb_spec.splitlines() for q in quoted)
+      and amb_flags.count("\nRecommended: ") == 3, str(quoted))
+
 bad_missing = spec_gate(read(bad_p))
 check("reference gate refuses the incomplete SPEC and names what is missing",
       bad_missing == ["Acceptance criteria"], str(bad_missing))

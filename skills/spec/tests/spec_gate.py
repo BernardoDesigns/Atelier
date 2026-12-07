@@ -41,6 +41,11 @@ VISUAL_ONLY = "Core task: none, visual-only"
 NA_RE = re.compile(r"not applicable until (?P<ticket>[^:]*): ?(?P<reason>.*)")
 COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)")
 NOT_FILMABLE = "not filmable:"
+# F42: a done-when that names who reads the screen, or what they conclude, is an answer, not
+# text the page shows. Quoted strings are screen text and are never read for this.
+ANSWER_RE = re.compile(r"\b(walker|user|person|people|customer|reviewer|they|someone|names|finds|knows|identifies"
+                       r"|concludes|realises|realizes|understands|picks|chooses|decides|answers|notices|learns)\b", re.I)
+RISKIEST_RE = re.compile(r"Riskiest slice: (?P<slice>.+?)\. Why riskiest: (?P<why>.+)")
 
 
 def real_reason(text):
@@ -136,6 +141,31 @@ def goal_gate(body):
     if any(l.startswith("Core task done when:") for l in lines):
         problems.append("Goal: visual-only has no Core task done when line")
     return problems, True
+
+
+def done_when_gate(body):
+    """F42 (Canon rehearsal finding 13): the done-when line is text the screen shows, never the
+    answer a person reaches. Leave the line out for a find or compare task."""
+    for l in body.get("Goal", []):
+        l = l.strip()
+        if l.startswith("Core task done when:") and ANSWER_RE.search(re.sub(r'"[^"]*"', "", l[20:])):
+            return ["Goal: Core task done when describes an answer, not text the screen shows (F42);"
+                    " quote what the screen says, or leave the line out: " + l]
+    return []
+
+
+def split_gate(body):
+    """U13: a SPEC split before any build names its riskiest slice, and that slice is PR 1."""
+    lines = [l.strip() for l in body.get("Definition of done", [])]
+    if not any(l.startswith("Split:") for l in lines):
+        return []
+    risky = [l for l in lines if l.startswith("Riskiest slice:")]
+    m = RISKIEST_RE.fullmatch(risky[0]) if risky else None
+    if not m:
+        return ["Definition of done: a Split: line needs 'Riskiest slice: <slice>. Why riskiest: <why>' under it"]
+    if not (real_reason(m.group("slice")) and real_reason(m.group("why"))):
+        return ["Definition of done: both parts of the Riskiest slice line need three words or more: " + risky[0]]
+    return []
 
 
 def button_gate(body):
@@ -263,7 +293,9 @@ def spec_gate(text):
         if not meaningful(body.get(h, [])):
             missing.append(h)
     missing.extend(goal_gate(body)[0])
+    missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
+    missing.extend(split_gate(body))
     missing.extend(state_exceptions(body)[0])
     missing.extend(data_gate(body))
     if "Motion to cover" in body:

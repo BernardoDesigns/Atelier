@@ -87,6 +87,16 @@ This is the one size rule. The SPEC's size line, the Builder's stop check and ha
 - **The estimate:** in the same count, built up from finished pieces, then multiplied by 1.4 (F49). Once the project has five PRs with an estimate and an actual size, use its own median of actual over estimate instead, and say which factor you used.
 - **The revise room:** a Critic pass adds lines, so the stop line is the cap less 50, 350 source lines. An estimate over 350 after the factor is split in the SPEC before any build. On a first pass, the Builder stops and asks once the count passes the SPEC's stop line.
 - **The size line:** the SPEC's Definition of done carries it under G9 as `G9: about <estimate after the factor> source lines (<raw estimate> x <factor>). Stop and ask past 350.` A stated exception from the user replaces the stop line, with its reason, as any gate exception does.
+- **The riskiest slice:** every split, in the SPEC or in a Builder's hand-back, puts the riskiest slice in PR 1: the part that would kill the feature if it can't be built. A SPEC split before any build carries, under the size line, `Split: PR 1 <riskiest slice>; PR 2 <next slice>; ...` and under it `Riskiest slice: <the slice>. Why riskiest: <one line on why>`, each part at least three words. Recommend the slice and ask; it is written on the user's yes.
+
+## The ambiguity pass
+
+Before the SPEC is written, read back every acceptance criterion, the `Core task:` line, the `Core task done when:` line and the `Button version:` line, one at a time, and ask of each: could two Builders read this two ways?
+
+- No adjective without a noun to hold it. "Fast" is out; "the answer shows within 2 seconds" is in. The same goes for "clear", "simple", "smooth", "easy", "intuitive" and "better": each needs the number, the text or the control that makes it checkable.
+- A line that could be read two ways is rewritten, and the rewrite is written only on the user's yes. When you can't pick the rewrite yourself, it goes to the user as a question with a `Recommended:` answer. A reply that is not a decision keeps the line as the user last agreed it, and it goes to Open questions as ambiguous, with the user as owner.
+- The done-when line is text the screen shows once the task is done, never the answer a person reaches (F42). "The walker names quotes 1 and 2 as the sources" can never fire: no screen says it. For a find, compare or choose task, say the done check won't fire, leave the line out, and put the expected answer in an acceptance criterion. The gate refuses a done-when that names who reads the screen or what they conclude, outside quoted strings.
+- Say the count out loud in one line, `Ambiguity pass: <n> lines checked, <m> changed.`, then each changed line, old and new.
 
 ## The refusal rule
 
@@ -102,7 +112,7 @@ This rule is for writing a new SPEC. An older SPEC with eight headings (no `Data
 
 ## Writing the SPEC
 
-When all ten headings have content, or an honest "none" where that is allowed (Data to cover "none, not data-driven", Motion to cover "none, no motion", Visual baseline "none, first build", Open questions empty):
+When all ten headings have content, or an honest "none" where that is allowed (Data to cover "none, not data-driven", Motion to cover "none, no motion", Visual baseline "none, first build", Open questions empty), and the ambiguity pass is done:
 
 1. Fill `~/.claude/atelier/templates/SPEC.md` into a SPEC with the same title line and the same ten headings in the same order. Replace the template's HTML guidance comments with the real content. The SPEC does not record the `Found:` or `Recommended:` lines. They are interview speech, and the template and its ten headings stay as they are.
 2. Under `States to cover`, write only a bullet list, one state name per line, no prose. The one thing that may follow a name is a stated exception from step 4. It includes every state added by `Data to cover` and, for model output, the six AI states.
