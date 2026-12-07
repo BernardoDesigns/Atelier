@@ -23,7 +23,7 @@ import { writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { DESCRIBE_SRC } from './describe.mjs';
-import { normalizeEasing, TOKEN_DEFAULTS } from './plan.mjs';
+import { normalizeEasing, scrubPositions, TOKEN_DEFAULTS } from './plan.mjs';
 
 const CLOCK_START = Date.UTC(2024, 0, 1);
 const NAV_TIMEOUT = 15000;
@@ -85,7 +85,9 @@ const PAGE_INIT = String.raw`(() => {
     animatedIds: new Set(), animProps: {}, observed: [], scrollDriven: [], stepErrors: 0,
     preLeft: new WeakSet(), pos: new WeakMap(), lastT: new WeakMap(), errored: new WeakSet(),
     descs: {}, newDescs: {}, paths: {}, newPaths: {}, shifts: [], drained: 0, cur: 0, shiftSupported: false, obs: null,
+    scrub: false,
   });
+  const scrollLinked = (a) => !!a.timeline && !(a.timeline instanceof DocumentTimeline);
   const idOf = (el) => {
     let id = M.ids.get(el);
     if (!id) { id = M.nextId++; M.ids.set(el, id); M.ords.set(el, M.nextOrd++); }
@@ -272,6 +274,8 @@ const PAGE_INIT = String.raw`(() => {
     const intents = readIntents(list);
     for (const a of list) {
       if (!a.effect) continue;
+      // A scroll timeline has no end to jump to: its frame is the scroll position.
+      if (scrollLinked(a)) continue;
       if (!wantsRunning(a, intents)) { M.preLeft.add(a); continue; }
       const t = a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
       if (t && t.endTime === Infinity) { nativePause.call(a); a.currentTime = 0; }
@@ -280,9 +284,11 @@ const PAGE_INIT = String.raw`(() => {
   };
   // Start of a transition. markPre: animations that exist now are not part of it, and shifts so far are
   // dropped (a step-triggered transition). A load transition keeps every shift from the first paint on.
-  M.begin = (markPre) => {
+  // scrub: scroll-linked animations that exist now are the subject, not the "before" (see M.step).
+  M.begin = (markPre, scrub) => {
+    M.scrub = !!scrub;
     if (!markPre) return;
-    for (const a of allAnims()) M.pre.add(a);
+    for (const a of allAnims()) if (!(scrub && scrollLinked(a))) M.pre.add(a);
     if (M.obs) M.obs.takeRecords();
     M.shifts = []; M.drained = 0;
   };
@@ -334,10 +340,11 @@ const PAGE_INIT = String.raw`(() => {
     } catch {}
     if (!easings.size) easings.add('linear');
     const rec = {
-      type, property,
+      type, property, scrollLinked: scrollLinked(a),
       element: target ? descOf(target) + pseudo : '(no target)',
       path: target ? M.paths[String(idOf(target))] + pseudo : '(no target)',
-      duration: typeof timing.duration === 'number' ? timing.duration : 0,
+      // A scroll-linked animation's duration is not time (null: not token-checked, its easing still is).
+      duration: scrollLinked(a) ? null : typeof timing.duration === 'number' ? timing.duration : 0,
       easings: [...easings],
       props: [...props],
       infinite: timing.iterations === Infinity,
@@ -368,9 +375,12 @@ const PAGE_INIT = String.raw`(() => {
         M.lastT.set(a, t);
         M.pos.set(a, plain(a) ? 0 : Number(a.currentTime) || 0);
         if (!(a.timeline instanceof DocumentTimeline)) {
-          // Scroll-driven and other timelines have no time we control.
+          // Scroll-driven and other timelines have no time we control. In a scrub the scroll position is the
+          // time: play() lifts the hold for this one animation (it then ignores animation-play-state), unless
+          // the page itself keeps it paused.
           M.skip.add(a);
           M.scrollDriven.push(rec.element + ' ' + rec.property);
+          if (M.scrub && wantsRunning(a, intents)) { try { nativePlay.call(a); } catch {} }
         } else if (!wantsRunning(a, intents)) {
           M.held.add(a);
           rec.pagePaused = true;
@@ -575,6 +585,17 @@ const PAGE_INIT = String.raw`(() => {
     let count = 0, truncated = false;
     const media = { canvas: 0, video: 0 };
     const list = document.body ? [document.body, ...allIn(document.body, [])] : [];
+    // In a scrub the page scrolls between samples, so a box is read in page coordinates, except inside a fixed
+    // or sticky element, which holds still on screen. A sticky element that unpins mid-section reads as moving.
+    const pinnedMemo = new Map();
+    const pinned = (el) => {
+      if (!el) return false;
+      if (pinnedMemo.has(el)) return pinnedMemo.get(el);
+      const p = getComputedStyle(el).position;
+      const v = p === 'fixed' || p === 'sticky' || pinned(parentOf(el));
+      pinnedMemo.set(el, v);
+      return v;
+    };
     for (const el of list) {
       if (SKIP.has(el.tagName)) continue;
       if (count >= CAP) { truncated = true; break; }
@@ -582,7 +603,8 @@ const PAGE_INIT = String.raw`(() => {
       const id = idOf(el);
       descOf(el);
       const pid = parentOf(el) ? idOf(parentOf(el)) : 0;
-      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el), vr = el.getBoundingClientRect();
+      const r = M.scrub && !pinned(el) ? { x: vr.x + scrollX, y: vr.y + scrollY, width: vr.width, height: vr.height } : vr;
       if (el.tagName === 'CANVAS') media.canvas++;
       else if (el.tagName === 'VIDEO') media.video++;
       snap[id] = [round(r.x), round(r.y), round(r.width), round(r.height), cs.opacity, cs.transform, cs.visibility, cs.color,
@@ -851,7 +873,8 @@ export function checkTokens(tokens, cap) {
     violations.push(v);
   };
   for (const o of cap.observed) {
-    if (!tokens.durations.some((d) => Math.abs(d - o.duration) < 0.01)) {
+    // duration null: scroll-linked, so there is no time to compare (listed under unchecked.scrollDriven).
+    if (o.duration !== null && !tokens.durations.some((d) => Math.abs(d - o.duration) < 0.01)) {
       const value = `${o.duration}ms`;
       push({ key: stableKey(o.path || o.element, o.property, `duration ${value}`), kind: 'duration', element: o.element, path: o.path || o.element, property: o.property, value });
     }
@@ -883,7 +906,8 @@ function animatedMotion(cap) {
 }
 
 export function checkReducedMotion(normal, reduced) {
-  const keys = ['scrollDriven', 'iframes', 'media', 'closedShadowRoots'];
+  // A scrub films its scroll-linked animations at each position, so the samples see them: not unchecked there.
+  const keys = [...(normal.scrub ? [] : ['scrollDriven']), 'iframes', 'media', 'closedShadowRoots'];
   if (!reduced) return { status: 'not-checked', reason: `the reduced-motion run did not complete${normal.reducedError ? `: ${normal.reducedError}` : ''}` };
   if (normal.truncated || reduced.truncated) {
     return withUnchecked({ status: 'not-checked', reason: `more than ${ELEMENT_CAP} elements on the page: movement coverage would be incomplete, so it is not judged` }, normal, [...keys, 'truncated']);
@@ -926,7 +950,7 @@ export function checkLayoutShift(tokens, transition, cap) {
   const ceiling = tokens ? tokens.layoutShiftMax : TOKEN_DEFAULTS.layoutShiftMax;
   if (!cap.shiftSupported) return { status: 'not-checked', reason: 'this browser does not report layout-shift entries' };
   // From the start of the window to 500ms after its end, whatever the scan length.
-  const until = transition.windowMs + TAIL_MS;
+  const until = cap.scrub ? Infinity : transition.windowMs + TAIL_MS;
   const shifts = cap.shifts.filter((s) => s.t <= until);
   const total = Math.round(shifts.reduce((a, s) => a + s.value, 0) * 100000) / 100000;
   const byElement = new Map();
@@ -1039,6 +1063,23 @@ export async function capture({ makeContext, url, target, transition, primary, t
 }
 
 const TINY = { animations: 'allow', clip: { x: 0, y: 0, width: 1, height: 1 } };
+// Fake time given to the page at each scrub position, for a smoothed scroll value (a lerp, a spring) to land.
+const SCRUB_DWELL_MS = 300;
+// Window scroll positions for a section's percentages. cover (CSS view() default): 0% when its top meets the
+// bottom of the viewport, 100% when its bottom leaves the top. contain (pinned): the part of the scroll where it
+// fills the viewport, or sits wholly inside it. Clamped to what the document can scroll.
+const SCRUB_RANGE = ([sel, range, positions]) => {
+  const el = document.querySelector(sel);
+  if (!el) throw new Error(`scrub section ${sel}: no element matches`);
+  const se = document.scrollingElement || document.documentElement;
+  const vh = innerHeight;
+  const max = se.scrollHeight - vh;
+  if (max <= 0) throw new Error('the page does not scroll (scrolling inside an element is not supported)');
+  const r = el.getBoundingClientRect();
+  const top = r.top + scrollY;
+  const [a, b] = range === 'contain' ? [Math.min(top, top + r.height - vh), Math.max(top, top + r.height - vh)] : [top - vh, top + r.height];
+  return positions.map((p) => Math.round(Math.min(max, Math.max(0, a + ((b - a) * p) / 100))));
+};
 
 async function captureIn(context, { url, target, transition, primary, tokens, reduced, reapply }) {
   const page = await context.newPage();
@@ -1052,6 +1093,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     if (response && response.status() >= 400) throw new Error(`HTTP ${response.status()}`);
     await page.evaluate(reapply);
     const isLoad = transition.trigger === 'load';
+    const isScrub = !!transition.trigger.scrub;
     if (isLoad) {
       await page.evaluate('window.__atelierMotion.begin(false)');
     } else {
@@ -1063,23 +1105,42 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       await page.clock.runFor(500);
       await page.evaluate('window.__atelierMotion.settle()');
       await page.evaluate(reapply);
-      await page.evaluate('window.__atelierMotion.begin(true)');
-      await applySteps(page, transition.trigger);
+      await page.evaluate(`window.__atelierMotion.begin(true, ${isScrub})`);
+      if (!isScrub) await applySteps(page, transition.trigger);
     }
 
     const { windowMs, frames: n } = transition;
-    const frameTimes = Array.from({ length: n }, (_, i) => Math.round((i * windowMs) / (n - 1)));
-    // The reduced run scans as long as the normal one, so late content is not compared with a run that ended early.
-    const scanLoad = isLoad && primary;
-    const stepMs = scanLoad && !reduced ? 25 : 50;
-    const scanEnd = scanLoad ? Math.max(windowMs, (tokens ? tokens.loadBudgetMs : TOKEN_DEFAULTS.loadBudgetMs) + 500) : windowMs;
-    const times = [...new Set([...range(0, scanEnd + TAIL_MS, stepMs), ...frameTimes])].sort((a, b) => a - b);
-    const wantFrame = (t) => (reduced ? t === 0 || t === windowMs : frameTimes.includes(t));
+    let frameTimes;
+    let times;
+    let scrollTo = null; // scrub: the scroll position of each sample time
+    if (isScrub) {
+      const ys = await page.evaluate(SCRUB_RANGE, [transition.trigger.scrub, transition.trigger.range, scrubPositions(transition.frames)]);
+      frameTimes = ys.map((_, i) => (i + 1) * SCRUB_DWELL_MS);
+      times = frameTimes;
+      scrollTo = new Map(frameTimes.map((t, i) => [t, ys[i]]));
+    } else {
+      frameTimes = Array.from({ length: n }, (_, i) => Math.round((i * windowMs) / (n - 1)));
+      // The reduced run scans as long as the normal one, so late content is not compared with a run that ended early.
+      const scanLoad = isLoad && primary;
+      const stepMs = scanLoad && !reduced ? 25 : 50;
+      const scanEnd = scanLoad ? Math.max(windowMs, (tokens ? tokens.loadBudgetMs : TOKEN_DEFAULTS.loadBudgetMs) + 500) : windowMs;
+      times = [...new Set([...range(0, scanEnd + TAIL_MS, stepMs), ...frameTimes])].sort((a, b) => a - b);
+    }
+    const lastT = frameTimes[frameTimes.length - 1];
+    const wantFrame = (t) => (reduced ? t === frameTimes[0] || t === lastT : frameTimes.includes(t));
 
     const samples = [];
     const frames = [];
+    const scrollYs = [];
     let prev = 0;
     for (const t of times) {
+      if (scrollTo) {
+        // Scroll, render a frame so the scroll event, scroll timelines and observers see it, then give the page's
+        // own easing (a lerp, a spring) the dwell on the fake clock before the sample.
+        await page.evaluate((y) => window.scrollTo({ top: y, left: window.scrollX, behavior: 'instant' }), scrollTo.get(t));
+        await page.screenshot(TINY);
+        scrollYs.push(await page.evaluate('Math.round(window.scrollY)'));
+      }
       if (t > prev) await page.clock.runFor(t - prev);
       prev = t;
       // Step every animation. One that reached its end is finished, which fires its events at the next frame;
@@ -1108,7 +1169,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     // did the same thing give the same fingerprint.
     const fingerprint = sha(JSON.stringify(samples), ...frames.map((f) => f.buf));
     return {
-      samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint,
+      samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
       media: { canvas: Math.max(0, ...samples.map((s) => s.media.canvas)), video: Math.max(0, ...samples.map((s) => s.media.video)) },
@@ -1131,7 +1192,7 @@ async function writeContactSheet(browser, file, caption, frames) {
   try {
     const page = await context.newPage();
     const figures = frames
-      .map((f) => `<figure><img src="data:image/png;base64,${f.buf.toString('base64')}"><figcaption>${f.t} ms</figcaption></figure>`)
+      .map((f) => `<figure><img src="data:image/png;base64,${f.buf.toString('base64')}"><figcaption>${esc(f.label || `${f.t} ms`)}</figcaption></figure>`)
       .join('');
     await page.setContent(
       `<!doctype html><meta charset="utf-8"><style>
@@ -1154,7 +1215,7 @@ figcaption{margin-top:6px;text-align:center}
 // ---------------------------------------------------------------------------------------------------------
 
 const notChecked = (reason) => Object.fromEntries(CHECKS.map((c) => [c, { status: 'not-checked', reason }]));
-const triggerName = (t) => (t.trigger === 'load' ? 'load' : 'steps');
+const triggerName = (t) => (t.trigger === 'load' ? 'load' : t.trigger.scrub ? 'scrub' : 'steps');
 
 // Every motion check not-checked with one reason, and no strip written: a Storybook target, or a shot whose
 // still did not work. Never a silent pass.
@@ -1173,7 +1234,11 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
   const primary = target.motion.primary || null;
   for (const transition of target.motion.transitions) {
     const base = `${target.state}.${theme}.${bp}.motion-${transition.name}`;
-    const entry = { name: transition.name, trigger: triggerName(transition), windowMs: transition.windowMs };
+    const scrub = transition.trigger.scrub ? transition.trigger : null;
+    const entry = {
+      name: transition.name, trigger: triggerName(transition), windowMs: transition.windowMs,
+      ...(scrub ? { section: scrub.scrub, range: scrub.range, positions: scrubPositions(transition.frames) } : {}),
+    };
     const written = [];
     try {
       const args = { makeContext, url: targetUrl, target, transition, primary, tokens, reapply };
@@ -1187,8 +1252,12 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
 
       // The four checks come from the normal capture and the reduced one, before anything that can fail
       // later (the determinism re-run, the contact sheet).
+      // A scrub's frames are scroll positions: each is labelled with its percentage, and the window scrollY of
+      // each position is kept (equal neighbours mean the document could not scroll that far).
+      if (scrub) normal.frames.forEach((f, i) => { f.label = `${scrubPositions(transition.frames)[i]}% (scrollY ${normal.scrollYs[i]})`; });
       Object.assign(entry, {
-        frameTimes: normal.frameTimes,
+        frameTimes: scrub ? [] : normal.frameTimes,
+        ...(scrub ? { scrollY: normal.scrollYs } : {}),
         frames: [],
         contactSheet: null,
         deterministic: null,
@@ -1248,7 +1317,8 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
         entry.frames = [...written];
         const sheet = `${base}.sheet.png`;
         try {
-          await writeContactSheet(browser, path.join(slugDir, sheet), `${target.state} / ${transition.name} / ${theme} ${bp} (${transition.windowMs} ms window)`, normal.frames);
+          const span = scrub ? `scrub through ${scrub.scrub}, ${scrub.range === 'contain' ? 'while pinned' : 'full pass'}` : `${transition.windowMs} ms window`;
+          await writeContactSheet(browser, path.join(slugDir, sheet), `${target.state} / ${transition.name} / ${theme} ${bp} (${span})`, normal.frames);
           written.push(sheet);
           entry.contactSheet = sheet;
         } catch (err) {
