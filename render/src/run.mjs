@@ -8,6 +8,7 @@ import { buildManifest, writeManifest } from './manifest.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
 import { runMotion, motionSkipped, motionUnsupported } from './motion.mjs';
+import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -426,7 +427,7 @@ async function cleanSlugDir(outDir, slugDir) {
     return;
   }
   for (const name of names) {
-    if (name.endsWith('.png') || name === 'manifest.json' || name === 'axe.json') {
+    if (name.endsWith('.png') || ['manifest.json', 'axe.json', 'elements.json', 'cross-state.md'].includes(name)) {
       await rm(path.join(slugDir, name), { force: true });
     }
   }
@@ -482,6 +483,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const browser = await chromium.launch();
   const shots = [];
   const axeShots = [];
+  const elementShots = [];
   try {
     for (const theme of THEMES) {
       for (const [bp, width] of Object.entries(BREAKPOINTS)) {
@@ -547,6 +549,12 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 shot.status = 'error';
                 shot.error = String(err.message).split('\n')[0];
               }
+              // Named elements for the cross-state table, measured in the state the PNG shows. A page that
+              // breaks the measurement gets an empty list, never a failed shot.
+              if (shot.status === 'ok') {
+                const elements = await page.evaluate(MEASURE_ELEMENTS).catch(() => []);
+                elementShots.push({ state: target.state, theme, bp, elements });
+              }
               // Axe only for shots that have a PNG, so a FAIL line always points at a file.
               if (shot.status === 'ok') {
                 try {
@@ -601,7 +609,8 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
 
   const axe = buildAxe(plan.slug, axeShots);
   const axePath = await writeAxe(slugDir, axe);
-  const manifest = buildManifest({ plan, shots, axe: axe.totals });
+  const crossStatePath = await writeCrossState(slugDir, plan.slug, elementShots);
+  const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath) });
   const manifestPath = await writeManifest(slugDir, manifest);
-  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath };
+  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath };
 }

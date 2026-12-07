@@ -138,6 +138,8 @@ Pages run with CSP bypassed (the harness injects a style that disables animation
 .atelier/renders/<slug>/<state>.<theme>.<bp>@2x.png   (only for a target with "scale": 2)
 .atelier/renders/<slug>/manifest.json
 .atelier/renders/<slug>/axe.json
+.atelier/renders/<slug>/elements.json
+.atelier/renders/<slug>/cross-state.md
 ```
 `manifest.json`: `{ "slug", "baseUrl", "generatedAt": "<ISO>", "shots": [ { "state", "theme", "bp", "path": "<state>.<theme>.<bp>.png" (relative to this folder), "status": "ok" | "missing" | "error", "error"?: "<reason>", "overflowX"?: <px>, "overflowBy"?: "<element>", "path2x"?: "<state>.<theme>.<bp>@2x.png", "error2x"?: "<reason>" } ], "axe": { "minor", "moderate", "serious", "critical" }, "overflow": <count> }`. Every target gets 6 shot entries. `missing`: navigation failed or HTTP >= 400 (no PNG written). `error`: setup or axe threw (no PNG).
 - `overflowX`: how many pixels the document is wider than the viewport, `0` when it fits (1px or less counts as fitting). Present on every shot that was measured, i.e. whenever a PNG was taken; absent on `missing` shots and on `error` shots that failed before the shot. The PNG itself is always exactly the viewport wide, so this number is the only trace of the overflow.
@@ -150,13 +152,22 @@ Pages run with CSP bypassed (the harness injects a style that disables animation
 
 `axe.json`: `{ "slug", "shots": [ { "state", "theme", "bp", "violations": [ { "id", "impact": "minor|moderate|serious|critical", "help", "nodes": <count> } ] } ], "totals": { "minor", "moderate", "serious", "critical" } }`. Only shots that loaded are listed. `manifest.axe` equals `totals`. Both files are written even when the run fails.
 
+`elements.json` and `cross-state.md` (the cross-state table, named by `manifest.crossState`): for every shot with a PNG, the harness records each named element, at most 300 a shot: buttons, links, inputs, headings, labels, table headings, anything with a `role`, and short leaf elements with a `data-slot`. Each gets its role (a heading keeps its level, `h3`), its name (`aria-label`, `aria-labelledby`, its label, or its text), size, position, text colour, background, border colour and type (`14px/500 Inter`), plus `disabled`, `on` or `busy` when it is. Colours are read through a canvas, so `oklch()` and the rest come back as `#rrggbb` or `transparent`. `cross-state.md` then follows each element, by role and name, through every state, theme and breakpoint. It has two tables. Candidates lists each difference nobody has explained, with the two values and the two shots:
+- `size` (controls only) and `type`: compared within one breakpoint, themes included.
+- `text colour`, `background`, `border`: compared within one theme, breakpoints included.
+- `position`: the same element, same size, 1 to 8px apart between two states at one theme and breakpoint. A bigger move is layout and is not listed.
+- `near fills`: two buttons, however they are named, whose backgrounds are close but not the same (two reds). Greys and disabled buttons are left out.
+- `flat type`: inside one shot, a heading in the same size, weight and family as a label or a table heading.
+
+Elements has one row per element and distinct look. A candidate is a lead for the Critic, never a verdict and never an exit code: the SPEC may explain it. `node render/cli.mjs cross-state --manifest <manifest.json>` rebuilds the table from `elements.json` without rendering. Not compared: an element with no name, anything past the 300th element of a shot, and two elements a person sees as the same but that are named differently (except for `near fills`).
+
 ## Exit codes
 - `0` ok (some missing targets are reported in the manifest, not failed)
 - `1` axe found serious or critical violations; stdout has one `FAIL <state>.<theme>.<bp>: <rule id> (<impact>)` line per violation
 - `2` usage error, bad plan, nothing answering at the base URL (one stderr line starting `Nothing answering at <baseUrl>`), no shot rendered `ok` (manifest and axe.json are still written), or the run could not complete
 
 ## Reruns
-At the start of a run, `*.png`, `manifest.json` and `axe.json` inside that one slug folder are deleted, so a renamed or dropped state never leaves a stale PNG beside the new manifest. Nothing else is touched.
+At the start of a run, `*.png`, `manifest.json`, `axe.json`, `elements.json` and `cross-state.md` inside that one slug folder are deleted, so a renamed or dropped state never leaves a stale PNG beside the new manifest. Nothing else is touched.
 
 ## Fixtures and tests
 `--fixtures-dir` answers every request to the base URL's origin from that folder through Playwright route interception (`/` maps to `index.html`, a missing file is a 404, other origins are blocked). No port is opened and the base URL probe is skipped, so the host can be a made-up one like `http://fixture.test`.

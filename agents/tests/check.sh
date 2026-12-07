@@ -1759,6 +1759,24 @@ critic_proof_section() {
     && has "$CRITIQUE_TEMPLATE" 'its check goes here, never under Walk'
 }
 check "critic and template: the visual-only proof check goes under its own Proof heading, between Walk and Motion" critic_proof_section
+# Cross-state pass: the Critic reads the render's cross-state table, never compares states by eye.
+critic_cross_state() {
+  local cross trace
+  cross=$(grep -n '^## Cross-state' "$CRITIC" | cut -d: -f1); trace=$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1)
+  [ -n "$cross" ] && [ "$cross" -lt "$trace" ] \
+    && has "$CRITIC" 'manifest.json`, `axe.json`, `cross-state.md` and the screenshots beside them' \
+    && has "$CRITIC" 'Do not hunt for these by eye. The render writes `cross-state.md` beside the manifest' \
+    && has "$CRITIC" 'open both shots a row names before you decide' \
+    && has "$CRITIC" 'The SPEC or the direction file explains it: not a finding.' \
+    && has "$CRITIC" 'Nothing explains it, and the shots show it: a numbered finding. Say the element, both values and both shots in the reason' \
+    && has "$CRITIC" 'the reason names the other shot by its file name' \
+    && has "$CRITIC" 'A row is a lead, never a verdict: no finding without opening both shots, and no finding the SPEC explains.' \
+    && has "$CRITIC" '`Cross-state: <n> candidates, <m> findings, <k> explained by the SPEC.`' \
+    && has "$BUILD" 'The render also leaves `cross-state.md` beside the manifest' \
+    && grep -Fq '`near fills`: two buttons, however they are named' "$ROOT/render/README.md" \
+    && grep -Fq '`flat type`: inside one shot, a heading in the same size, weight and family as a label' "$ROOT/render/README.md"
+}
+check "critic: a cross-state pass reads the render's table, opens both shots, and only an unexplained difference is a finding" critic_cross_state
 # Canon rehearsal finding 28: a build that only measures pairs still gets its 2x stills.
 check "builder: scale 2 covers pairs the build adds, changes or only measures, and every shot the Proof line names at 2x" \
   bash -c 'grep -Fq "an icon beside a label the build adds, changes or only measures, and to every target the SPEC'"'"'s \`Proof:\` line names as an \`@2x\` shot" "$1" \

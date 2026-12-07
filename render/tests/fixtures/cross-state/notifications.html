@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notifications</title>
+<link rel="stylesheet" href="/style.css">
+<script>if (location.search.includes('planted')) document.documentElement.classList.add('planted');</script>
+</head>
+<body>
+<main>
+<h1>Notifications</h1>
+<h3 id="customers">Customers</h3>
+<table aria-labelledby="customers">
+  <thead><tr><th>Alert</th><th>Email</th><th>Text message</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Pickup reminder</th>
+      <td><button role="switch" aria-checked="true" aria-label="Pickup reminder by email"></button></td>
+      <td><button role="switch" aria-checked="false" aria-label="Pickup reminder by text message"></button></td></tr>
+    <tr><th scope="row">Overdue</th>
+      <td><button role="switch" aria-checked="true" aria-label="Overdue by email"></button></td>
+      <td><button role="switch" aria-checked="true" aria-label="Overdue by text message"></button></td></tr>
+  </tbody>
+</table>
+<h3 id="inventory">Inventory</h3>
+<table aria-labelledby="inventory">
+  <thead><tr><th>Alert</th><th>Email</th><th>Text message</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Low stock</th>
+      <td><button role="switch" aria-checked="true" aria-label="Low stock by email"></button></td>
+      <td><button role="switch" aria-checked="false" aria-label="Low stock by text message"></button></td></tr>
+  </tbody>
+</table>
+</main>
+</body>
+</html>

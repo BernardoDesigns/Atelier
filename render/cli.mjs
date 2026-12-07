@@ -3,6 +3,7 @@
 //   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--allow-outside]
 //   node render/cli.mjs storybook --index <file-or-http-url> --base-url <url> --slug <slug>
 //                                 [--out <plan.json>] [--include <glob>]... [--exclude <glob>]... [--allow-outside]
+//   node render/cli.mjs cross-state --manifest <manifest.json>
 // Exit codes: 0 ok, 1 axe found serious or critical violations, 2 bad plan, bad usage, nothing at the base URL, no shot rendered ok, or the run could not complete.
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -10,6 +11,7 @@ import { loadPlan, loadMotionTokens, PlanError, BREAKPOINTS } from './src/plan.m
 import { run, UnreachableError } from './src/run.mjs';
 import { failureLines } from './src/axe.mjs';
 import { indexToPlan, readIndex, writePlan } from './src/storybook.mjs';
+import { rebuildCrossState } from './src/elements.mjs';
 
 function fail(message, code = 2) {
   process.stderr.write(String(message).split('\n')[0] + '\n');
@@ -95,9 +97,21 @@ async function storybookCommand(argv) {
   return 0;
 }
 
+// Rebuilds cross-state.md from the elements.json beside a manifest, without rendering again.
+async function crossStateCommand(argv) {
+  const args = parse({ manifest: { type: 'string' } }, argv);
+  if (!args.manifest) throw new PlanError('Usage error: cross-state needs --manifest');
+  const file = await rebuildCrossState(path.join(path.dirname(args.manifest), 'elements.json')).catch((err) => {
+    throw new PlanError(`No elements.json beside ${args.manifest} (${err.code || err.message}); render again to make one`);
+  });
+  process.stdout.write(`Wrote ${file}\n`);
+  return 0;
+}
+
 try {
   const [first, ...rest] = process.argv.slice(2);
-  const code = first === 'storybook' ? await storybookCommand(rest) : await renderCommand(process.argv.slice(2));
+  const commands = { storybook: storybookCommand, 'cross-state': crossStateCommand };
+  const code = commands[first] ? await commands[first](rest) : await renderCommand(process.argv.slice(2));
   process.exit(code);
 } catch (err) {
   if (err instanceof PlanError || err instanceof UnreachableError) fail(err.message, 2);

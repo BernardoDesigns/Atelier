@@ -215,7 +215,7 @@ test('a target with no motion key gives the manifest it always did', async () =>
   const res = await runCli(['--plan', planFile, '--out', out, '--fixtures-dir', fixtures('ok'), '--motion-tokens', TOKENS]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
   const manifest = JSON.parse(await readFile(path.join(out, 'plain', 'manifest.json'), 'utf8'));
-  expect(Object.keys(manifest)).toEqual(['slug', 'baseUrl', 'generatedAt', 'shots', 'axe', 'overflow']);
+  expect(Object.keys(manifest)).toEqual(['slug', 'baseUrl', 'generatedAt', 'shots', 'axe', 'overflow', 'crossState']);
   expect(manifest.shots).toHaveLength(6);
   for (const s of manifest.shots) expect('motion' in s).toBe(false);
 });

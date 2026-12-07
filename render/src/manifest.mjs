@@ -17,6 +17,7 @@
 //   ],
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },
 //   "overflow": n,               // number of shots with overflowX > 0
+//   "crossState": "cross-state.md",  // the cross-state table beside this file (see elements.mjs)
 //   "motion": { "transitions": n, "checks": { "<check>": { "pass": n, "fail": n, "not-checked": n } } }
 //                                // only when the plan has a target with a `motion` key
 // }
@@ -53,8 +54,9 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { summarizeMotion } from './motion.mjs';
 
-export function buildManifest({ plan, shots, axe = null, generatedAt = new Date().toISOString() }) {
+export function buildManifest({ plan, shots, axe = null, crossState = null, generatedAt = new Date().toISOString() }) {
   const manifest = { slug: plan.slug, baseUrl: plan.baseUrl, generatedAt, shots, axe, overflow: shots.filter((s) => s.overflowX > 0).length };
+  if (crossState) manifest.crossState = crossState;
   // Only a plan with a motion target gets the summary, so a plan without one gives the manifest it always did.
   if (plan.targets.some((t) => t.motion)) manifest.motion = summarizeMotion(shots);
   return manifest;

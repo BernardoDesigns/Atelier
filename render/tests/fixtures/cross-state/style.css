@@ -1,0 +1,26 @@
+/* Gear desk pages for the cross-state table. ?planted on the URL adds the "planted" class, which
+   seeds the two calibration defects: D12 (two reds) and D10 (group headings set like row labels). */
+body { margin: 0; padding: 24px; font: 400 14px/1.5 Arial, sans-serif; color: #111827; background: #ffffff; }
+[hidden] { display: none !important; }
+h1 { font-size: 24px; font-weight: 600; margin: 0 0 16px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+h3 { font-size: 16px; font-weight: 600; margin: 24px 0 8px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0 12px; height: 52px; border-bottom: 1px solid #e5e7eb; }
+thead th { font-size: 13px; font-weight: 500; color: #4b5563; }
+tbody th { font-size: 14px; font-weight: 400; }
+select { height: 48px; font: inherit; margin-bottom: 16px; }
+button { font: 500 14px/1 Arial, sans-serif; height: 40px; padding: 0 16px; border-radius: 6px; border: 1px solid transparent; }
+.destructive { background: #b91c1c; color: #ffffff; }
+.outline { background: #ffffff; color: #111827; border-color: #9ca3af; }
+[role='switch'] { width: 44px; height: 24px; padding: 0; border-radius: 12px; background: #4b5563; }
+[role='switch'][aria-checked='true'] { background: #1d4ed8; }
+.overlay { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.5); display: grid; place-items: center; }
+[role='dialog'] { background: #ffffff; padding: 24px; border-radius: 8px; width: 320px; }
+[role='dialog'] p { margin: 0 0 16px; }
+[role='dialog'] button { margin-right: 8px; }
+
+/* D12: the confirm button inside the dialog gets a different red from the row's Retire button. */
+.planted [role='dialog'] .destructive { background: #dc2626; }
+/* D10: group headings in the same size and weight as the alert names under them. */
+.planted h3 { font-size: 14px; font-weight: 400; }
