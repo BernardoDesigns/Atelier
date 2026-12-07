@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
+
+### Fixed
+
+- Render: `reverse()` on a script animation no longer runs on the real clock before the harness holds it, so a reversed animation's first frame is exact on slow machines.
+
 ## [2.4.0] - 2026-12-07
 
 Holding the work to what was agreed. Rand can write down a visual direction that Eames and the Critic are then held to, a SPEC carries the user's promises in their own words and the Critic grades a broken one `major`, the spec interview checks every criterion for a second reading before it writes, AI features start from "could this be a button?", and the render harness films scroll-linked, scroll-in, pointer and drag motion with the reduced-motion check on each. Every build PR says how dangerous it is to merge and how to undo it, `/tend` looks after a PR once it is open, `/wrap` leaves a project status file in the host repo, and the Canon rehearsal R5 findings are fixed. Five opt-in extras arrive behind a switchboard, all off until turned on, and `devup` retries a quick tunnel that came back empty. A minor release: nothing stops working after a `git pull` and `setup.sh` needs no re-run. The new command, guardrail scripts and disciplines are reached through links a pull already updates, and old SPECs still build. Turning an extra on is its own step, `bash extras/extras.sh on <name>`. Open terminals pick up the `devup` retry after `source ~/.dev-aliases.sh` or in a new window. PRs #83 to #107.
