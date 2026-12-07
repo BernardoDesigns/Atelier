@@ -34,6 +34,9 @@ Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
 if the default branch isn't `main`, `--force` to overwrite an existing
 `checks.yml`. Re-run it with `--force` after adding or removing a script.
 
+No checks on the first PR of a brand-new repo? GitHub sometimes misses a PR
+opened right after the repo was created. Close and reopen the PR.
+
 ## What each run does
 
 Every check is its own job on `ubuntu-latest`, in parallel, so a red check

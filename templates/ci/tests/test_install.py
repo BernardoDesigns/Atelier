@@ -111,7 +111,14 @@ for name in sorted(os.listdir(FIXTURES)):
 _, out = install(host("all-scripts"))
 check("all-scripts: every check, nothing left out",
       "Checks: typecheck, lint, test, build, storybook" in out and "Left out: nothing" in out, out)
+readme = re.search(r'require "checks ok" \((.+)\)\.', out)
+check("output: the Next line names the kit README by an absolute path that exists",
+      bool(readme) and os.path.isabs(readme.group(1)) and os.path.isfile(readme.group(1)), out)
+check("output: no trailing space after Left out:",
+      not re.search(r"Left out: $", out, re.M), out)
 text = open(os.path.join(EXPECTED, "all-scripts.yml")).read()
+check("header: names the installer by its ~/.claude/atelier path, not a repo-relative one",
+      "(~/.claude/atelier/templates/ci/install.py)" in text and "\n# (templates/ci/" not in text)
 check("all-scripts: Playwright browser cached, chromium only, no --with-deps",
       "~/.cache/ms-playwright" in text and "npx playwright install chromium" in text
       and "--with-deps" not in text.replace("no --with-deps", ""))

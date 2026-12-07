@@ -154,8 +154,9 @@ def main(argv):
         f.write(text)
     print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
     print("Checks: %s" % (", ".join(names) or "none yet, install only"))
-    print("Left out: %s" % ("\n  ".join([""] + left) if left else "nothing"))
-    print('Next: commit it on a branch, open a PR, then require "checks ok" (templates/ci/README.md).')
+    print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
+    print('Next: commit it on a branch, open a PR, then require "checks ok" (%s).'
+          % os.path.join(HERE, "README.md"))
     return 0
 
 

@@ -1,6 +1,6 @@
 # Checks for this repo, written by Atelier's host CI kit from package.json
-# (templates/ci/install.py). Re-run the installer after adding or removing a
-# script, rather than editing this file by hand.
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer after
+# adding or removing a script, rather than editing this file by hand.
 #
 # Package manager: npm (package-lock.json)
 # Checks: typecheck, lint, test, build, storybook
