@@ -60,7 +60,8 @@ A screen with no motion says the literal words "none, no motion" and nothing els
 
 ## Visual baseline
 
-<!-- A screenshot path, a Figma frame link, or the words "none, first build". Example: "https://www.figma.com/design/<file>?node-id=1-2" -->
+<!-- A screenshot path, a Figma frame link, or the words "none, first build". Example: "https://www.figma.com/design/<file>?node-id=1-2"
+When the host repo has a direction file, one more line under it: "Direction: docs/direction.md". The Critic audits the renders against it. -->
 
 ## Out of scope and protected paths
 

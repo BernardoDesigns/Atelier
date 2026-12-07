@@ -144,6 +144,8 @@ for name in ("eames", "rand", "design-director"):
             for phrase in ("spec-writing", "disciplines/", "another command", "Atelier command", "SPEC when asked", "SPEC after a direction", "offer the spec interview", "unasked", "spec interview"):
                 check(phrase not in skill, f"{name}/SKILL.md still has {phrase!r}")
             check(not any(n.endswith("/spec-writing.md") for n in names), f"{name}.zip bundles spec-writing.md")
+            for phrase in ("Direction File", "direction.md", "direction-check", "Moodboard pass") if name == "rand" else ():
+                check(phrase not in skill, f"{name}/SKILL.md still has {phrase!r}: writing the direction file is Claude Code only")
         else:
             check("Disciplines" not in skill and "interview.md" not in skill, f"{name}/SKILL.md has discipline text")
         check(not any(n.endswith("/quality.md") for n in names), f"{name}.zip bundles quality.md")

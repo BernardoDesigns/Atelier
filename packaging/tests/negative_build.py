@@ -121,6 +121,10 @@ expect_fail(
     mutate_eames=lambda t: t.replace("Read one when the work calls for it.", "Read them when needed."),
 )
 expect_fail(
+    "rand direction file section renamed", "Direction File",
+    mutate_rand=lambda t: t.replace("## Direction File\n", "## The Direction\n"),
+)
+expect_fail(
     "disciplines section reworded in rand", "Disciplines section",
     mutate_rand=lambda t: t.replace("never invokes another Atelier command", "does not call another command"),
 )

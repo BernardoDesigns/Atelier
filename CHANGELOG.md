@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Direction file (N7): a Rand sitting for a new visual identity ends, on a yes, in `docs/direction.md` (one-sentence mood, a palette where every color names its places, light and motion, three motifs, five `Never:` lines), cut by a moodboard pass and an ambiguity pass and checked by `guardrails/direction-check.sh`; Eames and the spec homework work inside it, and the Critic cites its lines in findings.
 - Promises (U14): a SPEC carries one to three never lines in the user's own words under User and core tension, `/spec` reads every criterion against them before handoff, and the Critic grades a broken promise `major`, tagged spec gap, for the user to settle.
 - Ambiguity pass (U11): before a SPEC is written, `/spec` checks each criterion and the Core task, done-when and Button version lines for a second reading, and the gate now refuses a done-when that describes an answer instead of screen text (F42).
 - Riskiest slice first (U13): every split, from the Builder or in the SPEC, puts the part that would kill the feature in PR 1 and names it in a `Riskiest slice:` line, which `/build` shows and `check.sh --validate-split` checks.

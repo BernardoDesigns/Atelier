@@ -138,6 +138,7 @@ CONTRACT_PATH = re.compile(r"~/\.claude/atelier/([A-Za-z0-9_.-]+)")
 FIGMA_SKILL_HINT = " (load the `figma-use` skill first)"
 FIGMA_REPLACEMENT = " when the tool is available"
 CLOSE_HEADING = "## Closing a Session"
+DIRECTION_HEADING = "## Direction File"
 
 
 def read_text(path):
@@ -223,17 +224,18 @@ def translate_disciplines(body, label):
     return replace_exact(body, DISCIPLINES_SOURCE, DISCIPLINES_BUILT, label, "Disciplines section")
 
 
-def translate_session_close(body, label):
-    """Targets: the "## Closing a Session" section ("Close the session with `/wrap`...").
+def translate_session_close(body, label, heading=CLOSE_HEADING):
+    """Targets: the "## Closing a Session" section ("Close the session with `/wrap`..."),
+    or the section named by heading.
 
     /wrap is a Claude Code command. The whole section goes, from its heading up
     to the next "## " heading. That span includes the rule that closes the
     section, so the rule before the heading stays as the only separator.
     """
     lines = body.splitlines(keepends=True)
-    start = next((i for i, l in enumerate(lines) if l.rstrip("\r\n") == CLOSE_HEADING), None)
+    start = next((i for i, l in enumerate(lines) if l.rstrip("\r\n") == heading), None)
     if start is None:
-        sys.exit(f"{label}: no '{CLOSE_HEADING}' section to drop; the command was reworded, update build_skills.py")
+        sys.exit(f"{label}: no '{heading}' section to drop; the command was reworded, update build_skills.py")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), None)
     if end is None:
         # Last section: drop to the end, and the rule that opened it.
@@ -340,11 +342,22 @@ def translate_specialist(body, label):
     return body
 
 
+def translate_rand(body, label):
+    """Targets: rand.md's "## Direction File" section, then the specialist translation.
+
+    The direction file lives in a host repo, gets its shape from a script and its
+    ambiguity pass from spec-writing.md, and is read by the spec homework and the
+    Critic. None of that exists on claude.ai, so the section goes whole and the
+    template is not bundled.
+    """
+    return translate_specialist(translate_session_close(body, label, DIRECTION_HEADING), label)
+
+
 # Per skill: the translation its body gets, the contract files it bundles and
 # the disciplines it bundles.
 SKILL_CONFIG = {
     "eames": (translate_specialist, SHIPPED, BUNDLED_DISCIPLINES),
-    "rand": (translate_specialist, SHIPPED, BUNDLED_DISCIPLINES),
+    "rand": (translate_rand, SHIPPED, BUNDLED_DISCIPLINES),
     "design-director": (translate_design_director, (), ()),
 }
 

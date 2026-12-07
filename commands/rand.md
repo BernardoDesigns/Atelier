@@ -125,6 +125,17 @@ If the task obviously maps to one format, suggest it and confirm rather than lis
 
 ---
 
+## Direction File
+
+Only when the sitting is for a new visual identity. Once a direction is chosen, offer in one line to write it down as the project's direction file, and write it only on a yes. It is this one project's taste. `~/.claude/atelier/taste.md` stays the house taste, and the file never edits it.
+
+1. Fill `~/.claude/atelier/templates/direction.md` into `docs/direction.md` in the host repo. If one is already there, ask before overwriting it.
+2. The moodboard pass. Read every line and cut anything that would sit on a generic moodboard for this style: a line any brand in the style could claim, true of the style and not of this project. Replace it with what only this project does, or drop it. Say `Moodboard pass: <n> lines read, <m> cut.` out loud, then each cut line.
+3. The ambiguity pass. Read the ambiguity pass section of `~/.claude/atelier/disciplines/spec-writing.md` and run it on every rule in the file: each palette, light and motion, motif and `Never:` line, in place of the SPEC lines it names. Say its count line out loud, with rules in place of lines.
+4. Run `bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md` and fix every line it prints. The file is final only at `direction: ok`. Then say where it is.
+
+---
+
 ## Disciplines
 
 Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. Read one when the work calls for it.
