@@ -28,6 +28,7 @@ BAD="$HERE/fixture-incomplete-SPEC.md"
 TRANSCRIPT="$HERE/fixture-transcript.md"
 TEMPLATE="$HERE/../../../templates/SPEC.md"
 AI="$HERE/fixture-ai-SPEC.md"
+NOBUTTON="$HERE/fixture-ai-no-button-SPEC.md"
 LEGACY="$HERE/fixture-legacy-SPEC.md"
 NINE="$HERE/fixture-nine-SPEC.md"
 TICKETS="$HERE/../../../evals/tickets"
@@ -39,10 +40,10 @@ INTERVIEW="$HERE/../../../disciplines/interview.md"
 GATE="$HERE/spec_gate.py"
 HW="$HERE/homework"
 
-exec python3 -I -B - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" <<'PY'
+exec python3 -I -B - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" "$NOBUTTON" <<'PY'
 import glob, importlib.util, os, re, subprocess, sys
 
-skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p = sys.argv[1:14]
+skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p, nobutton_p = sys.argv[1:15]
 # The reference reducer lives in spec_gate.py so the transcript checker uses the same code.
 sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location("spec_gate", gate_p)
@@ -131,9 +132,16 @@ check("spec-writing.md names the ugly-data states",
       all(("`" + s + "`") in skill for s in ("longest string", "missing optional fields", "one item", "many items")))
 check("spec-writing.md keeps empty for count 0 and does not add a second name",
       "Count 0 is the standard `empty` state" in skill)
-check("spec-writing.md asks the model-output question out loud and names the four states",
-      "Does this feature show model output?" in skill
+check("spec-writing.md asks the model-output question out loud and names the six states",
+      "Does this feature show model output?" in skill and len(AI_STATES) == 6
       and all(("`" + s + "`") in skill for s in AI_STATES))
+check("spec-writing.md asks the button question out loud before the AI states, and writes the one line",
+      '"Which part truly needs the model, and what would the button version look like?"' in skill
+      and skill.index("Which part truly needs the model") < skill.index("`answers with actions`")
+      and "`Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`" in skill
+      and "`Model needed for: nothing, build the button`, and no AI state is added at all" in skill
+      and "out of scope: the reply says what it won't do and offers the closest real control" in skill
+      and "answers with actions: the reply carries real controls for the next step, not just text" in skill)
 check("spec-writing.md requires real fixtures, never invented", "Never invent the data" in skill)
 check("spec-writing.md reads the template under the Atelier home",
       "~/.claude/atelier/templates/SPEC.md" in skill)
@@ -186,7 +194,27 @@ ai_order, ai_body = sections(ai)
 ai_states = state_names(ai_body)
 check("AI fixture SPEC has the ten headings in order", ai_order == HEADINGS, str(ai_order))
 check("reference gate accepts the data-driven AI fixture SPEC", spec_gate(ai) == [], str(spec_gate(ai)))
-check("AI fixture carries the four AI states", all(s in ai_states for s in AI_STATES), str(ai_states))
+check("AI fixture carries the six AI states", all(s in ai_states for s in AI_STATES), str(ai_states))
+check("AI fixture carries the Button version line under Goal",
+      any(l.startswith("Button version: ") and ". Model needed for: " in l for l in ai_body["Goal"]))
+nobutton = spec_gate(read(nobutton_p))
+check("reference gate refuses an AI SPEC with no Button version line, and only for that",
+      len(nobutton) == 1 and "needs a 'Button version:" in nobutton[0], str(nobutton))
+BUTTON = "Button version: a Show first and last message toggle that expands the row in place. Model needed for: condensing a long thread into two plain sentences."
+AI_SIX = "- pending\n- failed\n- low confidence\n- overridden\n- out of scope\n- answers with actions\n"
+no_ai = ai.replace(AI_SIX, "").replace("- edit-open | state: overridden | starts: click on the Edit summary button\n", "")
+for label, text, ok, want in [
+    ("a non-AI SPEC with no Button version line", no_ai.replace(BUTTON + "\n\n", ""), True, ""),
+    ("the button answer with no AI states", no_ai.replace(BUTTON, "Button version: a Show first and last message toggle. Model needed for: nothing, build the button"), True, ""),
+    ("the button answer alongside AI states", ai.replace("condensing a long thread into two plain sentences", "nothing, build the button"), False, "no AI state belongs"),
+    ("a model-needed line with no AI states", no_ai, False, "no AI state is listed"),
+    ("a Button version line with no Model needed for part", ai.replace(BUTTON, "Button version: a Show first and last message toggle."), False, "write the line as"),
+    ("a Button version line with a one-word part", ai.replace("condensing a long thread into two plain sentences", "summarising"), False, "three words or more"),
+    ("a new AI state marked not applicable", ai.replace("- out of scope\n", "- out of scope | not applicable until S6: refusal rules arrive in S6\n"), True, ""),
+]:
+    got = spec_gate(text)
+    check(("gate accepts " if ok else "gate rejects ") + label,
+          got == [] if ok else any(want in p for p in got), str(got))
 check("AI fixture carries the ugly-data states and the standard empty",
       all(s in ai_states for s in ("longest string", "missing optional fields", "one item", "many items", "empty")),
       str(ai_states))
@@ -476,8 +504,12 @@ check("fixtures list G11 and the frame strip artefact",
       all("- G11 Motion" in t and "A frame strip for every transition under Motion to cover" in t for t in (fix, ai)))
 check("template Data to cover guidance has the none literal and the fixture rule",
       NONE_LITERAL in tpl and "never invented" in tpl and "Fixture source:" in tpl)
-check("template States to cover guidance names the four AI states",
+check("template States to cover guidance names the six AI states",
       all(('"' + s + '"') in tpl for s in AI_STATES))
+check("template Goal guidance carries the Button version line, in the comment only",
+      "`Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`" in tpl
+      and "Model needed for: nothing, build the button" in tpl
+      and "Button version" not in re.sub(r"<!--.*?-->", "", tpl, flags=re.S))
 check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
 check("the AI fixture SPEC has no core task line and the gate accepts it", "Core task" not in ai and spec_gate(ai) == [])
@@ -500,7 +532,7 @@ check("spec-writing.md asks for the core task after the goal, naming no control 
       and "`Core task: <sentence>`" in skill and "`Core task done when: <text on the screen>`" in skill
       and "it is then not walked" in skill)
 check("no em dashes in skill files, fixtures or template",
-      all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl)))
+      all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl, read(nobutton_p))))
 
 # The spec does its own homework (U4): the wording, then the proof kit.
 check("interview.md says to look before you ask and not to ask for what you can look up",

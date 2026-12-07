@@ -62,13 +62,18 @@ If the heading says "none, not data-driven", skip this. If the SPEC has no "Data
 
 ## AI output
 
-When the SPEC lists the states `pending`, `failed`, `low confidence` and `overridden`, or the build shows anything a model wrote, ranked, scored or suggested, ask three questions of every AI output, in the shots:
+When the SPEC lists the states `pending`, `failed`, `low confidence`, `overridden`, `out of scope` and `answers with actions`, or the build shows anything a model wrote, ranked, scored or suggested, ask three questions of every AI output, in the shots:
 
 1. Does it say what it is? The person can tell it came from a model, not from a person or the system.
 2. Does it say how sure it is? Low confidence looks different from high confidence, and the difference is not colour alone.
 3. Does it say how to override it? The person can edit, reject or replace it, and can see that they did.
 
-Check each of the four states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. If the build shows model output but the SPEC lists none of the four states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.
+Check each of the six states has a shot and that the answers hold in all of them: a failed or pending output still says what it was meant to be, and an overridden one shows the person's version and a way back. A "no" is a finding, graded by what the person sees or loses, with one `Screenshot:` line. Two of the six need more than a shot:
+
+- `out of scope`: the reply says what it won't do and offers a real control, the closest one the product has. An apology with no control, or a "try asking something else", is a finding.
+- `answers with actions`: the controls in the reply work, not just appear. Each one has to reach its next step, in the walk log or in the handler the diff wires to it. A control that is drawn but does nothing is a finding, with a `Walk:` or `Diff:` line.
+
+If the build shows model output but the SPEC lists none of the six states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.
 
 ## Trace
 

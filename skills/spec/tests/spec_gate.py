@@ -27,7 +27,9 @@ NINE_HEADINGS = [h for h in HEADINGS if h != "Motion to cover"]
 LEGACY_HEADINGS = [h for h in NINE_HEADINGS if h != "Data to cover"]
 NONE_LITERAL = "none, not data-driven"
 NONE_MOTION = "none, no motion"
-AI_STATES = ["pending", "failed", "low confidence", "overridden"]
+AI_STATES = ["pending", "failed", "low confidence", "overridden", "out of scope", "answers with actions"]
+BUTTON_RE = re.compile(r"Button version: (?P<button>.+?)\. Model needed for: (?P<model>.+)")
+NO_MODEL = "nothing, build the button"
 # label on a Data to cover line -> the states the skill must add for it
 CASE_STATES = {
     "Longest realistic string": ["longest string"],
@@ -136,6 +138,26 @@ def goal_gate(body):
     return problems, True
 
 
+def button_gate(body):
+    """U10: an AI SPEC says under Goal which part truly needs the model, and what the button
+    version would be. "Model needed for: nothing, build the button" means no AI state at all."""
+    lines = [l.strip() for l in body.get("Goal", []) if l.strip().startswith("Button version:")]
+    has_ai = any(s in AI_STATES for s in state_names(body))
+    if not lines:
+        return ["Goal: an AI SPEC needs a 'Button version: <...>. Model needed for: <...>' line"] if has_ai else []
+    m = BUTTON_RE.fullmatch(lines[0])
+    if not m:
+        return ["Goal: write the line as 'Button version: <...>. Model needed for: <...>': " + lines[0]]
+    if not (real_reason(m.group("button")) and real_reason(m.group("model"))):
+        return ["Goal: both parts of the Button version line need three words or more: " + lines[0]]
+    no_model = m.group("model").strip().rstrip(".") == NO_MODEL
+    if no_model and has_ai:
+        return ["States to cover: the model is needed for nothing, so no AI state belongs here"]
+    if not no_model and not has_ai:
+        return ["States to cover: the Button version line says a model is needed, but no AI state is listed"]
+    return []
+
+
 def data_gate(body):
     """Data to cover rule from SKILL.md: returns what is wrong with the block."""
     lines = meaningful(body.get("Data to cover", []))
@@ -241,6 +263,7 @@ def spec_gate(text):
         if not meaningful(body.get(h, [])):
             missing.append(h)
     missing.extend(goal_gate(body)[0])
+    missing.extend(button_gate(body))
     missing.extend(state_exceptions(body)[0])
     missing.extend(data_gate(body))
     if "Motion to cover" in body:

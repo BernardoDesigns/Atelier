@@ -312,7 +312,7 @@ check("skills/spec/SKILL.md names both discipline paths",
       "~/.claude/atelier/disciplines/interview.md" in entry and "~/.claude/atelier/disciplines/spec-writing.md" in entry)
 check("skills/spec/SKILL.md is thin (under 20 lines)", len(entry.splitlines()) < 20, str(len(entry.splitlines())))
 literals = ("none, not data-driven", "none, no motion", "pending", "failed", "low confidence", "overridden",
-            "longest string", "missing optional fields", "one item", "many items")
+            "out of scope", "answers with actions", "Button version:", "longest string", "missing optional fields", "one item", "many items")
 missing = [s for s in literals if s not in specw]
 check("spec-writing.md holds the literals the interview depends on", not missing, str(missing))
 
