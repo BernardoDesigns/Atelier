@@ -43,8 +43,9 @@ COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)"
 NOT_FILMABLE = "not filmable:"
 # F42: a done-when that names who reads the screen, or what they conclude, is an answer, not
 # text the page shows. Quoted strings are screen text and are never read for this.
-ANSWER_RE = re.compile(r"\b(walker|user|person|people|customer|reviewer|they|someone|names|finds|knows|identifies"
-                       r"|concludes|realises|realizes|understands|picks|chooses|decides|answers|notices|learns)\b", re.I)
+# Whole words only: never inside a hyphenated word, so "2-person" is screen text, not a person.
+ANSWER_RE = re.compile(r"(?<![\w-])(walker|user|person|people|customer|reviewer|they|someone|names|finds|knows|identifies"
+                       r"|concludes|realises|realizes|understands|picks|chooses|decides|answers|notices|learns)(?![\w-])", re.I)
 RISKIEST_RE = re.compile(r"Riskiest slice: (?P<slice>.+?)\. Why riskiest: (?P<why>.+)")
 
 

@@ -191,6 +191,8 @@ for label, line, ok in [
     ("plain screen text", DW, True),
     ("quoted strings joined with +", 'Core task done when: "Quoted from source" + "Answering as of January 10, 2026"', True),
     ("a quoted string that says user", 'Core task done when: "User removed"', True),
+    ("unquoted text with a hyphenated 2-person", "Core task done when: Returned. Blue tent, 2-person.", True),
+    ("a person who knows, next to a hyphenated word", "Core task done when: the person knows the 2-person tent is back", False),
     ("the user knows the answer", "Core task done when: the user knows which plan is cheaper", False),
     ("they pick a plan", "Core task done when: they pick the Pro plan", False),
     ("the person identifies a row", "Core task done when: the person identifies the late rental", False),
