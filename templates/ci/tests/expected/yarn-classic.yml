@@ -53,9 +53,9 @@ jobs:
         run: ${{ matrix.run }}
 
   # ---- Frozen walks (N5) -------------------------------------------------
-  # Reserved. Nothing runs here yet. When frozen walks land, their job goes
-  # here and its id goes into the `needs` list of "checks ok" below, so the
-  # one required check covers it.
+  # Frozen walk replays in e2e/frozen/ run as the "e2e" row of the check job
+  # above, so "checks ok" covers them. The row is there only when that folder
+  # has replays: re-run the installer after the first freeze.
   # ------------------------------------------------------------------------
 
   checks-ok:

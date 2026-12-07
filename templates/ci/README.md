@@ -79,8 +79,18 @@ needs no Vercel token.
 
 ## Frozen walks (N5)
 
-Not built yet. `checks.yml` has a marked, empty spot between the checks and
-"checks ok" where the frozen walks job will go.
+When `e2e/frozen/` holds replays frozen from passed walks (see
+`render/README.md`, Frozen walks), the installer adds an `e2e` check. It
+installs, restores the cached Chromium, and runs
+`playwright test --config e2e/frozen/playwright.config.ts`. A static replay
+runs the build script first, since it serves the built folder. A server-mode
+replay leaves the build to Playwright's `webServer`. Like every other check,
+it feeds "checks ok". The target is under 90 seconds added on a small host.
+
+The installer adds the check only when the folder has replays, so re-run it
+with `--force` after the first freeze. It refuses, writing nothing, when there
+are replays but `@playwright/test` isn't a dependency or the config is
+missing, so frozen walks never silently stop running.
 
 ## Tests
 

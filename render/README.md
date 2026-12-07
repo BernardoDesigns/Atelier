@@ -284,7 +284,7 @@ The script is a JSON list of `{ "tool": ..., ...arguments }`. For `click` and `t
 ## Frozen walks
 Once a walk has passed, it can be frozen into a plain Playwright replay the host commits and runs in CI: no model, no tokens. From the host repo's root:
 ```
-node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder>]
+node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder> | --serve start|preview [--url <origin>]] [--refreeze]
 ```
 It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.spec.ts`, plus `frozen.ts` (the shared runtime) and `playwright.config.ts`. Each file starts with "Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk." Exit 0 when written, 1 when the log can't be frozen (the message says why), 2 for bad usage.
 
@@ -293,7 +293,10 @@ It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.spec.ts`,
 - **The steps up to done.** Steps 1 to `metAtStep` are repeated, each checking the URL the walk landed on. A step that errored in the walk changed nothing and is not repeated; the spec names it in a comment. The replay checks done-when doesn't hold at the start, then that it holds at the end.
 - **Same "done" as the walk.** `frozen.ts` carries a copy of the walk's own `probe`, taken at freeze time, so a collapsed accordion or opacity-0 text counts as not visible in CI exactly as it did in the walk.
 - **No server.** The built folder is served at the walk's origin by route interception, as `fixturesDir` is for a walk. It defaults to the walk's `fixturesDir`; a walk against a live server needs `--serve <folder>`, such as `dist`. The folder must be inside the host.
-- **Never patched.** An existing replay is not overwritten. A failing replay means the build broke what the walk proved, or a newer passed walk should replace it.
+- **Server mode.** A host that needs a running server (Next.js, say) names its script: `--serve start` or `--serve preview`. The config then gets Playwright's `webServer`: it runs the build script if there is one, then that script, with `PORT` set, and replays against it. The server must answer at the walk's origin, or at `--url http://localhost:<port>`; only a local origin is allowed. `webServer` waits up to 3 minutes for a cold build on a slow runner, so that limit only ends a run that would otherwise hang. Locally it reuses a server already running there; in CI it always starts its own. All replays share one config, so a static freeze never removes another replay's server.
+- **Never patched.** An existing replay is not overwritten. A failing replay means the build broke what the walk proved, or a newer passed walk should replace it. `--refreeze` replaces it only from a walk that passed and ended after the one the replay was frozen from, read back from its header. An older walk, the same one, a failed one, a missing replay or a file without the frozen-walk header is refused with the reason, and the replay stays as it was.
 - **Waits, not sleeps.** Each control gets up to 15 seconds to appear, and done-when up to 15 seconds to hold. There are no retries.
 
-`tests/freeze.spec.mjs` freezes `tests/fixtures/frozen/gear-desk-clean/log.json`, a real walk of the clean fixture, then replays it. It passes, it fails at step 4 with the Save button cut from the page, and it fails at the end when Save saves the wrong thing.
+`tests/freeze.spec.mjs` freezes `tests/fixtures/frozen/gear-desk-clean/log.json`, a real walk of the clean fixture, then replays it. It passes, it fails at step 4 with the Save button cut from the page, and it fails at the end when Save saves the wrong thing. The same walk also replays in server mode against `tests/fixtures/frozen/server/`, a tiny Node server Playwright starts.
+
+The host CI kit (`templates/ci/`) runs `e2e/frozen/` as an `e2e` check that feeds "checks ok".

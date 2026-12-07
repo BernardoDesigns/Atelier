@@ -2,6 +2,7 @@
 // walked on, with no model, and fails, naming the step, when the core task's control is removed.
 import { test, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
+import { createServer as createNetServer } from 'node:net';
 import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,12 +22,13 @@ const passed = async () => JSON.parse(await readFile(LOG, 'utf8'));
 
 // A throwaway host: the walk log where /build leaves it, the walked site as its built folder, and render's
 // node_modules linked in so the replay's own '@playwright/test' import resolves.
-async function host(edit) {
+async function host(edit, { server = false } = {}) {
   const dir = await mkTmp();
   await mkdir(path.join(dir, SLUG_DIR), { recursive: true });
   const log = await passed();
   await writeFile(path.join(dir, SLUG_DIR, 'log.json'), JSON.stringify(edit ? edit(log) || log : log));
   await cp(SITE, path.join(dir, 'site'), { recursive: true });
+  if (server) await cp(path.join(here, 'fixtures', 'frozen', 'server'), dir, { recursive: true });
   await symlink(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
   return dir;
 }
@@ -120,7 +122,105 @@ test.describe('freeze, then replay', () => {
   test('an existing replay is never overwritten', async () => {
     const dir = await host();
     await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
-    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' })).rejects.toThrow(/only replaced by re-freezing/);
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' })).rejects.toThrow(/only replaced by --refreeze from a newer passed walk/);
+  });
+});
+
+test.describe('re-freeze', () => {
+  const later = (iso, ms) => new Date(Date.parse(iso) + ms).toISOString();
+  const rewalk = async (dir, edit) => {
+    const file = path.join(dir, SLUG_DIR, 'log.json');
+    const log = JSON.parse(await readFile(file, 'utf8'));
+    await writeFile(file, JSON.stringify(edit(log) || log));
+  };
+  const specOf = (dir) => readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), 'utf8');
+
+  test('a newer passed walk replaces the replay, and the header names the new walk', async () => {
+    const dir = await host();
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+    const old = await passed();
+    await rewalk(dir, (l) => { l.endedAt = later(old.endedAt, 60000); });
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true });
+    expect(await specOf(dir)).toContain(`walked ${later(old.endedAt, 60000)}`);
+    const green = await replay(dir);
+    expect(green.code, green.out).toBe(0);
+  });
+
+  test('an older or the same walk is refused, saying why, and the replay is untouched', async () => {
+    const dir = await host();
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+    const before = await specOf(dir);
+    const old = await passed();
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow(`not after the one e2e/frozen/gear-desk-clean.spec.ts was frozen from (${old.endedAt})`);
+    await rewalk(dir, (l) => { l.endedAt = later(old.endedAt, -60000); });
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('Re-freeze only from a newer passed walk.');
+    expect(await specOf(dir)).toBe(before);
+  });
+
+  test('a newer walk that failed is refused with its outcome', async () => {
+    const dir = await host();
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+    const before = await specOf(dir);
+    await rewalk(dir, (l) => { l.endedAt = later(l.endedAt, 60000); l.outcome = 'stuck'; });
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('The walk did not pass: its outcome is "stuck".');
+    expect(await specOf(dir)).toBe(before);
+  });
+
+  test('nothing to re-freeze, or a hand-written file in its place, is refused', async () => {
+    const dir = await host();
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('nothing to re-freeze');
+    await mkdir(path.join(dir, 'e2e', 'frozen'), { recursive: true });
+    await writeFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), "import { test } from '@playwright/test';\n");
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('has no frozen-walk header');
+  });
+});
+
+test.describe('server mode', () => {
+  // A free port for the fixture server, so parallel shards never collide.
+  const freePort = () => new Promise((resolve) => {
+    const s = createNetServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
+
+  test('--serve start replays against the host\'s own server, and goes red when Save is removed', async () => {
+    const port = await freePort();
+    const dir = await host((l) => { l.baseUrl = `http://127.0.0.1:${port}`; l.fixturesDir = null; }, { server: true });
+    const r = await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'start' });
+    expect(r.server).toBe('npm run start');
+    const config = await readFile(path.join(dir, 'e2e', 'frozen', 'playwright.config.ts'), 'utf8');
+    expect(config).toContain('command: "npm run start"');
+    expect(config).toContain(`url: "http://127.0.0.1:${port}"`);
+    expect(config).toContain('timeout: 180_000');
+    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), 'utf8')).toContain('serve: null');
+
+    const green = await replay(dir);
+    console.log(`--- server mode, replay against the host's server (exit ${green.code}) ---\n${green.out}`);
+    expect(green.code, green.out).toBe(0);
+
+    const page = path.join(dir, 'site', 'notifications.html');
+    await writeFile(page, (await readFile(page, 'utf8')).replace(/<button[^>]*data-save[^>]*>Save<\/button>/, ''));
+    const red = await replay(dir);
+    expect(red.code).toBe(1);
+    expect(red.out).toContain('step 4: button "Save" should be on the page');
+  });
+
+  test('a build script runs before start, and a static freeze keeps the server in the shared config', async () => {
+    const port = await freePort();
+    const dir = await host((l) => { l.baseUrl = `http://127.0.0.1:${port}`; l.fixturesDir = null; }, { server: true });
+    const pkg = path.join(dir, 'package.json');
+    await writeFile(pkg, JSON.stringify({ scripts: { build: 'node -e ""', preview: 'node server.mjs' } }));
+    await writeFile(path.join(dir, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n");
+    expect((await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'preview' })).server).toBe('pnpm run build && pnpm run preview');
+    const other = path.join(dir, '.atelier', 'walk', 'other');
+    await mkdir(other, { recursive: true });
+    await writeFile(path.join(other, 'log.json'), JSON.stringify({ ...(await passed()), slug: 'other', fixturesDir: 'site' }));
+    await freeze({ root: dir, slug: 'other' });
+    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'playwright.config.ts'), 'utf8')).toContain('pnpm run build && pnpm run preview');
+  });
+
+  test('server mode needs a local origin; a missing folder or script is refused', async () => {
+    const dir = await host((l) => { l.baseUrl = 'https://staging.example.com'; l.fixturesDir = null; }, { server: true });
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'start' })).rejects.toThrow('Pass --url http://localhost:<port>.');
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'dist' })).rejects.toThrow('There is no folder "dist" in the host');
   });
 });
 

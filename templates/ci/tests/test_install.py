@@ -104,8 +104,8 @@ for name in sorted(os.listdir(FIXTURES)):
           "macos" not in text and text.count("runs-on: ubuntu-latest") == len(jobs(text)))
     check("%s: no sleeps, no skipped tests" % name,
           not re.search(r"\bsleep\b|--skip|\.skip\b|continue-on-error", text))
-    check("%s: frozen walks spot is marked and empty" % name,
-          "Frozen walks (N5)" in text and "walks:" not in text)
+    check("%s: frozen walks run inside the check job, never a job of their own" % name,
+          "Frozen walks (N5)" in text and "walks:" not in text and jobs(text) == ["check", "checks-ok"])
 
 # 2. What each fixture keeps and leaves out.
 _, out = install(host("all-scripts"))
@@ -158,6 +158,31 @@ check("yarn: type-check and build-storybook kept",
 text = open(os.path.join(EXPECTED, "yarn-classic.yml")).read()
 check("yarn-classic: frozen-lockfile, no corepack",
       "yarn install --frozen-lockfile" in text and "corepack" not in text)
+
+_, out = install(host("frozen-static"))
+text = open(os.path.join(EXPECTED, "frozen-static.yml")).read()
+check("frozen-static: an e2e row builds, then runs the frozen replays, with the browser cached",
+      "- name: e2e\n            run: npm run build && npx playwright test --config e2e/frozen/playwright.config.ts\n            browser: true" in text
+      and "~/.cache/ms-playwright" in text and "Checks: lint, build, e2e" in out, out)
+text = open(os.path.join(EXPECTED, "frozen-server.yml")).read()
+check("frozen-server: server mode leaves the build to Playwright's webServer",
+      "- name: e2e\n            run: pnpm exec playwright test --config e2e/frozen/playwright.config.ts\n" in text)
+check("no e2e/frozen/: no e2e row, even with Playwright installed",
+      all("name: e2e" not in open(os.path.join(EXPECTED, f + ".yml")).read() for f in ("all-scripts", "pnpm", "yarn")))
+
+root = host("frozen-static", lambda d: os.remove(os.path.join(d, "e2e", "frozen", "gear-desk.spec.ts")))
+install(root)
+check("e2e/frozen/ with no replays in it: no e2e row", "name: e2e" not in (written(root) or "x name: e2e"))
+
+root = host("frozen-static", edit_pkg(lambda p: p.pop("devDependencies")))
+code, out = install(root)
+check("frozen replays without @playwright/test: refused, nothing written",
+      code == 1 and "@playwright/test isn't a dependency" in out and written(root) is None, out)
+
+root = host("frozen-static", lambda d: os.remove(os.path.join(d, "e2e", "frozen", "playwright.config.ts")))
+code, out = install(root)
+check("frozen replays without their config: refused, nothing written",
+      code == 1 and "no playwright.config.ts" in out and written(root) is None, out)
 
 # 3. Edge cases.
 root = host("pnpm", edit_pkg(lambda p: p.pop("packageManager")))
