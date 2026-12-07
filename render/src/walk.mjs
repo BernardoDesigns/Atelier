@@ -1,3 +1,4 @@
+// CI timing probe, never merged.
 // Task walk core. One Chromium page, one prototype, one task. The agent acts through the methods of Walk
 // and sees what a person at the screen would see: a viewport screenshot and a short outline of labels.
 // There is no protocol code here (walk-mcp.mjs wraps this) and no server: a prototype is either reached at
