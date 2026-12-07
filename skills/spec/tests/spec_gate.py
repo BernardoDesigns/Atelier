@@ -154,6 +154,31 @@ def done_when_gate(body):
     return []
 
 
+PROMISES_NONE = "Promises: none, on the user's say-so"
+
+
+def promises(body):
+    """(problems, [promise]) for the Promises: block under User and core tension (U14)."""
+    lines = [l.strip() for l in body.get("User and core tension", [])]
+    if PROMISES_NONE in lines:
+        return [], []
+    if "Promises:" not in lines:
+        return ["User and core tension: a new SPEC needs a Promises: block, one to three lines in the user's words,"
+                " or '" + PROMISES_NONE + "'"], []
+    after = [l for l in lines[lines.index("Promises:") + 1:] if l]
+    got = []
+    for l in after:
+        if not l.startswith("- "):
+            break
+        got.append(l[2:].strip())
+    if not 1 <= len(got) <= 3:
+        return [f"User and core tension: Promises: needs one to three lines, found {len(got)}"], got
+    short = [p for p in got if not real_reason(p)]
+    if short:
+        return ["User and core tension: a promise needs three words or more: " + short[0]], got
+    return [], got
+
+
 def split_gate(body):
     """U13: a SPEC split before any build names its riskiest slice, and that slice is PR 1."""
     lines = [l.strip() for l in body.get("Definition of done", [])]
@@ -283,8 +308,9 @@ def motion_gate(body):
     return problems
 
 
-def spec_gate(text):
-    """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing."""
+def spec_gate(text, need_promises=True):
+    """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
+    need_promises=False only for SPECs recorded before U14 (the homework real runs)."""
     order, body = sections(text)
     missing = []
     if order != HEADINGS:
@@ -292,6 +318,8 @@ def spec_gate(text):
     for h in ("Acceptance criteria", "States to cover"):
         if not meaningful(body.get(h, [])):
             missing.append(h)
+    if need_promises:
+        missing.extend(promises(body)[0])
     missing.extend(goal_gate(body)[0])
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))

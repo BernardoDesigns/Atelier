@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Promises (U14): a SPEC carries one to three never lines in the user's own words under User and core tension, `/spec` reads every criterion against them before handoff, and the Critic grades a broken promise `major`, tagged spec gap, for the user to settle.
 - Ambiguity pass (U11): before a SPEC is written, `/spec` checks each criterion and the Core task, done-when and Button version lines for a second reading, and the gate now refuses a done-when that describes an answer instead of screen text (F42).
 - Riskiest slice first (U13): every split, from the Builder or in the SPEC, puts the part that would kill the feature in PR 1 and names it in a `Riskiest slice:` line, which `/build` shows and `check.sh --validate-split` checks.
 - Button first for AI features (U10). When a feature shows model output, `/spec` asks which part truly needs the model and what the button version would be, and writes `Button version: <...>. Model needed for: <...>` under Goal; "nothing, build the button" means no AI states. The AI states go from four to six with `out of scope` and `answers with actions`, the spec gate refuses an AI SPEC with no Button version line, and the Critic checks the offered control is real and the action controls work.

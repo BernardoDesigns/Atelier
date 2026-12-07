@@ -104,6 +104,9 @@ validate_critique() {
       if ($0 ~ /scope creep/) fscope[nf] = 1
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
       if (curheavy) heavy = 1
+      # U14: a broken promise is at least major and tagged Spec gap, whatever the SPEC allowed.
+      if ($0 ~ /breaks the promise/ && $0 !~ /^[0-9]+\. Severity: (blocker|major)\. Spec gap: breaks the promise "[^"]+"/)
+        fail("finding " nf " breaks a promise: write it as Severity: major. Spec gap: breaks the promise \"<promise>\". <reason>")
       next
     }
     sec == "Trace" && /^\|/ {
@@ -551,6 +554,22 @@ check_not "self-test: the old hand-written tests.json wording fails" \
 check "builder: files only through Write and Edit, with the why and the formatter carve-out" builder_write_rule
 check "builder: line count before each hand-back, stop line on a first pass, split proposal past the cap, also on revise" builder_size_rule
 check "build: final report includes the changed-line count and split stop agrees" build_reports_lines
+# U14: a broken promise is major, tagged spec gap, and goes to the user. The Critic is a model, so these
+# check its rules, the expected finding for the planted SPEC, and the validator. The real run is owed.
+check "critic: a broken promise is at least major even when a criterion allowed it, tagged Spec gap, for the user" \
+  bash -c 'grep -Fq "A build that lets a promise break is at least \`major\`, even when an acceptance criterion allowed it" "$0" && grep -Fq "\`Severity: major. Spec gap: breaks the promise \"<the promise, quoted>\"." "$0" && grep -Fq "does not send it back to the Builder" "$0"' "$CRITIC"
+check "critique template: a broken promise is major, tagged Spec gap, and goes to the user" \
+  bash -c 'grep -Fq "Severity: major. Spec gap: breaks the promise \"<promise>\". <reason>\`, and goes to the user, not back to the Builder" "$0"' "$CRITIQUE_TEMPLATE"
+check "build: a Spec gap promise finding stops the loop for the user and never goes to the Builder" \
+  bash -c 'grep -Fq "If any finding says \`Spec gap: breaks the promise\`, stop first" "$0" && grep -Fq "never send it to the Builder" "$0"' "$BUILD"
+check "fixture: the promise SPEC passes the spec gate and plants a criterion that breaks its promise" \
+  bash -c 'python3 -I -B "$0" "$1" >/dev/null && grep -Fxq -- "- a return can never be lost" "$1" && grep -Fq "dropped from the list after 5 seconds" "$1"' "$ROOT/skills/spec/tests/spec_gate.py" "$FIX/promise/SPEC.md"
+check "fixture: the expected critique of the planted promise SPEC validates, with finding 1 a major tagged Spec gap" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major. Spec gap: breaks the promise \"a return can never be lost\". AC3" "$1" && grep -Fxq "Verdict: revise" "$1"' "$HERE/check.sh" "$FIX/critique-good-promise.md"
+check "validator: a broken promise graded minor is rejected, for that alone" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-minor.md"
+check "validator: a broken promise with no Spec gap tag is rejected, for that alone" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-untagged.md"
 # U13: riskiest slice first, in the Builder's split, the SPEC's split and what /build shows.
 check "builder: a split puts the riskiest slice in PR 1 and names it on its own line" \
   bash -c 'grep -Fq "PR 1 is the riskiest slice, the part that would kill the feature if it can'"'"'t be built" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$BUILDER"

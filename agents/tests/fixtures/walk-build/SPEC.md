@@ -11,6 +11,10 @@ Core task done when: Saved. Overdue alerts: email only.
 
 A desk lead is tired of overdue texts in the middle of a rental but is afraid of missing an overdue alert. Fewer interruptions wins if the two conflict, as long as email still arrives.
 
+Promises:
+
+- an overdue alert always reaches me by email
+
 ## Acceptance criteria
 
 - [ ] The overdue alert switches, text messages and email, are reached from Settings under Notifications.

@@ -8,6 +8,8 @@ Something.
 
 Something.
 
+Promises: none, on the user's say-so
+
 ## Acceptance criteria
 
 ## States to cover

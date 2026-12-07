@@ -1,6 +1,6 @@
 """Checks a simulated spec interview transcript against the fixture repo.
 
-Run:  python3 -I -B check_transcript.py <transcript.jsonl> [--spec <SPEC.md>]
+Run:  python3 -I -B check_transcript.py <transcript.jsonl> [--spec <SPEC.md>] [--before-promises]
 Exit 0 when every check passes, 1 otherwise. One PASS or FAIL line per check.
 
 What this cannot see. It matches wording. A question phrased outside the regexes in
@@ -107,6 +107,9 @@ def squash(s):
 
 
 def main(argv):
+    # --before-promises: a SPEC recorded before U14 (the five real runs) is not held to the Promises block.
+    before_promises = "--before-promises" in argv
+    argv = [a for a in argv if a != "--before-promises"]
     args = [a for a in argv if a != "--spec"]
     spec_path = None
     if "--spec" in argv:
@@ -215,7 +218,7 @@ def main(argv):
         problems = []
         if order != gate.HEADINGS:
             problems.append("headings are not the ten, in order")
-        problems.extend(gate.spec_gate(text))
+        problems.extend(gate.spec_gate(text, need_promises=not before_promises))
         data = "\n".join(body.get("Data to cover", []))
         ls = key["longest_string"]
         # The field and its length are what the key needs. The name itself is optional,
