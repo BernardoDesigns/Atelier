@@ -1,0 +1,98 @@
+# Checks for this repo, written by Atelier's host CI kit from package.json
+# (templates/ci/install.py). Re-run the installer after adding or removing a
+# script, rather than editing this file by hand.
+#
+# Package manager: @@PM@@ (@@LOCKFILE@@)
+# Checks: @@CHECKS@@
+# Left out: @@LEFT_OUT@@
+#
+# "checks ok" is the one check to require. Vercel previews come from Vercel's
+# GitHub app, not from this workflow.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [@@BRANCH@@]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Only a guard against a hung job, never a pass bar.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+@@MATRIX@@
+    steps:
+      - uses: actions/checkout@v5
+#[pnpm]
+      - uses: pnpm/action-setup@v4
+#[pnpm-version]
+        with:
+          version: 10
+#[/pnpm-version]
+#[/pnpm]
+#[corepack]
+      - run: corepack enable
+#[/corepack]
+      - uses: actions/setup-node@v5
+        with:
+          @@NODE@@
+          cache: @@PM@@
+      - run: @@INSTALL@@
+#[playwright]
+      - name: Playwright version
+        id: pw
+        if: matrix.browser
+        run: echo "version=$(@@EXEC@@ playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        if: matrix.browser
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # The runner image already has Chrome's system libraries: no --with-deps.
+      - name: Install Chromium
+        if: matrix.browser && steps.pw-cache.outputs.cache-hit != 'true'
+        run: @@EXEC@@ playwright install chromium
+#[/playwright]
+#[next]
+      - uses: actions/cache@v4
+        if: matrix.name == 'build'
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('@@LOCKFILE@@') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('@@LOCKFILE@@') }}-
+#[/next]
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+  # ---- Frozen walks (N5) -------------------------------------------------
+  # Reserved. Nothing runs here yet. When frozen walks land, their job goes
+  # here and its id goes into the `needs` list of "checks ok" below, so the
+  # one required check covers it.
+  # ------------------------------------------------------------------------
+
+  checks-ok:
+    name: checks ok
+    needs: [check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

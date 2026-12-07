@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
+- Host CI kit: `templates/ci/install.py` reads a host's `package.json` and lockfile and writes a workflow with only the checks it has scripts for, plus one `checks ok` check to require.
 
 ### Fixed
 

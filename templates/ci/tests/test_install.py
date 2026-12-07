@@ -1,0 +1,187 @@
+"""Tests for the host CI kit installer.
+
+  python3 -I templates/ci/tests/test_install.py           # check
+  UPDATE=1 python3 -I templates/ci/tests/test_install.py  # rewrite expected/ after a deliberate change
+
+Each fixtures/<name>/ is a host repo; expected/<name>.yml is the workflow the
+installer must write for it, byte for byte.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+INSTALL = os.path.join(HERE, "..", "install.py")
+FIXTURES = os.path.join(HERE, "fixtures")
+EXPECTED = os.path.join(HERE, "expected")
+OUT = os.path.join(".github", "workflows", "checks.yml")
+UPDATE = os.environ.get("UPDATE") == "1"
+
+failures = 0
+passes = 0
+
+
+def check(name, ok, detail=""):
+    global failures, passes
+    if ok:
+        passes += 1
+        print("ok    %s" % name)
+    else:
+        failures += 1
+        print("FAIL  %s%s" % (name, ("\n      " + detail) if detail else ""))
+
+
+def host(fixture, edit=None):
+    d = tempfile.mkdtemp(prefix="host-ci-")
+    shutil.copytree(os.path.join(FIXTURES, fixture), d, dirs_exist_ok=True)
+    if edit:
+        edit(d)
+    return d
+
+
+def install(root, *args):
+    p = subprocess.run([sys.executable, "-I", INSTALL, root] + list(args),
+                       capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+def written(root):
+    path = os.path.join(root, OUT)
+    return open(path).read() if os.path.exists(path) else None
+
+
+def edit_pkg(change):
+    def edit(d):
+        path = os.path.join(d, "package.json")
+        pkg = json.load(open(path))
+        change(pkg)
+        json.dump(pkg, open(path, "w"))
+    return edit
+
+
+def jobs(text):
+    return re.findall(r"^  ([\w-]+):$", text.split("\njobs:\n", 1)[1], re.M)
+
+
+def needs_of_checks_ok(text):
+    m = re.search(r"^  checks-ok:\n(?:    .*\n)*?    needs: \[(.*)\]", text, re.M)
+    return [n.strip() for n in m.group(1).split(",")] if m else []
+
+
+# 1. Every fixture writes exactly its expected workflow.
+for name in sorted(os.listdir(FIXTURES)):
+    root = host(name)
+    code, out = install(root)
+    text = written(root)
+    want_path = os.path.join(EXPECTED, name + ".yml")
+    if UPDATE and text is not None:
+        os.makedirs(EXPECTED, exist_ok=True)
+        open(want_path, "w").write(text)
+    want = open(want_path).read() if os.path.exists(want_path) else None
+    check("%s: installs" % name, code == 0, out)
+    check("%s: matches expected/%s.yml" % (name, name), text == want and text is not None,
+          "run with UPDATE=1 to see the diff in git")
+    if text is None:
+        continue
+    p = subprocess.run(["ruby", os.path.join(HERE, "parse.rb"), os.path.join(root, OUT)],
+                       capture_output=True, text=True)
+    shape = json.loads(p.stdout) if p.returncode == 0 else {}
+    check("%s: parses as YAML, matrix rows each have a name and a run" % name,
+          bool(shape) and all(set(r) <= {"name", "run", "browser"} and r.get("run")
+                              for r in shape["matrix"])
+          and shape["runs_on"] == ["ubuntu-latest"] * len(shape["jobs"])
+          and shape["push"] == ["main"], p.stderr or json.dumps(shape))
+    check("%s: no template tokens or block markers left" % name,
+          "@@" not in text and not re.search(r"^#\[", text, re.M))
+    check("%s: 'checks ok' needs every other job" % name,
+          sorted(needs_of_checks_ok(text)) == sorted(j for j in jobs(text) if j != "checks-ok"),
+          "jobs %s, needs %s" % (jobs(text), needs_of_checks_ok(text)))
+    check("%s: ubuntu only, no macOS runner" % name,
+          "macos" not in text and text.count("runs-on: ubuntu-latest") == len(jobs(text)))
+    check("%s: no sleeps, no skipped tests" % name,
+          not re.search(r"\bsleep\b|--skip|\.skip\b|continue-on-error", text))
+    check("%s: frozen walks spot is marked and empty" % name,
+          "Frozen walks (N5)" in text and "walks:" not in text)
+
+# 2. What each fixture keeps and leaves out.
+_, out = install(host("all-scripts"))
+check("all-scripts: every check, nothing left out",
+      "Checks: typecheck, lint, test, build, storybook" in out and "Left out: nothing" in out, out)
+text = open(os.path.join(EXPECTED, "all-scripts.yml")).read()
+check("all-scripts: Playwright browser cached, chromium only, no --with-deps",
+      "~/.cache/ms-playwright" in text and "npx playwright install chromium" in text
+      and "--with-deps" not in text.replace("no --with-deps", ""))
+check("all-scripts: browser steps only for the test job",
+      text.count("browser: true") == 1 and "if: matrix.browser" in text)
+check("all-scripts: .nvmrc picks the Node version", "node-version-file: .nvmrc" in text)
+check("all-scripts: Next build cache for next hosts", ".next/cache" in text)
+
+_, out = install(host("no-scripts"))
+text = open(os.path.join(EXPECTED, "no-scripts.yml")).read()
+check("no-scripts: every check listed as left out",
+      all("%s (no " % c in out for c in ("typecheck", "lint", "test", "build", "storybook")), out)
+check("no-scripts: runs the frozen install only, named install",
+      "- name: install" in text and "npm ci" in text and "npm run" not in text)
+check("no-scripts: no browser or Next steps", "playwright" not in text and ".next" not in text)
+check("no-scripts: default Node 24", "node-version: '24'" in text)
+
+text = open(os.path.join(EXPECTED, "pnpm.yml")).read()
+check("pnpm: frozen pnpm install and pnpm cache",
+      "pnpm install --frozen-lockfile" in text and "cache: pnpm" in text)
+check("pnpm: pnpm set up before setup-node",
+      0 < text.find("pnpm/action-setup") < text.find("actions/setup-node"))
+check("pnpm: packageManager pins pnpm, so no version line", "version: 10" not in text)
+check("pnpm: test:unit beats test", "pnpm run test:unit" in text and "pnpm run test\n" not in text)
+check("pnpm: engines.node picks the Node version", "node-version-file: package.json" in text)
+check("pnpm: no Next cache without next", ".next" not in text)
+
+_, out = install(host("yarn"))
+text = open(os.path.join(EXPECTED, "yarn.yml")).read()
+check("yarn: berry installs immutable, corepack first",
+      "yarn install --immutable" in text and 0 < text.find("corepack enable") < text.find("actions/setup-node"))
+check("yarn: npm's placeholder test is left out and says why",
+      "test (the test script is npm's placeholder)" in out and "yarn run test" not in text, out)
+check("yarn: type-check and build-storybook kept",
+      "yarn run type-check" in text and "yarn run build-storybook" in text)
+
+text = open(os.path.join(EXPECTED, "yarn-classic.yml")).read()
+check("yarn-classic: frozen-lockfile, no corepack",
+      "yarn install --frozen-lockfile" in text and "corepack" not in text)
+
+# 3. Edge cases.
+root = host("pnpm", edit_pkg(lambda p: p.pop("packageManager")))
+install(root)
+check("pnpm without packageManager pins pnpm 10", "version: 10" in (written(root) or ""))
+
+root = host("no-scripts", lambda d: os.remove(os.path.join(d, "package-lock.json")))
+code, out = install(root)
+check("no lockfile: refused, nothing written",
+      code == 1 and "no lockfile" in out and written(root) is None, out)
+
+root = host("pnpm", lambda d: open(os.path.join(d, "package-lock.json"), "w").write("{}"))
+code, out = install(root)
+check("two lockfiles: refused, nothing written",
+      code == 1 and "more than one lockfile" in out and written(root) is None, out)
+
+root = host("all-scripts")
+install(root)
+open(os.path.join(root, OUT), "w").write("mine\n")
+code, out = install(root)
+check("existing checks.yml: kept without --force",
+      code == 1 and written(root) == "mine\n" and "--force" in out, out)
+code, _ = install(root, "--force")
+check("existing checks.yml: replaced with --force", code == 0 and "name: Checks" in written(root))
+
+root = host("all-scripts")
+install(root, "--branch", "trunk")
+check("--branch sets the push branch", "branches: [trunk]" in written(root))
+
+code, out = install(tempfile.mkdtemp(prefix="host-ci-"))
+check("no package.json: refused", code == 1 and "no package.json" in out, out)
+
+print("\n%d passed, %d failed" % (passes, failures))
+sys.exit(1 if failures else 0)

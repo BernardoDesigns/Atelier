@@ -1,0 +1,68 @@
+# Checks for this repo, written by Atelier's host CI kit from package.json
+# (templates/ci/install.py). Re-run the installer after adding or removing a
+# script, rather than editing this file by hand.
+#
+# Package manager: yarn (yarn.lock)
+# Checks: typecheck, storybook
+# Left out: lint (no lint script); test (the test script is npm's placeholder); build (no build script)
+#
+# "checks ok" is the one check to require. Vercel previews come from Vercel's
+# GitHub app, not from this workflow.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Only a guard against a hung job, never a pass bar.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: typecheck
+            run: yarn run type-check
+          - name: storybook
+            run: yarn run build-storybook
+    steps:
+      - uses: actions/checkout@v5
+      - run: corepack enable
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: yarn
+      - run: yarn install --immutable
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+  # ---- Frozen walks (N5) -------------------------------------------------
+  # Reserved. Nothing runs here yet. When frozen walks land, their job goes
+  # here and its id goes into the `needs` list of "checks ok" below, so the
+  # one required check covers it.
+  # ------------------------------------------------------------------------
+
+  checks-ok:
+    name: checks ok
+    needs: [check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
