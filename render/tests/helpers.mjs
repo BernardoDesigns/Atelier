@@ -9,12 +9,20 @@ export const cli = path.resolve(here, '..', 'cli.mjs');
 export const fixtures = (name) => path.join(here, 'fixtures', name);
 
 // Runs the CLI. Tests write to mktemp dirs, so --allow-outside is added unless strictOut is set.
+// No deadline of its own (#117): the test's timeout is the one guard against a hang. A wall-clock kill here
+// fired on slow runners, and it was silent: execFile closes the pipes before it signals, and Playwright in
+// the CLI traps SIGTERM to close its browser, so the run failed as "exit 2" with no output at all.
+const running = new Set();
+process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
 export function runCli(args, { strictOut = false, env = {} } = {}) {
   const full = strictOut ? args : [...args, '--allow-outside'];
   return new Promise((resolve) => {
-    execFile(process.execPath, [cli, ...full], { timeout: 120000, env: { ...process.env, ...env } }, (err, stdout, stderr) => {
-      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout, stderr });
+    const child = execFile(process.execPath, [cli, ...full], { env: { ...process.env, ...env } }, (err, stdout, stderr) => {
+      running.delete(child);
+      const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
+      resolve({ code, stdout, stderr: err?.signal ? `${stderr}[killed by ${err.signal}]` : stderr });
     });
+    running.add(child);
   });
 }
 
