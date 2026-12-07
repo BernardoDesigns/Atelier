@@ -94,8 +94,8 @@ ${[...skippedLines, ...steps.map((s) => stepCode(s, log.baseUrl))].join('\n')}
 // The runtime every replay shares: the walk's fixture serving, its done check and its scroll, word for word.
 export function helperSource() {
   return `// ${HEADER}
-// @ts-nocheck
 /* eslint-disable */
+// @ts-nocheck
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -166,7 +166,6 @@ export function configSource(server) {
     timeout: 180_000,
   },` : '';
   return `// ${HEADER}
-/* eslint-disable */
 import { defineConfig } from '@playwright/test';
 
 // Frozen walks only. No retries: a replay that fails is a real failure, never a flake to retry past.

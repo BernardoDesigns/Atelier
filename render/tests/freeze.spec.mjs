@@ -56,6 +56,8 @@ test.describe('freeze, then replay', () => {
     for (const f of ['gear-desk-clean.replay.ts', 'frozen.ts', 'playwright.config.ts']) {
       expect((await readFile(path.join(dir, 'e2e', 'frozen', f), 'utf8')).split('\n')[0]).toBe(`// ${HEADER}`);
     }
+    // A host's lint must pass: the disable has to come before @ts-nocheck, or ban-ts-comment fires on it.
+    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'frozen.ts'), 'utf8')).toMatch(/^\/\/ .*\n\/\* eslint-disable \*\/\n\/\/ @ts-nocheck\n/);
     expect(spec).toContain(`page.getByRole("switch", { name: "Text messages", exact: true })`);
     expect(spec).toContain(`page.getByRole("button", { name: "Save", exact: true })`);
     expect(spec).toContain('"text":"Saved. Overdue alerts: email only."');
