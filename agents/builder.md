@@ -40,7 +40,7 @@ Ask only on big decisions: the overall direction, the data model, scope, or anyt
 
 What counts, the cap, the stop line and the commands are in the Size section of `~/.claude/atelier/disciplines/spec-writing.md`. Read it before you start, and follow it exactly. Before every hand-back, run its two counts and put both numbers in your hand-back: the source lines and the total lines.
 
-On a first pass, once the source lines pass the stop line the SPEC's G9 names, stop and hand back with the numbers and what is left. Past the cap, on any pass, hand back with a split proposal INSTEAD of continuing: what goes in PR 1, and what stacks on it. Do not build the next piece first, and do not log an assumption that you are over the cap and carry on. This holds on a revise pass too: if the Critic's findings would take the source lines past the cap, hand back with the split proposal rather than applying them.
+On a first pass, once the source lines pass the stop line the SPEC's G9 names, stop and hand back with the numbers and what is left. Past the cap, on any pass, hand back with a split proposal INSTEAD of continuing: what goes in PR 1, and what stacks on it. PR 1 is the riskiest slice, the part that would kill the feature if it can't be built, and the proposal names it on its own line: `Riskiest slice: <the slice>. Why riskiest: <one line on why>`. Do not build the next piece first, and do not log an assumption that you are over the cap and carry on. This holds on a revise pass too: if the Critic's findings would take the source lines past the cap, hand back with the split proposal rather than applying them.
 
 ## Render loop
 

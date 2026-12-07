@@ -5,6 +5,7 @@
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
+#   bash agents/tests/check.sh --validate-split F       a Builder hand-back with a split names its riskiest slice
 #
 # Paths can be overridden for testing:
 #   BUILDER, CRITIC, WRAP, BUILD, CRITIQUE_TEMPLATE, ASSUMPTIONS_TEMPLATE
@@ -409,6 +410,27 @@ check_not() {
   if "$@" >/dev/null 2>&1; then bad "$name"; else ok "$name"; fi
 }
 
+# U13: a Builder hand-back with a split proposal (it names PR 1) carries
+# "Riskiest slice: <slice>. Why riskiest: <why>", each part three words or more.
+# No output means it holds; a hand-back with no split passes untouched.
+validate_split() {
+  local f=$1 line slice why
+  [ -f "$f" ] || { echo "no such file: $f"; return 1; }
+  grep -Fq 'PR 1' "$f" || return 0
+  line=$(grep -m1 '^Riskiest slice: ' "$f")
+  slice=$(printf '%s\n' "$line" | sed -n 's/^Riskiest slice: \(.*\)\. Why riskiest: .*/\1/p')
+  why=$(printf '%s\n' "$line" | sed -n 's/^Riskiest slice: .*\. Why riskiest: \(.*\)/\1/p')
+  if [ -z "$line" ]; then echo "split proposal names no riskiest slice: add 'Riskiest slice: <slice>. Why riskiest: <why>'"; return 1; fi
+  if [ "$(words "$slice")" -lt 3 ] || [ "$(words "$why")" -lt 3 ]; then
+    echo "both parts of the Riskiest slice line need three words or more: $line"; return 1
+  fi
+}
+words() { printf '%s\n' "$1" | tr ' ' '\n' | grep -c '[A-Za-z]'; }
+
+if [ "${1-}" = "--validate-split" ]; then
+  validate_split "${2:?file required}"
+  exit $?
+fi
 if [ "${1-}" = "--validate-critique" ]; then
   validate_critique "${2:?file required}" "${3-}"
   exit $?
@@ -529,6 +551,21 @@ check_not "self-test: the old hand-written tests.json wording fails" \
 check "builder: files only through Write and Edit, with the why and the formatter carve-out" builder_write_rule
 check "builder: line count before each hand-back, stop line on a first pass, split proposal past the cap, also on revise" builder_size_rule
 check "build: final report includes the changed-line count and split stop agrees" build_reports_lines
+# U13: riskiest slice first, in the Builder's split, the SPEC's split and what /build shows.
+check "builder: a split puts the riskiest slice in PR 1 and names it on its own line" \
+  bash -c 'grep -Fq "PR 1 is the riskiest slice, the part that would kill the feature if it can'"'"'t be built" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$BUILDER"
+check "spec-writing: a SPEC split names the riskiest slice first, in the same line shape" \
+  bash -c 'grep -Fq "\`Split: PR 1 <riskiest slice>; PR 2 <next slice>; ...\`" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$SPECW"
+check "build: shows the Riskiest slice line and checks it with --validate-split" \
+  bash -c 'grep -Fq "A split proposal is shown with its \`Riskiest slice:\` line" "$0" && grep -Fq "check.sh --validate-split <file with the hand-back>" "$0"' "$BUILD"
+check "validator: --validate-split passes a split that names its riskiest slice" \
+  bash "$HERE/check.sh" --validate-split "$FIX/handback-split-good.md"
+check "validator: --validate-split passes a hand-back with no split" \
+  bash "$HERE/check.sh" --validate-split "$FIX/handback-no-split.md"
+check "validator: --validate-split catches a split with no Riskiest slice line" \
+  bash -c 'out=$(bash "$0" --validate-split "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "names no riskiest slice"' "$HERE/check.sh" "$FIX/handback-split-no-riskiest.md"
+check "validator: --validate-split catches a Riskiest slice line with one-word parts" \
+  bash -c 'out=$(bash "$0" --validate-split "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "three words or more"' "$HERE/check.sh" "$FIX/handback-split-short.md"
 check "size: the Size section counts source only, the builder reports source and total lines" builder_source_only
 check "size: the Size section's pathspec counts only source in a temp repo" source_pathspec_counts_source_only
 check_not "self-test: a Size section without the pathspec fails the source-only check" \
