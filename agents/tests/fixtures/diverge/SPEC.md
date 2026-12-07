@@ -8,6 +8,10 @@ The desk clerk sees every rental that is currently out and marks one returned, f
 
 A desk clerk on a busy counter wants to see at a glance what is overdue, but must never mark the wrong rental as returned. Overdue wins if the two conflict.
 
+Promises:
+
+- never mark the wrong rental as returned
+
 ## Acceptance criteria
 
 - [ ] The screen lists every rental that is out, with the renter, the gear and the due date.

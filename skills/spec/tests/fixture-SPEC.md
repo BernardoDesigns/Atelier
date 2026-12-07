@@ -11,6 +11,10 @@ Core task done when: Saved. Weekly summary: off.
 
 An account owner wants fewer emails but is afraid of missing a billing notice. Billing notices win if the two conflict.
 
+Promises:
+
+- a billing notice is never switched off
+
 ## Acceptance criteria
 
 - [ ] Toggling a category saves without a page reload.

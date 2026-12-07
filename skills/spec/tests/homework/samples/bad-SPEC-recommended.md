@@ -10,6 +10,10 @@ Recommended: a lasting record of what is out (ticket.md)
 
 A desk clerk at the counter needs to be fast but cannot lose a return record. Speed wins, unless a return could be lost.
 
+Promises:
+
+- a return can never be lost
+
 ## Acceptance criteria
 
 - [ ] The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.

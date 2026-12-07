@@ -8,6 +8,10 @@ Support agents read an AI summary of each customer thread, and fix it when it is
 
 A support agent wants to skim fast but cannot afford to act on a wrong summary. The agent's own judgment wins over the model's.
 
+Promises:
+
+- the model never overwrites what the agent wrote
+
 ## Acceptance criteria
 
 - [ ] Each thread row shows the AI summary with a label that says it was written by a model.

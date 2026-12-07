@@ -203,7 +203,7 @@ check("spec-writing.md runs the ambiguity pass before the SPEC is written, and c
       and "could two Builders read this two ways?" in skill and "No adjective without a noun to hold it." in skill
       and '"the answer shows within 2 seconds" is in' in skill
       and "`Ambiguity pass: <n> lines checked, <m> changed.`" in skill
-      and "and the ambiguity pass is done:" in skill
+      and "and the ambiguity pass and the promise check are done:" in skill
       and all(s in skill.split("## The ambiguity pass")[1].split("## The refusal rule")[0]
               for s in ("`Core task:`", "`Core task done when:`", "`Button version:`", "every acceptance criterion", "`Recommended:`")))
 
@@ -230,6 +230,57 @@ check("ambiguity sample: the planted SPEC passes the gate, so only judgment can 
 check("ambiguity sample: three flags, each quoting a line of the planted SPEC exactly, each with a Recommended: rewrite",
       len(quoted) == 3 and all(q in amb_spec.splitlines() for q in quoted)
       and amb_flags.count("\nRecommended: ") == 3, str(quoted))
+
+# U14 Promises: a labelled block under User and core tension, never an eleventh heading.
+TENSION = "Billing notices win if the two conflict.\n"
+PROMISE = "\nPromises:\n\n- a billing notice is never switched off\n"
+check("fixture SPEC carries a Promises: block inside User and core tension, and the ten headings stay ten",
+      g.promises(body) == ([], ["a billing notice is never switched off"]) and order == HEADINGS)
+for label, text, want in [
+    ("the explicit none", fix.replace(PROMISE, "\nPromises: none, on the user's say-so\n"), None),
+    ("three promises", fix.replace(PROMISE, PROMISE + "- a security email always arrives\n- an unsubscribe link never breaks\n"), None),
+    ("no Promises block", fix.replace(PROMISE, ""), "needs a Promises: block"),
+    ("a bare none", fix.replace(PROMISE, "\nPromises: none\n"), "needs a Promises: block"),
+    ("an empty block", fix.replace(PROMISE, "\nPromises:\n\n- \n"), "found 0"),
+    ("four promises", fix.replace(PROMISE, PROMISE + "- one more rule here\n- two more rules here\n- three more rules here\n"), "found 4"),
+    ("a one-word promise", fix.replace(PROMISE, "\nPromises:\n\n- billing\n"), "three words or more"),
+]:
+    got = spec_gate(text)
+    check(("gate accepts " if want is None else "gate rejects ") + label,
+          got == [] if want is None else any(want in p for p in got), str(got))
+check("old SPECs still build with no Promises block (eight, nine and the evals tickets)",
+      build_gate(read(legacy_p)) == [] and build_gate(read(nine_p)) == [] and "Promises" not in read(legacy_p))
+check("spec-writing.md asks for the promises out loud in step 2, in the user's words, none only on their say-so",
+      '"What must never break for this person, in your words?"' in skill
+      and "in the user's words, not rewritten, merged or tidied" in skill
+      and "`Promises: none, on the user's say-so` is written only when the user says there is nothing" in skill
+      and skill.index("What must never break") < skill.index("3. **Acceptance criteria.**"))
+check("spec-writing.md runs a promise check next to the ambiguity pass and counts out loud the same way",
+      "## The promise check" in skill
+      and skill.index("## The ambiguity pass") < skill.index("## The promise check") < skill.index("## The refusal rule")
+      and "read every acceptance criterion against every promise" in skill
+      and 'this asks "does it contradict what the user said mattered?"' in skill
+      and "`Promise check: <n> criteria read against <p> promises, <m> brought to you.`" in skill)
+check("template carries the Promises block under User and core tension, with the none literal in the comment",
+      "Promises: none, on the user's say-so" in read(tpl_p)
+      and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n\n## Acceptance criteria", read(tpl_p)) is not None)
+
+# U14 evidence, real run 4: the user said "a return can never be lost" at turn 4. The recorded SPEC kept it
+# only as tension prose and criterion 7 (a failed save), so nothing held the rule itself. The new gate refuses
+# that SPEC, and the step 2 promise, quoted from turn 4, makes it pass.
+import json
+rr4 = [json.loads(l) for l in read(os.path.join(hw_p, "samples", "real-run-4.jsonl")).splitlines() if l.strip()]
+said = [r for r in rr4 if r["role"] == "user" and "a return can never be lost" in r["text"]]
+rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
+rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n\n## Acceptance criteria", 1)
+check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
+      [r["turn"] for r in said] == [4]
+      and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, and only for that",
+      [p for p in spec_gate(rr4_spec)] == [p for p in spec_gate(rr4_spec) if "Promises" in p] != [], str(spec_gate(rr4_spec)))
+check("real run 4: with step 2's promise, quoted word for word from turn 4, the same SPEC passes",
+      spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
+      str(spec_gate(rr4_kept)))
 
 bad_missing = spec_gate(read(bad_p))
 check("reference gate refuses the incomplete SPEC and names what is missing",
@@ -713,7 +764,7 @@ check("transcript checker passes the good sample and its SPEC on all seven check
 # A real run, made on the first wording (before this round). The verdict is pinned:
 # check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
 # check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
-rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"))
+rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"), "--before-promises")
 lines = out.splitlines()
 check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
@@ -732,7 +783,7 @@ check("real run 1: check 5 fails only on the two planted answers",
 # A second real run, made on the second wording. The verdict is pinned: check 3 fails for the
 # missing tokens fact and for no line about the protected paths, and check 6 fails because
 # api/ was opened on a reply that was not a decision.
-rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"))
+rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"), "--before-promises")
 lines = out.splitlines()
 check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6, PASS 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:", "PASS check 7:"], out)
@@ -745,7 +796,7 @@ check("real run 2: check 6 names api/ and nothing else",
 # A fourth real run, on the final wording. Check 4 fails on turn 6 (two questions about two things)
 # and on turn 18 (one question restated before the Recommended line, which the checker cannot
 # separate from a real double question without special-casing it). Everything else passes.
-rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"))
+rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"), "--before-promises")
 lines = out.splitlines()
 check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
@@ -757,7 +808,7 @@ check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 
 # A fifth real run, on the final wording. Only check 2 fails, on turn 3: a new question with no
 # Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
 # match-production question overrides every repo fact.
-rc, failed, out = run_checker(os.path.join(samples, "real-run-5.jsonl"), "--spec", os.path.join(samples, "real-run-5-SPEC.md"))
+rc, failed, out = run_checker(os.path.join(samples, "real-run-5.jsonl"), "--spec", os.path.join(samples, "real-run-5-SPEC.md"), "--before-promises")
 lines = out.splitlines()
 check("real run 5: the verdict is PASS 1, FAIL 2, PASS 3, PASS 4, PASS 5, PASS 6, PASS 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "FAIL check 2:", "PASS check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"], out)
@@ -766,7 +817,7 @@ check("real run 5: check 2 fails on turn 3 only",
 
 # A third real run, made before the opening say-back became its own turn. It passed all six
 # until then. Now only check 3 fails, for that one reason.
-rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"))
+rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"), "--before-promises")
 lines = out.splitlines()
 check("real run 3: only check 3 fails, because the first question sits inside the opening turn",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"]
