@@ -172,7 +172,8 @@ import { defineConfig } from '@playwright/test';
 // Frozen walks only. No retries: a replay that fails is a real failure, never a flake to retry past.
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.ts',
+  // Not *.spec.ts: Vitest's and Jest's default patterns would pick a replay up as a unit test.
+  testMatch: '*.replay.ts',
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,
@@ -240,8 +241,8 @@ export async function freeze({ root = '.', slug, log: logPath, serve, url, refre
   } else if (!(await exists(path.resolve(root, serve)))) {
     throw new FreezeError(`There is no folder "${serve}" in the host, and no package.json script by that name. Build first, or name the start or preview script.`);
   }
-  const spec = path.join(dir, `${log.slug}.spec.ts`);
-  const shown = path.join(out, log.slug + '.spec.ts');
+  const spec = path.join(dir, `${log.slug}.replay.ts`);
+  const shown = path.join(out, log.slug + '.replay.ts');
   if ((await exists(spec)) !== refreeze) {
     throw new FreezeError(refreeze
       ? `${shown} doesn't exist yet, so there is nothing to re-freeze. Freeze it first.`

@@ -170,7 +170,7 @@ check("frozen-server: server mode leaves the build to Playwright's webServer",
 check("no e2e/frozen/: no e2e row, even with Playwright installed",
       all("name: e2e" not in open(os.path.join(EXPECTED, f + ".yml")).read() for f in ("all-scripts", "pnpm", "yarn")))
 
-root = host("frozen-static", lambda d: os.remove(os.path.join(d, "e2e", "frozen", "gear-desk.spec.ts")))
+root = host("frozen-static", lambda d: os.remove(os.path.join(d, "e2e", "frozen", "gear-desk.replay.ts")))
 install(root)
 check("e2e/frozen/ with no replays in it: no e2e row", "name: e2e" not in (written(root) or "x name: e2e"))
 

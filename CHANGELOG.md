@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Frozen walks (N5, part 2): `freeze.mjs --refreeze` replaces a replay only from a newer passed walk, `--serve start|preview` replays against the host's own server through Playwright's `webServer` (for Next.js hosts), and the host CI kit adds an `e2e` check feeding `checks ok` when `e2e/frozen/` has replays.
+- Frozen walks (N5, part 2): `freeze.mjs --refreeze` replaces a replay only from a newer passed walk, `--serve start|preview` replays against the host's own server through Playwright's `webServer` (for Next.js hosts), and the host CI kit adds an `e2e` check feeding `checks ok` when `e2e/frozen/` has replays. Replays are now `<slug>.replay.ts`, since Vitest and Jest picked up `.spec.ts` as unit tests.
 - Frozen walks (N5, part 1): `render/freeze.mjs` turns a passed walk log into a Playwright replay at `e2e/frozen/<slug>.spec.ts` that runs with no model, finding controls by role and visible label and checking done-when with the walk's own probe.
 - CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
 - Critic cross-state pass: every render now writes `cross-state.md`, a table that follows each named element through every state, theme and breakpoint and lists the differences nobody has explained (size, type, colours, a small jump, two near reds, a heading set like its labels). The Critic turns each one the SPEC doesn't explain into a finding that names both shots. Calibration defects D10 and D12.

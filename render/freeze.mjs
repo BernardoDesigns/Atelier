@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Freeze a passed walk into a Playwright replay. Run it from the host repo's root:
 //   node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder> | --serve start|preview [--url <origin>]] [--refreeze]
-// Writes e2e/frozen/<slug>.spec.ts, plus the shared frozen.ts and playwright.config.ts. --refreeze replaces
+// Writes e2e/frozen/<slug>.replay.ts, plus the shared frozen.ts and playwright.config.ts. --refreeze replaces
 // an existing replay, only from a newer passed walk. Exit 0 when written, 1 when the log can't be frozen
 // (it says why), 2 for bad usage.
 import { parseArgs } from 'node:util';

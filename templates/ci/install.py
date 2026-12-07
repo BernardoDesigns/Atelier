@@ -96,7 +96,7 @@ def prune(text, keep):
 def frozen_row(root, deps, names, run, run_bin):
     """The e2e matrix row for frozen walk replays (render/freeze.mjs), or None when e2e/frozen/ has none."""
     d = os.path.join(root, FROZEN)
-    if not (os.path.isdir(d) and any(f.endswith(".spec.ts") for f in os.listdir(d))):
+    if not (os.path.isdir(d) and any(f.endswith(".replay.ts") for f in os.listdir(d))):
         return None
     if "@playwright/test" not in deps:
         raise Refuse("%s has frozen replays but @playwright/test isn't a dependency. Add it as a devDependency." % FROZEN)

@@ -52,8 +52,8 @@ test.describe('freeze, then replay', () => {
     const r = await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
     expect(r).toMatchObject({ slug: 'gear-desk-clean', steps: 4, skipped: [], metAtStep: 4 });
 
-    const spec = await readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), 'utf8');
-    for (const f of ['gear-desk-clean.spec.ts', 'frozen.ts', 'playwright.config.ts']) {
+    const spec = await readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts'), 'utf8');
+    for (const f of ['gear-desk-clean.replay.ts', 'frozen.ts', 'playwright.config.ts']) {
       expect((await readFile(path.join(dir, 'e2e', 'frozen', f), 'utf8')).split('\n')[0]).toBe(`// ${HEADER}`);
     }
     expect(spec).toContain(`page.getByRole("switch", { name: "Text messages", exact: true })`);
@@ -133,7 +133,7 @@ test.describe('re-freeze', () => {
     const log = JSON.parse(await readFile(file, 'utf8'));
     await writeFile(file, JSON.stringify(edit(log) || log));
   };
-  const specOf = (dir) => readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), 'utf8');
+  const specOf = (dir) => readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts'), 'utf8');
 
   test('a newer passed walk replaces the replay, and the header names the new walk', async () => {
     const dir = await host();
@@ -151,7 +151,7 @@ test.describe('re-freeze', () => {
     await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
     const before = await specOf(dir);
     const old = await passed();
-    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow(`not after the one e2e/frozen/gear-desk-clean.spec.ts was frozen from (${old.endedAt})`);
+    await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow(`not after the one e2e/frozen/gear-desk-clean.replay.ts was frozen from (${old.endedAt})`);
     await rewalk(dir, (l) => { l.endedAt = later(old.endedAt, -60000); });
     await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('Re-freeze only from a newer passed walk.');
     expect(await specOf(dir)).toBe(before);
@@ -170,7 +170,7 @@ test.describe('re-freeze', () => {
     const dir = await host();
     await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('nothing to re-freeze');
     await mkdir(path.join(dir, 'e2e', 'frozen'), { recursive: true });
-    await writeFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), "import { test } from '@playwright/test';\n");
+    await writeFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts'), "import { test } from '@playwright/test';\n");
     await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow('has no frozen-walk header');
   });
 });
@@ -190,7 +190,7 @@ test.describe('server mode', () => {
     expect(config).toContain('command: "npm run start"');
     expect(config).toContain(`url: "http://127.0.0.1:${port}"`);
     expect(config).toContain('timeout: 180_000');
-    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.spec.ts'), 'utf8')).toContain('serve: null');
+    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts'), 'utf8')).toContain('serve: null');
 
     const green = await replay(dir);
     console.log(`--- server mode, replay against the host's server (exit ${green.code}) ---\n${green.out}`);

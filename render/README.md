@@ -286,7 +286,7 @@ Once a walk has passed, it can be frozen into a plain Playwright replay the host
 ```
 node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder> | --serve start|preview [--url <origin>]] [--refreeze]
 ```
-It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.spec.ts`, plus `frozen.ts` (the shared runtime) and `playwright.config.ts`. Each file starts with "Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk." Exit 0 when written, 1 when the log can't be frozen (the message says why), 2 for bad usage.
+It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.replay.ts`, plus `frozen.ts` (the shared runtime) and `playwright.config.ts`. The name is not `.spec.ts` on purpose: Vitest's and Jest's default patterns would run a replay as a unit test and fail. Each file starts with "Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk." Exit 0 when written, 1 when the log can't be frozen (the message says why), 2 for bad usage.
 
 - **Only a passed walk.** `outcome` is `done` and `doneWhen.met` is true. A log written before walks recorded `doneWhenCondition` and `viewport` is refused with "Walk again, then freeze."
 - **Role and visible label.** Each click or type finds its control with `getByRole(role, { name, exact: true })`, the name being the label the walker read. A step on a control with no role (listed as `clickable`) or no visible label is refused with the reason, never given a CSS selector. The accessible name has to equal the visible label; where it doesn't, the first replay fails at that step.
