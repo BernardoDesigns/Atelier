@@ -475,6 +475,13 @@ for label, trig, ok in [
     ("a scrub with no section", "scrub through", False),
     ("a pinned scrub with no section", "scrub through while pinned", False),
     ("scrub with no through", "scrub the work section", False),
+    ("a scroll to a named section", "scroll to the work section", True),
+    ("a pointer over a named area", "pointer over the project grid", True),
+    ("a drag of a named control", "drag the case study carousel", True),
+    ("a scroll to with no section", "scroll to", False),
+    ("a pointer over with no area", "pointer over", False),
+    ("a drag with no control", "drag", False),
+    ("scroll with no to", "scroll the work section", False),
 ]:
     got = spec_gate(with_motion(ai, f"- a | state: default | starts: {trig}\n"))
     check(("gate accepts " if ok else "gate rejects ") + label,
@@ -483,6 +490,12 @@ got = spec_gate(with_motion(ai, "- a | state: default | starts: typing in the bo
 check("gate rejects a primary field on a typing trigger", any("primary only" in p for p in got), str(got))
 got = spec_gate(with_motion(ai, "- a | state: default | starts: scrub through the hero | primary: Save\n"))
 check("gate rejects a primary field on a scrub", any("primary only" in p for p in got), str(got))
+got = spec_gate(with_motion(ai, "- a | state: default | starts: pointer over the grid | primary: Save\n"))
+check("gate rejects a primary field on a pointer trigger", any("primary only" in p for p in got), str(got))
+check("spec-writing.md and the template teach scroll to, pointer over and drag",
+      "`scroll to <section>`" in skill and "`pointer over <area>`" in skill and "`drag <control>`" in skill
+      and '"scroll to" a named section' in read(tpl_p) and '"pointer over" a named area' in read(tpl_p)
+      and '"drag" a named control' in read(tpl_p))
 check("spec-writing.md and the template teach scrub through a section, and while pinned",
       "`scrub through <section>`" in skill and "`scrub through <section> while pinned`" in skill
       and '"scrub through" a named section' in read(tpl_p) and "scrub through Work while pinned" in read(tpl_p))

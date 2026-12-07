@@ -25,7 +25,8 @@ export function slugify(value) {
     .replace(/^-+|-+$/g, '');
 }
 
-function validateStep(step, where) {
+// inTrigger: a motion trigger may also scroll a section into view ({ scroll: "<css>" }); a still's setup may not.
+function validateStep(step, where, inTrigger = false) {
   if (!step || typeof step !== 'object' || Array.isArray(step)) {
     throw new PlanError(`${where}: a setup step must be an object like {"click":"#id"}`);
   }
@@ -39,6 +40,8 @@ function validateStep(step, where) {
     if (typeof val !== 'string' || !val) throw new PlanError(`${where}: click needs a selector string`);
   } else if (key === 'hover') {
     if (typeof val !== 'string' || !val) throw new PlanError(`${where}: hover needs a selector string`);
+  } else if (key === 'scroll' && inTrigger) {
+    if (typeof val !== 'string' || !val) throw new PlanError(`${where}: scroll needs a selector string`);
   } else if (key === 'fill') {
     if (!Array.isArray(val) || val.length !== 2 || typeof val[0] !== 'string' || typeof val[1] !== 'string' || !val[0]) {
       throw new PlanError(`${where}: fill needs [selector, value] as two strings`);
@@ -104,9 +107,11 @@ export function validatePlan(plan) {
 
 // Motion block (opt-in, per target):
 //   motion: { primary?: "<css>", shots?: [ { theme, bp } ], transitions: [ { name, trigger, windowMs?, frames? } ] }
-//   trigger: "load" (the page load itself), a non-empty array of setup steps (click, fill, hover) that start it,
+//   trigger: "load" (the page load itself), a non-empty array of setup steps (click, fill, hover, and scroll,
+//   which brings a section into view) that start it,
 //   or { scrub: "<css>", range?: "cover" | "contain" }: scroll-linked motion, filmed at evenly spaced scroll
-//   positions through that section instead of over time (no windowMs; frames 5..8, default 5: 0, 25 ... 100%).
+//   positions through that section instead of over time (no windowMs; frames 5..8, default 5: 0, 25 ... 100%),
+//   or { pointer: "<css>" } / { drag: "<css>", by?: [dx, dy] }: filmed at points along a fixed pointer path.
 //   windowMs: 100..3000 (default 1000). frames: 5..8 (default 6). shots default: light at sm and light at lg.
 export const MOTION_DEFAULTS = { windowMs: 1000, frames: 6, scrubFrames: 5, maxWindowMs: 3000, minWindowMs: 100, minFrames: 5, maxFrames: 8 };
 export const SCRUB_RANGES = ['cover', 'contain'];
@@ -121,6 +126,23 @@ function validateScrub(trig, w) {
   const range = trig.range === undefined ? 'cover' : trig.range;
   if (!SCRUB_RANGES.includes(range)) throw new PlanError(`${w}.trigger.range must be "cover" or "contain"`);
   return { scrub: trig.scrub, range };
+}
+
+// { pointer: "<css>" }: the pointer crosses the area on a fixed diagonal, a frame at each point.
+// { drag: "<css>", by?: [dx, dy] }: press on the control's centre, move by (dx, dy) px (default 200, 0), release.
+export const DRAG_BY = [200, 0];
+function validatePath(trig, w) {
+  const kind = 'pointer' in trig ? 'pointer' : 'drag';
+  for (const k of Object.keys(trig)) {
+    if (k !== kind && !(kind === 'drag' && k === 'by')) throw new PlanError(`${w}.trigger has an unknown key "${k}" (use ${kind === 'drag' ? 'drag or by' : 'pointer'})`);
+  }
+  if (typeof trig[kind] !== 'string' || !trig[kind].trim()) throw new PlanError(`${w}.trigger.${kind} needs a CSS selector string`);
+  if (kind === 'pointer') return { pointer: trig.pointer };
+  const by = trig.by === undefined ? DRAG_BY : trig.by;
+  if (!Array.isArray(by) || by.length !== 2 || by.some((n) => !Number.isInteger(n) || Math.abs(n) > 2000) || (!by[0] && !by[1])) {
+    throw new PlanError(`${w}.trigger.by must be [dx, dy], whole pixels up to 2000 each, not both 0`);
+  }
+  return { drag: trig.drag, by: [...by] };
 }
 export const DEFAULT_MOTION_SHOTS = [
   { theme: 'light', bp: 'sm' },
@@ -170,32 +192,34 @@ function validateMotion(m, where) {
     if (tr.trigger === 'load') trigger = 'load';
     else if (Array.isArray(tr.trigger) && tr.trigger.length > 0) {
       tr.trigger.forEach((s, j) => {
-        validateStep(s, `${w}.trigger[${j}]`);
+        validateStep(s, `${w}.trigger[${j}]`, true);
         if ('wait' in s) throw new PlanError(`${w}.trigger[${j}]: wait is not allowed in a trigger (the window starts after the last step)`);
       });
       trigger = tr.trigger;
-    } else if (tr.trigger && typeof tr.trigger === 'object' && !Array.isArray(tr.trigger) && 'scrub' in tr.trigger) {
-      trigger = validateScrub(tr.trigger, w);
-      if (tr.windowMs !== undefined) throw new PlanError(`${w}.windowMs does not apply to a scrub (frames are scroll positions, not times)`);
+    } else if (tr.trigger && typeof tr.trigger === 'object' && !Array.isArray(tr.trigger) && ['scrub', 'pointer', 'drag'].some((k) => k in tr.trigger)) {
+      trigger = 'scrub' in tr.trigger ? validateScrub(tr.trigger, w) : validatePath(tr.trigger, w);
+      const kind = Object.keys(trigger)[0];
+      if (tr.windowMs !== undefined) throw new PlanError(`${w}.windowMs does not apply to a ${kind} (frames are ${kind === 'scrub' ? 'scroll positions' : 'points on the path'}, not times)`);
     } else {
-      throw new PlanError(`${w}.trigger must be "load" or a non-empty array of setup steps, or {"scrub":"<selector>"}`);
+      throw new PlanError(`${w}.trigger must be "load" or a non-empty array of setup steps, or {"scrub"}, {"pointer"} or {"drag"} with a selector`);
     }
-    const scrub = !!trigger.scrub;
-    let windowMs = scrub ? undefined : MOTION_DEFAULTS.windowMs;
+    // Scrub, pointer and drag frame positions, not times: no window.
+    const positional = !!(trigger.scrub || trigger.pointer || trigger.drag);
+    let windowMs = positional ? undefined : MOTION_DEFAULTS.windowMs;
     if (tr.windowMs !== undefined) {
       if (!Number.isInteger(tr.windowMs) || tr.windowMs < MOTION_DEFAULTS.minWindowMs || tr.windowMs > MOTION_DEFAULTS.maxWindowMs) {
         throw new PlanError(`${w}.windowMs must be a whole number of milliseconds between ${MOTION_DEFAULTS.minWindowMs} and ${MOTION_DEFAULTS.maxWindowMs}`);
       }
       windowMs = tr.windowMs;
     }
-    let frames = scrub ? MOTION_DEFAULTS.scrubFrames : MOTION_DEFAULTS.frames;
+    let frames = trigger.scrub ? MOTION_DEFAULTS.scrubFrames : MOTION_DEFAULTS.frames;
     if (tr.frames !== undefined) {
       if (!Number.isInteger(tr.frames) || tr.frames < MOTION_DEFAULTS.minFrames || tr.frames > MOTION_DEFAULTS.maxFrames) {
         throw new PlanError(`${w}.frames must be a whole number between ${MOTION_DEFAULTS.minFrames} and ${MOTION_DEFAULTS.maxFrames}`);
       }
       frames = tr.frames;
     }
-    return { name: tr.name, trigger, ...(scrub ? {} : { windowMs }), frames };
+    return { name: tr.name, trigger, ...(positional ? {} : { windowMs }), frames };
   });
   return { ...(m.primary ? { primary: m.primary } : {}), shots, transitions };
 }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>drag: a carousel that follows the pointer and snaps on release</title>
+<script>if (location.search.includes('ignore-reduced')) document.documentElement.className = 'ignore';</script>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  #viewport { overflow: hidden; width: 300px; margin: 200px 24px; touch-action: none; }
+  #track { display: flex; width: 900px; transition: transform 400ms ease-out; }
+  #track.dragging { transition: none; }
+  .slide { width: 300px; height: 160px; flex: none; display: grid; place-items: center; color: #fff; }
+  .slide:nth-child(1) { background: #2a5bd7; } .slide:nth-child(2) { background: #1d7a46; } .slide:nth-child(3) { background: #8a3ffc; }
+  /* Reduced motion: the snap is instant. ?ignore-reduced drops this rule, so the snap still slides. */
+  @media (prefers-reduced-motion: reduce) { html:not(.ignore) #track { transition: none; } }
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="track"><div class="slide" id="first">One</div><div class="slide">Two</div><div class="slide">Three</div></div>
+</div>
+<script>
+  const track = document.getElementById('track');
+  let base = 0, startX = null;
+  track.addEventListener('pointerdown', (e) => { startX = e.clientX; track.classList.add('dragging'); track.setPointerCapture(e.pointerId); });
+  track.addEventListener('pointermove', (e) => {
+    if (startX === null) return;
+    track.style.transform = `translateX(${base + e.clientX - startX}px)`;
+  });
+  track.addEventListener('pointerup', (e) => {
+    const at = base + e.clientX - startX;
+    startX = null;
+    track.classList.remove('dragging');
+    base = -Math.min(2, Math.max(0, Math.round(-at / 300))) * 300;
+    track.style.transform = `translateX(${base}px)`;
+  });
+</script>
+</body>
+</html>

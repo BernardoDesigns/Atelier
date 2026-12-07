@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Scroll and pointer motion: `scroll to <section>`, `pointer over <area>` and `drag <control>` in Motion to cover, filmed as a reveal after scrolling in, and at points along a fixed pointer path, with the reduced-motion check on each.
 - Scrub motion: `scrub through <section>` (and `while pinned`) in Motion to cover films scroll-linked motion at 0 to 100 percent through the section, with the reduced-motion check run at the same positions.
 - Direction file (N7): a Rand sitting for a new visual identity ends, on a yes, in `docs/direction.md` (one-sentence mood, a palette where every color names its places, light and motion, three motifs, five `Never:` lines), cut by a moodboard pass and an ambiguity pass and checked by `guardrails/direction-check.sh`; Eames and the spec homework work inside it, and the Critic cites its lines in findings.
 - Promises (U14): a SPEC carries one to three never lines in the user's own words under User and core tension, `/spec` reads every criterion against them before handoff, and the Critic grades a broken promise `major`, tagged spec gap, for the user to settle.

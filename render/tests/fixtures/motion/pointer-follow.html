@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pointer over: a cursor follower and a hover lift</title>
+<script>if (location.search.includes('ignore-reduced')) document.documentElement.className = 'ignore';</script>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  #area { margin: 120px 24px; height: 300px; background: #f4f6fb; position: relative; padding: 24px; }
+  .card { width: 160px; height: 100px; background: #fff; border: 1px solid #888; border-radius: 8px; transition: transform 150ms ease-out; }
+  .card:hover { transform: scale(1.04); }
+  #blob { position: fixed; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    background: #2a5bd7; pointer-events: none; transform: translate(-100px, -100px); z-index: 10; }
+  /* Reduced motion: no lift. ?ignore-reduced drops this rule. */
+  @media (prefers-reduced-motion: reduce) { html:not(.ignore) .card { transition: none; } html:not(.ignore) .card:hover { transform: none; } }
+</style>
+</head>
+<body>
+<div id="blob"></div>
+<section id="area"><div class="card">Project</div></section>
+<script>
+  // A cursor follower eased on rAF, the shape of a framer-motion useSpring on the pointer. Off under reduced
+  // motion, unless ?ignore-reduced.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches && !location.search.includes('ignore-reduced');
+  const blob = document.getElementById('blob');
+  let tx = -100, ty = -100, x = -100, y = -100, running = false;
+  const tick = () => {
+    x += (tx - x) * 0.3; y += (ty - y) * 0.3;
+    if (Math.abs(tx - x) < 0.5 && Math.abs(ty - y) < 0.5) { x = tx; y = ty; }
+    blob.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    running = x !== tx || y !== ty;
+    if (running) requestAnimationFrame(tick);
+  };
+  if (!still) {
+    document.getElementById('area').addEventListener('pointermove', (e) => {
+      tx = e.clientX; ty = e.clientY;
+      if (!running) { running = true; requestAnimationFrame(tick); }
+    });
+  }
+</script>
+</body>
+</html>
