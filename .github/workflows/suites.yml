@@ -1,0 +1,137 @@
+# Runs Atelier's test suites, one job each, so a red check names its suite.
+#
+# On a pull request, .github/ci/plan.py runs only the suites whose files
+# changed (generously: unclaimed paths and .github/ run everything). A push to
+# main always runs every suite, so anything the path map missed is caught right
+# after the merge. "suites ok" is the one check to require.
+#
+# Not run here:
+#   aurora-usage/*/tests run through `claude plugin test` and need the claude
+#     CLI. aurora-profiles still checks the billboard's generated profiles copy.
+#   tests/dev-aliases guards the owner's personal shell helpers, not Atelier's
+#     design work, and a macOS runner queues for ~10 minutes. Run it on the Mac
+#     before a release (RELEASING.md step 4).
+name: Suites
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: suites-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.plan.outputs.suites }}
+      render: ${{ steps.plan.outputs.render }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: plan
+        run: python3 -I .github/ci/plan.py "${{ github.event_name }}"
+
+  suite:
+    name: ${{ matrix.suite }}
+    needs: plan
+    if: needs.plan.outputs.suites != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.suites) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@v5
+        if: matrix.npm != ''
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.npm }}/package-lock.json
+      - name: npm ci
+        if: matrix.npm != ''
+        working-directory: ${{ matrix.npm }}
+        run: npm ci
+      - name: ${{ matrix.suite }}
+        run: ${{ matrix.run }}
+
+  render:
+    name: render ${{ matrix.shard }}/4
+    needs: plan
+    if: needs.plan.outputs.render == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: render
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: render/package-lock.json
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # The runner image already carries Chrome's system libraries, so no
+      # --with-deps: its apt step once took 9 minutes on a slow mirror.
+      - name: Install Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      # --fully-parallel lets a long file (storybook-frame, walk) spread over the
+      # shards; files in serial mode still run whole, in one shard.
+      - run: npm test -- --reporter=list --fully-parallel --shard=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: render-results-${{ matrix.shard }}
+          path: render/test-results
+          retention-days: 7
+
+  suites-ok:
+    name: suites ok
+    needs: [plan, suite, render]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every planned suite passed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SUITE: ${{ needs.suite.result }}
+          RENDER: ${{ needs.render.result }}
+          WANT_SUITES: ${{ needs.plan.outputs.suites != '[]' }}
+          WANT_RENDER: ${{ needs.plan.outputs.render }}
+        run: |
+          echo "plan=$PLAN suites=$SUITE (planned: $WANT_SUITES) render=$RENDER (planned: $WANT_RENDER)"
+          [ "$PLAN" = success ] || { echo "the plan job did not succeed"; exit 1; }
+          ok() { [ "$1" = success ] || { [ "$2" != true ] && [ "$1" = skipped ]; }; }
+          ok "$SUITE" "$WANT_SUITES" || { echo "suite jobs: $SUITE"; exit 1; }
+          ok "$RENDER" "$WANT_RENDER" || { echo "render shards: $RENDER"; exit 1; }
