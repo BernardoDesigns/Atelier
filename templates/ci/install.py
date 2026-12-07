@@ -14,6 +14,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(".github", "workflows", "checks.yml")
+FROZEN = "e2e/frozen"
 
 # check: the scripts that count for it, first match wins
 CHECKS = [
@@ -92,6 +93,25 @@ def prune(text, keep):
     return "".join(out)
 
 
+def frozen_row(root, deps, names, run, run_bin):
+    """The e2e matrix row for frozen walk replays (render/freeze.mjs), or None when e2e/frozen/ has none."""
+    d = os.path.join(root, FROZEN)
+    if not (os.path.isdir(d) and any(f.endswith(".replay.ts") for f in os.listdir(d))):
+        return None
+    if "@playwright/test" not in deps:
+        raise Refuse("%s has frozen replays but @playwright/test isn't a dependency. Add it as a devDependency." % FROZEN)
+    try:
+        with open(os.path.join(d, "playwright.config.ts")) as f:
+            config = f.read()
+    except OSError:
+        raise Refuse("%s has frozen replays but no playwright.config.ts. Freeze again to write it." % FROZEN)
+    cmd = "%s playwright test --config %s/playwright.config.ts" % (run_bin, FROZEN)
+    # Server mode builds inside Playwright's webServer; a static replay serves the built folder, so build first.
+    if "webServer" not in config and "build" in names:
+        cmd = "%s build && %s" % (run, cmd)
+    return "          - name: e2e\n            run: %s\n            browser: true" % cmd
+
+
 def render(root, branch):
     with open(os.path.join(root, "package.json")) as f:
         pkg = json.load(f)
@@ -101,6 +121,7 @@ def render(root, branch):
     deps = dict(pkg.get("dependencies") or {}, **(pkg.get("devDependencies") or {}))
     names = [c for c, _ in picked]
     browser = "test" in names and ("playwright" in deps or "@playwright/test" in deps)
+    e2e = frozen_row(root, deps, names, run, run_bin)
 
     keep = set()
     if pm == "pnpm":
@@ -109,7 +130,7 @@ def render(root, branch):
             keep.add("pnpm-version")
     if pm == "yarn-berry":
         keep.add("corepack")
-    if browser:
+    if browser or e2e:
         keep.add("playwright")
     if "build" in names and "next" in deps:
         keep.add("next")
@@ -119,6 +140,9 @@ def render(root, branch):
         rows.append("          - name: %s\n            run: %s %s" % (check, run, script))
         if check == "test" and browser:
             rows.append("            browser: true")
+    if e2e:
+        rows.append(e2e)
+        names.append("e2e")
     if not rows:  # nothing to run yet: the frozen install is still a real check
         rows.append("          - name: install\n            run: echo 'Installed from the lockfile. "
                     "No check scripts yet, so add some and re-run the installer.'")

@@ -1,0 +1,12 @@
+{
+  "name": "frozen-static",
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "vite": "8.4.1"
+  }
+}

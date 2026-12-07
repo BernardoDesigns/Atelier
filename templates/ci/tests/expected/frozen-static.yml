@@ -1,0 +1,84 @@
+# Checks for this repo, written by Atelier's host CI kit from package.json
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer after
+# adding or removing a script, rather than editing this file by hand.
+#
+# Package manager: npm (package-lock.json)
+# Checks: lint, build, e2e
+# Left out: typecheck (no typecheck or type-check or check-types or tsc script); test (no test:unit or test script); storybook (no build-storybook or build:storybook or storybook:build script)
+#
+# "checks ok" is the one check to require. Vercel previews come from Vercel's
+# GitHub app, not from this workflow.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Only a guard against a hung job, never a pass bar.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: npm run lint
+          - name: build
+            run: npm run build
+          - name: e2e
+            run: npm run build && npx playwright test --config e2e/frozen/playwright.config.ts
+            browser: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        if: matrix.browser
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pw-cache
+        if: matrix.browser
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # The runner image already has Chrome's system libraries: no --with-deps.
+      - name: Install Chromium
+        if: matrix.browser && steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+  # ---- Frozen walks (N5) -------------------------------------------------
+  # Frozen walk replays in e2e/frozen/ run as the "e2e" row of the check job
+  # above, so "checks ok" covers them. The row is there only when that folder
+  # has replays: re-run the installer after the first freeze.
+  # ------------------------------------------------------------------------
+
+  checks-ok:
+    name: checks ok
+    needs: [check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

@@ -1,0 +1,15 @@
+{
+  "name": "frozen-server",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "15.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}
