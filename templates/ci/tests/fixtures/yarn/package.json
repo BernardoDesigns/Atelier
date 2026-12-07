@@ -1,0 +1,14 @@
+{
+  "name": "yarn-host",
+  "private": true,
+  "packageManager": "yarn@4.5.3",
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build-storybook": "storybook build"
+  },
+  "devDependencies": {
+    "storybook": "8.4.0",
+    "typescript": "5.7.2"
+  }
+}

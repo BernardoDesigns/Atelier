@@ -1,0 +1,70 @@
+# Checks for this repo, written by Atelier's host CI kit from package.json
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer after
+# adding or removing a script, rather than editing this file by hand.
+#
+# Package manager: pnpm (pnpm-lock.yaml)
+# Checks: lint, test, build
+# Left out: typecheck (no typecheck or type-check or check-types or tsc script); storybook (no build-storybook or build:storybook or storybook:build script)
+#
+# "checks ok" is the one check to require. Vercel previews come from Vercel's
+# GitHub app, not from this workflow.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Only a guard against a hung job, never a pass bar.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: pnpm run lint
+          - name: test
+            run: pnpm run test:unit
+          - name: build
+            run: pnpm run build
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
+
+  # ---- Frozen walks (N5) -------------------------------------------------
+  # Reserved. Nothing runs here yet. When frozen walks land, their job goes
+  # here and its id goes into the `needs` list of "checks ok" below, so the
+  # one required check covers it.
+  # ------------------------------------------------------------------------
+
+  checks-ok:
+    name: checks ok
+    needs: [check]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

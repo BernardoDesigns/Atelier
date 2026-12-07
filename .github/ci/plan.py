@@ -34,7 +34,8 @@ SUITES = {
     "guardrails": ("bash guardrails/tests/run.sh", "guardrails/tests", [
         "guardrails/", "commands/", "templates/", "agents/", "skills/", "render/",
         "aurora-usage/", "setup.sh", "dev-aliases.sh", "README.md"] + CONTRACTS),
-    "guardrails-backups": ("bash guardrails/tests/check.sh", None, [
+    "host-ci": ("bash templates/ci/tests/check.sh", None, ["templates/ci/"]),
+    "guardrails-backups":("bash guardrails/tests/check.sh", None, [
         "guardrails/", "setup.sh", "extras/", "aurora-usage/"]),
     "mcp": ("bash mcp/tests/check.sh", None, ["mcp/", "skills/", "setup.sh"]),
     "packaging": ("bash packaging/tests/check.sh", None, [

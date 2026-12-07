@@ -1,0 +1,11 @@
+{
+  "name": "yarn-classic-host",
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "build": "next build"
+  },
+  "dependencies": {
+    "next": "14.2.0"
+  }
+}

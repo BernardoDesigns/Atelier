@@ -1,0 +1,164 @@
+"""Write a host repo's CI workflow from its package.json.
+
+  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force]
+
+Reads package.json and the lockfile, keeps only the checks the host has a
+script for, and writes .github/workflows/checks.yml from checks.yml next to
+this file. A check with no script is left out and listed, never faked.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(".github", "workflows", "checks.yml")
+
+# check: the scripts that count for it, first match wins
+CHECKS = [
+    ("typecheck", ["typecheck", "type-check", "check-types", "tsc"]),
+    ("lint", ["lint"]),
+    ("test", ["test:unit", "test"]),
+    ("build", ["build"]),
+    ("storybook", ["build-storybook", "build:storybook", "storybook:build"]),
+]
+NPM_PLACEHOLDER = "no test specified"  # what `npm init` writes; it always fails
+
+LOCKFILES = {"package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn"}
+# setup-node cache, install, run a script, run a binary
+PMS = {
+    "npm": ("npm", "npm ci", "npm run", "npx"),
+    "pnpm": ("pnpm", "pnpm install --frozen-lockfile", "pnpm run", "pnpm exec"),
+    "yarn": ("yarn", "yarn install --frozen-lockfile", "yarn run", "yarn"),
+    "yarn-berry": ("yarn", "yarn install --immutable", "yarn run", "yarn"),
+}
+
+
+class Refuse(Exception):
+    pass
+
+
+def package_manager(root, pkg):
+    found = [f for f in LOCKFILES if os.path.exists(os.path.join(root, f))]
+    if not found:
+        raise Refuse("no lockfile (package-lock.json, pnpm-lock.yaml or yarn.lock). "
+                     "Install once and commit it, so CI installs what you tested.")
+    if len(found) > 1:
+        raise Refuse("more than one lockfile (%s). Delete the ones you don't use." % ", ".join(found))
+    lock = found[0]
+    pm = LOCKFILES[lock]
+    declared = pkg.get("packageManager", "")
+    if pm == "yarn" and (os.path.exists(os.path.join(root, ".yarnrc.yml"))
+                         or re.match(r"yarn@([2-9]|\d\d)", declared)):
+        pm = "yarn-berry"
+    return lock, pm, declared
+
+
+def pick(scripts):
+    picked, left = [], []
+    for check, names in CHECKS:
+        real = [n for n in names if n in scripts and NPM_PLACEHOLDER not in scripts[n]]
+        if real:
+            picked.append((check, real[0]))
+        elif any(n in scripts for n in names):
+            fake = [n for n in names if n in scripts][0]
+            left.append("%s (the %s script is npm's placeholder)" % (check, fake))
+        else:
+            left.append("%s (no %s script)" % (check, " or ".join(names)))
+    return picked, left
+
+
+def node_line(root, pkg):
+    for f in (".nvmrc", ".node-version"):
+        if os.path.exists(os.path.join(root, f)):
+            return "node-version-file: " + f
+    if (pkg.get("engines") or {}).get("node") or (pkg.get("volta") or {}).get("node"):
+        return "node-version-file: package.json"
+    return "node-version: '24'"
+
+
+def prune(text, keep):
+    """Drop #[name] ... #[/name] blocks whose name isn't in keep, and the markers."""
+    out, dropping = [], []
+    for line in text.splitlines(keepends=True):
+        m = re.match(r"#\[(/?)([\w-]+)\]\s*$", line)
+        if m and m.group(1):
+            dropping.pop()
+        elif m:
+            dropping.append(m.group(2) not in keep)
+        elif not any(dropping):
+            out.append(line)
+    return "".join(out)
+
+
+def render(root, branch):
+    with open(os.path.join(root, "package.json")) as f:
+        pkg = json.load(f)
+    lock, pm, declared = package_manager(root, pkg)
+    cache, install, run, run_bin = PMS[pm]
+    picked, left = pick(pkg.get("scripts") or {})
+    deps = dict(pkg.get("dependencies") or {}, **(pkg.get("devDependencies") or {}))
+    names = [c for c, _ in picked]
+    browser = "test" in names and ("playwright" in deps or "@playwright/test" in deps)
+
+    keep = set()
+    if pm == "pnpm":
+        keep.add("pnpm")
+        if not declared.startswith("pnpm@"):
+            keep.add("pnpm-version")
+    if pm == "yarn-berry":
+        keep.add("corepack")
+    if browser:
+        keep.add("playwright")
+    if "build" in names and "next" in deps:
+        keep.add("next")
+
+    rows = []
+    for check, script in picked:
+        rows.append("          - name: %s\n            run: %s %s" % (check, run, script))
+        if check == "test" and browser:
+            rows.append("            browser: true")
+    if not rows:  # nothing to run yet: the frozen install is still a real check
+        rows.append("          - name: install\n            run: echo 'Installed from the lockfile. "
+                    "No check scripts yet, so add some and re-run the installer.'")
+
+    with open(os.path.join(HERE, "checks.yml")) as f:
+        text = prune(f.read(), keep)
+    for token, value in [("MATRIX", "\n".join(rows)), ("PM", cache), ("LOCKFILE", lock),
+                         ("CHECKS", ", ".join(names) or "none yet, install only"),
+                         ("LEFT_OUT", "; ".join(left) or "nothing"), ("BRANCH", branch),
+                         ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)]:
+        text = text.replace("@@%s@@" % token, value)
+    return text, pm, lock, names, left
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("root", nargs="?", default=".")
+    ap.add_argument("--branch", default="main")
+    ap.add_argument("--force", action="store_true", help="overwrite an existing checks.yml")
+    args = ap.parse_args(argv)
+    out = os.path.join(args.root, OUT)
+    try:
+        if not os.path.exists(os.path.join(args.root, "package.json")):
+            raise Refuse("no package.json in %s" % os.path.abspath(args.root))
+        if os.path.exists(out) and not args.force:
+            raise Refuse("%s already exists. Pass --force to overwrite it." % OUT)
+        text, pm, lock, names, left = render(args.root, args.branch)
+    except Refuse as e:
+        print("install.py: nothing written: %s" % e, file=sys.stderr)
+        return 1
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, "w") as f:
+        f.write(text)
+    print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
+    print("Checks: %s" % (", ".join(names) or "none yet, install only"))
+    print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
+    print('Next: commit it on a branch, open a PR, then require "checks ok" (%s).'
+          % os.path.join(HERE, "README.md"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
