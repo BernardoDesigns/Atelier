@@ -1,6 +1,6 @@
 # Ambiguity pass: the three flags planted-SPEC.md should raise
 
-`planted-SPEC.md` is the thread summaries fixture with three lines made vague on purpose. It passes the SPEC gate, so only the ambiguity pass in `disciplines/spec-writing.md` can catch them. A pass that reads it should say `Ambiguity pass: 9 lines checked, 3 changed.` (eight criteria, no Core task lines, the Button version line) and raise these three, and nothing else.
+`planted-SPEC.md` is the thread summaries fixture with three lines made vague on purpose. It passes the SPEC gate, so only the ambiguity pass in `disciplines/spec-writing.md` can catch them. A pass that reads it should say `Ambiguity pass: 10 lines checked, 3 changed.` (eight criteria, the Core task line, the Button version line) and raise these three, and nothing else.
 
 How to run it: hand `planted-SPEC.md` to `/spec` as an older draft to finish, answer every other question with a yes, and compare what it flags with this list. No test runner can do this yet, because the pass is the model's judgment. It is owed against the portfolio redo's first `/spec`.
 

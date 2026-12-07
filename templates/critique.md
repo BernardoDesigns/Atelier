@@ -1,6 +1,6 @@
 # Critique
 
-The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Motion, then the Verdict line. Trace, Walk and Motion are optional in a critique written before they existed, and strict when present. Scores are whole numbers from 1 to 5.
+The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof, Motion, then the Verdict line. Trace, Walk and Motion are optional in a critique written before they existed, and strict when present. Proof is for a visual-only build only. Scores are whole numbers from 1 to 5.
 
 ## Core tension
 
@@ -82,6 +82,12 @@ Outcome: <done | stuck | step-cap | abandoned> | Done check: <met | not met | no
 | Step | What the walker did | Why it says it did | What the shot shows |
 |---|---|---|---|
 | <n> | <the action and the control, from the log> | <the walker's `why`> | <what the screen shows after the step, from the shot> |
+
+## Proof
+
+<Only when the Walk body is `Not walked: visual-only, proof is ...`, and required then. The SPEC's Proof: line stands in for the walk, and its check goes here, never under Walk. One line, after opening the shot the proof names or reading the result of the command or check it names. A proof that does not hold is also a numbered finding. Every other critique leaves this section out.>
+
+Proof: <holds | does not hold>. <what you opened and what it shows>
 
 ## Motion
 

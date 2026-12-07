@@ -54,7 +54,7 @@ sorted_list() {
 # section) from before G11 existed must still validate, and so must one from before the
 # Trace or the Walk existed. Trace and Walk are strict when present.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk' -e 'Proof'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
@@ -89,9 +89,16 @@ validate_critique() {
         prev = "Walk"
         next
       }
+      if (name == "Proof") {
+        proof++; sec = "Proof"
+        if (prev != "Walk") fail("the Proof section must come right after the Walk section")
+        if (v > 0) fail("the Proof section must come before the Verdict line")
+        prev = "Proof"
+        next
+      }
       if (name == "Motion") {
         motion++; sec = "Motion"
-        if (prev != "Spec drift" && prev != "Trace" && prev != "Walk") fail("the Motion section must come right after Spec drift (or the Trace or Walk section)")
+        if (prev != "Spec drift" && prev != "Trace" && prev != "Walk" && prev != "Proof") fail("the Motion section must come right after Spec drift (or the Trace, Walk or Proof section)")
         prev = "Motion"
         next
       }
@@ -172,6 +179,12 @@ validate_critique() {
     sec == "Walk" && /^Not walked:/ {
       wnot++
       if ($0 !~ /^Not walked: [^ ]/) fail("the Not walked line needs a reason: " $0)
+      if ($0 ~ /^Not walked: visual-only/) wvisual = 1
+      next
+    }
+    sec == "Proof" && NF && $0 !~ /^Verdict:/ {
+      if ($0 ~ /^Proof: (holds|does not hold)\. [^ ]/) pline++
+      else fail("the Proof section holds one line, Proof: holds. <what it shows> or Proof: does not hold. <what it shows>: " $0)
       next
     }
     sec == "Walk" && /^Outcome:/ {
@@ -267,7 +280,7 @@ validate_critique() {
         if (wnot) {
           # The Not walked line is the whole body: no facts, no table, no prose, no second line.
           if (wfacts || wbadfacts || wrows > 0) fail("the Walk section says Not walked but also has a facts line or a table")
-          else if (wprose > 0) fail("the Walk section says Not walked, so that line is its whole body")
+          else if (wprose > 0) fail("the Walk section says Not walked, so that line is its whole body" (wvisual ? ": the check of a visual-only proof goes under its own ## Proof heading, right after Walk" : ""))
           if (wnot > 1) fail("more than one Not walked line")
         } else {
           if (!wfacts && !wbadfacts) fail("the Walk section has neither a Not walked line nor a facts line")
@@ -276,6 +289,11 @@ validate_critique() {
         # The match is by words only: it cannot tell whether the sentence says the right thing about the done check.
         if (wdonenot && !wsaid) fail("Outcome: done with Done check: not met must be said in words in the Walk section")
       }
+      # Canon rehearsal finding 29: a visual-only proof check has its own section, never the Walk body.
+      if (proof > 1) fail("more than one Proof section")
+      if (proof && !wvisual) fail("a Proof section is for a visual-only build only: the Walk line must say Not walked: visual-only")
+      else if (wvisual && !proof && !wprose) fail("Not walked: visual-only needs a ## Proof section right after Walk, with the line Proof: holds. <what it shows> or Proof: does not hold. <what it shows>")
+      else if (proof && pline != 1) fail("the Proof section needs exactly one Proof: line, found " pline + 0)
       for (i = 1; i <= nwalkev; i++) {
         if (!walk) fail("finding " wevfind[i] " cites a Walk step but there is no Walk section")
         else if (!(wevstep[i] in Wstep)) fail("finding " wevfind[i] " cites Walk step " wevstep[i] ", which has no row in the Walk table")
@@ -755,7 +773,7 @@ check "critic: asks the three AI output questions across the six AI states, a re
 check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
-  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Motion, then a last line'
+  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, then a last line'
 check_not "self-test: a critic with a fifth evidence kind fails" \
   critic_four_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`, `Walk: .atelier/walk/<slug>/step-NN.png`' 'Video: x.mp4')
 check_not "self-test: a critic with only three evidence kinds fails" \
@@ -1013,7 +1031,7 @@ check "template: Ranking is optional and last"   ranking_last_optional
 template_motion_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Motion|Verdict|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Verdict|Ranking" ] \
     && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
 }
@@ -1184,7 +1202,7 @@ critic_trace_duties() {
 template_trace_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Motion|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Ranking" ] \
     && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
@@ -1567,7 +1585,10 @@ build_walk_step() {
   crit=$(grep -n '^3\. Run the `critic` subagent' "$BUILD" | head -1 | cut -d: -f1)
   [ -n "$walk" ] && [ -n "$crit" ] && [ "$walk" -lt "$crit" ] \
     && has "$BUILD" 'Walk, on every pass. The walk runs once per Builder pass, up to the plan'"'"'s step cap (30 by default), so up to three walks in a build' \
-    && has "$BUILD" 'walk only if the plan'"'"'s `task` equals the SPEC'"'"'s `Core task:` sentence exactly and its `doneWhen` matches the `Core task done when:` line (`doneWhen.all` lists the line'"'"'s quoted strings in order when it has any, otherwise `doneWhen.text` equals the text; or both are absent)' \
+    && has "$BUILD" 'check it first, as the only command on the line: `python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py --walk-check <SPEC path> .atelier/walk-plan.json`' \
+    && has "$BUILD" 'Never compare the lines by eye. Walk only if it exits 0. On any other exit, a missing stamp included' \
+    && has "$BUILDER" 'Then stamp the plan, as the only command on the line: `python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py --walk-stamp <SPEC path> .atelier/walk-plan.json`' \
+    && has "$BUILDER" 'Never write or edit the hash file yourself' \
     && has "$BUILD" 'record `not walked: the walk plan does not match the SPEC'"'"'s Core task line`' \
     && has "$BUILD" 'run the `walker` subagent with the prompt `Walk the prototype.` and nothing else: no SPEC path, no criteria, no file paths, no hints' \
     && has "$BUILD" 'Run only the `walker` agent type. If it is missing (no such agent in this install), refused with zero tools, or its tool fails to start, never run another agent type in its place and never walk the prototype yourself, with any tool' \
@@ -1715,6 +1736,34 @@ check "fixture: a walk whose done check is unknown (given, but the walk ended fi
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Done check: unknown" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-unknown.md"
 check "fixture: Walk lines with two different slugs are rejected" \
   rejects_with critique-bad-walk-two-slugs.md "name more than one slug"
+# Canon rehearsal finding 29: the visual-only proof check has its own Proof section, never the Walk body.
+check "fixture: a visual-only critique validates with the one-line Walk body and a Proof section after it" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Not walked: visual-only, proof is" "$1" && grep -Fxq "## Proof" "$1"' "$HERE/check.sh" "$FIX/critique-good-proof.md"
+check "fixture: a proof check written under Walk is rejected, and the reason says where it belongs" \
+  rejects_with critique-bad-proof-under-walk.md "goes under its own ## Proof heading, right after Walk"
+check "fixture: a visual-only critique with no Proof section is rejected" \
+  rejects_with critique-bad-proof-missing.md "Not walked: visual-only needs a ## Proof section"
+check "fixture: a Proof section on a build that is not visual-only is rejected" \
+  rejects_with critique-bad-proof-not-visual.md "a Proof section is for a visual-only build only"
+check "fixture: each bad Proof fixture fails for exactly one reason" \
+  bash -c 'for f in under-walk missing not-visual; do [ "$(bash "$0" --validate-critique "$1/critique-bad-proof-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
+critic_proof_section() {
+  local walk proof motion
+  walk=$(grep -n '^## Walk' "$CRITIC" | cut -d: -f1); proof=$(grep -n '^## Proof' "$CRITIC" | cut -d: -f1); motion=$(grep -n '^## Motion' "$CRITIC" | cut -d: -f1)
+  [ -n "$proof" ] && [ "$walk" -lt "$proof" ] && [ "$proof" -lt "$motion" ] \
+    && has "$CRITIC" 'That one line is the whole Walk body. The proof check never goes under Walk: it goes under its own `## Proof` heading, right after the Walk section' \
+    && has "$CRITIC" '`Proof: holds. <what you opened and what it shows>` or `Proof: does not hold. <what you opened and what it shows>`' \
+    && has "$CRITIC" 'A proof that does not hold is also a numbered finding' \
+    && has "$CRITIQUE_TEMPLATE" 'Proof: <holds | does not hold>. <what you opened and what it shows>' \
+    && has "$CRITIQUE_TEMPLATE" 'its check goes here, never under Walk'
+}
+check "critic and template: the visual-only proof check goes under its own Proof heading, between Walk and Motion" critic_proof_section
+# Canon rehearsal finding 28: a build that only measures pairs still gets its 2x stills.
+check "builder: scale 2 covers pairs the build adds, changes or only measures, and every shot the Proof line names at 2x" \
+  bash -c 'grep -Fq "an icon beside a label the build adds, changes or only measures, and to every target the SPEC'"'"'s \`Proof:\` line names as an \`@2x\` shot" "$1" \
+    && grep -Fq "A build that changes nothing and only measures or reports still gets its render plan and its \`@2x\` stills." "$1"' _ "$BUILDER"
+check_not "self-test: the old scale rule (adds or changes only) fails the measure-only check" \
+  grep -Fq 'adds, changes or only measures' <(sed 's/adds, changes or only measures/adds or changes/' "$BUILDER")
 check "fixture: each bad Walk fixture fails for exactly one reason" \
   bash -c 'for f in not-a-step-shot step-not-in-table facts-missing-field before-trace table-and-not-walked two-evidence done-not-met-silent two-slugs; do [ "$(bash "$0" --validate-critique "$1/critique-bad-walk-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
 
@@ -2004,6 +2053,9 @@ check "tend: the note says nothing about checks, and runs tend-note-check.sh bef
 check "build and spec-writing read the status file's Next and Owed lines when it exists" \
   bash -c 'grep -Fq "If the host repo has \`docs/atelier-status.md\`, say back its \`Next\` line and its \`Owed\` lines" "$1" \
     && grep -Fq "The project status file \`docs/atelier-status.md\`, when it exists" "$2"' _ "$BUILD" "$SPECW"
+# Canon rehearsal finding 30: a preflight with no status file says so, in one pinned line.
+check "build: preflight says one line when the host has no status file, never nothing" \
+  has "$BUILD" 'never stay silent about it: say the one line `No status file yet; the first /wrap writes it.` and go on'
 
 # ---- no em dashes, and rule-file mentions ------------------------------------
 

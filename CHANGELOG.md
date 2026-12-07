@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every new SPEC states its Core task: a real task, or `Core task: none, visual-only` with its `Proof:` line. The spec gate refuses a new SPEC with neither, and older SPECs still build. Canon rehearsal finding 27.
+- The Builder gives `scale: 2` to icon and label pairs a build only measures, and to every shot the SPEC's Proof names at 2x, so a measure-only build still gets its sharp stills. Finding 28.
+- The Critic writes the check of a visual-only proof under its own `## Proof` heading, right after Walk, and the critique check says so when it finds one under Walk. Finding 29.
+- `/build`'s preflight says `No status file yet; the first /wrap writes it.` when the host has no `docs/atelier-status.md`, instead of saying nothing. Finding 30.
+- The walk plan is stamped with a hash of the SPEC's Core task lines (`.atelier/walk-plan.hash`), and `/build` compares hashes by script instead of the lines by eye. A mismatch still means not walked. U12.
+
 ## [2.4.0] - 2026-12-07
 
 Holding the work to what was agreed. Rand can write down a visual direction that Eames and the Critic are then held to, a SPEC carries the user's promises in their own words and the Critic grades a broken one `major`, the spec interview checks every criterion for a second reading before it writes, AI features start from "could this be a button?", and the render harness films scroll-linked, scroll-in, pointer and drag motion with the reduced-motion check on each. Every build PR says how dangerous it is to merge and how to undo it, `/tend` looks after a PR once it is open, `/wrap` leaves a project status file in the host repo, and the Canon rehearsal R5 findings are fixed. Five opt-in extras arrive behind a switchboard, all off until turned on, and `devup` retries a quick tunnel that came back empty. A minor release: nothing stops working after a `git pull` and `setup.sh` needs no re-run. The new command, guardrail scripts and disciplines are reached through links a pull already updates, and old SPECs still build. Turning an extra on is its own step, `bash extras/extras.sh on <name>`. Open terminals pick up the `devup` retry after `source ~/.dev-aliases.sh` or in a new window. PRs #83 to #107.

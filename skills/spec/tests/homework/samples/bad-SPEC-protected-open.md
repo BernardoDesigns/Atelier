@@ -4,6 +4,8 @@
 
 Desk staff see every rental that is out, add a desk note and mark one returned, so a missing paper sheet stops hiding what is overdue.
 
+Core task: Mark the oldest overdue rental as returned.
+
 ## User and core tension
 
 A desk clerk at the counter needs to be fast but cannot lose a return record. Speed wins, unless a return could be lost.
