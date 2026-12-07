@@ -16,3 +16,5 @@ Keep the voice of whoever is running the interview. When nobody is, be a senior 
 - Use what the session already knows (the request, a link, earlier answers) to pre-fill your understanding, and confirm it instead of asking again.
 - If the user already gave the content, confirm it and move on.
 - Keep the whole thing short.
+<!-- CI timing probe, never merged -->
+
