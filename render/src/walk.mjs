@@ -145,7 +145,8 @@ export async function loadWalkPlan(file = WALK_DEFAULTS.plan, opts) {
 // alt) is reported separately. Elements are kept in a page-side list so a ref can find them again; nothing
 // is written into the page's markup.
 // mode "done": the doneWhen text, every string in all, and selector, against what is visible on the page (not only the viewport).
-function probe(arg) {
+// Exported for render/src/freeze.mjs, which embeds this exact function in a frozen replay so "done" means the same.
+export function probe(arg) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const squash = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -1204,6 +1205,7 @@ export class Walk {
         if (args.text.length > TYPED_MAX) return this.#reject(tool, `type text is over ${TYPED_MAX} characters.`);
         if (args.submit !== undefined && typeof args.submit !== 'boolean') return this.#reject(tool, 'submit must be true or false.');
         record.text = args.text;
+        if (args.submit === true) record.submit = true;
       }
       handle = await this.#handleFor(entry);
       if (!handle) return this.#reject(tool, `The ref "${args.ref}" is stale: that element is gone from the page. Call look to get the current ones.`);
@@ -1312,6 +1314,7 @@ export class Walk {
       tool,
       target,
       ...(record.text !== undefined ? { text: record.text } : {}),
+      ...(record.submit ? { submit: true } : {}),
       ...(record.key ? { key: record.key } : {}),
       ...(record.direction ? { direction: record.direction } : {}),
       why,
@@ -1390,6 +1393,10 @@ export class Walk {
       task: this.#plan.task,
       baseUrl: this.#plan.baseUrl,
       start: this.#plan.start,
+      // What a frozen replay needs to repeat this walk: the condition doneWhen checked, the viewport, the folder.
+      doneWhenCondition: this.#plan.doneWhen,
+      viewport: this.#plan.viewport,
+      fixturesDir: this.#plan.fixturesDir,
       startedAt: this.#startedAt,
       endedAt: iso(),
       outcome: this.#outcome,

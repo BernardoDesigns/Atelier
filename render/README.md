@@ -227,7 +227,9 @@ What it leaves out on purpose: HTML source, test ids, class names, anything hidd
 ### Log
 `<out>/<slug>/log.json` is rewritten after every step, so a walk that dies still leaves one. Beside it: `step-00.png` (the start state) and `step-NN.png`, the state after step N.
 ```json
-{ "slug": "", "task": "", "baseUrl": "", "start": "/", "startedAt": "", "endedAt": "",
+{ "slug": "", "task": "", "baseUrl": "", "start": "/",
+  "doneWhenCondition": { "text": "Saved" }, "viewport": { "width": 1280, "height": 800 }, "fixturesDir": "dist",
+  "startedAt": "", "endedAt": "",
   "outcome": "done | stuck | step-cap | abandoned", "note": "",
   "doneWhen": { "given": true, "metAtStart": false, "metAtStep": 4, "metAtEnd": false, "met": true },
   "steps": [ { "n": 1, "tool": "click", "target": { "role": "link", "name": "Settings", "visibleLabel": true }, "why": "", "sure": "yes",
@@ -235,7 +237,7 @@ What it leaves out on purpose: HTML source, test ids, class names, anything hidd
   "rejected": [ { "afterStep": 1, "tool": "click", "reason": "Unknown ref \"e99\". ..." } ],
   "summary": { "steps": 1, "unsure": 0, "backtracks": 0, "deadEnds": 0, "errors": 0, "rejected": 1, "rejectedAfterEnd": 0 } }
 ```
-A step also carries `text` (type), `key` (press), `direction` (scroll), `error`, `blocked` (the other-origin URLs a navigation tried), `notes` (a browser dialog that was accepted, or a scroll that could not move) and `liveText: true` (the page had text changing by itself, see `changed`) when they apply. `summary.rejected` counts the turned-away calls made while the walk was running; calls made after it ended are marked `afterEnd: true` in the `rejected` list and counted in `summary.rejectedAfterEnd`. If shutdown drops an action that was still in flight, the top-level `note` says so and names the tool; the dropped action is not a step.
+`doneWhenCondition`, `viewport` and `fixturesDir` are the plan's, copied so a frozen replay (below) needs nothing but the log. A step also carries `text` and `submit: true` (type), `key` (press), `direction` (scroll), `error`, `blocked` (the other-origin URLs a navigation tried), `notes` (a browser dialog that was accepted, or a scroll that could not move) and `liveText: true` (the page had text changing by itself, see `changed`) when they apply. `summary.rejected` counts the turned-away calls made while the walk was running; calls made after it ended are marked `afterEnd: true` in the `rejected` list and counted in `summary.rejectedAfterEnd`. If shutdown drops an action that was still in flight, the top-level `note` says so and names the tool; the dropped action is not a step.
 
 `doneWhen` is checked by the tool, never taken from the agent: at step 0, after every step, and at the end on the live page. `metAtStart` is whether it held before the first step. `metAtStep` is the first step number at which it held (or `null`). `metAtEnd` is whether it held when the walk ended. `met` is true when it held after some step 1 or later, even if the agent then navigated away, so saving and then leaving the page is still done. If it held at step 0 it measures nothing: `met` is `null` and `invalid` says why. Without `doneWhen`, `given` is false and the rest are `null`. `outcome: "done"` with `doneWhen.met: false` is the case that matters: the agent thought it finished and had not. Both facts are kept.
 
@@ -278,3 +280,20 @@ A scripted walk, for tests and a deterministic check of a prototype:
 node render/walk.mjs --plan <file> --script <file> [--allow-outside]
 ```
 The script is a JSON list of `{ "tool": ..., ...arguments }`. For `click` and `type`, `"find": { "name": "Settings", "role": "link" }` picks the first listed control with that whole name (case-insensitive) from the latest view, so a script does not depend on ref numbers. It prints one JSON line (outcome, `doneWhen`, summary, log path). Exit 0 when the walk ran, whatever its outcome; 1 when an action in the script was turned away; 2 for a bad plan or usage, nothing answering at the base URL, or a walk that could not run. Fixtures, plans and scripts for a clean and a flawed prototype are in `tests/fixtures/walk/` (see its README).
+
+## Frozen walks
+Once a walk has passed, it can be frozen into a plain Playwright replay the host commits and runs in CI: no model, no tokens. From the host repo's root:
+```
+node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder>]
+```
+It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.spec.ts`, plus `frozen.ts` (the shared runtime) and `playwright.config.ts`. Each file starts with "Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk." Exit 0 when written, 1 when the log can't be frozen (the message says why), 2 for bad usage.
+
+- **Only a passed walk.** `outcome` is `done` and `doneWhen.met` is true. A log written before walks recorded `doneWhenCondition` and `viewport` is refused with "Walk again, then freeze."
+- **Role and visible label.** Each click or type finds its control with `getByRole(role, { name, exact: true })`, the name being the label the walker read. A step on a control with no role (listed as `clickable`) or no visible label is refused with the reason, never given a CSS selector. The accessible name has to equal the visible label; where it doesn't, the first replay fails at that step.
+- **The steps up to done.** Steps 1 to `metAtStep` are repeated, each checking the URL the walk landed on. A step that errored in the walk changed nothing and is not repeated; the spec names it in a comment. The replay checks done-when doesn't hold at the start, then that it holds at the end.
+- **Same "done" as the walk.** `frozen.ts` carries a copy of the walk's own `probe`, taken at freeze time, so a collapsed accordion or opacity-0 text counts as not visible in CI exactly as it did in the walk.
+- **No server.** The built folder is served at the walk's origin by route interception, as `fixturesDir` is for a walk. It defaults to the walk's `fixturesDir`; a walk against a live server needs `--serve <folder>`, such as `dist`. The folder must be inside the host.
+- **Never patched.** An existing replay is not overwritten. A failing replay means the build broke what the walk proved, or a newer passed walk should replace it.
+- **Waits, not sleeps.** Each control gets up to 15 seconds to appear, and done-when up to 15 seconds to hold. There are no retries.
+
+`tests/freeze.spec.mjs` freezes `tests/fixtures/frozen/gear-desk-clean/log.json`, a real walk of the clean fixture, then replays it. It passes, it fails at step 4 with the Save button cut from the page, and it fails at the end when Save saves the wrong thing.

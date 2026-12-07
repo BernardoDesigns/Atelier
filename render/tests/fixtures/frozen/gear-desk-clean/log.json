@@ -1,0 +1,105 @@
+{
+  "slug": "gear-desk-clean",
+  "task": "Turn off text messages for overdue alerts, then save.",
+  "baseUrl": "http://fixture.test",
+  "start": "/",
+  "doneWhenCondition": {
+    "text": "Saved. Overdue alerts: email only."
+  },
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "fixturesDir": "tests/fixtures/walk/clean",
+  "startedAt": "2026-12-07T21:29:17.449Z",
+  "endedAt": "2026-12-07T21:29:22.770Z",
+  "outcome": "done",
+  "note": "Text messages for overdue alerts are off and saved.",
+  "doneWhen": {
+    "given": true,
+    "metAtStart": false,
+    "metAtStep": 4,
+    "metAtEnd": true,
+    "met": true
+  },
+  "steps": [
+    {
+      "n": 1,
+      "tool": "click",
+      "target": {
+        "role": "link",
+        "name": "Settings",
+        "visibleLabel": true
+      },
+      "why": "Settings is where preferences usually live",
+      "sure": "yes",
+      "urlBefore": "/",
+      "urlAfter": "/settings.html",
+      "changed": true,
+      "revisit": false,
+      "backtrack": false,
+      "screenshot": "step-01.png"
+    },
+    {
+      "n": 2,
+      "tool": "click",
+      "target": {
+        "role": "link",
+        "name": "Notifications",
+        "visibleLabel": true
+      },
+      "why": "Alerts are a kind of notification",
+      "sure": "yes",
+      "urlBefore": "/settings.html",
+      "urlAfter": "/notifications.html",
+      "changed": true,
+      "revisit": false,
+      "backtrack": false,
+      "screenshot": "step-02.png"
+    },
+    {
+      "n": 3,
+      "tool": "click",
+      "target": {
+        "role": "switch",
+        "name": "Text messages",
+        "visibleLabel": true
+      },
+      "why": "This is the text message switch under overdue alerts",
+      "sure": "yes",
+      "urlBefore": "/notifications.html",
+      "urlAfter": "/notifications.html",
+      "changed": true,
+      "revisit": false,
+      "backtrack": false,
+      "screenshot": "step-03.png"
+    },
+    {
+      "n": 4,
+      "tool": "click",
+      "target": {
+        "role": "button",
+        "name": "Save",
+        "visibleLabel": true
+      },
+      "why": "Save the change",
+      "sure": "yes",
+      "urlBefore": "/notifications.html",
+      "urlAfter": "/notifications.html",
+      "changed": true,
+      "revisit": false,
+      "backtrack": false,
+      "screenshot": "step-04.png"
+    }
+  ],
+  "rejected": [],
+  "summary": {
+    "steps": 4,
+    "unsure": 0,
+    "backtracks": 0,
+    "deadEnds": 0,
+    "errors": 0,
+    "rejected": 0,
+    "rejectedAfterEnd": 0
+  }
+}
