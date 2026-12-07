@@ -136,6 +136,16 @@ validate_critique() {
     }
     sec == "Trace" && /^No diff given, nothing traced[ ]*$/ { tnodiff++; next }
     sec == "Findings" && /^[ ]*Screenshot: [^ ]+\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; shots++; next }
+    # N7: a finding against the direction file cites its line, and a render shows it.
+    sec == "Findings" && /^[ ]*Direction:/ {
+      fdir[lastf] = 1
+      if (!open) fail("finding " lastf ": the Direction line goes above its evidence line")
+      if ($0 !~ /^[ ]*Direction: docs\/direction\.md:[0-9]+ ".+"[ ]*$/) { fail("finding " lastf ": write it as Direction: docs/direction.md:<line> \"<the line>\""); next }
+      dq = $0; sub(/^[^"]*"/, "", dq)
+      if ((dq ~ /^(- )?Never: / || dq ~ /^- #[0-9A-Fa-f]+ /) && !curheavy) fail("finding " lastf " cites a Never or palette line of the direction file: it is at least major")
+      next
+    }
+    sec == "Findings" && /^[ ]*(Diff|Walk): / && fdir[lastf] { fail("finding " lastf " cites the direction file: its evidence is a Screenshot or Frames line") }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; dloc = $0; sub(/^[ ]*Diff: /, "", dloc); sub(/[ ]*$/, "", dloc); fdloc[lastf] = dloc; dfile = dloc; sub(/:[0-9]+$/, "", dfile); fdfile[lastf] = dfile; next }
     sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
     sec == "Findings" && /^[ ]*Walk: \.atelier\/walk\/[A-Za-z0-9_-]+\/step-[0-9][0-9]+\.png[ ]*$/ {
@@ -570,6 +580,39 @@ check "validator: a broken promise graded minor is rejected, for that alone" \
   bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-minor.md"
 check "validator: a broken promise with no Spec gap tag is rejected, for that alone" \
   bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-untagged.md"
+# N7: the direction file. The Critic is a model, so these check its rules, an expected critique and the
+# validator. The real run (the first portfolio sitting's file, cited in a finding) is owed.
+DIRCHECK="$ROOT/guardrails/direction-check.sh"
+check "critic: audits the shots against docs/direction.md, cites the line, Never and color at least major, motif minor" \
+  bash -c 'grep -Fq "When the host repo has \`docs/direction.md\`, audit the shots against it" "$0" && grep -Fq "\`Direction: docs/direction.md:<line> \"<that line, quoted whole>\"\`" "$0" \
+    && grep -Fq "A broken \`Never:\` line or a color outside its places is at least \`major\`" "$0" && grep -Fq "A missing motif is \`minor\`" "$0"' "$CRITIC"
+check "critique template: a direction finding carries its Direction line, Never and color at least major" \
+  bash -c 'grep -Fq "\`Direction: docs/direction.md:<line> \"<the line>\"\`" "$0" && grep -Fq "a broken \`Never:\` line or a color outside its places is at least \`major\`" "$0"' "$CRITIQUE_TEMPLATE"
+check "fixture: the expected critique cites a Never line of the direction fixture, as major, and validates" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major." "$1" \
+    && [ "$(sed -n 29p "$2")" = "- Never: a gradient, in any color, on any surface." ] \
+    && grep -Fxq "   Direction: docs/direction.md:29 \"- Never: a gradient, in any color, on any surface.\"" "$1" \
+    && [ "$(sed -n 23p "$2" | cut -c1-20)" = "- The waterline rule" ]' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
+for dbad in "minor:at least major" "no-line:write it as Direction: docs/direction.md:<line>" "diff:its evidence is a Screenshot or Frames line"; do
+  check "validator: direction finding, bad-${dbad%%:*}, is rejected for that alone" \
+    bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
+    "$HERE/check.sh" "$FIX/critique-bad-direction-${dbad%%:*}.md" "${dbad#*:}"
+done
+check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good.md"
+for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines"; do
+  check "direction-check: bad-${dbad%%:*} fails for that alone" \
+    bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
+    "$DIRCHECK" "$FIX/direction/bad-${dbad%%:*}.md" "${dbad#*:}"
+done
+check "direction-check: the unfilled template fails" bash -c '! bash "$0" "$1" >/dev/null' "$DIRCHECK" "$ROOT/templates/direction.md"
+check "rand: a new identity sitting ends in docs/direction.md on a yes, two counted passes, then the checker" \
+  bash -c 'grep -Fq "Only when the sitting is for a new visual identity" "$0" && grep -Fq "write it only on a yes" "$0" \
+    && grep -Fq "\`Moodboard pass: <n> lines read, <m> cut.\`" "$0" && grep -Fq "Read the ambiguity pass section of \`~/.claude/atelier/disciplines/spec-writing.md\`" "$0" \
+    && grep -Fq "guardrails/direction-check.sh docs/direction.md" "$0" && grep -Fq "only at \`direction: ok\`" "$0" \
+    && ! grep -Fq "No adjective without a noun" "$0"' "$ROOT/commands/rand.md"
+check "eames and the spec homework work inside docs/direction.md, say back its Never lines and cite it under Visual baseline" \
+  bash -c 'grep -Fq "When the host repo has a direction file,** \`docs/direction.md\`" "$0" && grep -Fq "Say back its five \`Never:\` lines word for word" "$1" \
+    && grep -Fq "\`Direction: docs/direction.md\`, under the baseline" "$1"' "$ROOT/commands/eames.md" "$SPECW"
 # U13: riskiest slice first, in the Builder's split, the SPEC's split and what /build shows.
 check "builder: a split puts the riskiest slice in PR 1 and names it on its own line" \
   bash -c 'grep -Fq "PR 1 is the riskiest slice, the part that would kill the feature if it can'"'"'t be built" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$BUILDER"

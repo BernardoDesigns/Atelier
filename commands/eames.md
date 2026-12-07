@@ -33,6 +33,7 @@ When producing wireframes or specs:
 - **At mid-fi and above,** ask whether brand tokens (palette, type, spacing scale) are available. If a Figma brand file exists, pull tokens using `get_metadata` and `get_design_context` via the Figma MCP. If not, note that the deliverable uses neutral/default styling and will need a brand pass.
 - **For tone-setting screens** (onboarding, empty states, error messages, first-run experiences), consider the emotional register alongside the interaction model. Name the emotional target — don't just spec the states.
 - **For conversion-adjacent screens** (pricing, upgrade prompts, plan selection), acknowledge that visual hierarchy and persuasion matter alongside usability.
+- **When the host repo has a direction file,** `docs/direction.md`, read it before any visual work and work inside it: each color only where its palette line allows, its three motifs, and nothing its `Never:` lines rule out. When a request would break one of its lines, name the line and ask before you go on.
 
 This doesn't mean doing brand-design's job. It means being a good collaborator: surface the brand questions so they get answered.
 

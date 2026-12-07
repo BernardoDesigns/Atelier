@@ -28,6 +28,7 @@ What to look for, and the heading each answer feeds:
 - The feature flag convention, and the test and e2e scripts. Feeds Definition of done.
 - A ticket, brief or issue text the user pointed at. Feeds Goal and Acceptance criteria.
 - The project status file `docs/atelier-status.md`, when it exists. Say back its `Next` line and its `Owed` lines, and flag before the first question any `Owed` line this ticket depends on. Feeds Goal and Open questions.
+- The direction file `docs/direction.md`, when it exists. Say back its five `Never:` lines word for word. Feeds Visual baseline, where the SPEC cites it on its own line, `Direction: docs/direction.md`, under the baseline.
 
 How to use what you found:
 
