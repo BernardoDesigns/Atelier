@@ -4,6 +4,8 @@
 
 Support agents read an AI summary of each customer thread, and fix it when it is wrong.
 
+Core task: Fix the summary of a thread that got it wrong, then save your version.
+
 ## User and core tension
 
 A support agent wants to skim fast but cannot afford to act on a wrong summary. The agent's own judgment wins over the model's.

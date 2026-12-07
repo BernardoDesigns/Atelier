@@ -44,7 +44,7 @@ On a first pass, once the source lines pass the stop line the SPEC's G9 names, s
 
 ## Render loop
 
-1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC. Give `"scale": 2` to every target whose state shows an icon beside a label the build adds or changes, so the Critic can judge its alignment at 2x.
+1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC. Give `"scale": 2` to every target whose state shows an icon beside a label the build adds, changes or only measures, and to every target the SPEC's `Proof:` line names as an `@2x` shot, so the Critic can judge its alignment at 2x. A build that changes nothing and only measures or reports still gets its render plan and its `@2x` stills.
 2. Run the render harness: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json`. See `~/.claude/atelier/render/README.md` for the plan format and options; do not invent flags.
 3. Read the screenshots and the manifest. Fix what is wrong against the SPEC, then render again.
 4. Revise at most 2 to 3 loops, then hand back.
@@ -69,6 +69,8 @@ After the render, when the SPEC's Goal has a `Core task:` line, write `.atelier/
 - `start`: the path where a person would begin, normally `/`.
 - `task`: the `Core task:` sentence verbatim and nothing else.
 - `doneWhen`: only when the SPEC has a `Core task done when:` line. When that line holds strings in double quotes, `{ "all": [<each quoted string, without its quotes, in order>] }`. Otherwise `{ "text": "<the text after Core task done when:>" }`.
+
+Then stamp the plan, as the only command on the line: `python3 -I -B ~/.claude/atelier/skills/spec/tests/spec_gate.py --walk-stamp <SPEC path> .atelier/walk-plan.json`. It writes `.atelier/walk-plan.hash`, a hash of the SPEC's `Core task:` and `Core task done when:` lines, which `/build` compares before it walks. If it prints `not walked`, the plan's `task` or `doneWhen` is not the SPEC's line: fix the plan and stamp again. Never write or edit the hash file yourself. It is scratch, like the plan beside it: never stage or commit it.
 
 Nothing else from the SPEC goes in the plan, and no other key: the walker must not learn the acceptance criteria, the states or the names of controls from it. The plan format is under Task walk in `~/.claude/atelier/render/README.md`. With no `Core task:` line, write no plan. If an old plan file is there from an earlier pass, overwrite nothing and say in the hand-back that an old plan is there: `/build` will not use it. If the `Core task:` sentence holds a quoted label, or tells the person where to go or what to press (words such as click, tap, press, open the, go to, button, tab, menu, page), still write the plan with the sentence verbatim, and log an assumption that the core task names a control or a place, so the walk is not blind on that point. You never run the walk: the parent session does.
 

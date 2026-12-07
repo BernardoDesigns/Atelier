@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
 
+### Changed
+
+- Every new SPEC states its Core task: a real task, or `Core task: none, visual-only` with its `Proof:` line. The spec gate refuses a new SPEC with neither, and older SPECs still build. Canon rehearsal finding 27.
+- The Builder gives `scale: 2` to icon and label pairs a build only measures, and to every shot the SPEC's Proof names at 2x, so a measure-only build still gets its sharp stills. Finding 28.
+- The Critic writes the check of a visual-only proof under its own `## Proof` heading, right after Walk, and the critique check says so when it finds one under Walk. Finding 29.
+- `/build`'s preflight says `No status file yet; the first /wrap writes it.` when the host has no `docs/atelier-status.md`, instead of saying nothing. Finding 30.
+- The walk plan is stamped with a hash of the SPEC's Core task lines (`.atelier/walk-plan.hash`), and `/build` compares hashes by script instead of the lines by eye. A mismatch still means not walked. The hash file is scratch and is never committed in a host repo. U12.
+
 ### Fixed
 
 - Render: `reverse()` on a script animation no longer runs on the real clock before the harness holds it, so a reversed animation's first frame is exact on slow machines.

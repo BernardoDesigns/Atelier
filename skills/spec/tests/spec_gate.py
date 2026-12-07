@@ -16,6 +16,8 @@ at least three words, so a gate is never passed by a shrug:
     - <name> | state: <s> | starts: <t> | not filmable: <reason>   the harness can't film it
 """
 
+import hashlib
+import json
 import os
 import re
 import sys
@@ -38,6 +40,8 @@ CASE_STATES = {
 }
 PROTECTED = ["auth/", "api/", "payments/", "lib/shared/"]
 VISUAL_ONLY = "Core task: none, visual-only"
+DONE_WHEN = "Core task done when:"
+NOT_WALKED = "not walked: the walk plan does not match the SPEC's Core task line"
 NA_RE = re.compile(r"not applicable until (?P<ticket>[^:]*): ?(?P<reason>.*)")
 COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)")
 NOT_FILMABLE = "not filmable:"
@@ -125,10 +129,22 @@ def active_states(body):
     return [s for s in state_names(body) if s not in na]
 
 
-def goal_gate(body):
-    """(problems, visual_only) for the Goal's Core task line. Visual-only needs a checkable Proof."""
+def core_task(body):
+    """(task, done) from the Goal: the Core task sentence and the done-when text, None where absent."""
+    lines = [l.strip() for l in body.get("Goal", [])]
+    task = next((l[len("Core task:"):].strip() for l in lines if l.startswith("Core task:")), None)
+    done = next((l[len(DONE_WHEN):].strip() for l in lines if l.startswith(DONE_WHEN)), None)
+    return task, done
+
+
+def goal_gate(body, need_task=True):
+    """(problems, visual_only) for the Goal's Core task line. A new SPEC states its Core task or says
+    it has none (Canon rehearsal finding 27). Visual-only needs a checkable Proof."""
     lines = [l.strip() for l in body.get("Goal", [])]
     if VISUAL_ONLY not in lines:
+        task = core_task(body)[0]
+        if need_task and (not task or task.lower().startswith("none")):
+            return ["Goal: a new SPEC needs a Core task: line, a real task or '" + VISUAL_ONLY + "' with a Proof: line"], False
         return [], False
     problems = []
     proofs = [l[len("Proof:"):].strip() for l in lines if l.startswith("Proof:")]
@@ -314,7 +330,8 @@ def motion_gate(body):
 
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
-    need_promises=False only for SPECs recorded before U14 (the homework real runs)."""
+    need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
+    not held to the Core task line either."""
     order, body = sections(text)
     missing = []
     if order != HEADINGS:
@@ -324,7 +341,7 @@ def spec_gate(text, need_promises=True):
             missing.append(h)
     if need_promises:
         missing.extend(promises(body)[0])
-    missing.extend(goal_gate(body)[0])
+    missing.extend(goal_gate(body, need_task=need_promises)[0])
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
     missing.extend(split_gate(body))
@@ -366,9 +383,53 @@ def exceptions(text):
     return "Exceptions: " + (", ".join(parts) if parts else "none")
 
 
+def task_hash(task, done_when):
+    """U12: one hash for a Core task sentence and its done check, in the shape the walk plan holds them."""
+    canon = json.dumps([task.strip() if isinstance(task, str) else task, done_when], ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def spec_task_hash(text):
+    """The hash of the SPEC's Core task line and its done-when line, or None when it has no task to walk."""
+    body = sections(text)[1]
+    task, done = core_task(body)
+    if not task or goal_gate(body, need_task=False)[1]:
+        return None
+    quoted = re.findall(r'"([^"]+)"', done or "")
+    return task_hash(task, None if done is None else {"all": quoted} if quoted else {"text": done})
+
+
+def walk_plan(argv):
+    """--walk-stamp <SPEC.md> <walk-plan.json> writes the SPEC's hash beside the plan (walk-plan.hash),
+    and only when the plan holds the SPEC's lines. --walk-check <SPEC.md> <walk-plan.json> is what
+    /build runs: exit 0 only when the SPEC as it reads now, the plan and the stamp all hash the same.
+    Anything else, a missing file included, fails safe to not walked."""
+    stamp_path = os.path.splitext(argv[3])[0] + ".hash"
+    try:
+        with open(argv[2], encoding="utf-8") as f:
+            want = spec_task_hash(f.read())
+        with open(argv[3], encoding="utf-8") as f:
+            plan = json.load(f)
+        got = task_hash(plan.get("task"), plan.get("doneWhen"))
+        if argv[1] == "--walk-stamp" and want == got:
+            with open(stamp_path, "w", encoding="utf-8") as f:
+                f.write(want + "\n")
+        with open(stamp_path, encoding="utf-8") as f:
+            stamped = f.read().strip()
+    except (OSError, ValueError, AttributeError):
+        want = got = stamped = None
+    if want is None or not want == got == stamped:
+        print(NOT_WALKED)
+        return 1
+    print("walk plan: matches the SPEC's Core task line (" + want[:12] + ")")
+    return 0
+
+
 def main(argv):
+    if len(argv) == 4 and argv[1] in ("--walk-stamp", "--walk-check"):
+        return walk_plan(argv)
     if len(argv) != 2 or not os.path.isfile(argv[1]):
-        print("usage: spec_gate.py <SPEC.md>")
+        print("usage: spec_gate.py <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()

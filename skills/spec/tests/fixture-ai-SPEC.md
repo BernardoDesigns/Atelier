@@ -4,6 +4,8 @@
 
 Support agents read an AI summary of each customer thread, and fix it when it is wrong.
 
+Core task: Fix the summary of a thread that got it wrong, then save your version.
+
 Button version: a Show first and last message toggle that expands the row in place. Model needed for: condensing a long thread into two plain sentences.
 
 ## User and core tension

@@ -120,7 +120,7 @@ check("spec-writing.md refuses a SPEC with an empty Motion to cover and names th
       "No SPEC.md is written while it is empty, or while a bullet is missing its name" in skill
       and "`none, no motion`" in skill)
 check("spec-writing.md says a nine-heading and an eight-heading SPEC are still valid for /build",
-      "eight headings (no `Data to cover`) or nine (no `Motion to cover`) is still a valid input to `/build`" in skill)
+      "eight headings (no `Data to cover`) or nine (no `Motion to cover`), or with no `Core task:` line, is still a valid input to `/build`" in skill)
 check("spec-writing.md keeps motion taste out of the SPEC",
       "Do not ask whether the motion feels right" in skill)
 check("spec-writing.md keeps the gates G1 to G11", "gates G1 to G11" in skill and "G1 to G10" not in skill)
@@ -170,14 +170,23 @@ check("fixture SPEC acceptance lines are checkboxes",
       all(re.match(r"- \[ \] ", s) for s in meaningful(body["Acceptance criteria"])))
 check("reference gate accepts the fixture SPEC", spec_gate(fix) == [], str(spec_gate(fix)))
 
-# The core task lines under Goal (the task walk). Optional: a SPEC with and without them passes the same gate.
+# The core task lines under Goal (the task walk). A new SPEC states its Core task or says it has none
+# (Canon rehearsal finding 27); the done-when line stays optional, and an old SPEC still builds.
 goal_lines = [l for l in body["Goal"] if l.strip()]
 check("fixture SPEC carries Core task and Core task done when as lines under Goal",
       any(l.startswith("Core task: ") and len(l) > len("Core task: ") for l in goal_lines)
       and any(l.startswith("Core task done when: ") and len(l) > len("Core task done when: ") for l in goal_lines), str(goal_lines))
 without_task = re.sub(r"^Core task.*\n", "", fix, flags=re.M)
-check("the same SPEC with the core task lines removed has no such line and the gate still accepts it",
-      "Core task" not in without_task and spec_gate(without_task) == [], str(spec_gate(without_task)))
+NEED_TASK = "Goal: a new SPEC needs a Core task: line"
+check("the same SPEC with the core task lines removed is refused by the new-SPEC gate, and only for that",
+      "Core task" not in without_task and len(spec_gate(without_task)) == 1 and NEED_TASK in spec_gate(without_task)[0],
+      str(spec_gate(without_task)))
+check("that SPEC still builds: the build reducer accepts a SPEC with no Core task line",
+      build_gate(without_task) == [], str(build_gate(without_task)))
+for label, line in [("an empty Core task line", "Core task:"), ("a bare none", "Core task: none"),
+                    ("a none that is not the visual-only literal", "Core task: none, nothing to try")]:
+    got = spec_gate(without_task.replace("## User and core tension", line + "\n\n## User and core tension", 1))
+    check("gate rejects " + label, len(got) == 1 and NEED_TASK in got[0], str(got))
 check("a SPEC with a Core task and no done line is valid too",
       spec_gate(re.sub(r"^Core task done when:.*\n", "", fix, flags=re.M)) == [])
 
@@ -273,12 +282,14 @@ rr4 = [json.loads(l) for l in read(os.path.join(hw_p, "samples", "real-run-4.jso
 said = [r for r in rr4 if r["role"] == "user" and "a return can never be lost" in r["text"]]
 rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
 rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n\n## Acceptance criteria", 1)
+# The run was also recorded before finding 27, so it has no Core task line; one is added here, never in the recording.
+rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the oldest overdue rental as returned.\n\n## User and core tension", 1)
 check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
       [r["turn"] for r in said] == [4]
       and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
-check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, and only for that",
-      [p for p in spec_gate(rr4_spec)] == [p for p in spec_gate(rr4_spec) if "Promises" in p] != [], str(spec_gate(rr4_spec)))
-check("real run 4: with step 2's promise, quoted word for word from turn 4, the same SPEC passes",
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block and Core task line, and only for those",
+      len(spec_gate(rr4_spec)) == 2 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1], str(spec_gate(rr4_spec)))
+check("real run 4: with step 2's promise, quoted word for word from turn 4, and a Core task line, the same SPEC passes",
       spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
       str(spec_gate(rr4_kept)))
 
@@ -393,8 +404,9 @@ for label, block, want in [
 # checkable, and the gate's pass line lists every exception the SPEC used.
 exceptions, active_states = g.exceptions, g.active_states
 EX_NA = "- low confidence | not applicable until S6: confidence scores arrive with the S6 model\n"
-EX_GOAL = "fix it when it is wrong.\n"
-EX_VISUAL = EX_GOAL + "\nCore task: none, visual-only\nProof: the icon sits on the cap height in default.light.sm@2x.png\n"
+EX_GOAL = "Core task: Fix the summary of a thread that got it wrong, then save your version.\n"
+EX_NONE = "Core task: none, visual-only\n"
+EX_VISUAL = EX_NONE + "Proof: the icon sits on the cap height in default.light.sm@2x.png\n"
 EX_COUNTS = "Counts: 0, 1 and many, where many means 40 or more"
 EX_COVER = "Counts: 0 covered by handed off: zero threads is always the handoff card; 1 and many, where many means 40 or more"
 EX_UNFILMED = ("- list-entrance | state: default | starts: page load | primary: the first thread row"
@@ -420,7 +432,7 @@ for label, text, line in [
 check("a not-applicable state keeps its bare name but gets no render",
       "low confidence" in state_names(sections(na_ok)[1]) and "low confidence" not in active_states(sections(na_ok)[1]))
 check("a visual-only Proof may name a `command` or a `check` in place of a shot",
-      spec_gate(ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: `bash tests/align.sh` prints 0 failed\n")) == [])
+      spec_gate(ai.replace(EX_GOAL, EX_NONE + "Proof: `bash tests/align.sh` prints 0 failed\n")) == [])
 
 for label, text, want in [
     ("a not-applicable state with no ticket", ai.replace("- low confidence\n", "- low confidence | not applicable until : scores arrive with the model\n"), "needs a ticket ID"),
@@ -434,10 +446,10 @@ for label, text, want in [
     ("count 0 covered with a one-word reason", cover_ok.replace("zero threads is always the handoff card", "always"), "needs a real reason"),
     ("count 0 covered by a state not in the list", ai.replace(EX_COUNTS, EX_COVER), "States to cover: handed off"),
     ("count 0 covered with no reason at all", ai.replace("- empty\n", "- handed off\n").replace(EX_COUNTS, "Counts: 0 covered by handed off; 1 and many"), "write count 0 as"),
-    ("a visual-only build with no Proof line", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\n"), "needs a Proof: line"),
-    ("a visual-only Proof that is empty", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof:\n"), "needs a real reason"),
-    ("a visual-only Proof of one word", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: eyeballed\n"), "needs a real reason"),
-    ("a visual-only Proof that is prose only", ai.replace(EX_GOAL, EX_GOAL + "\nCore task: none, visual-only\nProof: the owner looks at it and agrees it lines up\n"), "names nothing checkable"),
+    ("a visual-only build with no Proof line", ai.replace(EX_GOAL, EX_NONE), "needs a Proof: line"),
+    ("a visual-only Proof that is empty", ai.replace(EX_GOAL, EX_NONE + "Proof:\n"), "needs a real reason"),
+    ("a visual-only Proof of one word", ai.replace(EX_GOAL, EX_NONE + "Proof: eyeballed\n"), "needs a real reason"),
+    ("a visual-only Proof that is prose only", ai.replace(EX_GOAL, EX_NONE + "Proof: the owner looks at it and agrees it lines up\n"), "names nothing checkable"),
     ("a visual-only build with a done-when line", visual_ok.replace("Core task: none, visual-only\n", "Core task: none, visual-only\nCore task done when: Saved\n"), "no Core task done when"),
     ("a not-filmable transition with an empty reason", with_motion(ai, "- edit-open | state: overridden | starts: click on the Edit summary button | not filmable:\n"), "needs a real reason"),
     ("a not-filmable transition with a one-word reason", with_motion(ai, "- edit-open | state: overridden | starts: click on the Edit summary button | not filmable: storybook\n"), "needs a real reason"),
@@ -594,6 +606,53 @@ check("the gate command prints its problems and exits 1 on a fail, with no Excep
       code == 1 and out.startswith("SPEC gate: States to cover: not applicable needs a real reason") and "Exceptions" not in out,
       f"{code} {out!r}")
 
+# U12: the walk plan is stamped with a hash of the SPEC's Core task line, and /build compares hashes.
+# Done when: a one-word change to the core task line makes the next build say not walked.
+import json, shutil
+NOT_WALKED = "not walked: the walk plan does not match the SPEC's Core task line\n"
+wb = os.path.join(os.path.dirname(gate_p), "..", "..", "..", "agents", "tests", "fixtures", "walk-build")
+tmp = tempfile.mkdtemp()
+spec_t, plan_t, hash_t = (os.path.join(tmp, n) for n in ("SPEC.md", "walk-plan.json", "walk-plan.hash"))
+def put(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+def walk_cli(mode):
+    r = subprocess.run([sys.executable, "-I", "-B", gate_p, mode, spec_t, plan_t], capture_output=True, text=True)
+    return r.returncode, r.stdout
+wb_spec, wb_plan = read(os.path.join(wb, "SPEC.md")), read(os.path.join(wb, "clean.walk-plan.json"))
+put(spec_t, wb_spec); put(plan_t, wb_plan)
+check("walk check: a plan nobody stamped is not walked", walk_cli("--walk-check") == (1, NOT_WALKED), str(walk_cli("--walk-check")))
+code, out = walk_cli("--walk-stamp")
+check("walk stamp: writes walk-plan.hash, 64 hex characters, beside a plan that holds the SPEC's lines",
+      code == 0 and re.fullmatch(r"[0-9a-f]{64}\n", read(hash_t)) is not None, f"{code} {out!r}")
+code, out = walk_cli("--walk-check")
+check("walk check: the stamped plan matches and exits 0", code == 0 and out.startswith("walk plan: matches"), f"{code} {out!r}")
+put(spec_t, wb_spec.replace("Core task: Turn off text messages", "Core task: Turn off text alerts"))
+check("walk check: a one-word change to the Core task line says not walked",
+      "Core task: Turn off text alerts" in read(spec_t) and walk_cli("--walk-check") == (1, NOT_WALKED), str(walk_cli("--walk-check")))
+put(spec_t, wb_spec.replace("Saved. Overdue alerts: email only.", "Saved. Overdue alerts: email."))
+check("walk check: a one-word change to the done-when line says not walked", walk_cli("--walk-check") == (1, NOT_WALKED))
+put(spec_t, wb_spec); put(plan_t, wb_plan.replace("then save.", "then save it."))
+check("walk check: a plan whose task was reworded after the stamp says not walked",
+      "then save it." in read(plan_t) and walk_cli("--walk-check") == (1, NOT_WALKED))
+os.unlink(hash_t)
+check("walk stamp: refuses a plan that does not hold the SPEC's line, and writes no hash",
+      walk_cli("--walk-stamp") == (1, NOT_WALKED) and not os.path.exists(hash_t))
+put(spec_t, wb_spec.replace("Saved. Overdue alerts: email only.", '"Saved" + "Overdue alerts: email only"'))
+put(plan_t, json.dumps(dict(json.loads(wb_plan), doneWhen={"all": ["Saved", "Overdue alerts: email only"]})))
+check("walk stamp and check: quoted done-when strings match the plan's doneWhen.all",
+      walk_cli("--walk-stamp")[0] == 0 and walk_cli("--walk-check")[0] == 0)
+put(spec_t, visual_ok)
+check("walk check: a visual-only SPEC has nothing to walk", walk_cli("--walk-check") == (1, NOT_WALKED))
+put(plan_t, "not json")
+check("walk check: a plan that is not JSON fails safe to not walked", walk_cli("--walk-check") == (1, NOT_WALKED))
+shutil.rmtree(tmp)
+build_md = read(os.path.join(os.path.dirname(gate_p), "..", "..", "..", "commands", "build.md"))
+builder_md = read(os.path.join(os.path.dirname(gate_p), "..", "..", "..", "agents", "builder.md"))
+check("build.md and builder.md run the hash commands, and the not-walked line is the one the script prints",
+      "spec_gate.py --walk-check <SPEC path> .atelier/walk-plan.json" in build_md and NOT_WALKED.strip() in build_md
+      and "spec_gate.py --walk-stamp <SPEC path> .atelier/walk-plan.json" in builder_md)
+
 # Backward compatibility: eight headings (no Data to cover), nine (no Motion to cover).
 nine = read(nine_p)
 check("nine-heading fixture SPEC has the nine old headings", sections(nine)[0] == NINE_HEADINGS, str(sections(nine)[0]))
@@ -636,13 +695,15 @@ check("template Goal guidance carries the Button version line, in the comment on
       and "Button version" not in re.sub(r"<!--.*?-->", "", tpl, flags=re.S))
 check("template States to cover is bullets only",
       all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
-check("the AI fixture SPEC has no core task line and the gate accepts it", "Core task" not in ai and spec_gate(ai) == [])
-check("template Goal guidance names both core task lines, the example, and that no line is valid",
+check("the AI fixture SPEC carries a Core task line with no done line, and the gate accepts it",
+      EX_GOAL in ai and "Core task done when" not in ai and spec_gate(ai) == [])
+check("template Goal guidance names both core task lines, the example, and that only an older SPEC may lack the line",
       "`Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`" in tpl
       and "`Core task done when: <text a person sees on the screen once it is done>`" in tpl
       and "Core task: Turn off text messages for overdue alerts, then save." in tpl
       and "Core task done when: Saved. Overdue alerts: email only." in tpl
-      and "A SPEC with no Core task line is valid and is simply not walked." in tpl
+      and "Every new SPEC then states its core task under the goal sentences" in tpl
+      and "The gate refuses a new SPEC with no Core task line. An older SPEC without one still builds, and is simply not walked." in tpl
       and sections(tpl)[0] == HEADINGS)
 check("the template adds no Core task line outside the guidance comment",
       "Core task" not in re.sub(r"<!--.*?-->", "", tpl, flags=re.S))
@@ -654,7 +715,10 @@ check("spec-writing.md asks for the core task after the goal, naming no control 
       and "Then ask what is on the screen when the task is done" in skill
       and "That answer may be left out." in skill
       and "`Core task: <sentence>`" in skill and "`Core task done when: <text on the screen>`" in skill
-      and "it is then not walked" in skill)
+      and "Every new SPEC carries a `Core task:` line, and only the done-when line may be left out." in skill
+      and "No SPEC.md is written without one: a real task a person can try, or `Core task: none, visual-only` with its `Proof:` line." in skill
+      and "or with no `Core task:` line, is still a valid input to `/build`" in skill
+      and "One with no `Core task:` line is simply not walked." in skill)
 check("no em dashes in skill files, fixtures or template",
       all(chr(0x2014) not in t for t in (entry, skill, interview, fix, ai, legacy, nine, tpl, read(nobutton_p))))
 

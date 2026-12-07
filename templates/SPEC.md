@@ -3,11 +3,11 @@
 ## Goal
 
 <!-- One or two sentences: what this build makes possible, and for whom. Example: "People can change their notification preferences without leaving the settings page."
-When the build has a task a person can try, add up to two lines under the goal sentences. `Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`, and optionally `Core task done when: <text a person sees on the screen once it is done>`. Example:
+Every new SPEC then states its core task under the goal sentences, in up to two lines. `Core task: <one sentence, said the way you would say it to a person, naming no control and no screen>`, and optionally `Core task done when: <text a person sees on the screen once it is done>`. Example:
 Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
 When more than one thing must be on the screen, quote each one and join them with " + ", for example: Core task done when: "Quoted from source" + "Answering as of January 10, 2026". Every quoted string has to be on the page at once.
-A SPEC with no Core task line is valid and is simply not walked.
+The gate refuses a new SPEC with no Core task line. An older SPEC without one still builds, and is simply not walked.
 A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk.
 If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state. -->
 

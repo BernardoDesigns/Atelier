@@ -11,7 +11,7 @@ commands/design-director.md|/rand|2|router: it routes to the specialist, which i
 commands/design-director.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
 commands/eames.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
 commands/rand.md|/wrap|1|tells the user what to type to close the session (Closing a Session)
-commands/build.md|/wrap|1|tells the user what to type next, in the line the report ends with
+commands/build.md|/wrap|2|tells the user what to type next, in the line the report ends with, and says in preflight that the first /wrap writes the status file
 skills/taste-review/SKILL.md|/wrap|1|describes where a Source tag comes from ("an item born from a /wrap verdict"), names it and invokes nothing
 global/CLAUDE.md|/build|1|the rule text itself lists Atelier's commands, it invokes nothing
 global/CLAUDE.md|/design-director|1|the rule text itself lists Atelier's commands, it invokes nothing
