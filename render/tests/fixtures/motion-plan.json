@@ -60,6 +60,9 @@
     { "state": "pause-mid", "url": "/pause-mid.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "paused-later", "url": "/paused-later.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
     { "state": "multi", "url": "/multi.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
-    { "state": "spin", "url": "/spin.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } }
+    { "state": "spin", "url": "/spin.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "entrance", "trigger": "load", "windowMs": 800 }] } },
+    { "state": "scrub-css", "url": "/scrub-css.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "work", "trigger": { "scrub": "#work" } }] } },
+    { "state": "scrub-ignored", "url": "/scrub-ignored.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "work", "trigger": { "scrub": "#work" } }] } },
+    { "state": "scrub-js", "url": "/scrub-js.html", "motion": { "shots": [{ "theme": "light", "bp": "sm" }], "transitions": [{ "name": "story", "trigger": { "scrub": "#story", "range": "contain" } }] } }
   ]
 }

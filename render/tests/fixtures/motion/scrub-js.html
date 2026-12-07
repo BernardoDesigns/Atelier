@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scrub: JS scroll-linked, pinned story</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #eee; z-index: 2; }
+  .spacer { height: 1000px; }
+  /* A storytelling section: tall, with a sticky stage that stays on screen while it scrolls. */
+  #story { height: 2400px; position: relative; background: #f4f6fb; }
+  .stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #dot { position: absolute; top: 120px; left: 24px; width: 64px; height: 64px; border-radius: 50%; background: #2a5bd7; }
+  .note { padding: 24px; }
+</style>
+</head>
+<body>
+<header>Site</header>
+<div class="spacer"><p class="note">Intro</p></div>
+<section id="story">
+  <div class="stage"><div id="dot"></div><p class="note" style="margin-top:200px">Chapter one</p></div>
+</section>
+<div class="spacer"></div>
+<script>
+  // The shape of framer-motion useScroll + useSpring: progress through the section, eased on rAF, written as
+  // an inline transform. Under reduced motion it does nothing, unless the URL says ?ignore-reduced.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches && !location.search.includes('ignore-reduced');
+  const story = document.getElementById('story');
+  const dot = document.getElementById('dot');
+  let target = 0, current = 0;
+  const progress = () => {
+    const r = story.getBoundingClientRect();
+    return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  };
+  const tick = () => {
+    current += (target - current) * 0.35;
+    if (Math.abs(target - current) < 0.001) current = target;
+    dot.style.transform = `translateX(${Math.round(current * 220)}px) scale(${(1 + current).toFixed(3)})`;
+    if (current !== target) requestAnimationFrame(tick);
+  };
+  if (!reduce) addEventListener('scroll', () => { target = progress(); requestAnimationFrame(tick); }, { passive: true });
+</script>
+</body>
+</html>

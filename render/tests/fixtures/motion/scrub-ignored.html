@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scrub: view timeline that ignores reduced motion</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .spacer { height: 1200px; }
+  #work { padding: 80px 24px; }
+  /* No prefers-reduced-motion rule: the card keeps sliding with the scroll. */
+  .panel { width: 240px; height: 120px; background: #b3261e; color: #fff; padding: 12px;
+    animation: slide linear both; animation-timeline: view(); }
+  @keyframes slide { from { transform: translateX(-120px); } to { transform: none; } }
+</style>
+</head>
+<body>
+<div class="spacer"></div>
+<section id="work"><div class="panel">Still sliding</div></section>
+<div class="spacer"></div>
+</body>
+</html>

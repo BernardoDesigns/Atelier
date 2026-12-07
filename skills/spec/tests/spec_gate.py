@@ -262,9 +262,9 @@ def count_cover(body):
 def motion_gate(body):
     """Motion to cover rule from SKILL.md: returns what is wrong with the block.
     One bullet per transition: - <name> | state: <state> | starts: <trigger> [| primary: <action>]
-    A trigger is "page load", "click on <control>", "hover on <control>", "typing in <control>" or
-    "response <kind> after click on <control>". A page load names its primary action. No other
-    trigger has a primary field."""
+    A trigger is "page load", "click on <control>", "hover on <control>", "typing in <control>",
+    "response <kind> after click on <control>" or "scrub through <section>" (optionally ending
+    "while pinned"). A page load names its primary action. No other trigger has a primary field."""
     lines = meaningful(body.get("Motion to cover", []))
     if not lines:
         return ["Motion to cover"]
@@ -296,6 +296,8 @@ def motion_gate(body):
         named = [p for p in ("click on ", "hover on ", "typing in ") if trig.startswith(p) and trig[len(p):].strip()]
         if re.fullmatch(r"response \S+ after click on \S.*", trig):
             named = ["response"]
+        if re.fullmatch(r"scrub through (?!while pinned$)\S.*", trig):
+            named = ["scrub"]
         if not is_load and not named:
             problems.append("Motion to cover: no trigger in: " + item)
         has_primary = len(parts) == 4

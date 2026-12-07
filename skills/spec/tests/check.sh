@@ -470,12 +470,22 @@ for label, trig, ok in [
     ("a response with no kind", "response after click on Ask", False),
     ("a response with no control", "response 429 after click on", False),
     ("a response with no click", "response 429", False),
+    ("a scrub through a named section", "scrub through the work section", True),
+    ("a scrub through a pinned section", "scrub through the story section while pinned", True),
+    ("a scrub with no section", "scrub through", False),
+    ("a pinned scrub with no section", "scrub through while pinned", False),
+    ("scrub with no through", "scrub the work section", False),
 ]:
     got = spec_gate(with_motion(ai, f"- a | state: default | starts: {trig}\n"))
     check(("gate accepts " if ok else "gate rejects ") + label,
           (got == []) if ok else any("no trigger" in p for p in got), str(got))
 got = spec_gate(with_motion(ai, "- a | state: default | starts: typing in the box | primary: Save\n"))
 check("gate rejects a primary field on a typing trigger", any("primary only" in p for p in got), str(got))
+got = spec_gate(with_motion(ai, "- a | state: default | starts: scrub through the hero | primary: Save\n"))
+check("gate rejects a primary field on a scrub", any("primary only" in p for p in got), str(got))
+check("spec-writing.md and the template teach scrub through a section, and while pinned",
+      "`scrub through <section>`" in skill and "`scrub through <section> while pinned`" in skill
+      and '"scrub through" a named section' in read(tpl_p) and "scrub through Work while pinned" in read(tpl_p))
 check("spec-writing.md and the template teach both new triggers",
       "`typing in <control>`" in skill and "`response <kind> after click on <control>`" in skill
       and '"typing in" a named control' in read(tpl_p) and "response 429 after click on Ask" in read(tpl_p))

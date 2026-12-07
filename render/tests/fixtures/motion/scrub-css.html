@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scrub: CSS view timeline</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #eee; z-index: 2; }
+  .spacer { height: 1200px; }
+  #work { padding: 80px 24px; background: #f4f6fb; }
+  /* Scroll position is the timeline. 1s is not time here, so it is not token-checked; the easing is. */
+  .panel { width: 240px; height: 120px; background: #2a5bd7; color: #fff; padding: 12px;
+    animation: slide 1s ease-out both; animation-timeline: view(); }
+  @keyframes slide { from { transform: translateX(-120px) rotate(-6deg); } to { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+</style>
+</head>
+<body>
+<header>Site</header>
+<div class="spacer"></div>
+<section id="work"><div class="panel">Selected work</div></section>
+<div class="spacer"></div>
+</body>
+</html>
