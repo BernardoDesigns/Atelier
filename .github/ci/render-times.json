@@ -1,0 +1,32 @@
+{
+  "note": "Worker-seconds each render spec file held on CI, from Playwright JSON reports. render_shards.py plans the render shards from it. Refresh it with render_times.py before each release (RELEASING.md). No CI job writes this file.",
+  "source": "seed: CI logs of #120 (run 47943740346) and the 5 and 6 shard trial; batch files from their worker timelines",
+  "seconds": {
+    "tests/axe.spec.mjs": 22,
+    "tests/behaviour.spec.mjs": 66,
+    "tests/core.spec.mjs": 15,
+    "tests/cross-state.spec.mjs": 110,
+    "tests/data-ai.spec.mjs": 102,
+    "tests/freeze.spec.mjs": 59,
+    "tests/manifest-missing.spec.mjs": 7,
+    "tests/motion-a-b.spec.mjs": 139,
+    "tests/motion-cover-keys.spec.mjs": 127,
+    "tests/motion-more.spec.mjs": 122,
+    "tests/motion-pages.spec.mjs": 105,
+    "tests/motion-plain.spec.mjs": 7,
+    "tests/motion-pointer.spec.mjs": 53,
+    "tests/motion-round2-real.spec.mjs": 13,
+    "tests/motion-round2-s1.spec.mjs": 42,
+    "tests/motion-round2-s2-s3-t.spec.mjs": 105,
+    "tests/motion-round2-spin.spec.mjs": 12,
+    "tests/motion-round2-u.spec.mjs": 45,
+    "tests/motion-scrub.spec.mjs": 94,
+    "tests/motion-story.spec.mjs": 10,
+    "tests/motion-validation.spec.mjs": 2,
+    "tests/no-server.spec.mjs": 16,
+    "tests/storybook-frame.spec.mjs": 309,
+    "tests/storybook.spec.mjs": 24,
+    "tests/viewport.spec.mjs": 74,
+    "tests/walk.spec.mjs": 196
+  }
+}
