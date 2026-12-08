@@ -458,3 +458,19 @@ Shows up as: No manifest and no scale 2 targets, and the gap found only when the
 Instead: With no base URL, stop and ask the owner to start the server. A missing render plan is never an assumption.
 Source: wrap:2026-12-07 assumption A8
 Status: draft
+
+### F57
+Name: A minimum size on fitted type
+Trap: A minimum font size on type fitted to the width makes the page scroll sideways on screens narrower than the smallest one in the SPEC.
+Shows up as: Every rendered shot reports no overflow, because none is narrower than the SPEC's smallest width, and the page scrolls sideways on a narrower phone.
+Instead: Let fitted type keep shrinking below the smallest named width, and check overflow there.
+Source: wrap:2026-12-08 assumption A6
+Status: draft
+
+### F58
+Name: A new ground under out-of-scope text
+Trap: Changing the page ground breaks the contrast of text in sections the SPEC puts out of scope.
+Shows up as: Text in a section the build never touched drops below AA on the new ground, and no state the SPEC names renders it.
+Instead: When a build changes the ground, out-of-scope text stays at AA contrast on the new ground, and the SPEC says so.
+Source: wrap:2026-12-08 assumption A14
+Status: draft
