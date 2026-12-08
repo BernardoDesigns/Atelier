@@ -9,23 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Frozen walks (N5, part 2): `freeze.mjs --refreeze` replaces a replay only from a newer passed walk, `--serve start|preview` replays against the host's own server through Playwright's `webServer` (for Next.js hosts), and the host CI kit adds an `e2e` check feeding `checks ok` when `e2e/frozen/` has replays. Replays are now `<slug>.replay.ts`, since Vitest and Jest picked up `.spec.ts` as unit tests.
-- Frozen walks (N5, part 1): `render/freeze.mjs` turns a passed walk log into a Playwright replay at `e2e/frozen/<slug>.spec.ts` that runs with no model, finding controls by role and visible label and checking done-when with the walk's own probe.
-- CI: `.github/workflows/suites.yml` runs the test suites a pull request touches, every suite on pushes to `main`, render split over four shards, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local.
-- Critic cross-state pass: every render now writes `cross-state.md`, a table that follows each named element through every state, theme and breakpoint and lists the differences nobody has explained (size, type, colours, a small jump, two near reds, a heading set like its labels). The Critic turns each one the SPEC doesn't explain into a finding that names both shots. Calibration defects D10 and D12.
-- Host CI kit: `templates/ci/install.py` reads a host's `package.json` and lockfile and writes a workflow with only the checks it has scripts for, plus one `checks ok` check to require.
+- Critic cross-state pass: every render now writes `cross-state.md`, a table that follows each named element through every state, theme and breakpoint and lists the differences nobody has explained (size, type, colours, a small jump, two near reds, a heading set like its labels). The Critic turns each one the SPEC doesn't explain into a finding that names both shots. Calibration defects D10 and D12. (#115)
+- Frozen walks (N5): `render/freeze.mjs` turns a passed walk log into a Playwright replay at `e2e/frozen/<slug>.replay.ts` that runs with no model, finding controls by role and visible label and checking done-when with the walk's own probe. `--refreeze` replaces a replay only from a newer passed walk, and `--serve start|preview` replays against the host's own server through Playwright's `webServer` (for Next.js hosts). The host CI kit adds an `e2e` check feeding `checks ok` when `e2e/frozen/` has replays. (#116, #118)
+- Host CI kit: `templates/ci/install.py` reads a host's `package.json` and lockfile and writes a workflow with only the checks it has scripts for, plus one `checks ok` check to require. (#114)
+- Direction file `## Type` section: one line per face, `- <face> | job: <what it sets> | limits: <sizes, weights, where it never goes>`. `direction-check.sh` requires it and checks each line. Rand settles the pairing before the palette and fills it, Eames works inside it, and the Critic grades a face outside its job or limits at least `major`, citing the line. A `docs/direction.md` written before this fails `direction-check.sh` until its type rules move into `## Type` lines. Motion-lab finding 3. (#123)
+- Atelier ref line: `/eames`, `/rand`, `/design-director`, `/build`, `/wrap`, `/tend` and the `spec` skill run `live-check.sh --ref` once at their start and show `Atelier: <branch or tag> @ <hash>`. It warns when the checkout is neither `main` nor a tag, and on `main` it fetches (capped at 5 s, never blocking offline) and says how many commits it is behind or ahead of `origin/main`. Packaging drops the line from the claude.ai skills. Motion-lab findings 2 and 4. (#123, #124)
+- CI: `.github/workflows/suites.yml` runs the suites a pull request touches and every suite on pushes to `main`, with one `suites ok` check to require. The aurora-usage plugin tests (need the `claude` CLI) and `tests/dev-aliases` (personal shell helpers, Mac only) stay local. (#109)
 
 ### Changed
 
-- Every new SPEC states its Core task: a real task, or `Core task: none, visual-only` with its `Proof:` line. The spec gate refuses a new SPEC with neither, and older SPECs still build. Canon rehearsal finding 27.
-- The Builder gives `scale: 2` to icon and label pairs a build only measures, and to every shot the SPEC's Proof names at 2x, so a measure-only build still gets its sharp stills. Finding 28.
-- The Critic writes the check of a visual-only proof under its own `## Proof` heading, right after Walk, and the critique check says so when it finds one under Walk. Finding 29.
-- `/build`'s preflight says `No status file yet; the first /wrap writes it.` when the host has no `docs/atelier-status.md`, instead of saying nothing. Finding 30.
-- The walk plan is stamped with a hash of the SPEC's Core task lines (`.atelier/walk-plan.hash`), and `/build` compares hashes by script instead of the lines by eye. A mismatch still means not walked. The hash file is scratch and is never committed in a host repo. U12.
+- Every new SPEC states its Core task: a real task, or `Core task: none, visual-only` with its `Proof:` line. The spec gate refuses a new SPEC with neither, and older SPECs still build. Canon rehearsal finding 27. (#113)
+- The Critic writes the check of a visual-only proof under its own `## Proof` heading, right after Walk, and the critique check says so when it finds one under Walk. Finding 29. (#113)
+- The walk plan is stamped with a hash of the SPEC's Core task lines (`.atelier/walk-plan.hash`), and `/build` compares hashes by script instead of the lines by eye. A mismatch still means not walked. The hash file is scratch and is never committed in a host repo. U12. (#113)
+- `~/.claude/atelier` must point at a checkout that stays on `main`. Development happens in a worktree, and the linked checkout is pulled after every Atelier merge. `setup.sh`, the README and RELEASING.md say so, and `setup.sh` warns when the checkout is on another branch. Motion-lab findings 2 and 4. (#123, #124)
+- CI render tests run on 5 shards planned by measured time from `.github/ci/render-times.json` (`render_shards.py`), instead of 4 shards by count. RELEASING.md gains a step to refresh the table before each release. The render test files are split so no shard waits on one long file: one file per motion batch, and `storybook-frame` split into theme and capture files. (#120, #121, #122)
+- `/build`'s preflight reuses the same capped fetch as the ref line, instead of git's 15-second stall limit. (#124)
 
 ### Fixed
 
-- Render: `reverse()` on a script animation no longer runs on the real clock before the harness holds it, so a reversed animation's first frame is exact on slow machines.
+- `guardrails/direction-check.sh` is executable again, and a new `exec-bits` suite fails on any guardrail script that runs by path without its exec bit. Motion-lab finding 1. (#123)
+- The Builder gives `scale: 2` to icon and label pairs a build only measures, and to every shot the SPEC's Proof names at 2x, so a measure-only build no longer loses its sharp stills. Finding 28. (#113)
+- `/build`'s preflight says `No status file yet; the first /wrap writes it.` when the host has no `docs/atelier-status.md`, instead of saying nothing. Finding 30. (#113)
+- Render: `reverse()` on a script animation no longer runs on the real clock before the harness holds it, so a reversed animation's first frame is exact on slow machines. (#109)
+- Render tests: the CLI helper no longer kills the render after a hidden 120 s, which silently overrode every heavier test's own budget and failed with empty output on slow CI shards. Each test's declared timeout is now the only guard. (#119, issue #117)
 
 ## [2.4.0] - 2026-12-07
 
