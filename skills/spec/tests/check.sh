@@ -524,6 +524,23 @@ got = spec_gate(with_motion(ai, "- a | state: default | starts: typing in the bo
 check("gate rejects a primary field on a typing trigger", any("primary only" in p for p in got), str(got))
 got = spec_gate(with_motion(ai, "- a | state: default | starts: scrub through the hero | primary: Save\n"))
 check("gate rejects a primary field on a scrub", any("primary only" in p for p in got), str(got))
+# Motion-lab finding 10: a scrub names its steps, so the harness films each one's start, middle and end.
+for label, tail, ok, want in [
+    ("ranges on a pinned scrub", "scrub through the story while pinned | ranges: 0-20, 20-40, 40-60, 60-80, 80-90", True, ""),
+    ("ranges with gaps between them", "scrub through the story | ranges: 0-10, 50-100", True, ""),
+    ("ranges before a not filmable reason", "scrub through the story | ranges: 0-50, 50-100 | not filmable: the canvas draws it", True, ""),
+    ("ranges on a click", "click on Save | ranges: 0-50", False, "ranges only belongs on a scrub"),
+    ("ranges that overlap", "scrub through the story | ranges: 0-50, 40-60", False, "bad ranges"),
+    ("a range that runs backwards", "scrub through the story | ranges: 20-10", False, "bad ranges"),
+    ("a range past 100", "scrub through the story | ranges: 0-120", False, "bad ranges"),
+    ("ranges in words", "scrub through the story | ranges: each line", False, "bad ranges"),
+    ("ranges that need more than 16 positions", "scrub through the story | ranges: " + ", ".join(f"{i * 12}-{i * 12 + 12}" for i in range(8)), False, "bad ranges"),
+]:
+    got = spec_gate(with_motion(ai, f"- a | state: default | starts: {tail}\n"))
+    check(("gate accepts " if ok else "gate rejects ") + label, (got == []) if ok else any(want in p for p in got), str(got))
+check("spec-writing.md, the template and the Builder teach the ranges field",
+      "`| ranges: 0-20, 20-40, 40-60, 60-80, 80-90`" in skill and "| ranges: 0-20, 20-40" in read(tpl_p)
+      and '"ranges": [[0, 20], [20, 40]]' in read(os.path.join(os.path.dirname(os.path.abspath(tpl_p)), "..", "agents", "builder.md")))
 got = spec_gate(with_motion(ai, "- a | state: default | starts: pointer over the grid | primary: Save\n"))
 check("gate rejects a primary field on a pointer trigger", any("primary only" in p for p in got), str(got))
 check("spec-writing.md and the template teach scroll to, pointer over and drag",

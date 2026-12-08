@@ -18,6 +18,8 @@
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },
 //   "overflow": n,               // number of shots with overflowX > 0
 //   "crossState": "cross-state.md",  // the cross-state table beside this file (see elements.mjs)
+//   "warnings": ["<a>.png is pixel-identical to <b>.png: ..."],  // only when two states of one theme and bp gave the same PNG
+//                                // a shot whose setup scrolled also carries "scrollY": n, where the page stood
 //   "motion": { "transitions": n, "checks": { "<check>": { "pass": n, "fail": n, "not-checked": n } } }
 //                                // only when the plan has a target with a `motion` key
 // }
@@ -36,6 +38,8 @@
 //     "pagePaused": [ { "element": "<desc>", "property": "<name>" } ], // animations the page keeps paused: checked, not stepped
 //     "scrollDriven": ["<desc> <name>", ...], // animations on a scroll or view timeline: not stepped
 //     "stepErrors": n,                        // animations whose time could not be set
+//     "positions": [0, 10, ...],              // a scrub: the percentages filmed; with ranges, each range's start, middle and end
+//     "ranges": [ { "from": 0, "to": 20, "frames": [0, 1, 2], "changed": true } ],  // a ranged scrub: frame indexes, and whether start and end differ
 //     "contactSheetNote" | "framesNote": "<why>",  // when the sheet or the frames could not be written; frames/contactSheet are then empty/null
 //     "error": "transition failed: <reason>", // only when the capture threw; every check is then not-checked
 //     // A shot whose still failed, or a Storybook target, gets entries with empty frames, a null contactSheet and every check
@@ -54,9 +58,10 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { summarizeMotion } from './motion.mjs';
 
-export function buildManifest({ plan, shots, axe = null, crossState = null, generatedAt = new Date().toISOString() }) {
+export function buildManifest({ plan, shots, axe = null, crossState = null, warnings = [], generatedAt = new Date().toISOString() }) {
   const manifest = { slug: plan.slug, baseUrl: plan.baseUrl, generatedAt, shots, axe, overflow: shots.filter((s) => s.overflowX > 0).length };
   if (crossState) manifest.crossState = crossState;
+  if (warnings.length) manifest.warnings = warnings;
   // Only a plan with a motion target gets the summary, so a plan without one gives the manifest it always did.
   if (plan.targets.some((t) => t.motion)) manifest.motion = summarizeMotion(shots);
   return manifest;
