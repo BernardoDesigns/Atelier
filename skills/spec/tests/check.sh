@@ -429,6 +429,28 @@ for label, text, line in [
 ]:
     check("gate accepts " + label + " and its pass line says so",
           spec_gate(text) == [] and exceptions(text) == line, f"{spec_gate(text)} / {exceptions(text)}")
+# Gate exceptions (motion-lab finding 6): the scrub-story SPEC's four, in the one shape the gate reads.
+EX_GATES = ("- G3 Lint/format | exception: eslint only, the repo has no formatter\n"
+            "- G4 Tests | exception: no Playwright e2e in this repo\n"
+            "- G9 PR hygiene | exception: no feature flag, the page is new\n"
+            "- G9 PR hygiene | exception: the two OFL license files are left out of the count\n")
+G34 = "- G3 Lint/format\n- G4 Tests\n"
+gates_ok = ai.replace(G34, "").replace("- G9 PR hygiene\n", EX_GATES)
+check("gate accepts a SPEC with four gate exceptions and its pass line counts them",
+      G34 in ai and spec_gate(gates_ok) == [] and exceptions(gates_ok) == "Exceptions: 4 gate exceptions (G3, G4, G9, G9)",
+      f"{spec_gate(gates_ok)} / {exceptions(gates_ok)}")
+check("one gate exception is listed after the other four kinds",
+      exceptions(all_four.replace("- G4 Tests\n", "- G4 Tests | exception: no Playwright e2e in this repo\n"))
+      == exceptions(all_four) + ", 1 gate exception (G4)")
+for label, line, want in [
+    ("a gate exception with a one-word reason", "- G4 Tests | exception: later\n", "needs a real reason"),
+    ("a gate exception with no reason", "- G4 Tests | exception:\n", "needs a real reason"),
+    ("a gate exception written as free text", "- G4 Tests (exception: no Playwright e2e in this repo)\n", "write a gate exception as"),
+    ("a gate line with a bar and no exception", "- G4 Tests | unit only\n", "write a gate exception as"),
+    ("an exception on a gate that does not exist", "- G12 Vibes | exception: nobody could agree on it\n", "write a gate exception as"),
+]:
+    got = spec_gate(ai.replace("- G4 Tests\n", line))
+    check("gate rejects " + label + ", and only for that", len(got) == 1 and want in got[0], str(got))
 check("a not-applicable state keeps its bare name but gets no render",
       "low confidence" in state_names(sections(na_ok)[1]) and "low confidence" not in active_states(sections(na_ok)[1]))
 check("a visual-only Proof may name a `command` or a `check` in place of a shot",
@@ -567,6 +589,9 @@ size_sec = skill.split("\n## Size\n", 1)[1].split("\n## ", 1)[0] if "\n## Size\n
 check("spec-writing.md's Size section states the whole rule: what counts, what is left out, the cap, x 1.4, the revise room",
       "git diff --shortstat <base>...HEAD -- . ':(exclude,glob)**/*.test.*'" in size_sec and "test files" in size_sec
       and "stylesheets" in size_sec and "**The cap:** 400 source lines" in size_sec
+      and size_sec.count("':(exclude,glob)**/LICENSE*'") == 2 and size_sec.count("':(exclude,glob)**/vendor/**'") == 2
+      and "license files (`LICENSE*`, `LICENCE*`, `OFL*`, `NOTICE*`, `COPYING*`, in any folder" in size_sec
+      and "vendored third-party text" in size_sec
       and "multiplied by 1.4 (F49)" in size_sec and "the cap less 50, 350 source lines" in size_sec
       and "Stop and ask past 350." in size_sec and len(size_copies([specw_p])) > 0)
 check("no other instruction file restates the size numbers (" + str(len(scan)) + " files scanned)",
@@ -814,6 +839,8 @@ check("homework reads no env files, secrets or keys, and quotes a longest value 
       and "give the field and the length only, and say where it is" in skill)
 check("a gate exception is written only on the user's yes, and a missing tool is a Not found: line",
       "A gate exception is written only on the user's yes." in skill
+      and "in this shape: `- G4 Tests | exception: <reason>`" in skill and "a gate with two exceptions gets two lines" in skill
+      and '"- G4 Tests | exception: <reason of three words or more>"' in _tpl
       and "A missing script or tool the homework found is said back as a `Not found:` line and asked about, never turned into an exception by itself." in skill)
 check("in a spec interview every question carries a Recommended: line, the goal and the core tension included",
       "In a spec interview every question that is left carries a `Recommended:` line, the goal and the core tension included" in skill)

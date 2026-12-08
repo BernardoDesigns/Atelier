@@ -530,7 +530,7 @@ build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
     && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'Size section of' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**'"
 builder_source_only() {
   has "$SPECW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SPECW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -558,10 +558,18 @@ source_pathspec_counts_source_only() {
     printf 'a\n' > app/theme.scss
     printf 'a\n' > app/theme.sass
     printf 'a\n' > app/theme.less
+    # Motion-lab finding 5: license files and vendored third-party text never count, at any depth.
+    mkdir -p public/fonts/inter vendor/lib app/vendor third-party/x packages/ui/third_party
+    for f in LICENSE LICENSE.md LICENCE NOTICE COPYING public/fonts/inter/OFL.txt public/fonts/inter/LICENSE.txt \
+        vendor/lib/index.js app/vendor/shim.ts third-party/x/readme.md packages/ui/third_party/a.ts; do
+      printf 'a\nb\nc\n' > "$f"
+    done
     git add -A && git commit -q -m feat
     printf 'x\n' >> app/page.tsx
     printf 'x\nx\n' >> app/page.test.tsx
     printf 'x\n' >> app/page.module.css
+    printf 'x\n' >> public/fonts/inter/OFL.txt
+    printf 'x\n' >> vendor/lib/index.js
     committed=$(eval "git diff --shortstat main...HEAD $SRC_PATHSPEC")
     pending=$(eval "git diff --shortstat HEAD $SRC_PATHSPEC")
     echo "$committed" | grep -q '1 file changed, 3 insertions(+), 1 deletion(-)' || exit 1
