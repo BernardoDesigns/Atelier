@@ -21,6 +21,7 @@ A tide table you can trust at 6am. Plain numbers on painted steel, with one sign
 - Flat light: no drop shadows, depth comes from a 1px Hull rule and never from blur.
 - Every timetable numeral holds a contrast of 7:1 or more against its background.
 - Only the next-departure row moves: it slides up 8px in 200ms when the time rolls over, and nothing else on the page animates.
+- Motion stack: CSS transitions | checked: all of it, every duration and easing against the motion tokens | partly checked: none | filmed only: none
 
 ## Motifs
 
@@ -35,3 +36,7 @@ A tide table you can trust at 6am. Plain numbers on painted steel, with one sign
 - Never: Signal orange on anything that is not time running out or the primary action.
 - Never: corners rounder than 2px on a card or a button.
 - Never: an icon standing in for a word in the timetable.
+
+## References
+
+- https://gallery.example/north-sea-tide-tables | by: Example Studio | take: tabular numerals set as large as the headline | not: its navy on navy, too low in contrast for 6am

@@ -3,7 +3,7 @@ One project's direction, written by Rand at the end of a sitting for a new visua
 docs/direction.md in the host repo, on the user's yes. It is this project's taste only:
 ~/.claude/atelier/taste.md stays the house taste. Eames and the spec interview work inside it, and
 the Critic audits renders against it and cites its lines by number, so keep one rule per line.
-Six sections, in this order. Delete this comment first. Before the file is final, run
+Seven sections, in this order. Delete this comment first. Before the file is final, run
 bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md
 -->
 # Direction: <project name>
@@ -23,6 +23,8 @@ bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md
 ## Light and motion
 
 <one line per rule: how light falls (shadow, glow, contrast) and what moves, how far and how fast>
+<exactly one line, settled before any motion is built: - Motion stack: <what moves the page> | checked: <the part Atelier's motion audit checks in full, or none> | partly checked: <or none> | filmed only: <or none>. CSS transitions, CSS animations, scroll-driven animations and Web Animations are checked. framer-motion is partly checked: opacity and filter yes, script-driven transforms no. GSAP, Lenis and any other requestAnimationFrame library is filmed only, never token-checked.>
+<only when the stack has GSAP, one more line: - GSAP skills: GreenSock's official skills are vetted and pinned before install, Builder only.>
 
 ## Motifs
 
@@ -31,3 +33,7 @@ bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md
 ## Never
 
 <exactly five lines, each - Never: <a thing this direction never does>>
+
+## References
+
+<one line per reference, at least one, each found in a live gallery during the sitting and never from memory: - https://<link> | by: <designer or studio> | take: <its signature, the one thing we borrow> | not: <what we leave behind>. The link is bare, with no angle brackets.>

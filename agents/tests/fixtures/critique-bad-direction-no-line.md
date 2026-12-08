@@ -8,7 +8,7 @@ Riders check the next boat in a hurry and must never miss a departure that is ab
    Direction: docs/direction.md "- Never: a gradient, in any color, on any surface."
    Screenshot: .atelier/renders/timetable/default.light.lg.png
 2. Severity: minor. No shot shows the waterline rule under a section heading, in any state. The other two motifs are there.
-   Direction: docs/direction.md:28 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
+   Direction: docs/direction.md:29 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
    Screenshot: .atelier/renders/timetable/default.light.sm.png
 
 ## Rubric scores
