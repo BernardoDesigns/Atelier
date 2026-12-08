@@ -14,6 +14,8 @@ at least three words, so a gate is never passed by a shrug:
     Core task: none, visual-only  +  Proof: <reason>           nothing to walk; the proof names
                                                                a .png path, a `command` or a check
     - <name> | state: <s> | starts: <t> | not filmable: <reason>   the harness can't film it
+    - G4 Tests | exception: <reason>                           a gate under Definition of done,
+                                                               G1 to G11 (motion-lab finding 6)
 """
 
 import hashlib
@@ -50,6 +52,7 @@ NOT_FILMABLE = "not filmable:"
 ANSWER_RE = re.compile(r"\b(walker|user|person|people|customer|reviewer|they|someone|names|finds|knows|identifies"
                        r"|concludes|realises|realizes|understands|picks|chooses|decides|answers|notices|learns)\b", re.I)
 RISKIEST_RE = re.compile(r"Riskiest slice: (?P<slice>.+?)\. Why riskiest: (?P<why>.+)")
+GATE_EX_RE = re.compile(r"- G(?P<n>\d+)\b[^|]* \| exception: ?(?P<reason>.*)")
 
 
 def real_reason(text):
@@ -209,6 +212,23 @@ def split_gate(body):
     return []
 
 
+def gate_exceptions(body):
+    """(problems, [gate ID]) for the gate lines under Definition of done that state an exception
+    (motion-lab finding 6). A gate may carry more than one, each on its own line."""
+    problems, got = [], []
+    for l in meaningful(body.get("Definition of done", [])):
+        if not re.match(r"- G\d+\b", l) or not re.search(r"\||exception", l, re.I):
+            continue
+        m = GATE_EX_RE.fullmatch(l)
+        if not m or not 1 <= int(m.group("n")) <= 11:
+            problems.append("Definition of done: write a gate exception as '- G<1 to 11> <name> | exception: <reason>': " + l)
+        elif not real_reason(m.group("reason")):
+            problems.append("Definition of done: a gate exception needs a real reason: " + l)
+        else:
+            got.append("G" + m.group("n"))
+    return problems, got
+
+
 def button_gate(body):
     """U10: an AI SPEC says under Goal which part truly needs the model, and what the button
     version would be. "Model needed for: nothing, build the button" means no AI state at all."""
@@ -345,6 +365,7 @@ def spec_gate(text, need_promises=True):
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
     missing.extend(split_gate(body))
+    missing.extend(gate_exceptions(body)[0])
     missing.extend(state_exceptions(body)[0])
     missing.extend(data_gate(body))
     if "Motion to cover" in body:
@@ -380,6 +401,9 @@ def exceptions(text):
                 if l.startswith("- ") and l.split(" | ")[-1].strip().startswith(NOT_FILMABLE)]
     if unfilmed:
         parts.append(f"{len(unfilmed)} not filmable (" + ", ".join(unfilmed) + ")")
+    gates = gate_exceptions(body)[1]
+    if gates:
+        parts.append(f"{len(gates)} gate exception{'s' if len(gates) > 1 else ''} (" + ", ".join(gates) + ")")
     return "Exceptions: " + (", ".join(parts) if parts else "none")
 
 

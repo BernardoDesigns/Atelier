@@ -80,7 +80,7 @@ Protected paths:
 
 ## Definition of done
 
-<!-- Done means the quality gates in quality.md pass and the build-session artefacts exist. Trim a gate only with a reason written here. G9 carries the size line, written as the Size section of disciplines/spec-writing.md says. A check a person does by hand names what it needs (an env key by name, a script, an account). -->
+<!-- Done means the quality gates in quality.md pass and the build-session artefacts exist. A gate exception goes on that gate's own line, "- G4 Tests | exception: <reason of three words or more>", one line per exception, and the spec gate counts it. G9 carries the size line, written as the Size section of disciplines/spec-writing.md says. A check a person does by hand names what it needs (an env key by name, a script, an account). -->
 
 Quality gates, by ID and name (see `quality.md`):
 
