@@ -63,6 +63,14 @@ CONTRACT_BUILT = (
     "**Contract files.** Before design work, read `taste.md` (judgment calls) "
     "and `conventions.md` (literal standards)."
 )
+# The Atelier ref paragraph every command opens with (motion-lab finding 2). It
+# runs a script in the installed checkout, which claude.ai has no copy of, so the
+# paragraph goes whole, with the blank line after it.
+ATELIER_REF_SOURCE = (
+    "**Atelier ref.** Once, at the start, run `bash ~/.claude/atelier/guardrails/live-check.sh --ref` "
+    "as the only command on the line and show the user what it prints, warning included. It names the "
+    "Atelier this session reads; don't run it again in this command.\n\n"
+)
 USER_REQUEST_HEADING = "## User Request"
 USER_REQUEST_BODY = "$ARGUMENTS"
 
@@ -321,6 +329,7 @@ def scan_forbidden(text, literals, slash_names, label):
 def translate_design_director(body, label):
     """Design Director is a router: it bundles no contract files, so its
     Architecture section stops naming them and the specialists become skills."""
+    body = replace_exact(body, ATELIER_REF_SOURCE, "", label, "Atelier ref paragraph")
     body = replace_exact(body, DD_ARCH_SOURCE, DD_ARCH_BUILT, label, "System Architecture intro")
     body = replace_exact(body, DD_THIS_COMMAND, DD_THIS_SKILL, label, "'(this command)'")
     body = replace_exact(body, DD_SPECIALISTS_SOURCE, DD_SPECIALISTS_BUILT, label, "specialists item")
@@ -333,6 +342,7 @@ def translate_design_director(body, label):
 
 
 def translate_specialist(body, label):
+    body = replace_exact(body, ATELIER_REF_SOURCE, "", label, "Atelier ref paragraph")
     body = translate_disciplines(body, label)
     body = translate_contract_sentence(body, label)
     body = check_contract_paths(body, label)

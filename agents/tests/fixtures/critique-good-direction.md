@@ -5,11 +5,14 @@ Riders check the next boat in a hurry and must never miss a departure that is ab
 ## Findings
 
 1. Severity: major. The timetable hero sits on a blue-to-teal gradient behind the departure list, at every width and in both themes, which the direction file rules out. The person sees it on the first screen.
-   Direction: docs/direction.md:29 "- Never: a gradient, in any color, on any surface."
+   Direction: docs/direction.md:34 "- Never: a gradient, in any color, on any surface."
    Screenshot: .atelier/renders/timetable/default.light.lg.png
 2. Severity: minor. No shot shows the waterline rule under a section heading, in any state. The other two motifs are there.
-   Direction: docs/direction.md:23 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
+   Direction: docs/direction.md:28 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
    Screenshot: .atelier/renders/timetable/default.light.sm.png
+3. Severity: major. The fare total is set in Atkinson Hyperlegible at 32px, a job the direction gives the mono face and past this face's 20px limit. The person reads the fare in the wrong voice.
+   Direction: docs/direction.md:17 "- Atkinson Hyperlegible | job: body text, labels and buttons | limits: 15px to 20px, regular and bold only"
+   Screenshot: .atelier/renders/timetable/default.light.md.png
 
 ## Rubric scores
 

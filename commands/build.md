@@ -5,7 +5,7 @@ description: Run the build loop for a SPEC. Builder makes it, Critic judges it, 
 
 Usage: `/build <path to SPEC.md>`. Add "diverge" and a number (4 to 6) to get options instead of one build.
 
-This command runs the loop in the parent session. It never creates a PR, never starts a server or tunnel, and never edits `~/.claude/atelier/quality.md`, `taste.md`, `conventions.md` or `failures.md`.
+This command runs the loop in the parent session. It never creates a PR, never starts a server or tunnel, and never edits `~/.claude/atelier/quality.md`, `taste.md`, `conventions.md` or `failures.md`. **Atelier ref.** Once, at the start, run `bash ~/.claude/atelier/guardrails/live-check.sh --ref` as the only command on the line and show the user what it prints, warning included. It names the Atelier this session reads; don't run it again in this command.
 
 ## Open the build session
 

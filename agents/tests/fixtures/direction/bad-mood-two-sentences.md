@@ -11,6 +11,11 @@ A tide table you can trust at 6am. Plain numbers on painted steel, with one sign
 - #E8562A Signal | only on: departures under 15 minutes away and the one primary button per screen
 - #8FA3AD Fog | only on: rules, dividers and past departures
 
+## Type
+
+- IBM Plex Mono | job: every timetable numeral, fare and countdown | limits: 16px to 56px, tabular figures, never in running text
+- Atkinson Hyperlegible | job: body text, labels and buttons | limits: 15px to 20px, regular and bold only
+
 ## Light and motion
 
 - Flat light: no drop shadows, depth comes from a 1px Hull rule and never from blur.

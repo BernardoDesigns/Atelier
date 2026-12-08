@@ -101,5 +101,31 @@ rm "$LINK"; mkdir -p "$ROOT/plain/notgit"; ln -s "$ROOT/plain/notgit" "$LINK"
 lc
 expect "not git: exit 0 and says so" "$([ "$code" -eq 0 ] && grep -Fq "is not a git checkout" <<<"$out"; echo $?)" "exit $code: $out"
 
+# 10. --ref: the ref every command prints once at its start (motion-lab finding 2). No network.
+setup refmain
+head=$(g -C "$CO" rev-parse --short HEAD)
+g -C "$CO" remote set-url origin "$ROOT/refmain/nowhere.git"
+lc --ref
+expect "ref: main prints one line, branch and short hash, no warning" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: main @ $head" ]; echo $?)" "exit $code: $out"
+g -C "$CO" tag v9.9.9; g -C "$CO" switch -q --detach v9.9.9
+lc --ref
+expect "ref: a detached tag names the tag, no warning" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: v9.9.9 @ $head" ]; echo $?)" "exit $code: $out"
+g -C "$CO" switch -q -c feat/x
+lc --ref
+expect "ref: a branch at a tag still counts as a tag" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: feat/x @ $head" ]; echo $?)" "exit $code: $out"
+echo more >>"$CO/f"; g -C "$CO" commit -qam more
+head=$(g -C "$CO" rev-parse --short HEAD)
+lc --ref
+expect "ref: a feature branch prints the ref, then warns" "$([ "$code" -eq 0 ] && [ "$(sed -n 1p <<<"$out")" = "Atelier: feat/x @ $head" ] \
+    && grep -Fq "Atelier warning: $CO is on feat/x, not main or a tag" <<<"$out" && grep -Fq "develop in a worktree" <<<"$out"; echo $?)" "exit $code: $out"
+g -C "$CO" switch -q --detach HEAD
+lc --ref
+expect "ref: a detached HEAD with no tag warns" "$([ "$code" -eq 0 ] && [ "$(sed -n 1p <<<"$out")" = "Atelier: detached HEAD @ $head" ] \
+    && grep -Fq "is on a detached HEAD, not main or a tag" <<<"$out"; echo $?)" "exit $code: $out"
+setup refplain
+rm "$LINK"; mkdir -p "$ROOT/refplain/notgit"; ln -s "$ROOT/refplain/notgit" "$LINK"
+lc --ref
+expect "ref: not a git checkout says so and warns, exit 0" "$([ "$code" -eq 0 ] && grep -Fq "(not a git checkout)" <<<"$out" && grep -Fq "Atelier warning:" <<<"$out"; echo $?)" "exit $code: $out"
+
 echo "live-check: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

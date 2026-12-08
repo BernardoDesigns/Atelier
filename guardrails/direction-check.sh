@@ -3,10 +3,12 @@
 #
 # Checks the shape of a host project's docs/direction.md before Rand calls it final (N7).
 # The shape, from templates/direction.md:
-#   - a "# Direction: <project>" title, then ## Mood, ## Palette, ## Light and motion, ## Motifs,
-#     ## Never, in that order;
+#   - a "# Direction: <project>" title, then ## Mood, ## Palette, ## Type, ## Light and motion,
+#     ## Motifs, ## Never, in that order;
 #   - Mood is one line holding exactly one sentence;
 #   - every Palette line is "- #RRGGBB <name> | only on: <places>", so every color has a place;
+#   - Type has at least one line, each "- <face> | job: <what it sets> | limits: <limits>"
+#     (motion-lab finding 3: type had no home and spent a motif and two Never lines);
 #   - Light and motion has at least one line;
 #   - Motifs holds exactly three "- " lines, Never exactly five "- Never: " lines of three words or more;
 #   - no template comment or <placeholder> is left.
@@ -22,7 +24,7 @@ fi
 out=$(awk '
 function bad(m) { print "direction: " m; nbad++ }
 function words(s,   a) { return split(s, a, /[ \t]+/) }
-BEGIN { want = "Mood|Palette|Light and motion|Motifs|Never"; nh = 0; nbad = 0 }
+BEGIN { want = "Mood|Palette|Type|Light and motion|Motifs|Never"; nh = 0; nbad = 0 }
 {
   sub(/\r$/, ""); line = $0
   if (line ~ /<!--/) bad("line " NR ": the template comment is still there; delete it.")
@@ -39,6 +41,9 @@ BEGIN { want = "Mood|Palette|Light and motion|Motifs|Never"; nh = 0; nbad = 0 }
   } else if (sec == "Palette") {
     if (line !~ /^- #[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f] [^|]*[^| ] \| only on: [^ ]/)
       bad("line " NR ": \"" line "\" is not a color with its place: \"- #RRGGBB <name> | only on: <places>\".")
+  } else if (sec == "Type") {
+    if (line !~ /^- [^ |][^|]*[^| ] \| job: [^ |][^|]*[^| ] \| limits: [^ |]/)
+      bad("line " NR ": \"" line "\" is not a face with its job and limits: \"- <face> | job: <what it sets> | limits: <limits>\".")
   } else if (sec == "Motifs") {
     if (line !~ /^- [^ ]/) bad("line " NR ": a motif is one \"- \" line: \"" line "\".")
   } else if (sec == "Never") {
@@ -48,13 +53,14 @@ BEGIN { want = "Mood|Palette|Light and motion|Motifs|Never"; nh = 0; nbad = 0 }
 }
 END {
   if (title != 1) bad("the file needs exactly one \"# Direction: <project>\" title.")
-  if (heads != want) { bad("the sections are \"" heads "\"; they must be ## Mood, ## Palette, ## Light and motion, ## Motifs, ## Never, in that order."); exit 1 }
+  if (heads != want) { bad("the sections are \"" heads "\"; they must be ## Mood, ## Palette, ## Type, ## Light and motion, ## Motifs, ## Never, in that order."); exit 1 }
   if (n["Mood"] != 1) bad("## Mood has " n["Mood"] + 0 " lines; it holds one sentence on one line.")
   else {
     m = mood; ends = gsub(/[.!?]+([ \t]|$)/, "&", m)
     if (ends != 1 || mood !~ /[.!?][ \t]*$/) bad("## Mood holds " ends " sentences; it is exactly one: \"" mood "\".")
   }
   if (n["Palette"] < 1) bad("## Palette has no colors.")
+  if (n["Type"] < 1) bad("## Type has no faces.")
   if (n["Light and motion"] < 1) bad("## Light and motion is empty.")
   if (n["Motifs"] != 3) bad("## Motifs has " n["Motifs"] + 0 " lines; it holds exactly three.")
   if (n["Never"] != 5) bad("## Never has " n["Never"] + 0 " lines; it holds exactly five.")
