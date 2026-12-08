@@ -224,6 +224,26 @@ test('the reduced-motion frames of a scrub are what a fresh browser shows at the
   }
 });
 
+// Motion-lab finding 9, the re-check. A full-page screenshot resizes the viewport, which moves the scroll position,
+// so a scrolled still showed the page somewhere else, its build-up half done. The still is the viewport, and it is
+// what a plain browser shows at that scroll position.
+test('a scrolled still is the viewport a fresh browser shows there, with the build-up as far as the scroll took it', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: BREAKPOINTS.sm, height: 800 }, colorScheme: 'light' });
+  try {
+    await installFixtureRoutes(context, 'http://fixture.test', fixtures('motion'));
+    const page = await context.newPage();
+    await page.goto(`http://fixture.test${GAP}`);
+    for (const state of ['still-mid', 'still-end']) {
+      const shot = S.manifest.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm');
+      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), shot.scrollY);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      expect((await page.screenshot({ animations: 'allow' })).equals(await S.file(shot.path)), state).toBe(true);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('reduced motion fails when a piece is missing at a position where the normal run has finished it, or never shows', () => {
   // Hidden until 95% of the pin: all five are there at the end, and four are owed earlier.
   const late = motion(S.manifest, 'gap-late').checks['reduced-motion'];
