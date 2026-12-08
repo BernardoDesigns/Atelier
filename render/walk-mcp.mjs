@@ -50,6 +50,14 @@ const TOOLS = [
     inputSchema: schema({ direction: { type: 'string', enum: ['down', 'up'] }, why: WHY, sure: SURE }, ['direction', 'why', 'sure']),
   },
   {
+    name: 'pointer',
+    description: 'Move the pointer without clicking, so what answers to a hover or follows the pointer shows. Give a control from the latest view, or a point on the screenshot: x and y in percent of the screen, across and down. The pointer stays where you put it.',
+    inputSchema: schema(
+      { ref: REF, x: { type: 'number', minimum: 0, maximum: 100, description: 'Percent across the screen, from the left.' }, y: { type: 'number', minimum: 0, maximum: 100, description: 'Percent down the screen, from the top.' }, why: WHY, sure: SURE },
+      ['why', 'sure'],
+    ),
+  },
+  {
     name: 'back',
     description: 'Go back one page, like the browser back button.',
     inputSchema: schema({ why: WHY, sure: SURE }, ['why', 'sure']),
