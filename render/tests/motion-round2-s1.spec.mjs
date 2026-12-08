@@ -15,7 +15,9 @@ test.beforeAll(async () => {
 
 test('an Animation on one property does not hide a script writing another on the same element', () => {
   const t = motion(S.manifest, 'hero-mixed');
-  expect(t.checks.tokens.status).toBe('pass');
+  // The Animation is on token, but the script-moved element was never compared: not a pass (finding 13).
+  expect(t.checks.tokens.status).toBe('not-checked');
+  expect(t.checks.tokens.reason).toContain('JS-driven element(s) not checked');
   expect(t.checks.tokens.details.unchecked.jsDriven.elements).toContain('div#hero');
   // Flagged, so the capture was repeated and the flag is measured, not assumed.
   expect(t.deterministic).toBe(true);

@@ -36,8 +36,12 @@ const ELEMENT_CAP = Number(process.env.ATELIER_RENDER_MOTION_ELEMENT_CAP) || 200
 export const CHECKS = ['tokens', 'reduced-motion', 'layout-shift', 'load-budget'];
 // The hold, one rule per selector so a pseudo-element a browser does not know only drops its own rule.
 // Chromium accepts all of these (checked): ::backdrop, ::marker and the ::view-transition family.
+// An element a scrub has freed (FREE, set in M.step) is outside the hold for good. Switching the hold off and on
+// around it at every step (readIntents) left Chromium painting a stale frame of its scroll-linked opacity while
+// its computed style was right, so the reduced frames showed text as missing that the page shows (finding 12).
+const FREE = 'data-atelier-free';
 const HOLD_CSS = [
-  '*,*::before,*::after', '*::backdrop', '*::marker', '*::view-transition', '*::view-transition-group(*)',
+  `*:not([${FREE}]),*:not([${FREE}])::before,*:not([${FREE}])::after`, '*::backdrop', '*::marker', '*::view-transition', '*::view-transition-group(*)',
   '*::view-transition-image-pair(*)', '*::view-transition-old(*)', '*::view-transition-new(*)',
 ].map((s) => `${s}{animation-play-state:paused!important}`).join('\n');
 // Allowed to animate under prefers-reduced-motion: opacity, colours that cannot change geometry, visibility.
@@ -386,11 +390,13 @@ const PAGE_INIT = String.raw`(() => {
         M.pos.set(a, plain(a) ? 0 : Number(a.currentTime) || 0);
         if (!(a.timeline instanceof DocumentTimeline)) {
           // Scroll-driven and other timelines have no time we control. In a scrub the scroll position is the
-          // time: play() lifts the hold for this one animation (it then ignores animation-play-state), unless
-          // the page itself keeps it paused.
+          // time: its element leaves the hold (see FREE), so the page's own animation-play-state rules from
+          // here on, unless the page itself keeps it paused now.
           M.skip.add(a);
           M.scrollDriven.push(rec.element + ' ' + rec.property);
-          if (M.scrub && wantsRunning(a, intents)) { try { nativePlay.call(a); } catch {} }
+          if (M.scrub && wantsRunning(a, intents)) {
+            try { if (a.effect.target) a.effect.target.setAttribute('${FREE}', ''); nativePlay.call(a); } catch {}
+          }
         } else if (!wantsRunning(a, intents)) {
           M.held.add(a);
           rec.pagePaused = true;
@@ -641,8 +647,11 @@ const PAGE_INIT = String.raw`(() => {
   };
 
   // The content on the page right now: visible text and visible media/controls, as stable strings.
-  M.content = () => {
+  // withState: [content, where it sits and how opaque it is] pairs, for a scrub to tell a piece that has
+  // reached its end state from one still on its way.
+  M.content = (withState) => {
     const out = new Set();
+    const state = {};
     const list = document.body ? allIn(document.body, []) : [];
     for (const el of list) {
       if (SKIP.has(el.tagName)) continue;
@@ -654,10 +663,13 @@ const PAGE_INIT = String.raw`(() => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0 || r.right <= 0 || r.left >= innerWidth) continue;
       if (getComputedStyle(el).visibility !== 'visible') continue;
-      if (opacityOf(el) < ${USABLE_OPACITY}) continue;
-      out.add(text ? 'text:' + text : 'el:' + describe(el));
+      const op = opacityOf(el);
+      if (op < ${USABLE_OPACITY}) continue;
+      const key = text ? 'text:' + text : 'el:' + describe(el);
+      out.add(key);
+      state[key] = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), op.toFixed(2)].join(' ');
     }
-    return [...out].sort();
+    return withState ? [...out].sort().map((k) => [k, state[k]]) : [...out].sort();
   };
 })();`;
 
@@ -897,10 +909,21 @@ export function checkTokens(tokens, cap) {
       }
     }
   }
-  const extra = js.length ? `; ${js.length} JS-driven element(s) not checked` : '';
-  const result = violations.length
-    ? { status: 'fail', reason: `${violations.length} off-token value(s) in ${observed.length} animation(s)`, details: { animations: observed.length, violations } }
-    : { status: 'pass', reason: `${observed.length} animation(s), all durations and easings on token${extra}`, details: { animations: observed.length, violations } };
+  // pass means every animation was compared in full, duration and easing, and is on token. A scroll-linked one
+  // has no duration to compare and a JS-driven element has nothing to compare at all, so with either in the
+  // window the status is not-checked and the reason counts what was and was not compared (finding 13).
+  const partial = observed.filter((o) => o.duration === null).length;
+  const full = observed.length - partial;
+  const details = { animations: observed.length, checkedInFull: full, easingOnly: partial, violations };
+  let result;
+  if (violations.length) result = { status: 'fail', reason: `${violations.length} off-token value(s) in ${observed.length} animation(s)`, details };
+  else if (!partial && !js.length) result = { status: 'pass', reason: `${observed.length} animation(s), all durations and easings on token`, details };
+  else {
+    const parts = [`${full} of ${observed.length} animation(s) checked in full (duration and easing) and on token`];
+    if (partial) parts.push(`${partial} scroll-driven: easing on token, duration not applicable`);
+    if (js.length) parts.push(`${js.length} JS-driven element(s) not checked`);
+    result = { status: 'not-checked', reason: parts.join('; '), details };
+  }
   return withUnchecked(result, cap, keys);
 }
 
@@ -940,12 +963,27 @@ export function checkReducedMotion(normal, reduced) {
     }, normal, keys);
   }
   const have = new Set(reduced.content);
-  const missing = normal.content.filter((c) => !have.has(c));
+  const missing = normal.content.filter((c) => !have.has(c)).map((c) => [c, 'missing at the end of the reduced run']);
+  // A scrub, position by position: a piece the normal run has brought to its end state (the box and opacity it
+  // ends with) must be showing at that position in the reduced run too. A piece that only turns up later, or
+  // never, fails at the first position it is owed (finding 12).
+  if (normal.scrub && normal.contentAt.length && reduced.contentAt.length === normal.contentAt.length) {
+    const end = new Map(lastOf(normal.contentAt));
+    const flagged = new Set(missing.map(([c]) => c));
+    normal.contentAt.forEach((items, i) => {
+      const there = new Set(reduced.contentAt[i].map(([c]) => c));
+      for (const [c, state] of items) {
+        if (end.get(c) !== state || there.has(c) || flagged.has(c)) continue;
+        flagged.add(c);
+        missing.push([c, `missing at ${normal.positions[i]}% of the reduced run, where the normal run already shows it in its end state`]);
+      }
+    });
+  }
   if (missing.length) {
-    const violations = missing.map((c) => ({ key: stableKey(c, 'content', 'missing at the end of the reduced run'), element: c, property: 'content', value: 'missing at the end of the reduced run' }));
+    const violations = missing.map(([c, value]) => ({ key: stableKey(c, 'content', value), element: c, property: 'content', value }));
     return withUnchecked({
       status: 'fail',
-      reason: `${missing.length} piece(s) of the final content are missing at the end of the reduced-motion run`,
+      reason: `${missing.length} piece(s) of content the normal run ends with are missing from the reduced-motion run: ${violations[0].element.replace(/^(text|el):/, '')} is ${violations[0].value}`,
       details: { normalMovingElements: normal.movement.length, violations },
     }, normal, keys);
   }
@@ -953,7 +991,7 @@ export function checkReducedMotion(normal, reduced) {
   // transforms and paint geometry were compared and did not tween, but an SVG attribute, a canvas or another
   // property changed that way was not looked at: say so on the pass.
   const scripted = reduced.jsDriven.length;
-  const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present`
+  const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present${normal.scrub ? ' at each position the normal run has it finished' : ''}`
     + (scripted ? `; ${scripted} element(s) still changed under reduced motion with no Animation to explain it (box, transform and paint geometry compared, nothing else)` : '');
   return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
 }
@@ -1195,6 +1233,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
 
     const samples = [];
     const frames = [];
+    const contentAt = []; // scrub: the content at each position
     let prev = 0;
     for (const t of times) {
       if (acts && acts.has(t)) await acts.get(t)();
@@ -1213,6 +1252,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       const s = await page.evaluate(`window.__atelierMotion.sample(${JSON.stringify(primary || null)})`);
       samples.push({ t, ...s });
       if (wantFrame(t)) frames.push({ t, buf });
+      if (isScrub) contentAt.push(await page.evaluate('window.__atelierMotion.content(true)'));
     }
     const content = await page.evaluate('window.__atelierMotion.content()');
     const observed = await page.evaluate('window.__atelierMotion.observed');
@@ -1227,6 +1267,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const fingerprint = sha(JSON.stringify(samples), ...frames.map((f) => f.buf));
     return {
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs, labels,
+      contentAt, positions: isScrub ? scrubPositions(transition.frames) : null,
       positional: !!acts,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),

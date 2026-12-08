@@ -5,7 +5,7 @@ A new user wants to feel welcomed without waiting to start. The build loses that
 ## Findings
 
 1. Severity: major. The entrance card rises with `ease-in` on `div.card`, which is not a motion token.
-   Frames: .atelier/renders/welcome/default.light.sm.motion-entrance.reduced-first.png
+   Frames: .atelier/renders/welcome/default.light.sm.motion-entrance.reduced.png
 
 ## Rubric scores
 

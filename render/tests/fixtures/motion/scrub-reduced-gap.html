@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>scrub: reduced motion leaves lines out</title>
+<!-- Motion-lab finding 12. A pinned build-up on a view-timeline: five pieces rise in, each in its own range.
+     The reduced-motion override swaps the rise for a stepped opacity, as the scrub-story build did on pass 1:
+     the page shows every piece from the start of its range, and the harness has to film it that way.
+     ?late holds every piece hidden until 95% of the pin. ?never leaves lines two to four out for good. -->
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .spacer { height: 900px; }
+  #story { height: 300vh; view-timeline: --scrub block; }
+  .frame { position: sticky; top: 0; height: 100vh; box-sizing: border-box; padding: 24px; }
+  .row { overflow: clip; }
+  .line { margin: 0; font-size: 40px; line-height: 1.1; }
+  @keyframes rise { from { translate: 0 110%; } to { translate: 0 0; } }
+  @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes hold { from, to { opacity: 0; } }
+  .line { animation: rise ease-out both; animation-timeline: --scrub; animation-range: contain var(--from) contain var(--to); }
+  .row:nth-child(1) > * { --from: 0%; --to: 20%; }
+  .row:nth-child(2) > * { --from: 20%; --to: 40%; }
+  .row:nth-child(3) > * { --from: 40%; --to: 60%; }
+  .row:nth-child(4) > * { --from: 60%; --to: 80%; }
+  .row:nth-child(5) > * { --from: 80%; --to: 90%; }
+  @media (prefers-reduced-motion: reduce) {
+    .line { animation-name: appear; animation-timing-function: steps(1, jump-start); }
+    .late .line { animation: hold linear backwards; animation-timeline: --scrub; animation-range: contain 0% contain 95%; }
+    .never .row:nth-child(n+2):nth-child(-n+4) > * { animation: none; opacity: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="spacer"></div>
+<section id="story">
+  <div class="frame">
+    <div class="row"><p class="line">Line one</p></div>
+    <div class="row"><p class="line">Line two</p></div>
+    <div class="row"><p class="line">Line three</p></div>
+    <div class="row"><p class="line">Line four</p></div>
+    <div class="row"><p class="line">Caption</p></div>
+  </div>
+</section>
+<div class="spacer"></div>
+<script>
+  if (location.search.length > 1) document.documentElement.classList.add(location.search.slice(1));
+</script>
+</body>
+</html>
