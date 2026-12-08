@@ -23,7 +23,7 @@ import { writeFile, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { DESCRIBE_SRC } from './describe.mjs';
-import { normalizeEasing, scrubPositions, TOKEN_DEFAULTS } from './plan.mjs';
+import { normalizeEasing, positionsOf, TOKEN_DEFAULTS } from './plan.mjs';
 
 const CLOCK_START = Date.UTC(2024, 0, 1);
 const NAV_TIMEOUT = 15000;
@@ -1088,7 +1088,7 @@ async function applySteps(page, steps) {
     else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
     else if ('hover' in step) await page.hover(step.hover, { timeout: STEP_TIMEOUT });
     // Scroll a section into view, then render a frame so scroll events and intersection observers see it.
-    else if ('scroll' in step) { await page.evaluate(INTO_VIEW, step.scroll); await page.screenshot(TINY); }
+    else if ('scroll' in step) { await scrollTo(page, step.scroll); await page.screenshot(TINY); }
     // A wait advances the page's fake clock, never real time.
     else if ('wait' in step) await page.clock.runFor(step.wait);
   }
@@ -1139,6 +1139,13 @@ const INTO_VIEW = (sel) => {
   if (!el) throw new Error(`scroll target ${sel}: no element matches`);
   el.scrollIntoView({ block: el.getBoundingClientRect().height <= innerHeight ? 'center' : 'start', behavior: 'instant' });
 };
+// A scroll step: "<css>" brings the section into view, ["<css>", percent] stops that far through its pinned pass,
+// where a "while pinned" scrub films that percentage. Used by a motion trigger and by a still's setup (run.mjs).
+export async function scrollTo(page, to) {
+  if (typeof to === 'string') return page.evaluate(INTO_VIEW, to);
+  const [y] = await page.evaluate(SCRUB_RANGE, [to[0], 'contain', [to[1]]]);
+  return page.evaluate((top) => window.scrollTo({ top, left: window.scrollX, behavior: 'instant' }), y);
+}
 // Fake time at each pointer point, for a follower's easing (a lerp, a spring, a CSS transition) to move.
 const POINTER_DWELL_MS = 150;
 // The pointer path in viewport pixels. pointer: a diagonal from 16px outside the area's top-left corner to 16px
@@ -1193,7 +1200,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     let labels = null;
     const scrollYs = [];
     if (isScrub) {
-      const ys = await page.evaluate(SCRUB_RANGE, [transition.trigger.scrub, transition.trigger.range, scrubPositions(transition.frames)]);
+      const ys = await page.evaluate(SCRUB_RANGE, [transition.trigger.scrub, transition.trigger.range, positionsOf(transition)]);
       frameTimes = ys.map((_, i) => (i + 1) * SCRUB_DWELL_MS);
       // Scroll, render a frame so the scroll event, scroll timelines and observers see it, then the page's own
       // easing (a lerp, a spring) gets the dwell on the fake clock before the sample.
@@ -1267,7 +1274,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const fingerprint = sha(JSON.stringify(samples), ...frames.map((f) => f.buf));
     return {
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs, labels,
-      contentAt, positions: isScrub ? scrubPositions(transition.frames) : null,
+      contentAt, positions: isScrub ? positionsOf(transition) : null,
       positional: !!acts,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
@@ -1299,7 +1306,7 @@ async function writeContactSheet(browser, file, caption, frames) {
 html,body{margin:0;background:#fff;color:#111;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
 body{padding:16px;width:max-content}
 h1{font-size:13px;margin:0 0 12px;font-weight:600}
-.row{display:flex;gap:12px;align-items:flex-start}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;max-width:2484px}
 figure{margin:0;width:300px}
 img{display:block;width:300px;height:auto;border:1px solid #bbb}
 figcaption{margin-top:6px;text-align:center}
@@ -1338,7 +1345,7 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
     const ptr = transition.trigger.pointer || transition.trigger.drag ? transition.trigger : null;
     const entry = {
       name: transition.name, trigger: triggerName(transition), windowMs: transition.windowMs,
-      ...(scrub ? { section: scrub.scrub, range: scrub.range, positions: scrubPositions(transition.frames) } : {}),
+      ...(scrub ? { section: scrub.scrub, range: scrub.range, positions: positionsOf(transition) } : {}),
       ...(ptr && ptr.pointer ? { area: ptr.pointer } : {}),
       ...(ptr && ptr.drag ? { control: ptr.drag, by: ptr.by } : {}),
     };
@@ -1358,7 +1365,15 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
       // A scrub's frames are scroll positions: each is labelled with its percentage, and the window scrollY of
       // each position is kept (equal neighbours mean the document could not scroll that far).
       // A pointer or drag frame is labelled with where the pointer is, in viewport pixels.
-      if (scrub) normal.frames.forEach((f, i) => { f.label = `${scrubPositions(transition.frames)[i]}% (scrollY ${normal.scrollYs[i]})`; });
+      if (scrub) normal.frames.forEach((f, i) => { f.label = `${entry.positions[i]}% (scrollY ${normal.scrollYs[i]})`; });
+      // A ranged scrub: which frames are each range's start, middle and end, and whether anything changed across
+      // it. A range whose start and end frames are the same picture is a step that did not happen on film.
+      if (scrub && scrub.ranges) {
+        entry.ranges = scrub.ranges.map(([from, to]) => {
+          const at = [from, Math.round((from + to) / 2), to].map((p) => entry.positions.indexOf(p));
+          return { from, to, frames: at, changed: !normal.frames[at[0]].buf.equals(normal.frames[at[2]].buf) };
+        });
+      }
       if (ptr) normal.frames.forEach((f, i) => { f.label = normal.labels[i]; });
       Object.assign(entry, {
         frameTimes: scrub || ptr ? [] : normal.frameTimes,

@@ -295,9 +295,21 @@ def count_cover(body):
     return None
 
 
+def good_ranges(text):
+    """A scrub bullet's ranges field, "0-20, 20-40, ...": the steps of the scrub in percent. The render
+    harness films each range's start, middle and end, 16 positions at most (render/src/plan.mjs)."""
+    pairs = [re.fullmatch(r"(\d{1,3})-(\d{1,3})", p) for p in text.split(", ")]
+    if not all(pairs):
+        return False
+    rs = [(int(m.group(1)), int(m.group(2))) for m in pairs]
+    ordered = all(a < b <= 100 for a, b in rs) and all(rs[i][0] >= rs[i - 1][1] for i in range(1, len(rs)))
+    return ordered and len({p for a, b in rs for p in (a, round((a + b) / 2), b)}) <= 16
+
+
 def motion_gate(body):
     """Motion to cover rule from SKILL.md: returns what is wrong with the block.
     One bullet per transition: - <name> | state: <state> | starts: <trigger> [| primary: <action>]
+    A scrub may add "| ranges: 0-20, 20-40, ..." after its trigger: the steps to film, in percent.
     A trigger is "page load", "click on <control>", "hover on <control>", "typing in <control>",
     "response <kind> after click on <control>", "scrub through <section>" (optionally ending
     "while pinned"), "scroll to <section>", "pointer over <area>" or "drag <control>". A page load
@@ -317,6 +329,7 @@ def motion_gate(body):
         if parts and parts[-1].startswith(NOT_FILMABLE):
             if not real_reason(parts.pop()[len(NOT_FILMABLE):]):
                 problems.append("Motion to cover: not filmable needs a real reason: " + item)
+        ranges = parts.pop()[len("ranges: "):] if len(parts) > 3 and parts[-1].startswith("ranges: ") else None
         if len(parts) not in (3, 4):
             problems.append("Motion to cover: bullet needs name, state, starts: " + item)
             continue
@@ -338,6 +351,11 @@ def motion_gate(body):
             named = ["scrub"]
         if not is_load and not named:
             problems.append("Motion to cover: no trigger in: " + item)
+        if ranges is not None and named != ["scrub"]:
+            problems.append("Motion to cover: ranges only belongs on a scrub: " + item)
+        elif ranges is not None and not good_ranges(ranges):
+            problems.append("Motion to cover: bad ranges (write 0-20, 20-40: whole percentages, in order, "
+                            "not overlapping, at most 16 positions counting each start, middle and end) in: " + item)
         has_primary = len(parts) == 4
         if has_primary and not (parts[3].startswith("primary: ") and parts[3][len("primary: "):].strip()):
             problems.append("Motion to cover: bad primary in: " + item)

@@ -1,7 +1,7 @@
 // Motion mode, scrub: scroll-linked motion filmed at scroll positions through a section, not over time.
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
-import { validatePlan, scrubPositions, PlanError } from '../src/plan.mjs';
+import { validatePlan, scrubPositions, positionsOf, PlanError } from '../src/plan.mjs';
 import path from 'node:path';
 
 test.describe.configure({ mode: 'serial' });
@@ -9,10 +9,13 @@ test.afterAll(cleanupTmp);
 
 const TOKENS = path.join(fixtures('motion-tokens'), 'atelier.motion.json');
 const LIGHT_SM = [{ theme: 'light', bp: 'sm' }];
-const scrub = (state, section, { url = `/${state}.html`, range, frames } = {}) => ({
+const scrub = (state, section, { url = `/${state}.html`, range, frames, ranges } = {}) => ({
   state, url,
-  motion: { shots: LIGHT_SM, transitions: [{ name: 's', trigger: { scrub: section, ...(range ? { range } : {}) }, ...(frames ? { frames } : {}) }] },
+  motion: { shots: LIGHT_SM, transitions: [{ name: 's', trigger: { scrub: section, ...(range ? { range } : {}), ...(ranges ? { ranges } : {}) }, ...(frames ? { frames } : {}) }] },
 });
+// The five steps of the scrub-reduced-gap build-up, as its CSS has them.
+const STEPS = [[0, 20], [20, 40], [40, 60], [60, 80], [80, 90]];
+const GAP = '/scrub-reduced-gap.html';
 const motion = (m, state) => m.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm').motion[0];
 
 let S;
@@ -28,6 +31,12 @@ test.beforeAll(async () => {
     scrub('gap', '#story', { url: '/scrub-reduced-gap.html', range: 'contain' }),
     scrub('gap-late', '#story', { url: '/scrub-reduced-gap.html?late', range: 'contain' }),
     scrub('gap-never', '#story', { url: '/scrub-reduced-gap.html?never', range: 'contain' }),
+    scrub('ranged', '#story', { url: GAP, range: 'contain', ranges: [...STEPS, [90, 100]] }),
+    // Stills whose setup scrolls (finding 9): halfway through the pin, the same again, and the end of it.
+    { state: 'still-mid', url: GAP, setup: [{ scroll: ['#story', 50] }] },
+    { state: 'still-mid-again', url: GAP, setup: [{ scroll: ['#story', 50] }] },
+    { state: 'still-end', url: GAP, setup: [{ scroll: ['#story', 100] }] },
+    { state: 'still-into-view', url: GAP, setup: [{ scroll: '#story' }] },
   ], { tokens: TOKENS });
 });
 
@@ -47,6 +56,66 @@ test('plan: a scrub takes frames as positions, refuses windowMs and an unknown r
   expect(() => validatePlan(plan({ trigger: { scrub: '#w', range: 'sticky' } }))).toThrow(/range must be "cover" or "contain"/);
   expect(() => validatePlan(plan({ trigger: { scrub: '' } }))).toThrow(PlanError);
   expect(() => validatePlan(plan({ trigger: { scrub: '#w', by: 1 } }))).toThrow(/unknown key "by"/);
+});
+
+// Motion-lab finding 10: five evenly spaced frames fell between the steps of a five-step build-up.
+test('plan: scrub ranges give each range\'s start, middle and end, up to 16 positions, and refuse frames', () => {
+  const plan = (trigger, extra = {}) => ({ baseUrl: 'http://x.test', slug: 's', targets: [{ state: 'a', url: '/', motion: { transitions: [{ name: 's', trigger, ...extra }] } }] });
+  const t = validatePlan(plan({ scrub: '#w', range: 'contain', ranges: STEPS })).targets[0].motion.transitions[0];
+  expect(positionsOf(t)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 85, 90]);
+  expect(t.frames).toBe(11);
+  expect(validatePlan(validatePlan(plan({ scrub: '#w', ranges: STEPS })))).toBeTruthy();
+  // No ranges: the five even positions, as before.
+  expect(positionsOf(validatePlan(plan({ scrub: '#w' })).targets[0].motion.transitions[0])).toEqual([0, 25, 50, 75, 100]);
+  for (const bad of [[], [[20, 10]], [[0, 50], [40, 60]], [[0, 101]], [[0, 10.5]], 'x', [[0]]]) {
+    expect(() => validatePlan(plan({ scrub: '#w', ranges: bad })), JSON.stringify(bad)).toThrow(/ranges must be \[from, to\] pairs/);
+  }
+  const eight = Array.from({ length: 8 }, (_, i) => [i * 12, i * 12 + 12]);
+  expect(() => validatePlan(plan({ scrub: '#w', ranges: eight }))).toThrow(/gives 17 positions to film .* the most is 16/);
+  expect(() => validatePlan(plan({ scrub: '#w', ranges: STEPS }, { frames: 6 }))).toThrow(/frames does not apply to a scrub with ranges/);
+  // Without ranges the cap stays 8.
+  expect(() => validatePlan(plan({ scrub: '#w' }, { frames: 9 }))).toThrow(/frames must be a whole number between 5 and 8/);
+});
+
+test('a ranged scrub is filmed and checked at every range\'s start, middle and end', async () => {
+  const t = motion(S.manifest, 'ranged');
+  expect(t.positions).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 85, 90, 95, 100]);
+  expect(t.frames).toHaveLength(13);
+  expect(t.scrollY).toHaveLength(13);
+  expect(await S.exists(t.contactSheet)).toBe(true);
+  // Each range names its three frames. The five steps change the picture; 90 to 100 is the hold after the last one.
+  expect(t.ranges.map((r) => r.frames)).toEqual([[0, 1, 2], [2, 3, 4], [4, 5, 6], [6, 7, 8], [8, 9, 10], [10, 11, 12]]);
+  expect(t.ranges.map((r) => r.changed)).toEqual([true, true, true, true, true, false]);
+  expect(t.ranges[5]).toMatchObject({ from: 90, to: 100 });
+  // The reduced-motion check reads the same thirteen positions.
+  expect(t.checks['reduced-motion'].status, JSON.stringify(t.checks['reduced-motion'])).toBe('pass');
+});
+
+// Motion-lab finding 9: a state that only exists at a scroll position can be a still.
+test('a still\'s setup can scroll, the shot shows the page there, and two states with one picture are a warning', async () => {
+  const shot = (state) => S.manifest.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm');
+  const [top, mid, end, into] = ['gap', 'still-mid', 'still-end', 'still-into-view'].map(shot);
+  expect(top.scrollY).toBeUndefined();
+  // The pin is 300vh after a 900px spacer: it runs from 900 to 2500 at an 800px viewport.
+  expect([mid.scrollY, end.scrollY, into.scrollY]).toEqual([1700, 2500, 900]);
+  const png = (s) => S.file(s.path);
+  const [a, b, c, d] = await Promise.all([png(top), png(mid), png(end), png(into)]);
+  // Not the settled end state everywhere: the scroll-linked build-up stays where the scroll put it.
+  expect(a.equals(b) || b.equals(c) || a.equals(c) || d.equals(b)).toBe(false);
+  const again = shot('still-mid-again');
+  expect((await png(again)).equals(b)).toBe(true);
+  expect(S.manifest.warnings).toContain(`${again.path} is pixel-identical to ${mid.path}: two states, one picture. Check that the setup of "still-mid-again" took effect.`);
+  expect(S.res.stdout).toContain(`WARNING ${again.path} is pixel-identical to ${mid.path}`);
+  expect(S.manifest.warnings.some((w) => w.includes(`${mid.path} is pixel-identical`) || w.includes(`${end.path} is`))).toBe(false);
+});
+
+test('plan: a still takes scroll as a selector or [selector, percent], a trigger only as a selector', () => {
+  const plan = (setup, trigger) => ({ baseUrl: 'http://x.test', slug: 's', targets: [{ state: 'a', url: '/', setup, ...(trigger ? { motion: { transitions: [{ name: 's', trigger }] } } : {}) }] });
+  expect(validatePlan(plan([{ scroll: '#w' }, { scroll: ['#w', 60] }]))).toBeTruthy();
+  for (const bad of [['#w', 101], ['#w', 1.5], ['', 5], ['#w'], 5, '']) {
+    expect(() => validatePlan(plan([{ scroll: bad }])), JSON.stringify(bad)).toThrow(/scroll needs a selector string, or \[selector, percent\]/);
+  }
+  expect(() => validatePlan(plan([], [{ scroll: ['#w', 60] }]))).toThrow(/scroll needs a selector string$/);
 });
 
 test('a CSS view() timeline is freed from the hold and filmed at 0, 25, 50, 75 and 100 percent', async () => {

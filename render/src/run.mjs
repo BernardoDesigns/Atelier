@@ -2,12 +2,13 @@
 // answers baseUrl requests from disk through context.route.
 import { mkdir, readFile, readdir, rm, lstat } from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
-import { runMotion, motionSkipped, motionUnsupported } from './motion.mjs';
+import { runMotion, motionSkipped, motionUnsupported, scrollTo } from './motion.mjs';
 import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 
 export class UnreachableError extends Error {}
@@ -77,6 +78,12 @@ async function applySetup(page, steps = []) {
     else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
     else if ('hover' in step) await page.hover(step.hover, { timeout: STEP_TIMEOUT });
     else if ('wait' in step) await page.waitForTimeout(step.wait);
+    else if ('scroll' in step) {
+      // Scroll, then two frames so scroll listeners, scroll timelines and observers have seen it. The mark tells
+      // SETTLE_MOTION to leave scroll-linked animations where the scroll put them.
+      await scrollTo(page, step.scroll);
+      await page.evaluate(() => new Promise((r) => { window.__atelierScrolled = true; requestAnimationFrame(() => requestAnimationFrame(r)); }));
+    }
   }
 }
 
@@ -148,6 +155,7 @@ const SETTLE_MOTION = `(() => {
   for (const a of document.getAnimations()) {
     const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
     if (t && t.endTime === Infinity) { a.pause(); a.currentTime = 0; }
+    else if (window.__atelierScrolled && a.timeline && !(a.timeline instanceof DocumentTimeline)) continue;
     else { try { a.finish(); } catch { a.pause(); } }
   }
 })();`;
@@ -537,6 +545,8 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   const m = await page.evaluate(`${MEASURE_PAGE}(${width})`);
                   const over = m.scrollWidth - width;
                   shot.overflowX = over > 1 ? over : 0;
+                  // A setup that scrolled: where the page stands in this shot, so the reader knows where to look.
+                  if ((target.setup || []).some((s) => 'scroll' in s)) shot.scrollY = Math.round(await page.evaluate('window.scrollY'));
                   if (shot.overflowX > 0 && m.culprit) shot.overflowBy = m.culprit;
                 } catch {}
                 await page.screenshot({
@@ -610,7 +620,16 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const axe = buildAxe(plan.slug, axeShots);
   const axePath = await writeAxe(slugDir, axe);
   const crossStatePath = await writeCrossState(slugDir, plan.slug, elementShots);
-  const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath) });
+  // Two states, one picture: a setup that did not take effect (a scroll that changed nothing, a click that
+  // missed) gives the same PNG as another state. Said as a warning, since two states can honestly look alike.
+  const warnings = [];
+  const seenPng = new Map();
+  for (const s of shots.filter((x) => x.status === 'ok')) {
+    const key = `${s.theme}.${s.bp}.${createHash('sha256').update(await readFile(path.join(slugDir, s.path))).digest('hex')}`;
+    if (seenPng.has(key)) warnings.push(`${s.path} is pixel-identical to ${seenPng.get(key)}: two states, one picture. Check that the setup of "${s.state}" took effect.`);
+    else seenPng.set(key, s.path);
+  }
+  const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
   const manifestPath = await writeManifest(slugDir, manifest);
   return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath };
 }

@@ -63,6 +63,7 @@ async function renderCommand(argv) {
       process.stdout.write(`OVERFLOW ${s.state}.${s.theme}.${s.bp}: page is ${s.overflowX}px wider than ${BREAKPOINTS[s.bp]}\n`);
     }
   }
+  for (const w of result.manifest.warnings || []) process.stdout.write(`WARNING ${w}\n`);
   const failures = failureLines(result.axe);
   for (const line of failures) process.stdout.write(line + '\n');
   return failures.length ? 1 : 0;

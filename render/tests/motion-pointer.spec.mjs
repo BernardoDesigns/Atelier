@@ -33,10 +33,11 @@ test('the run exits 0', () => {
   expect(P.res.code, P.res.stdout + P.res.stderr).toBe(0);
 });
 
-test('plan: scroll only in a trigger; pointer and drag take frames as points, no windowMs; drag by defaults and limits', () => {
+test('plan: scroll in a trigger or a setup; pointer and drag take frames as points, no windowMs; drag by defaults and limits', () => {
   const plan = (target) => ({ baseUrl: 'http://x.test', slug: 's', targets: [{ state: 'a', url: '/', ...target }] });
   const tr = (x) => plan({ motion: { transitions: [{ name: 'm', ...x }] } });
-  expect(() => validatePlan(plan({ setup: [{ scroll: '#work' }] }))).toThrow(/unknown setup step "scroll"/);
+  // A still's setup may scroll too, since finding 9 (motion-scrub.spec.mjs has the rest).
+  expect(validatePlan(plan({ setup: [{ scroll: '#work' }] })).targets[0].setup).toEqual([{ scroll: '#work' }]);
   expect(validatePlan(tr(SCROLL)).targets[0].motion.transitions[0].trigger).toEqual([{ scroll: '#work' }]);
   expect(validatePlan(tr(POINTER)).targets[0].motion.transitions[0]).toEqual({ name: 'm', trigger: { pointer: '#area' }, frames: 6 });
   expect(validatePlan(tr({ trigger: { drag: '#h' } })).targets[0].motion.transitions[0].trigger).toEqual({ drag: '#h', by: [200, 0] });

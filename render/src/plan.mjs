@@ -25,7 +25,9 @@ export function slugify(value) {
     .replace(/^-+|-+$/g, '');
 }
 
-// inTrigger: a motion trigger may also scroll a section into view ({ scroll: "<css>" }); a still's setup may not.
+// A scroll step brings a section into view ({ scroll: "<css>" }). In a still's setup it may also stop partway
+// through the section's pinned pass ({ scroll: ["<css>", 60] }, the 60% a "while pinned" scrub films), so a state
+// that only exists at a scroll position can be shot. inTrigger: a motion trigger takes the selector form only.
 function validateStep(step, where, inTrigger = false) {
   if (!step || typeof step !== 'object' || Array.isArray(step)) {
     throw new PlanError(`${where}: a setup step must be an object like {"click":"#id"}`);
@@ -40,8 +42,11 @@ function validateStep(step, where, inTrigger = false) {
     if (typeof val !== 'string' || !val) throw new PlanError(`${where}: click needs a selector string`);
   } else if (key === 'hover') {
     if (typeof val !== 'string' || !val) throw new PlanError(`${where}: hover needs a selector string`);
-  } else if (key === 'scroll' && inTrigger) {
-    if (typeof val !== 'string' || !val) throw new PlanError(`${where}: scroll needs a selector string`);
+  } else if (key === 'scroll') {
+    const at = !inTrigger && Array.isArray(val) && val.length === 2 && typeof val[0] === 'string' && val[0] && Number.isInteger(val[1]) && val[1] >= 0 && val[1] <= 100;
+    if (!at && (typeof val !== 'string' || !val)) {
+      throw new PlanError(`${where}: scroll needs a selector string${inTrigger ? '' : ', or [selector, percent] with a whole percent from 0 to 100'}`);
+    }
   } else if (key === 'fill') {
     if (!Array.isArray(val) || val.length !== 2 || typeof val[0] !== 'string' || typeof val[1] !== 'string' || !val[0]) {
       throw new PlanError(`${where}: fill needs [selector, value] as two strings`);
@@ -110,22 +115,36 @@ export function validatePlan(plan) {
 //   trigger: "load" (the page load itself), a non-empty array of setup steps (click, fill, hover, and scroll,
 //   which brings a section into view) that start it,
 //   or { scrub: "<css>", range?: "cover" | "contain" }: scroll-linked motion, filmed at evenly spaced scroll
-//   positions through that section instead of over time (no windowMs; frames 5..8, default 5: 0, 25 ... 100%),
+//   positions through that section instead of over time (no windowMs; frames 5..8, default 5: 0, 25 ... 100%;
+//   or ranges: [[0, 20], [20, 40], ...], filmed at each range's start, middle and end, up to 16 positions),
 //   or { pointer: "<css>" } / { drag: "<css>", by?: [dx, dy] }: filmed at points along a fixed pointer path.
 //   windowMs: 100..3000 (default 1000). frames: 5..8 (default 6). shots default: light at sm and light at lg.
 export const MOTION_DEFAULTS = { windowMs: 1000, frames: 6, scrubFrames: 5, maxWindowMs: 3000, minWindowMs: 100, minFrames: 5, maxFrames: 8 };
 export const SCRUB_RANGES = ['cover', 'contain'];
 // A scrub's frames, as percentages through the section: 5 gives 0, 25, 50, 75, 100.
 export const scrubPositions = (frames) => Array.from({ length: frames }, (_, i) => Math.round((i * 100) / (frames - 1)));
+// A scrub with ranges (the steps of a build-up, each [from, to] in percent) is filmed at every range's start,
+// middle and end, so no step falls between two frames: [[0, 20], [20, 40]] gives 0, 10, 20, 30, 40.
+export const MAX_RANGE_POSITIONS = 16;
+export const rangePositions = (ranges) => [...new Set(ranges.flatMap(([a, b]) => [a, Math.round((a + b) / 2), b]))].sort((x, y) => x - y);
+export const positionsOf = (tr) => (tr.trigger.ranges ? rangePositions(tr.trigger.ranges) : scrubPositions(tr.frames));
 
 function validateScrub(trig, w) {
   for (const k of Object.keys(trig)) {
-    if (k !== 'scrub' && k !== 'range') throw new PlanError(`${w}.trigger has an unknown key "${k}" (use scrub or range)`);
+    if (!['scrub', 'range', 'ranges'].includes(k)) throw new PlanError(`${w}.trigger has an unknown key "${k}" (use scrub, range or ranges)`);
   }
   if (typeof trig.scrub !== 'string' || !trig.scrub.trim()) throw new PlanError(`${w}.trigger.scrub needs a CSS selector string`);
   const range = trig.range === undefined ? 'cover' : trig.range;
   if (!SCRUB_RANGES.includes(range)) throw new PlanError(`${w}.trigger.range must be "cover" or "contain"`);
-  return { scrub: trig.scrub, range };
+  if (trig.ranges === undefined) return { scrub: trig.scrub, range };
+  const rs = trig.ranges;
+  const pair = (r) => Array.isArray(r) && r.length === 2 && r.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) && r[0] < r[1];
+  if (!Array.isArray(rs) || rs.length === 0 || !rs.every(pair) || rs.some((r, i) => i > 0 && r[0] < rs[i - 1][1])) {
+    throw new PlanError(`${w}.trigger.ranges must be [from, to] pairs of whole percentages, 0 to 100, from below to, in order and not overlapping`);
+  }
+  const n = rangePositions(rs).length;
+  if (n > MAX_RANGE_POSITIONS) throw new PlanError(`${w}.trigger.ranges gives ${n} positions to film (each range's start, middle and end); the most is ${MAX_RANGE_POSITIONS}`);
+  return { scrub: trig.scrub, range, ranges: rs.map((r) => [...r]) };
 }
 
 // { pointer: "<css>" }: the pointer crosses the area on a fixed diagonal, a frame at each point.
@@ -213,7 +232,11 @@ function validateMotion(m, where) {
       windowMs = tr.windowMs;
     }
     let frames = trigger.scrub ? MOTION_DEFAULTS.scrubFrames : MOTION_DEFAULTS.frames;
-    if (tr.frames !== undefined) {
+    if (trigger.ranges) {
+      // The normalised plan carries the count, so a plan that is validated again (run() does) passes with it.
+      frames = rangePositions(trigger.ranges).length;
+      if (tr.frames !== undefined && tr.frames !== frames) throw new PlanError(`${w}.frames does not apply to a scrub with ranges (the ranges set the positions)`);
+    } else if (tr.frames !== undefined) {
       if (!Number.isInteger(tr.frames) || tr.frames < MOTION_DEFAULTS.minFrames || tr.frames > MOTION_DEFAULTS.maxFrames) {
         throw new PlanError(`${w}.frames must be a whole number between ${MOTION_DEFAULTS.minFrames} and ${MOTION_DEFAULTS.maxFrames}`);
       }

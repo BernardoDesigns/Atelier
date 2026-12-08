@@ -140,7 +140,16 @@ validate_critique() {
     }
     sec == "Trace" && /^Not traced:/ {
       tnot++
-      if ($0 !~ /^Not traced: [0-9]+ files? \(tests, stories, fixtures, render plan, formatting\)$/) fail("bad Not traced line: " $0)
+      # The stock phrase, or each file named with what it is (motion-lab finding 14): as many names as the count.
+      if ($0 !~ /^Not traced: [0-9]+ files? \(tests, stories, fixtures, render plan, formatting\)$/) {
+        ntok = 0
+        if ($0 ~ /^Not traced: [0-9]+ files? \(.+\)$/) {
+          nts = $0; sub(/^[^(]*\(/, "", nts); sub(/\)$/, "", nts)
+          ntk = split(nts, ntit, ", "); ntok = (ntk == $3 + 0)
+          for (nti = 1; nti <= ntk; nti++) if (ntit[nti] !~ /^[^ ]*[.\/][^ ]*( as [^ ].*)?$/) ntok = 0
+        }
+        if (!ntok) fail("bad Not traced line: " $0 ". Write (tests, stories, fixtures, render plan, formatting), or name every file: Not traced: 2 files (src/Card.test.tsx as a test, SPEC.md as the plan doc)")
+      }
       next
     }
     sec == "Trace" && /^No diff given, nothing traced[ ]*$/ { tnodiff++; next }
@@ -1240,6 +1249,18 @@ check "fixture: a malformed Criteria with no change line is rejected" \
   rejects_with critique-bad-trace-criteria-malformed.md "bad Criteria with no change line"
 check "fixture: a malformed Not traced line is rejected" \
   rejects_with critique-bad-trace-not-traced-malformed.md "bad Not traced line"
+# Motion-lab finding 14: a Not traced line may name its files. The count has to match the names.
+NT_DIR=$(mktemp -d)
+nt_case() { sed "s|^Not traced: .*|Not traced: $1|" "$FIX/critique-good-trace.md" > "$NT_DIR/c.md"; validate_critique "$NT_DIR/c.md" 2>&1; }
+check "a Not traced line that names each file is accepted" \
+  bash -c '[ -z "$1" ]' _ "$(nt_case '2 files (src/ScrubStory.test.tsx as a test, SPEC.md as the plan doc)' | grep -F 'Not traced' || true)"
+check "a Not traced line that names one file with no reason is accepted" \
+  bash -c '[ -z "$1" ]' _ "$(nt_case '1 file (render-plan.json)' | grep -F 'Not traced' || true)"
+check "a Not traced line whose count is not the number of names is rejected, and told both shapes" \
+  bash -c 'printf "%s" "$1" | grep -Fq "bad Not traced line" && printf "%s" "$1" | grep -Fq "or name every file"' _ "$(nt_case '3 files (src/a.test.tsx as a test, SPEC.md as the plan doc)')"
+check "a Not traced line with prose in place of names is rejected" \
+  bash -c 'printf "%s" "$1" | grep -Fq "bad Not traced line"' _ "$(nt_case '2 files (the test and the plan doc)')"
+rm -rf "$NT_DIR"
 check "fixture: two Trace sections are rejected" \
   rejects_with critique-bad-trace-two-sections.md "more than one Trace section"
 check "fixture: the no-diff literal followed by table rows is rejected" \
