@@ -609,9 +609,9 @@ check "critique template: a direction finding carries its Direction line, Never 
   bash -c 'grep -Fq "\`Direction: docs/direction.md:<line> \"<the line>\"\`" "$0" && grep -Fq "a broken \`Never:\` line or a color outside its places is at least \`major\`" "$0"' "$CRITIQUE_TEMPLATE"
 check "fixture: the expected critique cites a Never line of the direction fixture, as major, and validates" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major." "$1" \
-    && [ "$(sed -n 34p "$2")" = "- Never: a gradient, in any color, on any surface." ] \
-    && grep -Fxq "   Direction: docs/direction.md:34 \"- Never: a gradient, in any color, on any surface.\"" "$1" \
-    && [ "$(sed -n 28p "$2" | cut -c1-20)" = "- The waterline rule" ]' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
+    && [ "$(sed -n 35p "$2")" = "- Never: a gradient, in any color, on any surface." ] \
+    && grep -Fxq "   Direction: docs/direction.md:35 \"- Never: a gradient, in any color, on any surface.\"" "$1" \
+    && [ "$(sed -n 29p "$2" | cut -c1-20)" = "- The waterline rule" ]' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
 check "fixture: the expected critique cites a Type line, quoted whole from the direction fixture, as major" \
   bash -c 'grep -Fq "3. Severity: major." "$0" && [ "$(sed -n 16p "$1" | cut -c1-15)" = "- IBM Plex Mono" ] \
     && grep -Fxq "   Direction: docs/direction.md:17 \"$(sed -n 17p "$1")\"" "$0"' "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
@@ -622,12 +622,30 @@ for dbad in "minor:at least major" "no-line:write it as Direction: docs/directio
 done
 check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good.md"
 for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines" \
-    "type-no-limits:is not a face with its job and limits" "no-type:they must be ## Mood, ## Palette, ## Type, ## Light and motion"; do
+    "type-no-limits:is not a face with its job and limits" "no-type:they must be ## Mood, ## Palette, ## Type, ## Light and motion" \
+    "no-motion-stack:## Light and motion has 0 \"- Motion stack:\" lines" "gsap-checked:are filmed only, never checked" "gsap-no-skills:the motion stack names GSAP" \
+    "no-references:## Never, ## References, in that order" "reference-no-take:\"- The tide-table poster everyone remembers | by: unknown | not: its colors\" is not a cited reference"; do
   check "direction-check: bad-${dbad%%:*} fails for that alone" \
     bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$DIRCHECK" "$FIX/direction/bad-${dbad%%:*}.md" "${dbad#*:}"
 done
 check "direction-check: the unfilled template fails" bash -c '! bash "$0" "$1" >/dev/null' "$DIRCHECK" "$ROOT/templates/direction.md"
+# U23 and U25: the motion stack line and cited references. The real run (the portfolio's file) is owed.
+check "direction-check: a GSAP stack under filmed only, with its skills line, passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good-gsap.md"
+check "direction template: a Motion stack line with the three tiers, the GSAP skills line and a References section" \
+  bash -c 'grep -Fq -- "- Motion stack: <what moves the page> | checked: " "$0" && grep -Fq "| partly checked: <or none> | filmed only: <or none>" "$0" \
+    && grep -Fq "GSAP, Lenis and any other requestAnimationFrame library is filmed only, never token-checked." "$0" \
+    && grep -Fq -- "- GSAP skills: GreenSock'"'"'s official skills are vetted and pinned before install, Builder only." "$0" \
+    && grep -Fxq "## References" "$0" && grep -Fq "never from memory: - https://<link> | by: <designer or studio> | take: " "$0"' "$ROOT/templates/direction.md"
+check "rand: references come from a live gallery before any direction, and the motion stack is asked before any motion" \
+  bash -c 'grep -Fq "**References, before you show any direction.** Pull them from a live gallery in this sitting: the Muzli connector when the session has it" "$0" \
+    && grep -Fq "Never cite a reference from memory." "$0" && grep -Fq "**The motion stack, before any motion is built.**" "$0" \
+    && grep -Fq "is filmed only, never token-checked" "$0" && grep -Fq "vetted and pinned before install, Builder only.\` and install nothing in the sitting" "$0"' "$ROOT/commands/rand.md"
+check "critic, template, eames and spec homework read the Motion stack line: filmed-only motion is never called checked" \
+  bash -c 'grep -Fq "When \`docs/direction.md\` has a \`Motion stack:\` line, read it before the checks" "$0" && grep -Fq "Never write that such motion was checked" "$0" \
+    && grep -Fq "lists under \`filmed only:\` or \`partly checked:\` says so in the last column and is never called checked" "$1" \
+    && grep -Fq "motion built on the stack its \`Motion stack:\` line names" "$2" && grep -Fq "Its \`Motion stack:\` line feeds Motion to cover" "$3"' \
+  "$CRITIC" "$CRITIQUE_TEMPLATE" "$ROOT/commands/eames.md" "$SPECW"
 check "rand: a new identity sitting ends in docs/direction.md on a yes, two counted passes, then the checker" \
   bash -c 'grep -Fq "Only when the sitting is for a new visual identity" "$0" && grep -Fq "write it only on a yes" "$0" \
     && grep -Fq "\`Moodboard pass: <n> lines read, <m> cut.\`" "$0" && grep -Fq "Read the ambiguity pass section of \`~/.claude/atelier/disciplines/spec-writing.md\`" "$0" \

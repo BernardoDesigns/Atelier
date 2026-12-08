@@ -5,10 +5,10 @@ Riders check the next boat in a hurry and must never miss a departure that is ab
 ## Findings
 
 1. Severity: major. The timetable hero sits on a blue-to-teal gradient behind the departure list, set in app/timetable/hero.tsx, which the direction file rules out. The person sees it on the first screen.
-   Direction: docs/direction.md:34 "- Never: a gradient, in any color, on any surface."
+   Direction: docs/direction.md:35 "- Never: a gradient, in any color, on any surface."
    Diff: app/timetable/hero.tsx:8
 2. Severity: minor. No shot shows the waterline rule under a section heading, in any state. The other two motifs are there.
-   Direction: docs/direction.md:28 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
+   Direction: docs/direction.md:29 "- The waterline rule: one 1px Hull line under each section heading, broken once where the heading ends."
    Screenshot: .atelier/renders/timetable/default.light.sm.png
 
 ## Rubric scores
