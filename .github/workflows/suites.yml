@@ -71,8 +71,12 @@ jobs:
       - name: ${{ matrix.suite }}
         run: ${{ matrix.run }}
 
+  # Shards are cut by measured time, not test count: render_shards.py hands
+  # each one a file list from .github/ci/render-times.json, longest file first
+  # to the least-loaded shard. Refresh that table before a release
+  # (RELEASING.md); no job here writes it.
   render:
-    name: render ${{ matrix.shard }}/4
+    name: render ${{ matrix.shard }}/5
     needs: plan
     if: needs.plan.outputs.render == 'true'
     runs-on: ubuntu-latest
@@ -80,12 +84,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: render
     steps:
       - uses: actions/checkout@v5
+      - name: Plan this shard
+        id: shard
+        working-directory: .
+        run: python3 -I .github/ci/render_shards.py 5 ${{ matrix.shard }}
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -105,9 +113,23 @@ jobs:
       - name: Install Chromium
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-      # --fully-parallel lets a long file (storybook-frame, walk) spread over the
-      # shards; files in serial mode still run whole, in one shard.
-      - run: npm test -- --reporter=list --fully-parallel --shard=${{ matrix.shard }}/4
+      # Only this shard's files. --fully-parallel spreads a long file's tests
+      # (storybook-frame, walk) over both workers; serial files run whole.
+      # The JSON report is what render_times.py rebuilds the table from.
+      - name: Render tests
+        env:
+          FILES: ${{ steps.shard.outputs.files }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: render-report.json
+        run: |
+          [ -n "$FILES" ] || { echo "::error::no files planned for this shard"; exit 1; }
+          # shellcheck disable=SC2086 # one argument per file
+          npm test -- --reporter=list,json --fully-parallel --workers=2 $FILES
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-report-${{ matrix.shard }}
+          path: render/render-report.json
+          retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
