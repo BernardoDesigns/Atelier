@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scrub pin</title>
+<!-- Motion-lab finding 11. A pinned build-up on a view-timeline: four lines and a caption rise in, each in its own
+     range, from behind a clip. All the text is in the page from the start; scrolling is what shows it. -->
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .intro { height: 480px; padding: 24px; box-sizing: border-box; }
+  #story { height: 300vh; view-timeline: --scrub block; }
+  .frame { position: sticky; top: 0; height: 100vh; box-sizing: border-box; padding: 24px; }
+  .row { overflow: clip; }
+  .line { margin: 0; font-size: 40px; line-height: 1.1; }
+  /* 90%, not 100%: the top edge of a waiting line still touches its row's clip box, as the scrub-story build's did. */
+  @keyframes rise { from { translate: 0 calc(100% - 0.4px); } to { translate: 0 0; } }
+  .line { animation: rise linear both; animation-timeline: --scrub; animation-range: contain var(--from) contain var(--to); }
+  .row:nth-child(1) > * { --from: 0%; --to: 20%; }
+  .row:nth-child(2) > * { --from: 20%; --to: 40%; }
+  .row:nth-child(3) > * { --from: 40%; --to: 60%; }
+  .row:nth-child(4) > * { --from: 60%; --to: 80%; }
+  .row:nth-child(5) > * { --from: 80%; --to: 90%; }
+  .outro { height: 900px; padding: 24px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<div class="intro"><h1>Motion lab</h1><p>Scroll down.</p><div style="clip-path: inset(0 0 0 100%)"><p>Cut by a clip path</p></div></div>
+<section id="story">
+  <div class="frame">
+    <div class="row"><p class="line">Understand the thing</p></div>
+    <div class="row"><p class="line">Shape the thing</p></div>
+    <div class="row"><p class="line">Build the thing</p></div>
+    <div class="row"><p class="line">Ship the thing</p></div>
+    <div class="row"><p class="line">The Process</p></div>
+  </div>
+</section>
+<div class="outro"><p>After the story.</p></div>
+</body>
+</html>

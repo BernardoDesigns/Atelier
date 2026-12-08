@@ -144,8 +144,38 @@ export async function loadWalkPlan(file = WALK_DEFAULTS.plan, opts) {
 // VISIBLE text (or a visible label for a field); what is only announced (aria-label, title, hidden text,
 // alt) is reported separately. Elements are kept in a page-side list so a ref can find them again; nothing
 // is written into the page's markup.
-// mode "done": the doneWhen text, every string in all, and selector, against what is visible on the page (not only the viewport).
+// mode "done": the doneWhen text, every string in all, and selector, against what a person sees right now: inside
+// the viewport and not cut away by a clipping ancestor (see seenIn). Text further down the page does not count
+// until it is scrolled to (finding 11).
 // Exported for render/src/freeze.mjs, which embeds this exact function in a frozen replay so "done" means the same.
+
+// In the page: one scroll step. A full step is the screen less 100px. While a pinned section or a scroll-linked
+// animation is in view the step is short, a quarter of the screen, so the stages of a scrub are each seen and not
+// jumped past. `short` given (a frozen replay) repeats what the walk did; left out, the page decides.
+export function scrollStep(arg) {
+  const vh = window.innerHeight;
+  const inView = (r) => r.height > 0 && r.bottom > 0 && r.top < vh;
+  const staged = () => {
+    for (const a of document.getAnimations()) {
+      if (typeof ViewTimeline === 'undefined' || !(a.timeline instanceof ViewTimeline) || !a.effect || !a.effect.target) continue;
+      const p = a.effect.getComputedTiming().progress;
+      if (p > 0 && p < 1 && inView(a.effect.target.getBoundingClientRect())) return true;
+    }
+    // Pinned: a sticky element at least half the screen tall, in view, with a parent tall enough to hold it there.
+    for (const el of document.querySelectorAll('*')) {
+      if (!el.parentElement || getComputedStyle(el).position !== 'sticky') continue;
+      const r = el.getBoundingClientRect();
+      if (r.height >= vh / 2 && inView(r) && el.parentElement.getBoundingClientRect().height >= r.height + vh / 4) return true;
+    }
+    return false;
+  };
+  const short = arg.short === undefined ? staged() : arg.short;
+  const step = short ? Math.max(50, Math.round(vh / 4)) : Math.max(100, vh - 100);
+  const was = window.scrollY;
+  window.scrollBy({ top: arg.direction === 'down' ? step : -step, left: 0, behavior: 'instant' });
+  return { moved: window.scrollY !== was, short };
+}
+
 export function probe(arg) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -196,11 +226,32 @@ export function probe(arg) {
       list = el.parentElement ? clipsAround(el.parentElement) : [];
       if (el !== document.body) {
         const cs = getComputedStyle(el);
-        if (cs.display !== 'contents' && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) list = [...list, el.getBoundingClientRect()];
+        const r = el.getBoundingClientRect();
+        if (cs.display !== 'contents' && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) list = [...list, r];
+        // clip-path: inset(top right bottom left) is a box too. Other shapes are not read.
+        const inset = /^inset\(([^)]*)\)/.exec(cs.clipPath || '');
+        if (inset) {
+          const v = inset[1].split(' round ')[0].trim().split(/\s+/);
+          const px = (s, of) => (s.endsWith('%') ? (parseFloat(s) / 100) * of : parseFloat(s)) || 0;
+          const [t, ri = t, b = t, l = ri] = v;
+          list = [...list, { left: r.left + px(l, r.width), top: r.top + px(t, r.height), right: r.right - px(ri, r.width), bottom: r.bottom - px(b, r.height) }];
+        }
       }
     }
     clipMemo.set(el, list);
     return list;
+  };
+  // Seen by a person at the screen: after the viewport and every clipping ancestor have cut it, at least half of
+  // one of its boxes is left (half the viewport is enough for a box bigger than that). A line waiting behind a
+  // clip edge, a slide pushed out of its track by a transform and anything off screen are not seen.
+  const VIEW = { left: 0, top: 0, right: vw, bottom: vh };
+  const cut = (r, c) => ({ left: Math.max(r.left, c.left), top: Math.max(r.top, c.top), right: Math.min(r.right, c.right), bottom: Math.min(r.bottom, c.bottom) });
+  const seenIn = (rects, parent) => {
+    const clips = [VIEW, ...clipsAround(parent)];
+    return rects.some((r) => {
+      const v = clips.reduce(cut, r);
+      return v.right > v.left && v.bottom > v.top && (v.right - v.left) * (v.bottom - v.top) >= 0.5 * Math.min(r.width * r.height, vw * vh);
+    });
   };
   const clippedIn = (rects, parent) => {
     const clips = clipsAround(parent);
@@ -233,8 +284,7 @@ export function probe(arg) {
     const out = [];
     if (document.body) {
       textNodes((n) => {
-        if (!textVisible(n)) return;
-        if (textRects(n).some((r) => r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw)) out.push([placeOf(n), squash(n.nodeValue)]);
+        if (textVisible(n) && seenIn(textRects(n), n.parentElement)) out.push([placeOf(n), squash(n.nodeValue)]);
       });
     }
     return out;
@@ -245,12 +295,14 @@ export function probe(arg) {
     const out = {};
     if (arg.text !== undefined || arg.all !== undefined) {
       let all = '';
-      if (document.body) textNodes((n) => { if (textVisible(n)) all += n.nodeValue + ' '; });
+      if (document.body) textNodes((n) => { if (textVisible(n) && seenIn(textRects(n), n.parentElement)) all += n.nodeValue + ' '; });
       all = squash(all);
       if (arg.text !== undefined) out.text = all.includes(squash(arg.text));
       if (arg.all !== undefined) out.all = arg.all.every((s) => all.includes(squash(s)));
     }
-    if (arg.selector !== undefined) out.selector = [...document.querySelectorAll(arg.selector)].some(elVisible);
+    if (arg.selector !== undefined) {
+      out.selector = [...document.querySelectorAll(arg.selector)].some((el) => elVisible(el) && seenIn([el.getBoundingClientRect()], el.parentElement || el));
+    }
     return out;
   }
 
@@ -1104,7 +1156,11 @@ export class Walk {
   async #capture(opts) {
     const m = await this.#measure(opts);
     const title = oneLine(await this.#g(() => this.#page.title(), 3000));
-    const png = await this.#g(() => this.#page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }), 5000);
+    // animations: 'disabled' resets a scroll-linked animation for a moment: the shot showed a pinned build-up as
+    // finished after one scroll, and a done check right after it saw text that was still behind its clip
+    // (finding 11). A page with one is shot as it stands.
+    const linked = await this.#g(() => this.#page.evaluate(() => document.getAnimations().some((a) => a.timeline && !(a.timeline instanceof DocumentTimeline))), 3000).catch(() => false);
+    const png = await this.#g(() => this.#page.screenshot({ type: 'png', animations: linked ? 'allow' : 'disabled', caret: 'hide' }), 5000);
     try {
       if (new URL(this.#page.url()).origin === this.#origin) this.#lastGood = this.#page.url();
     } catch {}
@@ -1121,8 +1177,13 @@ export class Walk {
     return { state: await this.#capture(), recovered: true };
   }
 
+  // Steps counted against the cap: a short scroll is half a step, so a pinned section does not eat the walk.
+  #spent() {
+    return this.#steps.length - this.#steps.filter((s) => s.short).length / 2;
+  }
+
   #stateText(state, lead = []) {
-    const used = this.#steps.length;
+    const used = this.#spent();
     const left = this.#plan.maxSteps - used;
     const out = [];
     if (this.#taskPending) {
@@ -1260,13 +1321,12 @@ export class Walk {
         await this.#g(() => page.keyboard.press(record.key === 'Space' ? ' ' : record.key), PRESS_MS);
       } else if (tool === 'scroll') {
         lead = `Scrolled ${record.direction}.`;
-        const moved = await this.#g(() => page.evaluate((dir) => {
-          const step = Math.max(100, window.innerHeight - 100);
-          const was = window.scrollY;
-          window.scrollBy({ top: dir === 'down' ? step : -step, left: 0, behavior: 'instant' });
-          return window.scrollY !== was;
-        }, record.direction), 3000);
+        const { moved, short } = await this.#g(() => page.evaluate(scrollStep, { direction: record.direction }), 3000);
         if (!moved) this.#notes.push(`The page cannot scroll any further ${record.direction}.`);
+        else if (short) {
+          record.short = true;
+          this.#notes.push('That was a short scroll, a quarter of the screen: this part of the page changes as it scrolls. It cost half a step.');
+        }
       } else if (tool === 'back') {
         lead = 'Went back.';
         await page.goBack({ waitUntil: 'load', timeout: 4000 });
@@ -1302,7 +1362,8 @@ export class Walk {
       error = `That tried to leave the prototype for another site (${newBlocked[0].slice(0, 120)}). This walk never visits other sites, so it was blocked and nothing loaded.`;
     }
     // Focus moving is a change only for a key press; a click that does nothing else is not one.
-    const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig);
+    // A short scroll that moved the page changed what is on screen, even when no line of text came or went.
+    const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig) || !!record.short;
     const revisit = after.key !== before.key && this.#seen.has(after.key);
     const backtrack = tool === 'back' || (after.urlPS !== before.urlPS && this.#visited.has(after.urlPS));
     this.#seen.add(after.key);
@@ -1317,6 +1378,7 @@ export class Walk {
       ...(record.submit ? { submit: true } : {}),
       ...(record.key ? { key: record.key } : {}),
       ...(record.direction ? { direction: record.direction } : {}),
+      ...(record.short ? { short: true } : {}),
       why,
       sure,
       urlBefore: before.urlPath,
@@ -1339,7 +1401,7 @@ export class Walk {
       }
     }
     const fatalEnd = this.#outcome === 'stuck';
-    const capped = !fatalEnd && n >= this.#plan.maxSteps;
+    const capped = !fatalEnd && this.#spent() >= this.#plan.maxSteps;
     if (capped) this.#outcome = 'step-cap';
     // The log is written before the result is returned, so a walk that dies right after still has it.
     await this.#writeLog();

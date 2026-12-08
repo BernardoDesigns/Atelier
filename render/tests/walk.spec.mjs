@@ -612,6 +612,51 @@ test('text that is not visible does not count, and a paragraph-only change is a 
   expect(log.summary).toMatchObject({ steps: 2, deadEnds: 1 });
 });
 
+// Motion-lab finding 11. A pinned build-up: every line is in the page from the start, waiting behind its row's
+// clip edge, and scrolling brings them up one by one.
+const scrollDown = (walk) => walk.scroll({ direction: 'down', why: 'see more', sure: 'yes' });
+test('a pinned build-up is walked in short scrolls, shot as it stands, and done only when the text is really on screen', async () => {
+  const { plan, slugDir } = await probePlan('scrub-pin', { doneWhen: { all: ['The Process'] } });
+  const walk = await open(plan);
+  await walk.look();
+  const first = await scrollDown(walk);
+  expect(first.text).toContain('That was a short scroll, a quarter of the screen: this part of the page changes as it scrolls. It cost half a step.');
+  expect(first.text).toContain('Step 0.5 of 30, 29.5 left.');
+  expect(first.text).not.toContain('Nothing on the page seemed to change.');
+  for (let i = 1; i < 10; i++) await scrollDown(walk);
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  // The caption rises at 80 to 90 percent of the pin: ten quarter-screen scrolls in, not one. Not at the start,
+  // where it only touches the clip edge, and the last step and the end agree.
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 10, metAtEnd: true, met: true });
+  expect(log.steps.every((s) => s.short === true && s.changed === true)).toBe(true);
+  expect(log.summary).toMatchObject({ steps: 10, deadEnds: 0 });
+  // The shots show the stages: the first one is not the finished build-up the old shots jumped to.
+  const shot = (n) => readFile(path.join(slugDir, `step-${n}.png`));
+  const [one, five, ten] = await Promise.all([shot('01'), shot('05'), shot('10')]);
+  expect(one.equals(ten)).toBe(false);
+  expect(five.equals(ten)).toBe(false);
+});
+
+for (const [text, why] of [['After the story.', 'below the fold'], ['Cut by a clip path', 'cut away by a clip-path inset']]) {
+  test(`doneWhen text that is ${why} is not seen`, async () => {
+    const { plan, slugDir } = await probePlan('scrub-pin', { doneWhen: { text } });
+    const walk = await open(plan);
+    await walk.look();
+    await walk.finish({ outcome: 'done' });
+    expect((await readLog(slugDir)).doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: null, metAtEnd: false, met: false });
+  });
+}
+
+test('a short scroll is half a step against the cap', async () => {
+  const { plan, slugDir } = await probePlan('scrub-pin', { maxSteps: 2 });
+  const walk = await open(plan);
+  await walk.look();
+  for (let i = 0; i < 3; i++) expect((await scrollDown(walk)).text).not.toContain('The walk is over.');
+  expect((await scrollDown(walk)).text).toContain('That was the last step you were allowed. The walk is over.');
+  expect(await readLog(slugDir)).toMatchObject({ outcome: 'step-cap', summary: { steps: 4 } });
+});
+
 for (const [selector, heldAtStart] of [['.sr', false], ['#hidden-box', false], ['#shown', true]]) {
   test(`doneWhen selector ${selector} means a visible element`, async () => {
     const { plan, slugDir } = await probePlan('hidden-done', { doneWhen: { selector } });
