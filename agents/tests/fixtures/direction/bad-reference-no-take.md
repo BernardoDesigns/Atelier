@@ -39,5 +39,5 @@ A tide table you can trust at 6am: plain numbers on painted steel, with one sign
 
 ## References
 
-- https://gallery.example/north-sea-tide-tables | by: Example Studio | take: tabular numerals set as large as the headline | not: its navy on navy, too low in contrast for 6am
+- https://gallery.example/north-sea-tide-tables | by: Example Studio | take: tabular numerals set as large as the headline | not: its navy on navy, too low in contrast for 6am | seen: still
 - The tide-table poster everyone remembers | by: unknown | not: its colors

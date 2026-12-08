@@ -36,4 +36,5 @@ bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md
 
 ## References
 
-<one line per reference, at least one, each found in a live gallery during the sitting and never from memory: - https://<link> | by: <designer or studio> | take: <its signature, the one thing we borrow> | not: <what we leave behind>. The link is bare, with no angle brackets.>
+<one line per reference, at least one, each found in a live gallery during the sitting and never from memory: - https://<link> | by: <designer or studio> | take: <its signature, the one thing we borrow> | not: <what we leave behind> | seen: <still or live>. The link is bare, with no angle brackets. seen: live only when the page was opened in a browser and watched; a gallery still or fetched page text is seen: still, and vouches for look only, never motion.>
+<optional, at most one plain line that does not start with a dash: a note about the references, for example where behavior comes from instead.>

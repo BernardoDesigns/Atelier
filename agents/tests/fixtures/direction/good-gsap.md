@@ -40,5 +40,6 @@ A tide table you can trust at 6am: plain numbers on painted steel, with one sign
 
 ## References
 
-- https://gallery.example/north-sea-tide-tables | by: Example Studio | take: tabular numerals set as large as the headline | not: its navy on navy, too low in contrast for 6am
-- https://gallery.example/river-crossing | by: A. Example | take: a route that draws itself as you scroll | not: the sound design
+- https://gallery.example/north-sea-tide-tables | by: Example Studio | take: tabular numerals set as large as the headline | not: its navy on navy, too low in contrast for 6am | seen: still
+- https://gallery.example/river-crossing | by: A. Example | take: a route that draws itself as you scroll | not: the sound design | seen: live
+The row's 200ms slide comes from the SPEC, not from a reference.

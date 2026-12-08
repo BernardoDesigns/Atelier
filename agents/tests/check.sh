@@ -632,7 +632,9 @@ check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" 
 for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines" \
     "type-no-limits:is not a face with its job and limits" "no-type:they must be ## Mood, ## Palette, ## Type, ## Light and motion" \
     "no-motion-stack:## Light and motion has 0 \"- Motion stack:\" lines" "gsap-checked:are filmed only, never checked" "gsap-no-skills:the motion stack names GSAP" \
-    "no-references:## Never, ## References, in that order" "reference-no-take:\"- The tide-table poster everyone remembers | by: unknown | not: its colors\" is not a cited reference"; do
+    "no-references:## Never, ## References, in that order" "reference-no-take:\"- The tide-table poster everyone remembers | by: unknown | not: its colors\" is not a cited reference" \
+    "reference-no-seen:for 6am\" is not a cited reference" "reference-seen-video:seen: a screen recording\" is not a cited reference" \
+    "two-notes:## References holds at most one plain note line; this is the second: \"Every reference here"; do
   check "direction-check: bad-${dbad%%:*} fails for that alone" \
     bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$DIRCHECK" "$FIX/direction/bad-${dbad%%:*}.md" "${dbad#*:}"
@@ -645,6 +647,15 @@ check "direction template: a Motion stack line with the three tiers, the GSAP sk
     && grep -Fq "GSAP, Lenis and any other requestAnimationFrame library is filmed only, never token-checked." "$0" \
     && grep -Fq -- "- GSAP skills: GreenSock'"'"'s official skills are vetted and pinned before install, Builder only." "$0" \
     && grep -Fxq "## References" "$0" && grep -Fq "never from memory: - https://<link> | by: <designer or studio> | take: " "$0"' "$ROOT/templates/direction.md"
+# Motion-lab finding 7: a reference says how it was seen, and References takes one plain note line.
+check "direction-check: the GSAP fixture carries a seen: live reference and one note line" \
+  bash -c 'grep -q "| seen: live$" "$0" && [ "$(sed -n 45p "$0" | cut -c1-9)" = "The row'"'"'s" ]' "$FIX/direction/good-gsap.md"
+check "template, rand and critic: seen: still or live, ask before marking live, a still vouches for look only" \
+  bash -c 'grep -Fq "| not: <what we leave behind> | seen: <still or live>." "$0" && grep -Fq "optional, at most one plain line that does not start with a dash" "$0" \
+    && grep -Fq "Before you mark one \`seen: live\`, ask to open its live page in a browser and watch it" "$1" \
+    && grep -Fq "is \`seen: still\`, and its \`take:\` is about look only, never motion" "$1" \
+    && grep -Fq "entry marked \`seen: still\` vouches for look only: never cite it for how something moves" "$2"' \
+  "$ROOT/templates/direction.md" "$ROOT/commands/rand.md" "$CRITIC"
 check "rand: references come from a live gallery before any direction, and the motion stack is asked before any motion" \
   bash -c 'grep -Fq "**References, before you show any direction.** Pull them from a live gallery in this sitting: the Muzli connector when the session has it" "$0" \
     && grep -Fq "Never cite a reference from memory." "$0" && grep -Fq "**The motion stack, before any motion is built.**" "$0" \

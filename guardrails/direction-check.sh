@@ -15,7 +15,10 @@
 #     libraries under filmed only, framer-motion under partly checked. A stack with GSAP also needs a
 #     "- GSAP skills: ... vetted and pinned before install, Builder only." line;
 #   - Motifs holds exactly three "- " lines, Never exactly five "- Never: " lines of three words or more;
-#   - References has at least one line, each "- https://<link> | by: <designer> | take: <..> | not: <..>" (U25);
+#   - References has at least one reference, each
+#     "- https://<link> | by: <designer> | take: <..> | not: <..> | seen: still" or "| seen: live" (U25,
+#     motion-lab finding 7: a still vouches for look only), and at most one plain note line, one that
+#     does not start with "- ";
 #   - no template comment or <placeholder> is left.
 # Whether a line would sit on a generic moodboard, or reads two ways, is Rand's two passes, not this.
 # Prints "direction: ok", or one "direction: <problem>" line each and exits 1.
@@ -67,8 +70,9 @@ BEGIN { want = "Mood|Palette|Type|Light and motion|Motifs|Never|References"; nh 
     if (line ~ /^- Motion stack:/) { nstack++; stackline(line) }
     else if (line ~ /^- GSAP skills: .*vetted and pinned before install.*Builder only/) skills = 1
   } else if (sec == "References") {
-    if (line !~ /^- https?:\/\/[^ |]+ \| by: [^ |][^|]*[^| ] \| take: [^ |][^|]*[^| ] \| not: [^ |]/)
-      bad("line " NR ": \"" line "\" is not a cited reference: \"- https://<link> | by: <designer> | take: <its signature> | not: <what we leave>\".")
+    if (line !~ /^- /) { if (++nnote > 1) bad("line " NR ": ## References holds at most one plain note line; this is the second: \"" line "\".") }
+    else if (line !~ /^- https?:\/\/[^ |]+ \| by: [^ |][^|]*[^| ] \| take: [^ |][^|]*[^| ] \| not: [^ |][^|]*[^| ] \| seen: (still|live)[ \t]*$/)
+      bad("line " NR ": \"" line "\" is not a cited reference: \"- https://<link> | by: <designer> | take: <its signature> | not: <what we leave> | seen: <still or live>\".")
   } else if (sec == "Motifs") {
     if (line !~ /^- [^ ]/) bad("line " NR ": a motif is one \"- \" line: \"" line "\".")
   } else if (sec == "Never") {
@@ -89,7 +93,7 @@ END {
   if (n["Light and motion"] < 1) bad("## Light and motion is empty.")
   if (nstack != 1) bad("## Light and motion has " nstack + 0 " \"- Motion stack:\" lines; it holds exactly one: \"- Motion stack: <stack> | checked: <what, or none> | partly checked: <what, or none> | filmed only: <what, or none>\".")
   if (gsap && !skills) bad("the motion stack names GSAP: ## Light and motion needs \"- GSAP skills: GreenSock\047s official skills are vetted and pinned before install, Builder only.\"")
-  if (n["References"] < 1) bad("## References is empty; it holds at least one reference from a live gallery.")
+  if (n["References"] - nnote < 1) bad("## References has no reference; it holds at least one from a live gallery.")
   if (n["Motifs"] != 3) bad("## Motifs has " n["Motifs"] + 0 " lines; it holds exactly three.")
   if (n["Never"] != 5) bad("## Never has " n["Never"] + 0 " lines; it holds exactly five.")
   exit nbad > 0
