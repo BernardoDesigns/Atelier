@@ -9,8 +9,13 @@
 #   live-check.sh           compare, print at most one line
 #   live-check.sh --where   print the resolved checkout folder and exit 0
 #   live-check.sh --ref     print the ref every Atelier command reads, "Atelier: <branch or tag> @ <hash>",
-#                           plus a warning line when it is neither main nor a tag. No network; exit 0
-#                           unless there is no checkout at all.
+#                           plus a warning line when it is neither main nor a tag. On main it also
+#                           fetches and says how far it is behind or ahead of origin/main, since "on
+#                           main" and "has the merged fix" are different facts (motion-lab finding 4).
+#                           Exit 0 unless there is no checkout at all.
+#
+# Every fetch is quiet and capped at ATELIER_FETCH_TIMEOUT seconds (default 5), so an offline or
+# hanging remote never blocks: it is reported as not checked.
 #
 # ~/.claude/atelier should be a checkout that stays on main; development happens in a worktree
 # (motion-lab finding 2). Every command runs --ref once at its start, so a session can say which
@@ -27,6 +32,25 @@ if [ -z "$dir" ]; then
     echo "live-check: no Atelier checkout at $home. Run setup.sh from the Atelier checkout, then build again."
     exit 1
 fi
+# fetch_main: fetch origin main quietly, giving up after ATELIER_FETCH_TIMEOUT seconds. Exit 0 only
+# when the fetch finished and worked.
+fetch_main() {
+    local pid i
+    GIT_TERMINAL_PROMPT=0 git -C "$dir" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 \
+        fetch --quiet origin main >/dev/null 2>&1 &
+    pid=$!
+    for ((i = 0; i < ${ATELIER_FETCH_TIMEOUT:-5} * 10; i++)); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null
+        return 1
+    fi
+    wait "$pid"
+}
+# commits <n>: "1 commit" or "<n> commits".
+commits() { if [ "$1" -eq 1 ]; then echo "1 commit"; else echo "$1 commits"; fi; }
 if [ "${1:-}" = --where ]; then
     echo "$dir"
     exit 0
@@ -41,7 +65,25 @@ if [ "${1:-}" = --ref ]; then
     hash=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)
     branch=$(git -C "$dir" branch --show-current)
     tag=$(git -C "$dir" describe --tags --exact-match HEAD 2>/dev/null)
-    echo "Atelier: ${branch:-${tag:-detached HEAD}} @ ${hash:-no commit}"
+    state=""
+    if [ "$branch" = main ]; then
+        if ! fetch_main; then
+            state=", not checked against origin/main (couldn't reach it)"
+        else
+            behind=$(git -C "$dir" rev-list --count HEAD..origin/main 2>/dev/null)
+            ahead=$(git -C "$dir" rev-list --count origin/main..HEAD 2>/dev/null)
+            if [ -z "$behind" ] || [ -z "$ahead" ]; then
+                state=", not checked (no origin/main)"
+            elif [ "$behind" -gt 0 ] && [ "$ahead" -gt 0 ]; then
+                state=", $(commits "$behind") behind and $(commits "$ahead") ahead of origin/main: put it back on origin/main, then run git -C $dir pull"
+            elif [ "$behind" -gt 0 ]; then
+                state=", $(commits "$behind") behind origin/main: run git -C $dir pull"
+            elif [ "$ahead" -gt 0 ]; then
+                state=", $(commits "$ahead") ahead of origin/main, so it runs rules that aren't merged"
+            fi
+        fi
+    fi
+    echo "Atelier: ${branch:-${tag:-detached HEAD}} @ ${hash:-no commit}$state"
     if [ "$branch" != main ] && [ -z "$tag" ]; then
         echo "Atelier warning: $dir is on ${branch:-a detached HEAD}, not main or a tag, so this session runs rules that aren't released. $fix"
     fi
@@ -56,7 +98,7 @@ if [ "$branch" != main ]; then
     echo "live-check: the Atelier checkout at $dir is on ${branch:-a detached HEAD}, not main, so it wasn't compared with origin/main. Carrying on."
     exit 0
 fi
-if ! GIT_TERMINAL_PROMPT=0 git -C "$dir" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet origin main >/dev/null 2>&1; then
+if ! fetch_main; then
     echo "live-check: couldn't reach GitHub, so the Atelier checkout at $dir wasn't compared with origin/main. Carrying on."
     exit 0
 fi

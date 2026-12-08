@@ -101,12 +101,12 @@ rm "$LINK"; mkdir -p "$ROOT/plain/notgit"; ln -s "$ROOT/plain/notgit" "$LINK"
 lc
 expect "not git: exit 0 and says so" "$([ "$code" -eq 0 ] && grep -Fq "is not a git checkout" <<<"$out"; echo $?)" "exit $code: $out"
 
-# 10. --ref: the ref every command prints once at its start (motion-lab finding 2). No network.
+# 10. --ref: the ref every command prints once at its start (motion-lab finding 2).
 setup refmain
 head=$(g -C "$CO" rev-parse --short HEAD)
-g -C "$CO" remote set-url origin "$ROOT/refmain/nowhere.git"
 lc --ref
-expect "ref: main prints one line, branch and short hash, no warning" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: main @ $head" ]; echo $?)" "exit $code: $out"
+expect "ref: main level with origin prints one line, branch and short hash, no warning" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: main @ $head" ]; echo $?)" "exit $code: $out"
+g -C "$CO" remote set-url origin "$ROOT/refmain/nowhere.git"
 g -C "$CO" tag v9.9.9; g -C "$CO" switch -q --detach v9.9.9
 lc --ref
 expect "ref: a detached tag names the tag, no warning" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: v9.9.9 @ $head" ]; echo $?)" "exit $code: $out"
@@ -126,6 +126,36 @@ setup refplain
 rm "$LINK"; mkdir -p "$ROOT/refplain/notgit"; ln -s "$ROOT/refplain/notgit" "$LINK"
 lc --ref
 expect "ref: not a git checkout says so and warns, exit 0" "$([ "$code" -eq 0 ] && grep -Fq "(not a git checkout)" <<<"$out" && grep -Fq "Atelier warning:" <<<"$out"; echo $?)" "exit $code: $out"
+
+# 11. --ref on main says how it stands against origin/main (motion-lab finding 4): on main is not
+# the same as having the merged fix.
+setup refbehind
+head=$(g -C "$CO" rev-parse --short HEAD)
+push_upstream 2
+lc --ref
+expect "ref: behind names the count and the pull, exit 0" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: main @ $head, 2 commits behind origin/main: run git -C $CO pull" ]; echo $?)" "exit $code: $out"
+setup refahead
+echo local >>"$CO/f"; g -C "$CO" commit -qam local
+head=$(g -C "$CO" rev-parse --short HEAD)
+lc --ref
+expect "ref: ahead says its rules aren't merged" "$([ "$code" -eq 0 ] && [ "$out" = "Atelier: main @ $head, 1 commit ahead of origin/main, so it runs rules that aren't merged" ]; echo $?)" "exit $code: $out"
+setup refdiverged
+push_upstream 1
+echo local >>"$CO/f"; g -C "$CO" commit -qam local
+lc --ref
+expect "ref: diverged gives both counts" "$([ "$code" -eq 0 ] && grep -Fq ", 1 commit behind and 1 commit ahead of origin/main" <<<"$out"; echo $?)" "exit $code: $out"
+setup refoffline
+push_upstream 1
+g -C "$CO" fetch -q origin
+g -C "$CO" remote set-url origin "$ROOT/refoffline/nowhere.git"
+lc --ref
+expect "ref: offline says it couldn't check, never uses a stale origin/main" "$([ "$code" -eq 0 ] && grep -Fq "not checked against origin/main (couldn't reach it)" <<<"$out" && ! grep -Fq behind <<<"$out"; echo $?)" "exit $code: $out"
+setup refhang
+g -C "$CO" remote set-url origin "ssh://example.invalid/atelier.git"
+start=$SECONDS
+(cd "$ROOT" && ATELIER_HOME="$LINK" ATELIER_FETCH_TIMEOUT=1 GIT_SSH_COMMAND="sleep 5" bash "$LC" --ref) >"$ROOT/out" 2>&1; code=$?; out=$(cat "$ROOT/out")
+took=$((SECONDS - start))
+expect "ref: a hanging remote is given up on at the cap and reported as not checked" "$([ "$code" -eq 0 ] && [ "$took" -le 3 ] && grep -Fq "couldn't reach it" <<<"$out"; echo $?)" "exit $code, ${took}s: $out"
 
 echo "live-check: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

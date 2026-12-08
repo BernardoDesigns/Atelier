@@ -72,7 +72,8 @@ fi
 # symlink is ever replaced; anything else sitting there is left alone.
 # The checkout it points at stays on main: every command reads it live, so a
 # branch checked out there changes the rules under a running build (motion-lab
-# finding 2). Development happens in a worktree. Commands print the ref they
+# finding 2), and is pulled after every merge, since on main is not the same
+# as having the merged fix (finding 4). Development happens in a worktree. Commands print the ref they
 # read (guardrails/live-check.sh --ref).
 ATELIER_LINK="$CLAUDE_DIR/atelier"
 GIT_DIR_ABS="$(cd "$REPO_DIR" 2>/dev/null && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P)"
@@ -92,6 +93,7 @@ else
     if ln -sfn "$REPO_DIR" "$ATELIER_LINK"; then
         echo "Done! ~/.claude/atelier -> $REPO_DIR"
         echo "Keep $REPO_DIR on main: every Atelier command reads it. Develop in a worktree, e.g. git -C $REPO_DIR worktree add ../Atelier-dev"
+        echo "After any Atelier PR merges, pull it: git -C $REPO_DIR pull --ff-only"
         BRANCH_NOW="$(git -C "$REPO_DIR" branch --show-current 2>/dev/null)"
         if [ -n "$BRANCH_NOW" ] && [ "$BRANCH_NOW" != main ]; then
             echo "WARNING: $REPO_DIR is on $BRANCH_NOW, not main, so Atelier commands will run that branch's rules. Switch it back to main."
