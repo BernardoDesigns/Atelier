@@ -46,7 +46,7 @@ const TOOLS = [
   },
   {
     name: 'scroll',
-    description: 'Scroll the page by about one screen.',
+    description: 'Scroll the page by about one screen. Where the page changes as it scrolls, the scroll is a quarter of a screen and costs half a step: scroll again to see the next part.',
     inputSchema: schema({ direction: { type: 'string', enum: ['down', 'up'] }, why: WHY, sure: SURE }, ['direction', 'why', 'sure']),
   },
   {
