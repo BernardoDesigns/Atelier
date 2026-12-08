@@ -1,7 +1,8 @@
 // Motion mode, scrub: scroll-linked motion filmed at scroll positions through a section, not over time.
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
-import { validatePlan, scrubPositions, positionsOf, PlanError } from '../src/plan.mjs';
+import { validatePlan, scrubPositions, positionsOf, PlanError, BREAKPOINTS } from '../src/plan.mjs';
+import { installFixtureRoutes } from '../src/run.mjs';
 import path from 'node:path';
 
 test.describe.configure({ mode: 'serial' });
@@ -200,6 +201,27 @@ test('a stepped-opacity reduced override is filmed as the page shows it: the red
   const [gap, late, never] = await Promise.all([end('gap'), end('gap-late'), end('gap-never')]);
   expect(gap.equals(late)).toBe(true);
   expect(gap.equals(never)).toBe(false);
+});
+
+// The guard on the cause, not the check: the harness's reduced frames against a plain browser that has no hold,
+// no fake clock and no stepping, under reduced motion, scrolled to the same place.
+test('the reduced-motion frames of a scrub are what a fresh browser shows at the same scroll position', async ({ browser }) => {
+  const t = motion(S.manifest, 'gap');
+  const context = await browser.newContext({ viewport: { width: BREAKPOINTS.sm, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce' });
+  try {
+    await installFixtureRoutes(context, 'http://fixture.test', fixtures('motion'));
+    const page = await context.newPage();
+    await page.goto('http://fixture.test/scrub-reduced-gap.html');
+    const fresh = async (y) => {
+      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      return page.screenshot({ animations: 'allow' });
+    };
+    expect((await fresh(t.scrollY[0])).equals(await S.file(t.reducedFrames.first)), 'first position').toBe(true);
+    expect((await fresh(t.scrollY[t.scrollY.length - 1])).equals(await S.file(t.reducedFrames.last)), 'last position').toBe(true);
+  } finally {
+    await context.close();
+  }
 });
 
 test('reduced motion fails when a piece is missing at a position where the normal run has finished it, or never shows', () => {

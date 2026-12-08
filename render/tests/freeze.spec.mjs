@@ -103,6 +103,11 @@ test.describe('freeze, then replay', () => {
     expect(log.steps[0]).toMatchObject({ tool: 'type', text: 'stove', submit: true, target: { role: 'searchbox', name: 'Search gear' } });
     const src = specSource(await passed(), { steps: [log.steps[0]], skipped: [] }, { serve: 'site', hostRoot: '../..', source: { path: 'log.json', sha256: 'x' } });
     expect(src).toContain('await typeInto(control, "stove", true);');
+    // A short scroll replays as a short scroll, a full one as before (finding 11).
+    const scroll = (short) => ({ n: 1, tool: 'scroll', target: null, direction: 'down', ...(short ? { short } : {}), why: 'x', urlAfter: '/' });
+    const scrolled = specSource(await passed(), { steps: [scroll(true), { ...scroll(false), n: 2 }], skipped: [] }, { serve: 'site', hostRoot: '../..', source: { path: 'log.json', sha256: 'x' } });
+    expect(scrolled).toContain('await scrollPage(page, "down", true);');
+    expect(scrolled).toContain('await scrollPage(page, "down");');
   });
 
   test('the CLI freezes from the host root, and refuses with the reason and exit 1', async () => {

@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { probe } from './walk.mjs';
+import { probe, scrollStep } from './walk.mjs';
 
 export const HEADER = 'Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk.';
 export const OUT = path.join('e2e', 'frozen');
@@ -62,7 +62,7 @@ function stepCode(s, baseUrl) {
   if (s.tool === 'click') lines.push('await control.click();');
   if (s.tool === 'type') lines.push(`await typeInto(control, ${J(s.text)}, ${s.submit === true});`);
   if (s.tool === 'press') lines.push(`await page.keyboard.press(${J(s.key === 'Space' ? ' ' : s.key)});`);
-  if (s.tool === 'scroll') lines.push(`await scrollPage(page, ${J(s.direction)});`);
+  if (s.tool === 'scroll') lines.push(`await scrollPage(page, ${J(s.direction)}${s.short ? ', true' : ''});`);
   if (s.tool === 'back') lines.push('await page.goBack();');
   lines.push(`await expect(page, ${J(`step ${s.n}: the page should be at ${s.urlAfter}`)}).toHaveURL(${J(new URL(s.urlAfter, baseUrl).href)});`);
   return `  // why: ${s.why.replace(/\s+/g, ' ')}\n  await test.step(${J(head)}, async () => {\n${lines.map((l) => '    ' + l).join('\n')}\n  });`;
@@ -138,11 +138,11 @@ export async function isDone(page, d) {
   return true;
 }
 
-export async function scrollPage(page, dir) {
-  await page.evaluate((d) => {
-    const step = Math.max(100, window.innerHeight - 100);
-    window.scrollBy({ top: d === 'down' ? step : -step, left: 0, behavior: 'instant' });
-  }, dir);
+// The walk's own scroll step, copied at freeze time. short: the walk's step was a short one (a quarter of the screen).
+const scrollStep = ${scrollStep.toString()};
+
+export async function scrollPage(page, dir, short = false) {
+  await page.evaluate(scrollStep, { direction: dir, short });
 }
 
 export async function typeInto(control, text, submit) {
