@@ -441,6 +441,13 @@ async function cleanSlugDir(outDir, slugDir) {
   }
 }
 
+// What a still covers. Normally the full page, clipped to the viewport width. A still whose setup scrolled is the
+// viewport where the scroll left it: Chromium resizes the viewport to take a full-page shot, which moves the
+// scroll position (2080 became 1309 on a pinned page), so the PNG showed the page at another place than the one
+// the setup asked for, with its scroll-linked build-up half done (motion-lab finding 9).
+const scrolled = (target) => (target.setup || []).some((s) => 'scroll' in s);
+const shotArea = (target, width, height) => (scrolled(target) ? {} : { fullPage: true, clip: { x: 0, y: 0, width, height } });
+
 // Opt-in 2x still for a target with "scale": 2: the same state, set up the same way, shot again at
 // deviceScaleFactor 2 in a context of its own, for judging icon and label alignment by eye (failures.md
 // F41). The 1x shot stays the one every check reads; a 2x that fails only adds error2x, never changes status.
@@ -469,7 +476,7 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
     try {
       height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, VIEWPORT_HEIGHT);
     } catch {}
-    await page.screenshot({ path: path.join(slugDir, file), fullPage: true, clip: { x: 0, y: 0, width, height }, animations: 'allow' });
+    await page.screenshot({ path: path.join(slugDir, file), ...shotArea(target, width, height), animations: 'allow' });
     return { path2x: file };
   } catch (err) {
     return { error2x: String(err.message).split('\n')[0] };
@@ -546,15 +553,10 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   const over = m.scrollWidth - width;
                   shot.overflowX = over > 1 ? over : 0;
                   // A setup that scrolled: where the page stands in this shot, so the reader knows where to look.
-                  if ((target.setup || []).some((s) => 'scroll' in s)) shot.scrollY = Math.round(await page.evaluate('window.scrollY'));
+                  if (scrolled(target)) shot.scrollY = Math.round(await page.evaluate('window.scrollY'));
                   if (shot.overflowX > 0 && m.culprit) shot.overflowBy = m.culprit;
                 } catch {}
-                await page.screenshot({
-                  path: path.join(slugDir, file),
-                  fullPage: true,
-                  clip: { x: 0, y: 0, width, height },
-                  animations: 'allow',
-                });
+                await page.screenshot({ path: path.join(slugDir, file), ...shotArea(target, width, height), animations: 'allow' });
               } catch (err) {
                 shot.status = 'error';
                 shot.error = String(err.message).split('\n')[0];
