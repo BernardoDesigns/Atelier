@@ -530,7 +530,7 @@ build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
     && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'Size section of' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'"
 builder_source_only() {
   has "$SPECW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SPECW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -564,15 +564,22 @@ source_pathspec_counts_source_only() {
         vendor/lib/index.js app/vendor/shim.ts third-party/x/readme.md packages/ui/third_party/a.ts; do
       printf 'a\nb\nc\n' > "$f"
     done
+    # Motion-lab finding 8: the SPEC and Atelier's own files in the host never count. The host's other docs do.
+    mkdir -p docs apps/web .atelier
+    for f in SPEC.md apps/web/SPEC.md docs/direction.md docs/atelier-status.md .atelier/assumptions.md docs/notes.md; do
+      printf 'a\nb\nc\n' > "$f"
+    done
     git add -A && git commit -q -m feat
     printf 'x\n' >> app/page.tsx
     printf 'x\nx\n' >> app/page.test.tsx
     printf 'x\n' >> app/page.module.css
     printf 'x\n' >> public/fonts/inter/OFL.txt
     printf 'x\n' >> vendor/lib/index.js
+    printf 'x\n' >> SPEC.md
+    printf 'x\n' >> docs/direction.md
     committed=$(eval "git diff --shortstat main...HEAD $SRC_PATHSPEC")
     pending=$(eval "git diff --shortstat HEAD $SRC_PATHSPEC")
-    echo "$committed" | grep -q '1 file changed, 3 insertions(+), 1 deletion(-)' || exit 1
+    echo "$committed" | grep -q '2 files changed, 6 insertions(+), 1 deletion(-)' || exit 1
     echo "$pending" | grep -q '1 file changed, 1 insertion(+)' || exit 1
   )
   out=$?
