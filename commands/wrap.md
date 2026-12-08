@@ -5,6 +5,8 @@ description: Close a session. Critic review, assumption check, one-line verdict,
 
 Close the session in five steps, in order. The review happens here in the session. The PR is the result of the review, never the place for it.
 
+**Atelier ref.** Once, at the start, run `bash ~/.claude/atelier/guardrails/live-check.sh --ref` as the only command on the line and show the user what it prints, warning included. It names the Atelier this session reads; don't run it again in this command.
+
 ## Opening check
 
 Run exactly this, as the only command on the line:

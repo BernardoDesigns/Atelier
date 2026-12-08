@@ -8,6 +8,13 @@
 #
 #   live-check.sh           compare, print at most one line
 #   live-check.sh --where   print the resolved checkout folder and exit 0
+#   live-check.sh --ref     print the ref every Atelier command reads, "Atelier: <branch or tag> @ <hash>",
+#                           plus a warning line when it is neither main nor a tag. No network; exit 0
+#                           unless there is no checkout at all.
+#
+# ~/.claude/atelier should be a checkout that stays on main; development happens in a worktree
+# (motion-lab finding 2). Every command runs --ref once at its start, so a session can say which
+# Atelier it ran.
 #
 # Exit 1, stop the build: the checkout is behind origin/main, or there is no checkout.
 # Exit 0, go on: level (no output), or a one-line warning that it is ahead of origin/main,
@@ -22,6 +29,22 @@ if [ -z "$dir" ]; then
 fi
 if [ "${1:-}" = --where ]; then
     echo "$dir"
+    exit 0
+fi
+if [ "${1:-}" = --ref ]; then
+    fix="Put $dir back on main and develop in a worktree (README, New machine setup)."
+    if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+        echo "Atelier: $dir (not a git checkout)"
+        echo "Atelier warning: no branch or tag to name, so this session can't say which Atelier it runs. $fix"
+        exit 0
+    fi
+    hash=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)
+    branch=$(git -C "$dir" branch --show-current)
+    tag=$(git -C "$dir" describe --tags --exact-match HEAD 2>/dev/null)
+    echo "Atelier: ${branch:-${tag:-detached HEAD}} @ ${hash:-no commit}"
+    if [ "$branch" != main ] && [ -z "$tag" ]; then
+        echo "Atelier warning: $dir is on ${branch:-a detached HEAD}, not main or a tag, so this session runs rules that aren't released. $fix"
+    fi
     exit 0
 fi
 if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then

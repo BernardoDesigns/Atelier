@@ -5,6 +5,8 @@ description: Interviews the user, then writes a complete SPEC.md for a UI build 
 
 # Spec interview
 
+**Atelier ref.** Once, at the start, run `bash ~/.claude/atelier/guardrails/live-check.sh --ref` as the only command on the line and show the user what it prints, warning included. It names the Atelier this session reads; don't run it again in this command.
+
 Read both of these files before your first question, and follow them:
 
 - `~/.claude/atelier/disciplines/interview.md`: how to run the interview.

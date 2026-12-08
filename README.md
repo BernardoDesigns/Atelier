@@ -161,7 +161,7 @@ To use it, add one line to your own `~/.claude/CLAUDE.md`:
 @~/.claude/atelier/global/CLAUDE.md
 ```
 
-`setup.sh` creates the `~/.claude/atelier` link to your checkout. Personal rules stay in your own file, which is never part of this repo.
+`setup.sh` creates the `~/.claude/atelier` link to your checkout, which stays on `main`; develop in a worktree (see New machine setup). Personal rules stay in your own file, which is never part of this repo.
 
 ### The contract files
 
@@ -310,6 +310,8 @@ Then open a new terminal. `setup.sh`:
 - re-applies whichever extras this machine had on (none until you turn one on)
 - builds the Aurora HUD and starts it at login (skip with `bash setup.sh --no-hud`)
 - backs up any existing file it would replace (timestamped), and is safe to re-run
+
+**Keep the checkout on main.** `~/.claude/atelier` must point at a checkout that stays on `main` (or a release tag). Every Atelier command reads its contracts, templates and guardrails through that link while it runs, so a branch checked out there changes the rules under a running build. Do all development in a worktree instead: `git -C ~/LocalDev/Atelier worktree add ~/LocalDev/Atelier-dev`. Each command prints the ref it reads once at its start, `Atelier: main @ <hash>`, and warns when it is neither `main` nor a tag (`bash guardrails/live-check.sh --ref`).
 
 **Heads up on the guardrails.** The network hook is a `python3` script. If `python3` is missing, every Bash tool call is blocked ("Atelier network guardrail failed, so this is blocked. Check python3, or re-run guardrails/install.sh") until you install it or remove the hook. `setup.sh` also edits `~/.claude/settings.json` now, so it applies to every repo on the machine. It adds ask rules for destructive commands, a few allow rules (curl to local hosts only, scripts in a project's `tools/` run with `.venv/bin/python` or `node`, and `npm test`, `npm run lint`, `npm run build`), and two hooks: one for writes outside the current repo, one for curl or wget to anything that isn't local. It removes the broad allow rules listed in `guardrails/permissions-retired.json`, from that file and from `~/.claude/settings.local.json`. A file that changes is backed up beside the original as `.bak.<date>-<time>-<step>`; no backup means that file wasn't touched. To undo, restore a backup (the commands below take the newest one) and start a new Claude Code session:
 

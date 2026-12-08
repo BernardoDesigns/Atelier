@@ -2,7 +2,7 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, loop-gaps, live-check, reason-parity,
-#                                             fast-gate-baseline, fast-gate-real)
+#                                             exec-bits, fast-gate-baseline, fast-gate-real)
 #
 # One-time setup: fast-gate-real runs a real TypeScript compiler. Install it with
 #   cd guardrails/tests && npm ci
@@ -61,6 +61,7 @@ run_session_tests() { run_suite session-scripts.sh 1; }
 run_loop_gap_tests() { run_suite loop-gaps.sh 1; }
 run_live_check_tests() { run_suite live-check.sh 1; }
 run_reason_parity_tests() { run_suite reason-parity.sh 1; }
+run_exec_bit_tests() { run_suite exec-bits.sh 1; }
 run_gate_baseline_tests() { run_suite fast-gate-baseline.sh 1; }
 run_gate_real_tests() { run_suite fast-gate-real.sh 1; }
 
@@ -77,6 +78,7 @@ if [ -z "$only" ] || [ "$only" = session-scripts ]; then known=1; run_session_te
 if [ -z "$only" ] || [ "$only" = loop-gaps ]; then known=1; run_loop_gap_tests; fi
 if [ -z "$only" ] || [ "$only" = live-check ]; then known=1; run_live_check_tests; fi
 if [ -z "$only" ] || [ "$only" = reason-parity ]; then known=1; run_reason_parity_tests; fi
+if [ -z "$only" ] || [ "$only" = exec-bits ]; then known=1; run_exec_bit_tests; fi
 if [ -z "$only" ] || [ "$only" = fast-gate-baseline ]; then known=1; run_gate_baseline_tests; fi
 if [ -z "$only" ] || [ "$only" = fast-gate-real ]; then known=1; run_gate_real_tests; fi
 if [ -z "$only" ] || [ "$only" = installer ]; then known=1; run_installer_tests; fi

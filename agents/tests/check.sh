@@ -603,21 +603,26 @@ check "validator: a broken promise with no Spec gap tag is rejected, for that al
 DIRCHECK="$ROOT/guardrails/direction-check.sh"
 check "critic: audits the shots against docs/direction.md, cites the line, Never and color at least major, motif minor" \
   bash -c 'grep -Fq "When the host repo has \`docs/direction.md\`, audit the shots against it" "$0" && grep -Fq "\`Direction: docs/direction.md:<line> \"<that line, quoted whole>\"\`" "$0" \
-    && grep -Fq "A broken \`Never:\` line or a color outside its places is at least \`major\`" "$0" && grep -Fq "A missing motif is \`minor\`" "$0"' "$CRITIC"
+    && grep -Fq "A broken \`Never:\` line or a color outside its places is at least \`major\`" "$0" && grep -Fq "A missing motif is \`minor\`" "$0" \
+    && grep -Fq "a face doing a job its \`Type\` line doesn" "$0" && grep -Fq "So is a face outside its \`Type\` line." "$0"' "$CRITIC"
 check "critique template: a direction finding carries its Direction line, Never and color at least major" \
   bash -c 'grep -Fq "\`Direction: docs/direction.md:<line> \"<the line>\"\`" "$0" && grep -Fq "a broken \`Never:\` line or a color outside its places is at least \`major\`" "$0"' "$CRITIQUE_TEMPLATE"
 check "fixture: the expected critique cites a Never line of the direction fixture, as major, and validates" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major." "$1" \
-    && [ "$(sed -n 29p "$2")" = "- Never: a gradient, in any color, on any surface." ] \
-    && grep -Fxq "   Direction: docs/direction.md:29 \"- Never: a gradient, in any color, on any surface.\"" "$1" \
-    && [ "$(sed -n 23p "$2" | cut -c1-20)" = "- The waterline rule" ]' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
+    && [ "$(sed -n 34p "$2")" = "- Never: a gradient, in any color, on any surface." ] \
+    && grep -Fxq "   Direction: docs/direction.md:34 \"- Never: a gradient, in any color, on any surface.\"" "$1" \
+    && [ "$(sed -n 28p "$2" | cut -c1-20)" = "- The waterline rule" ]' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
+check "fixture: the expected critique cites a Type line, quoted whole from the direction fixture, as major" \
+  bash -c 'grep -Fq "3. Severity: major." "$0" && [ "$(sed -n 16p "$1" | cut -c1-15)" = "- IBM Plex Mono" ] \
+    && grep -Fxq "   Direction: docs/direction.md:17 \"$(sed -n 17p "$1")\"" "$0"' "$FIX/critique-good-direction.md" "$FIX/direction/good.md"
 for dbad in "minor:at least major" "no-line:write it as Direction: docs/direction.md:<line>" "diff:its evidence is a Screenshot or Frames line"; do
   check "validator: direction finding, bad-${dbad%%:*}, is rejected for that alone" \
     bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$HERE/check.sh" "$FIX/critique-bad-direction-${dbad%%:*}.md" "${dbad#*:}"
 done
 check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good.md"
-for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines"; do
+for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines" \
+    "type-no-limits:is not a face with its job and limits" "no-type:they must be ## Mood, ## Palette, ## Type, ## Light and motion"; do
   check "direction-check: bad-${dbad%%:*} fails for that alone" \
     bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$DIRCHECK" "$FIX/direction/bad-${dbad%%:*}.md" "${dbad#*:}"
@@ -627,7 +632,13 @@ check "rand: a new identity sitting ends in docs/direction.md on a yes, two coun
   bash -c 'grep -Fq "Only when the sitting is for a new visual identity" "$0" && grep -Fq "write it only on a yes" "$0" \
     && grep -Fq "\`Moodboard pass: <n> lines read, <m> cut.\`" "$0" && grep -Fq "Read the ambiguity pass section of \`~/.claude/atelier/disciplines/spec-writing.md\`" "$0" \
     && grep -Fq "guardrails/direction-check.sh docs/direction.md" "$0" && grep -Fq "only at \`direction: ok\`" "$0" \
+    && grep -Fq "give each face its own \`## Type\` line: the face, the job it sets, and its limits" "$0" \
+    && grep -Fq "each palette, type, light and motion, motif and \`Never:\` line" "$0" \
     && ! grep -Fq "No adjective without a noun" "$0"' "$ROOT/commands/rand.md"
+check "every Atelier command and the spec skill prints the Atelier ref once, with the same paragraph (motion-lab finding 2)" \
+  bash -c 'p="**Atelier ref.** Once, at the start, run \`bash ~/.claude/atelier/guardrails/live-check.sh --ref\` as the only command on the line and show the user what it prints, warning included."
+    for f in "$@"; do grep -Fq "$p" "$f" || { echo "no Atelier ref paragraph: $f"; exit 1; }; done' _ \
+  "$ROOT"/commands/*.md "$ROOT/skills/spec/SKILL.md"
 check "eames and the spec homework work inside docs/direction.md, say back its Never lines and cite it under Visual baseline" \
   bash -c 'grep -Fq "When the host repo has a direction file,** \`docs/direction.md\`" "$0" && grep -Fq "Say back its five \`Never:\` lines word for word" "$1" \
     && grep -Fq "\`Direction: docs/direction.md\`, under the baseline" "$1"' "$ROOT/commands/eames.md" "$SPECW"
