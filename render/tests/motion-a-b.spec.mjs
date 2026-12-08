@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(cleanupTmp);
@@ -178,12 +179,38 @@ test('default shots are light at sm and light at lg', () => {
   expect(got).toEqual(['light.lg', 'light.sm']);
 });
 
-test('determinism: the clean fixture rendered twice gives byte-identical frames and contact sheet', async () => {
+// Evidence only: both PNGs and a diff (red where a pixel differs) go in the test's output folder, which CI uploads.
+async function keepDiff(browser, testInfo, name, a, b) {
+  for (const [kind, buf] of [['expected', a], ['actual', b]]) await writeFile(testInfo.outputPath(`${kind}-${name}`), buf);
+  const page = await browser.newPage();
+  const [count, png] = await page.evaluate(async (srcs) => {
+    const [[canvas, ctx, x], [, , y]] = await Promise.all(srcs.map(async (s) => {
+      const img = Object.assign(new Image(), { src: `data:image/png;base64,${s}` });
+      await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      return [c, g, g.getImageData(0, 0, c.width, c.height)];
+    }));
+    let n = 0;
+    for (let i = 0; i < x.data.length; i += 4) {
+      if ([0, 1, 2, 3].every((k) => x.data[i + k] === y.data[i + k])) x.data[i + 3] = 60;
+      else { n++; x.data.set([255, 0, 0, 255], i); }
+    }
+    ctx.putImageData(x, 0, 0);
+    return [n, canvas.toDataURL().split(',')[1]];
+  }, [a.toString('base64'), b.toString('base64')]);
+  await writeFile(testInfo.outputPath(`diff-${count}px-${name}`), Buffer.from(png, 'base64'));
+}
+
+test('determinism: the clean fixture rendered twice gives byte-identical frames and contact sheet', async ({ browser }, testInfo) => {
   const a = motionOf(A.manifest, 'clean')[0];
   const b = motionOf(B.manifest, 'clean')[0];
   expect(b.frames).toEqual(a.frames);
   for (const f of [...a.frames, a.contactSheet, a.reducedFrames.first, a.reducedFrames.last]) {
-    expect((await A.file(f)).equals(await B.file(f)), f).toBe(true);
+    const [x, y] = [await A.file(f), await B.file(f)];
+    if (!x.equals(y)) await keepDiff(browser, testInfo, f, x, y).catch(() => {});
+    expect(x.equals(y), f).toBe(true);
   }
 });
 
