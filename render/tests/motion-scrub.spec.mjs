@@ -25,6 +25,9 @@ test.beforeAll(async () => {
     scrub('scrub-js-ignored', '#story', { url: '/scrub-js.html?ignore-reduced', range: 'contain', frames: 6 }),
     scrub('scrub-js-cover', '#story', { url: '/scrub-js.html' }),
     scrub('scrub-missing', '#nope', { url: '/scrub-css.html' }),
+    scrub('gap', '#story', { url: '/scrub-reduced-gap.html', range: 'contain' }),
+    scrub('gap-late', '#story', { url: '/scrub-reduced-gap.html?late', range: 'contain' }),
+    scrub('gap-never', '#story', { url: '/scrub-reduced-gap.html?never', range: 'contain' }),
   ], { tokens: TOKENS });
 });
 
@@ -65,8 +68,11 @@ test('a CSS view() timeline is freed from the hold and filmed at 0, 25, 50, 75 a
   expect(rm.status, JSON.stringify(rm)).toBe('pass');
   expect(rm.details.normalMovingElements).toBe(1);
   expect(rm.details.unchecked?.scrollDriven).toBeUndefined();
-  // Tokens: the easing is checked, the 1s duration is not (scroll is not time), and it is listed as unchecked.
-  expect(t.checks.tokens.status).toBe('pass');
+  // Tokens: the easing is checked, the 1s duration is not (scroll is not time). So it is never a pass: the
+  // status is not-checked, and the reason counts what was compared (finding 13).
+  expect(t.checks.tokens.status).toBe('not-checked');
+  expect(t.checks.tokens.reason).toBe('0 of 1 animation(s) checked in full (duration and easing) and on token; 1 scroll-driven: easing on token, duration not applicable');
+  expect(t.checks.tokens.details).toMatchObject({ animations: 1, checkedInFull: 0, easingOnly: 1 });
   expect(t.checks.tokens.details.unchecked.scrollDriven.join(' ')).toContain('div.panel');
   expect(t.checks['layout-shift'].status).toBe('pass');
   expect(t.checks['load-budget'].status).toBe('not-checked');
@@ -111,6 +117,36 @@ test('JS scroll-linked motion that ignores reduced motion fails on the moved ele
   const rm = t.checks['reduced-motion'];
   expect(rm.status, JSON.stringify(rm)).toBe('fail');
   expect(rm.details.violations.map((v) => v.element)).toEqual(['div#dot']);
+});
+
+// Motion-lab finding 12. The page shows all five pieces under reduced motion (a stepped opacity per range). The
+// harness used to film three of them as missing, because switching its hold off and on left a stale frame.
+test('a stepped-opacity reduced override is filmed as the page shows it: the reduced strip ends with all five pieces', async () => {
+  const t = motion(S.manifest, 'gap');
+  const rm = t.checks['reduced-motion'];
+  expect(rm.status, JSON.stringify(rm)).toBe('pass');
+  expect(rm.reason).toContain('at each position the normal run has it finished');
+  // ?late ends with all five showing and no animation in force, ?never with two. The stale frame matched neither.
+  const end = (state) => S.file(motion(S.manifest, state).reducedFrames.last);
+  const [gap, late, never] = await Promise.all([end('gap'), end('gap-late'), end('gap-never')]);
+  expect(gap.equals(late)).toBe(true);
+  expect(gap.equals(never)).toBe(false);
+});
+
+test('reduced motion fails when a piece is missing at a position where the normal run has finished it, or never shows', () => {
+  // Hidden until 95% of the pin: all five are there at the end, and four are owed earlier.
+  const late = motion(S.manifest, 'gap-late').checks['reduced-motion'];
+  expect(late.status, JSON.stringify(late)).toBe('fail');
+  expect(late.details.violations.map((v) => `${v.element} ${v.value.split(',')[0]}`)).toEqual([
+    'text:Line one missing at 25% of the reduced run',
+    'text:Line two missing at 50% of the reduced run',
+    'text:Line three missing at 75% of the reduced run',
+  ]);
+  expect(late.reason).toContain('Line one is missing at 25% of the reduced run');
+  const never = motion(S.manifest, 'gap-never').checks['reduced-motion'];
+  expect(never.status, JSON.stringify(never)).toBe('fail');
+  expect(never.details.violations.map((v) => v.element)).toEqual(['text:Line four', 'text:Line three', 'text:Line two']);
+  expect(never.details.violations[0].value).toBe('missing at the end of the reduced run');
 });
 
 test('a scrub section that matches nothing is a failed transition with the reason, not a pass', () => {

@@ -88,7 +88,8 @@ test('pointer over: six frames along the diagonal, labelled by position; the fol
   expect(rm.status, JSON.stringify(rm)).toBe('pass');
   expect(rm.details.normalMovingElements).toBeGreaterThanOrEqual(2);
   expect(m.jsDriven.elements).toContain('div#blob');
-  expect(m.checks.tokens.status).toBe('pass');
+  // The script-moved follower was never compared, so tokens is not a pass (finding 13).
+  expect(m.checks.tokens.status).toBe('not-checked');
   expect(m.checks['load-budget'].status).toBe('not-checked');
   expect(m.deterministic).toBe(true);
 });
@@ -109,7 +110,9 @@ test('drag: press, move, release; the hand-moved part is not counted, the snap a
   expect(m.pointerPath[5]).toMatch(/^release at /);
   const rm = m.checks['reduced-motion'];
   expect(rm.status, JSON.stringify(rm)).toBe('pass');
-  expect(m.checks.tokens.status).toBe('pass');
+  // The snap's transition is on token, but what the script moved under the hand was never compared (finding 13).
+  expect(m.checks.tokens.status).toBe('not-checked');
+  expect(m.checks.tokens.reason).toContain('checked in full (duration and easing) and on token');
   expect(m.deterministic).toBe(true);
 });
 

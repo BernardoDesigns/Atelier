@@ -36,9 +36,10 @@ test('the run exits 0 and every check failure is data', () => {
   expect(P.res.code, P.res.stdout + P.res.stderr).toBe(0);
 });
 
-test('an animated body does not hide a rAF slide below it: tokens pass notes it, and the determinism re-run happens', () => {
+test('an animated body does not hide a rAF slide below it: tokens is not-checked and counts it, and the determinism re-run happens', () => {
   const t = motion(P.manifest, 'body-fade');
-  expect(t.checks.tokens.status).toBe('pass');
+  expect(t.checks.tokens.status).toBe('not-checked');
+  expect(t.checks.tokens.reason).toMatch(/^1 of 1 animation\(s\) checked in full \(duration and easing\) and on token; \d+ JS-driven element\(s\) not checked$/);
   expect(t.checks.tokens.details.unchecked.jsDriven.elements).toContain('div#hero');
   expect(t.jsDriven.count).toBeGreaterThan(0);
   expect(t.deterministic).toBe(true);

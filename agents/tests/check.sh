@@ -58,19 +58,21 @@ template_headings() {
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
-# Evidence kinds: Screenshot, Diff, Frames (a contact sheet), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
+# Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
   local req both=${2-}
   req=$(template_headings | paste -sd'|' -)
   awk -v req="$req" -v need_both="${both:+1}" '
     function fail(m) { print "  " m; bad = 1 }
+    # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
+    function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
     function base(p) { sub(/^.*\//, "", p); return p }
     BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = "" }
     /^## / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
+      if (open) noev(lastf)
       open = 0
       name = substr($0, 4)
       if (name == "Ranking") { sec = "Ranking"; next }
@@ -106,7 +108,7 @@ validate_critique() {
     }
     sec == "Spec drift" { drift = drift "\n" $0 }
     sec == "Findings" && /^[0-9]+\. / {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
+      if (open) noev(lastf)
       nf++; lastf = nf; open = 1; freason[nf] = $0
       if ($0 ~ /scope creep/) fscope[nf] = 1
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
@@ -154,7 +156,8 @@ validate_critique() {
     }
     sec == "Findings" && /^[ ]*(Diff|Walk): / && fdir[lastf] { fail("finding " lastf " cites the direction file: its evidence is a Screenshot or Frames line") }
     sec == "Findings" && /^[ ]*Diff: [^ :]+:[0-9]+[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; diffs++; dloc = $0; sub(/^[ ]*Diff: /, "", dloc); sub(/[ ]*$/, "", dloc); fdloc[lastf] = dloc; dfile = dloc; sub(/:[0-9]+$/, "", dfile); fdfile[lastf] = dfile; next }
-    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
+    sec == "Findings" && /^[ ]*Frames: [^ ]+\.motion-[A-Za-z0-9_-]+\.(sheet|f[0-9]+|reduced-first|reduced-last)\.png[ ]*$/ { if (!open) fail("finding " lastf " has more than one evidence line"); open = 0; frames++; if (curheavy) heavyframes++; next }
+    sec == "Findings" && /^[ ]*Frames: / { badframes[lastf] = 1 }
     sec == "Findings" && /^[ ]*Walk: \.atelier\/walk\/[A-Za-z0-9_-]+\/step-[0-9][0-9]+\.png[ ]*$/ {
       if (!open) fail("finding " lastf " has more than one evidence line")
       open = 0; nwalkev++; wl = $0; sub(/^.*step-/, "", wl); sub(/\.png.*$/, "", wl)
@@ -246,7 +249,7 @@ validate_critique() {
       verdict = $2
     }
     END {
-      if (open) fail("finding " lastf " has no evidence line (Screenshot, Diff, Frames or Walk)")
+      if (open) noev(lastf)
       if (h != n) fail("expected " n " headings, found " h)
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
       if (nf < 1) fail("no numbered findings")
@@ -1134,8 +1137,11 @@ rejects_with() { # <fixture> <text the reason must contain>
 }
 check "fixture: a Frames line plus a Screenshot line on one finding is rejected as two evidence lines" \
   rejects_with critique-bad-frames-and-screenshot.md "more than one evidence line"
-check "fixture: a Frames line that is neither a contact sheet nor a frame file is not evidence" \
-  rejects_with critique-bad-frames-not-a-sheet.md "no evidence line"
+check "fixture: a Frames line that is not a contact sheet, a frame file or a reduced-run frame is not evidence, and the reason gives the shapes" \
+  rejects_with critique-bad-frames-not-a-sheet.md "no evidence line (Screenshot, Diff, Frames or Walk). A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png"
+# Motion-lab finding 14: the frame that shows a reduced-motion failure is the reduced run's own.
+check "fixture: a Frames line that points at a reduced-run frame (.reduced-last.png) is evidence" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq ".motion-build-up.reduced-last.png" "$1"' "$HERE/check.sh" "$FIX/critique-good-motion-reduced-frame.md"
 check "fixture: n/a on G5 is rejected" rejects_with critique-bad-na-on-g5.md "n/a is allowed on G11 only"
 check "fixture: n/a on a principle is rejected" rejects_with critique-bad-na-on-principle.md "principle score out of range"
 check "fixture: n/a with transition rows in the Motion section is rejected" \

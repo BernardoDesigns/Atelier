@@ -12,7 +12,7 @@ Ranked, most important first. Every finding has a severity (`blocker`, `major` o
 
 - `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png` for anything visual or about taste.
 - `Diff: <file>:<line>` for anything about the code.
-- `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition, copied from the manifest's `contactSheet` value (or, when that is null, the first `.f<n>.png` frame file the manifest lists).
+- `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png` for anything about motion: the contact sheet of one transition, copied from the manifest's `contactSheet` value (or, when that is null, the first `.f<n>.png` frame file the manifest lists). For what only the reduced-motion run shows, cite its `.reduced-first.png` or `.reduced-last.png` frame from the manifest's `reducedFrames`.
 - `Walk: .atelier/walk/<slug>/step-NN.png` for anything the task walk found: the shot of the one step that shows the problem, which also has a row in the Walk table.
 
 A finding with none of the four evidence lines is invalid and is left out.

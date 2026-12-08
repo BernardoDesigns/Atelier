@@ -23,7 +23,7 @@ bash ~/.claude/atelier/guardrails/direction-check.sh docs/direction.md
 ## Light and motion
 
 <one line per rule: how light falls (shadow, glow, contrast) and what moves, how far and how fast>
-<exactly one line, settled before any motion is built: - Motion stack: <what moves the page> | checked: <the part Atelier's motion audit checks in full, or none> | partly checked: <or none> | filmed only: <or none>. CSS transitions, CSS animations, scroll-driven animations and Web Animations are checked. framer-motion is partly checked: opacity and filter yes, script-driven transforms no. GSAP, Lenis and any other requestAnimationFrame library is filmed only, never token-checked.>
+<exactly one line, settled before any motion is built: - Motion stack: <what moves the page> | checked: <the part Atelier's motion audit checks in full, or none> | partly checked: <or none> | filmed only: <or none>. CSS transitions, CSS animations and Web Animations are checked. CSS scroll-driven animations are partly checked: easing yes, duration no, since scroll is not time. framer-motion is partly checked: opacity and filter yes, script-driven transforms no. GSAP, Lenis and any other requestAnimationFrame library is filmed only, never token-checked.>
 <only when the stack has GSAP, one more line: - GSAP skills: GreenSock's official skills are vetted and pinned before install, Builder only.>
 
 ## Motifs
