@@ -59,4 +59,10 @@ Not walked: the parent session gave no walk log
 
 No motion in the SPEC
 
+## Direction
+
+Type: holds. Body text and labels are Atkinson Hyperlegible at 16px in default.light.sm.png.
+Motion stack: holds. The SPEC has no motion and no shot shows any.
+References: holds. Departure times are as large as the heading in default.light.lg.png, the take of the tide-tables reference.
+
 Verdict: revise

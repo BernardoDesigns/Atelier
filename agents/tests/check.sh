@@ -54,7 +54,7 @@ sorted_list() {
 # section) from before G11 existed must still validate, and so must one from before the
 # Trace or the Walk existed. Trace and Walk are strict when present.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk' -e 'Proof'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk' -e 'Proof' -e 'Direction'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
@@ -102,6 +102,12 @@ validate_critique() {
         motion++; sec = "Motion"
         if (prev != "Spec drift" && prev != "Trace" && prev != "Walk" && prev != "Proof") fail("the Motion section must come right after Spec drift (or the Trace, Walk or Proof section)")
         prev = "Motion"
+        next
+      }
+      if (name == "Direction") {
+        dirsec++; sec = "Direction"
+        if (v > 0) fail("the Direction section must come before the Verdict line")
+        prev = "Direction"
         next
       }
       h++; H[h] = name; sec = name; prev = name; next
@@ -197,6 +203,14 @@ validate_critique() {
     sec == "Proof" && NF && $0 !~ /^Verdict:/ {
       if ($0 ~ /^Proof: (holds|does not hold)\. [^ ]/) pline++
       else fail("the Proof section holds one line, Proof: holds. <what it shows> or Proof: does not hold. <what it shows>: " $0)
+      next
+    }
+    # Motion-lab finding 16: what the build was held to in the direction file, section by section.
+    sec == "Direction" && NF && $0 !~ /^Verdict:/ {
+      if ($0 ~ /^(Palette|Type|Motion stack|Motifs|Never|References): (holds\. [^ ]|broken, finding [0-9]+\. [^ ]|not checked\. [^ ])/) {
+        dk = $0; sub(/:.*$/, "", dk); dline[dk]++
+        if ($0 ~ /: broken, finding /) { db = $0; sub(/^[^:]*: broken, finding /, "", db); sub(/\..*$/, "", db); dbroken[++ndb] = db + 0 }
+      } else fail("a Direction line names a section of the direction file (Type, Motion stack, References, Palette, Motifs or Never), then holds. <what you compared>, broken, finding <n>. <what>, or not checked. <why>: " $0)
       next
     }
     sec == "Walk" && /^Outcome:/ {
@@ -309,6 +323,14 @@ validate_critique() {
       for (i = 1; i <= nwalkev; i++) {
         if (!walk) fail("finding " wevfind[i] " cites a Walk step but there is no Walk section")
         else if (!(wevstep[i] in Wstep)) fail("finding " wevfind[i] " cites Walk step " wevstep[i] ", which has no row in the Walk table")
+      }
+      if (dirsec > 1) fail("more than one Direction section")
+      if (dirsec) {
+        nd = split("Type|Motion stack|References", DK, "|")
+        for (i = 1; i <= nd; i++) if (dline[DK[i]] != 1) fail("the Direction section needs exactly one " DK[i] ": line, found " dline[DK[i]] + 0)
+        for (i = 1; i <= ndb; i++) if (dbroken[i] < 1 || dbroken[i] > nf) fail("the Direction section points at finding " dbroken[i] ", which is not in Findings")
+      } else {
+        for (j in fdir) if (fdir[j]) { fail("a finding cites the direction file, so the critique needs a ## Direction section after Motion: one line each for Type, Motion stack and References"); break }
       }
       if (motion > 1) fail("more than one Motion section")
       if (g == 11 && !motion) fail("the G11 row needs a Motion section")
@@ -840,7 +862,7 @@ check "critic: asks the three AI output questions across the six AI states, a re
 check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
-  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, then a last line'
+  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), then a last line'
 check_not "self-test: a critic with a fifth evidence kind fails" \
   critic_four_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`, `Walk: .atelier/walk/<slug>/step-NN.png`' 'Video: x.mp4')
 check_not "self-test: a critic with only three evidence kinds fails" \
@@ -1098,7 +1120,7 @@ check "template: Ranking is optional and last"   ranking_last_optional
 template_motion_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Verdict|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Verdict|Ranking" ] \
     && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
 }
@@ -1284,7 +1306,7 @@ critic_trace_duties() {
 template_trace_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Ranking" ] \
     && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
@@ -1841,6 +1863,25 @@ critic_proof_section() {
     && has "$CRITIQUE_TEMPLATE" 'its check goes here, never under Walk'
 }
 check "critic and template: the visual-only proof check goes under its own Proof heading, between Walk and Motion" critic_proof_section
+# Motion-lab finding 16: the critique says what the build was held to in the direction file, section by section.
+DIR_DIR=$(mktemp -d)
+dir_case() { sed "$1" "$FIX/critique-good-direction.md" > "$DIR_DIR/c.md"; validate_critique "$DIR_DIR/c.md" 2>&1; }
+dir_says() { printf '%s' "$(dir_case "$1")" | grep -Fq -- "$2"; }
+check "critic and template: a build under a direction file gets a Direction section, a line each for Type, Motion stack and References" \
+  bash -c 'grep -Fq "say what you held the build to in it, section by section, in a \`## Direction\` section after Motion and before the Verdict" "$0" \
+    && grep -Fq "One line each for \`Type\`, \`Motion stack\` and \`References\`, always." "$0" && grep -Fq "A build that keeps to the direction still gets the section" "$0" \
+    && grep -Fq "Only when the host repo has \`docs/direction.md\`, and required then." "$1" && grep -q "^References: <holds\. " "$1"' "$CRITIC" "$CRITIQUE_TEMPLATE"
+check "fixture: the expected direction critique has the section, with a break pointing at its finding and two lines that hold" \
+  bash -c 'grep -Fxq "## Direction" "$0" && grep -q "^Type: broken, finding 3\. " "$0" && grep -q "^Motion stack: holds\. " "$0" && grep -q "^References: holds\. " "$0"' "$FIX/critique-good-direction.md"
+check "validator: a finding that cites the direction file with no Direction section is rejected" \
+  dir_says '/^## Direction$/,/^Motifs:/d' "so the critique needs a ## Direction section"
+check "validator: a Direction section with no References line is rejected" \
+  dir_says '/^References:/d' "needs exactly one References: line, found 0"
+check "validator: holds with nothing said after it is rejected" \
+  dir_says 's/^Motion stack: holds\..*/Motion stack: holds./' "a Direction line names a section of the direction file"
+check "validator: a Direction line that points at a finding that is not there is rejected" \
+  dir_says 's/^Never: broken, finding 1\./Never: broken, finding 9./' "points at finding 9, which is not in Findings"
+check "validator: a critique with no direction finding needs no Direction section" validate_critique "$FIX/critique-good.md"
 # Cross-state pass: the Critic reads the render's cross-state table, never compares states by eye.
 critic_cross_state() {
   local cross trace

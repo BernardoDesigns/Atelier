@@ -9,7 +9,8 @@
 # untouched. Afterwards .atelier/tests.json is written (temp file, then mv) as
 #
 #   {"pass": <true when the exit code is 0>, "command": "<the command as given>",
-#    "ranAt": "<UTC time from date, e.g. 2026-11-19T14:03:27Z>", "exitCode": <n>}
+#    "ranAt": "<UTC time from date, e.g. 2026-11-19T14:03:27Z>", "exitCode": <n>,
+#    "tree": "<git tree of the files the tests ran on, when in a git repo>"}
 #
 # and this script exits with the command's own exit code. dod-check.sh reads that
 # file, and treats one with no exitCode as typed by hand, not recorded.
@@ -34,9 +35,22 @@ code=$?
 ran=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 pass=false
 [ "$code" -eq 0 ] && pass=true
+# The files the tests ran on, as one git tree: everything a commit from here would hold, less
+# Atelier's own (.atelier/ and the status file). Built in a throwaway index, so nothing is
+# staged. Left out when this is not a git repo or the tree can't be made.
+tree=$(
+    top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+    idx=$(mktemp) || exit 0
+    cp "$(git rev-parse --git-path index)" "$idx" 2>/dev/null || rm -f "$idx"
+    export GIT_INDEX_FILE="$idx"
+    git -C "$top" add -A . >/dev/null 2>&1 \
+        && git -C "$top" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status.md' >/dev/null 2>&1 \
+        && git -C "$top" write-tree 2>/dev/null
+    rm -f "$idx"
+)
 tmp=$(mktemp ".atelier/tests.json.XXXXXX") || { echo "run-tests.sh: couldn't write .atelier/tests.json." >&2; exit "$code"; }
-if jq -n --argjson pass "$pass" --arg cmd "$*" --arg ran "$ran" --argjson code "$code" \
-    '{pass: $pass, command: $cmd, ranAt: $ran, exitCode: $code}' >"$tmp" \
+if jq -n --argjson pass "$pass" --arg cmd "$*" --arg ran "$ran" --argjson code "$code" --arg tree "$tree" \
+    '{pass: $pass, command: $cmd, ranAt: $ran, exitCode: $code} + (if $tree == "" then {} else {tree: $tree} end)' >"$tmp" \
     && mv "$tmp" .atelier/tests.json; then
     :
 else

@@ -150,9 +150,21 @@ Severity: a new `fail` on tokens, reduced-motion or layout-shift is at least `ma
 
 You do not score whether the motion feels right. Pace, weight and charm are taste in motion and stay with the owner. You report what the checks and the strips show against the SPEC, and nothing more. G11 is scored from the checks and the SPEC match: 5 when every check passes and every SPEC transition has a strip that matches it, and lower for each fail, gap, mismatch or check that could not be verified.
 
+## Direction
+
+When you were given `docs/direction.md`, say what you held the build to in it, section by section, in a `## Direction` section after Motion and before the Verdict. A build that keeps to the direction still gets the section: "holds" is a claim, and the owner has to be able to see what it rests on. With no direction file, leave the section out.
+
+One line each for `Type`, `Motion stack` and `References`, always. Add a line for `Palette`, `Motifs` or `Never` when you have something to say about it. Each line is one of three:
+
+- `<Section>: holds. <what you compared>` names the shot or strip you read it from. For Type, which face sets what, at what size, in which shot. For Motion stack, which part of the stack moved each transition, and that the Motion table says `filmed only` or `partly checked` where the line does. For References, which entry's `take:` the shots show and that nothing its `not:` rules out is there.
+- `<Section>: broken, finding <n>. <what>` points at the numbered finding that carries the `Direction:` line. The break is the finding. This line only points.
+- `<Section>: not checked. <why>` when you could not check it: no shot shows it, or the question is how something moves and the only reference is `seen: still`.
+
+A `seen: still` reference speaks for look only, here as in the findings. The section is never a finding by itself and changes no score.
+
 ## Output
 
-Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
 
 ## Diverge mode
 

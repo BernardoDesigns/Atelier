@@ -360,7 +360,7 @@ Status: draft
 ### F44
 Name: Test record older than the last commit
 Source: wrap:2026-12-05 finding 1
-Check: The definition-of-done check `guardrails/dod-check.sh` (tests) fails a build when tests.json's ranAt is earlier than the last commit, tested by `guardrails/tests/fixtures/dod-gate/tests-older-than-head`.
+Check: The definition-of-done check `guardrails/dod-check.sh` (tests) fails a build when tests.json's ranAt is earlier than the last commit and that commit is not exactly the files the tests ran on, tested by `guardrails/tests/fixtures/dod-gate/tests-older-than-head`.
 Status: retired
 
 ### F45
