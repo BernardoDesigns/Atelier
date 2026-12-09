@@ -312,8 +312,8 @@ def motion_gate(body):
     A scrub may add "| ranges: 0-20, 20-40, ..." after its trigger: the steps to film, in percent.
     A trigger is "page load", "click on <control>", "hover on <control>", "typing in <control>",
     "response <kind> after click on <control>", "scrub through <section>" (optionally ending
-    "while pinned"), "scroll to <section>", "pointer over <area>" or "drag <control>". A page load
-    names its primary action. No other trigger has a primary field."""
+    "while pinned"), "scroll to <section>", "pointer over <area>", "drag <control>" or
+    "press <key> on <control>". A page load names its primary action. No other trigger has a primary field."""
     lines = meaningful(body.get("Motion to cover", []))
     if not lines:
         return ["Motion to cover"]
@@ -349,6 +349,8 @@ def motion_gate(body):
             named = ["response"]
         if re.fullmatch(r"scrub through (?!while pinned$)\S.*", trig):
             named = ["scrub"]
+        if re.fullmatch(r"press \S+ on \S.*", trig):
+            named = ["press"]
         if not is_load and not named:
             problems.append("Motion to cover: no trigger in: " + item)
         if ranges is not None and named != ["scrub"]:

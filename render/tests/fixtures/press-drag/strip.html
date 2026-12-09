@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a strip of cards moved by arrow keys or a drag</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #strip { width: 300px; height: 120px; overflow: hidden; border: 1px solid #888; outline: none; touch-action: none; }
+  #strip:focus-visible { outline: 2px solid #2a5bd7; outline-offset: 2px; }
+  /* Three cards, one in view. --at is the card in view, and the track glides to it. */
+  #track { display: flex; width: 900px; transform: translateX(calc(var(--at, 0) * -300px)); transition: transform 320ms ease-out; }
+  .card { width: 300px; height: 120px; display: grid; place-items: center; font-size: 28px; }
+  .card:nth-child(1) { background: #dbe7ff; }
+  .card:nth-child(2) { background: #ffe9c7; }
+  .card:nth-child(3) { background: #d6f5dd; }
+  /* While pressed the track follows the hand, with no easing. */
+  #track.held { transition: none; }
+  /* Reduced motion: no glide, the track jumps to its card. ?glide-reduced keeps the glide, which is the fault. */
+  @media (prefers-reduced-motion: reduce) { html:not(.glide) #track { transition: none; } }
+</style>
+<script>if (location.search.includes('glide-reduced')) document.documentElement.className = 'glide';</script>
+</head>
+<body>
+<main>
+  <div id="strip" tabindex="0" role="group" aria-label="Cards">
+    <div id="track"><div class="card">Dawn</div><div class="card">Noon</div><div class="card">Strike</div></div>
+  </div>
+  <p id="say">Card 1 of 3</p>
+</main>
+<script>
+  // Arrow keys step one card while the strip has focus. A drag moves the track with the hand, and 60px or more steps one card on release.
+  const strip = document.getElementById('strip');
+  let at = 0, downX = null;
+  const go = (n) => {
+    at = Math.max(0, Math.min(2, n));
+    document.getElementById('track').style.setProperty('--at', at);
+    document.getElementById('say').textContent = `Card ${at + 1} of 3`;
+  };
+  strip.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') go(at + 1);
+    if (e.key === 'ArrowLeft') go(at - 1);
+  });
+  const track = document.getElementById('track');
+  strip.addEventListener('pointerdown', (e) => { downX = e.clientX; track.classList.add('held'); });
+  addEventListener('pointermove', (e) => {
+    if (downX !== null) track.style.transform = `translateX(${at * -300 + e.clientX - downX}px)`;
+  });
+  addEventListener('pointerup', (e) => {
+    if (downX === null) return;
+    const dx = e.clientX - downX;
+    downX = null;
+    track.classList.remove('held');
+    track.style.transform = '';
+    if (Math.abs(dx) >= 60) go(at + (dx < 0 ? 1 : -1));
+  });
+</script>
+</body>
+</html>

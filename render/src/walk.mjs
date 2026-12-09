@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { PlanError, slugify } from './plan.mjs';
+import { PlanError, PRESS_KEYS, slugify } from './plan.mjs';
 import { BROWSER_ARGS, installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
 
 export { PlanError, UnreachableError };
@@ -19,7 +19,7 @@ export const WALK_DEFAULTS = {
   start: '/',
   plan: '.atelier/walk-plan.json',
 };
-export const KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'];
+export const KEYS = PRESS_KEYS;
 export const OUTLINE_CAP = 120;
 
 const CLICK_TIMEOUT = 2000;

@@ -516,6 +516,10 @@ for label, trig, ok in [
     ("a pointer over with no area", "pointer over", False),
     ("a drag with no control", "drag", False),
     ("scroll with no to", "scroll the work section", False),
+    ("a key pressed on a named control", "press ArrowRight on the card strip", True),
+    ("a press with no control", "press ArrowRight on", False),
+    ("a press with no key", "press on the card strip", False),
+    ("a press with no on", "press ArrowRight", False),
 ]:
     got = spec_gate(with_motion(ai, f"- a | state: default | starts: {trig}\n"))
     check(("gate accepts " if ok else "gate rejects ") + label,
@@ -547,6 +551,9 @@ check("spec-writing.md and the template teach scroll to, pointer over and drag",
       "`scroll to <section>`" in skill and "`pointer over <area>`" in skill and "`drag <control>`" in skill
       and '"scroll to" a named section' in read(tpl_p) and '"pointer over" a named area' in read(tpl_p)
       and '"drag" a named control' in read(tpl_p))
+check("spec-writing.md, the template and the Builder teach a key press as a trigger",
+      "`press <key> on <control>`" in skill and '"press <key> on" a named control' in read(tpl_p)
+      and '`press <key> on <control>` is a `{"press": ["<control selector>", "<key>"]}` step' in read(os.path.join(os.path.dirname(os.path.abspath(tpl_p)), "..", "agents", "builder.md")))
 check("spec-writing.md and the template teach scrub through a section, and while pinned",
       "`scrub through <section>`" in skill and "`scrub through <section> while pinned`" in skill
       and '"scrub through" a named section' in read(tpl_p) and "scrub through Work while pinned" in read(tpl_p))
