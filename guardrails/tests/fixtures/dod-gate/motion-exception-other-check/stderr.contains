@@ -1,0 +1,1 @@
+- motion: demo default.light.sm transition follow fails the reduced-motion check, no baseline, so every failure counts: element div.marker, property movement, value position+transform.

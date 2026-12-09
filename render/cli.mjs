@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Atelier render harness CLI.
-//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--allow-outside]
+//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--spec <SPEC>] [--allow-outside]
 //   node render/cli.mjs storybook --index <file-or-http-url> --base-url <url> --slug <slug>
 //                                 [--out <plan.json>] [--include <glob>]... [--exclude <glob>]... [--allow-outside]
 //   node render/cli.mjs cross-state --manifest <manifest.json>
@@ -12,6 +12,7 @@ import { run, UnreachableError } from './src/run.mjs';
 import { failureLines } from './src/axe.mjs';
 import { indexToPlan, readIndex, writePlan } from './src/storybook.mjs';
 import { rebuildCrossState } from './src/elements.mjs';
+import { motionExceptions } from './src/exceptions.mjs';
 
 function fail(message, code = 2) {
   process.stderr.write(String(message).split('\n')[0] + '\n');
@@ -41,6 +42,7 @@ async function renderCommand(argv) {
       out: { type: 'string', default: '.atelier/renders' },
       'fixtures-dir': { type: 'string' },
       'motion-tokens': { type: 'string' },
+      spec: { type: 'string' },
       'allow-outside': { type: 'boolean', default: false },
     },
     argv,
@@ -48,7 +50,8 @@ async function renderCommand(argv) {
   checkOut(args.out, args['allow-outside']);
   const plan = await loadPlan(args.plan);
   const motionTokens = args['motion-tokens'] ? await loadMotionTokens(args['motion-tokens']) : null;
-  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens });
+  const exceptions = args.spec ? await motionExceptions(args.spec) : [];
+  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens, exceptions });
   const counts = result.shots.reduce((a, s) => ((a[s.status] = (a[s.status] || 0) + 1), a), {});
   process.stdout.write(
     `Rendered ${result.shots.length} shots for ${plan.slug} -> ${result.slugDir} ` +
@@ -64,6 +67,7 @@ async function renderCommand(argv) {
     }
   }
   for (const w of result.manifest.warnings || []) process.stdout.write(`WARNING ${w}\n`);
+  for (const e of result.excepted) process.stdout.write(`EXCEPTED ${e}\n`);
   const failures = failureLines(result.axe);
   for (const line of failures) process.stdout.write(line + '\n');
   return failures.length ? 1 : 0;

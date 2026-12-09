@@ -4,6 +4,7 @@
 #   bash agents/tests/check.sh                          run every check
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
 #   bash agents/tests/check.sh --validate-critique F --direction D    the same, and the Direction section is required
+#   bash agents/tests/check.sh --validate-critique F --spec S         the same, reading S for gate exceptions
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
 #   bash agents/tests/check.sh --validate-split F       a Builder hand-back with a split names its riskiest slice
@@ -62,16 +63,18 @@ template_headings() {
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local req both=${2-} dir=${3-}
+  local req both=${2-} dir=${3-} spec=${4-} exc=""
   req=$(template_headings | paste -sd'|' -)
-  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" '
+  # The motion checks the SPEC's G11 line excepts, from the reader the stop hook and the harness use.
+  [ -z "$spec" ] || exc=$(bash "$ROOT/guardrails/spec-exceptions.sh" "$spec" --motion | cut -f1 | paste -sd'|' -)
+  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v exc="$exc" '
     function fail(m) { print "  " m; bad = 1 }
     # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
     function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
     function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
     function base(p) { sub(/^.*\//, "", p); return p }
-    BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = "" }
+    BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = ""; MCHECK[3] = "tokens"; MCHECK[4] = "reduced-motion"; MCHECK[5] = "layout-shift"; MCHECK[6] = "load-budget" }
     /^## / {
       if (open) noev(lastf)
       open = 0
@@ -245,10 +248,17 @@ validate_critique() {
       mrows++
       if (mcells != 9) { fail("motion row needs 7 cells: " $0); next }
       rowfail = 0
+      # Motion-lab finding 24: a failed check the SPEC excepts is the third allowed case, next to a major
+      # finding and pre-existing. The row says excepted, the SPEC (given with --spec) has a G11 exception
+      # that names the check, and then the failure asks for no finding.
+      says_exc = (trim(ma[8]) ~ /excepted/)
       for (k = 3; k <= 6; k++) {
         mv = trim(ma[k])
         if (mv !~ /^(pass|fail|not-checked)$/) fail("motion check must be pass, fail or not-checked: " $0)
-        if (mv == "fail") rowfail = 1
+        if (mv != "fail") continue
+        if (says_exc && index("|" exc "|", "|" MCHECK[k] "|")) continue
+        if (says_exc) fail("the Motion row says excepted, but the SPEC given with --spec has no G11 exception that names the " MCHECK[k] " check: " $0)
+        rowfail = 1
       }
       # Counted per row, so a pre-existing mark on one transition cannot excuse a new failure on another.
       # A failed row with "no frame file" in its last cell has nothing to cite: the failure is reported in
@@ -502,8 +512,17 @@ if [ "${1-}" = "--validate-split" ]; then
 fi
 if [ "${1-}" = "--validate-critique" ]; then
   # --direction <path>: the SPEC has a Direction: line, so the Direction section is required.
-  if [ "${3-}" = "--direction" ]; then validate_critique "${2:?file required}" "" "${4:?direction file path required}"
-  else validate_critique "${2:?file required}" "${3-}"; fi
+  # --spec <path>: the SPEC, so a failed motion check its G11 line excepts needs no finding.
+  vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""
+  shift 2
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --direction) vc_dir=${2:?direction file path required}; shift 2 ;;
+      --spec) vc_spec=${2:?SPEC path required}; shift 2 ;;
+      *) vc_both=$1; shift ;;
+    esac
+  done
+  validate_critique "$vc_file" "$vc_both" "$vc_dir" "$vc_spec"
   exit $?
 fi
 if [ "${1-}" = "--validate-ranking" ]; then
@@ -1893,6 +1912,30 @@ check "validator: --direction requires the section on a critique with no directi
   bash -c 'out=$(bash "$0" --validate-critique "$1" --direction docs/direction.md); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "the SPEC builds under docs/direction.md, so the critique needs a ## Direction section"' "$HERE/check.sh" "$FIX/critique-good.md"
 check "validator: --direction passes a critique that has the section, and checks its lines" \
   bash -c 'bash "$0" --validate-critique "$1" --direction docs/direction.md && sed "/^References:/d" "$1" > "$2/n.md" && bash "$0" --validate-critique "$2/n.md" --direction docs/direction.md | grep -Fq "needs exactly one References: line"' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$DIR_DIR"
+# Motion-lab findings 21, 22 and 24: one reader for SPEC gate exceptions, and the critique check uses it.
+EXR="$ROOT/guardrails/spec-exceptions.sh"
+exc_case() { sed "$1" "$FIX/critique-good-motion-excepted.md" > "$DIR_DIR/e.md"; bash "$HERE/check.sh" --validate-critique "$DIR_DIR/e.md" --spec "${2-$FIX/spec-exceptions.md}"; }
+check "spec-exceptions: lists the exceptions under Definition of done, and only real ones" \
+  bash -c '[ "$(bash "$0" "$1" | cut -f1 | paste -sd, -)" = "G3,G9,G11,G11" ] && bash "$0" "$1" | grep -Fxq "G3	eslint only, the repo has no formatter"' "$EXR" "$FIX/spec-exceptions.md"
+check "spec-exceptions: agrees with the SPEC gate's own parser on the same SPEC" \
+  bash -c '[ "$(bash "$0" "$1" | cut -f1 | paste -sd, -)" = "$(python3 -I -B -c "import sys; sys.path.insert(0, sys.argv[1]); import spec_gate as g; print(\",\".join(g.gate_exceptions(g.sections(open(sys.argv[2]).read())[1])[1]))" "$2" "$1")" ]' "$EXR" "$FIX/spec-exceptions.md" "$ROOT/skills/spec/tests"
+check "spec-exceptions: --motion gives only the check a G11 reason names, and nothing for a SPEC that is missing" \
+  bash -c '[ "$(bash "$0" "$1" --motion | cut -f1)" = "reduced-motion" ] && [ -z "$(bash "$0" "$1.gone" --motion)" ] && [ -z "$(bash "$0" "$2" --motion)" ]' "$EXR" "$FIX/spec-exceptions.md" "$FIX/promise/SPEC.md"
+check "validator: a failed check the SPEC excepts, on a row that says excepted, needs no finding" exc_case ''
+check "validator: the same critique without --spec is refused" \
+  bash -c 'bash "$0" --validate-critique "$1" | grep -Fq "has no G11 exception that names the reduced-motion check"' "$HERE/check.sh" "$FIX/critique-good-motion-excepted.md"
+check "validator: an exception for reduced-motion does not cover a tokens failure on the same row" \
+  bash -c 'printf "%s" "$1" | grep -Fq "has no G11 exception that names the tokens check" && printf "%s" "$1" | grep -Fq "unless the row says pre-existing"' _ "$(exc_case 's/^| follow (hover.light.sm) | pass | fail/| follow (hover.light.sm) | fail | fail/')"
+check "validator: an excepted failure whose row does not say excepted still needs a major finding" \
+  bash -c 'printf "%s" "$1" | grep -Fq "unless the row says pre-existing"' _ "$(exc_case 's/| excepted: the SPEC.s G11 line accepts the reduced-motion failure\./| none./')"
+check "validator: a SPEC whose G11 exception names no check excepts nothing" \
+  bash -c 'printf "%s" "$1" | grep -Fq "has no G11 exception that names the reduced-motion check"' _ "$(exc_case '' "$FIX/promise/SPEC.md")"
+check "critic, template and build: an excepted motion failure stays fail, says excepted, gets no finding, and /build passes --spec" \
+  bash -c 'grep -Fq "A failed check it covers is EXCEPTED: leave the cell \`fail\`, write \"excepted\" and the SPEC'"'"'s reason in the last column of its Motion row, raise no finding for it" "$0" \
+    && grep -Fq "covers the one check its reason names (tokens, reduced-motion, layout-shift or load-budget), and no other" "$0" \
+    && grep -Fq "is marked \"excepted\" with the SPEC'"'"'s reason in the last column, and gets no finding" "$1" \
+    && grep -Fq "On every pass, end the command with \`--spec\` and the SPEC'"'"'s path" "$2" \
+    && grep -Fq "\`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md --spec <SPEC path>\`" "$2"' "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILD"
 check "build: names the direction file to the critique check when the SPEC has a Direction: line" \
   bash -c 'grep -Fq "When the SPEC has a \`Direction:\` line, add \`--direction\` and the file it names to that command: \`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md\`" "$0"' "$BUILD"
 # Cross-state pass: the Critic reads the render's cross-state table, never compares states by eye.

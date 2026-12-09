@@ -1,0 +1,2 @@
+- motion: demo default.light.sm transition follow fails the tokens check, no baseline, so every failure counts: element div.marker, property transition-duration, value 333ms.
+- motion, excepted: demo default.light.sm transition follow fails the reduced-motion check, and the SPEC's G11 line accepts it (the reduced-motion check fails on the marker following the pointer, which criterion 8 asks for). Not blocking.
