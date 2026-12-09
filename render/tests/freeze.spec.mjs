@@ -269,6 +269,43 @@ test.describe('what cannot be frozen', () => {
     await refuses((l) => { l.steps[3] = { ...l.steps[3], tool: 'pointer', target: { role: 'clickable', name: 'Save', visibleLabel: true } }; }, 'Step 4 acted on "Save" that has no role');
   });
 
+  test('a drag step is repeated from its control or its point, and a carousel walk with a drag and a key replays', async () => {
+    const log = await passed();
+    log.steps[0] = { ...log.steps[0], tool: 'drag', by: [-200, 0] };
+    const code = specSource(log, checkLog(log), { serve: 'site', hostRoot: '.', source: { path: 'log.json', sha256: 'x' } });
+    expect(code).toContain(`await test.step("1. drag ${log.steps[0].target.role} \\"${log.steps[0].target.name}\\" by -200, 0", async () => {`);
+    expect(code).toContain('await dragBy(page, control, [-200,0]);');
+    await refuses((l) => { l.steps[3] = { ...l.steps[3], tool: 'drag', by: [-200, 0], target: { role: 'clickable', name: 'Save', visibleLabel: true } }; }, 'Step 4 acted on "Save" that has no role');
+
+    // The real thing: the render harness's carousel, walked to its last card by a drag then an arrow key.
+    const dir = await mkTmp();
+    const strip = path.join(here, 'fixtures', 'press-drag');
+    await cp(strip, path.join(dir, 'site'), { recursive: true });
+    await symlink(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), 'dir');
+    const walk = await startWalk({ slug: 'strip', baseUrl: 'http://fixture.test', start: '/strip.html', fixturesDir: strip, task: 'Get to the last card.', out: path.join(dir, '.atelier', 'walk'), doneWhen: { text: 'Card 3 of 3' } }, { allowOutside: true });
+    await walk.look();
+    await walk.drag({ x: 15, y: 10, by: [-120, 0], why: 'bring the next card in', sure: 'yes' });
+    await walk.press({ key: 'ArrowRight', why: 'one more card', sure: 'yes' });
+    await walk.finish({ outcome: 'done' });
+    expect(await freeze({ root: dir, slug: 'strip', serve: 'site' })).toMatchObject({ steps: 2, skipped: [], metAtStep: 2 });
+    const spec = await readFile(path.join(dir, 'e2e', 'frozen', 'strip.replay.ts'), 'utf8');
+    expect(spec).toContain('await test.step("1. drag 15, 10 by -120, 0", async () => {');
+    expect(spec).toContain('await dragBy(page, {"x":15,"y":10}, [-120,0]);');
+    expect(spec).toContain('await page.keyboard.press("ArrowRight");');
+    const green = await replay(dir);
+    expect(green.code, green.out).toBe(0);
+
+    // The strip stops answering a drag: the key alone gets to card 2, and the replay fails on done-when.
+    const page = path.join(dir, 'site', 'strip.html');
+    const html = await readFile(page, 'utf8');
+    const cut = html.replace("strip.addEventListener('pointerdown'", "strip.addEventListener('nothing'");
+    expect(cut).not.toBe(html);
+    await writeFile(page, cut);
+    const red = await replay(dir);
+    expect(red.code, red.out).toBe(1);
+    expect(red.out).toContain('Card 3 of 3');
+  });
+
   test('a live-server walk needs --serve, and the folder must be inside the host', async () => {
     const dir = await host((l) => { l.fixturesDir = null; });
     await expect(freeze({ root: dir, slug: 'gear-desk-clean' })).rejects.toThrow('Pass --serve <the built folder>');

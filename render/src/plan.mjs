@@ -23,7 +23,7 @@ export class PlanError extends Error {}
 // The keys a press step takes, and the walker's press tool with it.
 export const PRESS_KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'];
 // A drag's offset: [dx, dy] in whole pixels, up to 2000 each, not both 0.
-const goodBy = (by) => Array.isArray(by) && by.length === 2 && by.every((n) => Number.isInteger(n) && Math.abs(n) <= 2000) && (by[0] !== 0 || by[1] !== 0);
+export const goodBy = (by) => Array.isArray(by) && by.length === 2 && by.every((n) => Number.isInteger(n) && Math.abs(n) <= 2000) && (by[0] !== 0 || by[1] !== 0);
 
 // File-name-safe form of a state name. Dots are replaced because the shot
 // file name is <state>.<theme>.<bp>.png and must stay parseable.

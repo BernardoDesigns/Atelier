@@ -58,6 +58,14 @@ const TOOLS = [
     ),
   },
   {
+    name: 'drag',
+    description: 'Press on something, move it and let go, as a hand drags a carousel or a slider. Start on a control from the latest view, or on a point on the screenshot: x and y in percent of the screen, across and down. "by" is how far to move, in pixels: [across, down], so [-200, 0] drags 200 pixels to the left. The next view is taken once the page has come to rest.',
+    inputSchema: schema(
+      { ref: REF, x: { type: 'number', minimum: 0, maximum: 100, description: 'Percent across the screen, from the left.' }, y: { type: 'number', minimum: 0, maximum: 100, description: 'Percent down the screen, from the top.' }, by: { type: 'array', items: { type: 'integer', minimum: -2000, maximum: 2000 }, minItems: 2, maxItems: 2, description: 'How far to move, in pixels: [across, down].' }, why: WHY, sure: SURE },
+      ['by', 'why', 'sure'],
+    ),
+  },
+  {
     name: 'back',
     description: 'Go back one page, like the browser back button.',
     inputSchema: schema({ why: WHY, sure: SURE }, ['why', 'sure']),
