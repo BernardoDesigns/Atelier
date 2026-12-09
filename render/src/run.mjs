@@ -8,7 +8,7 @@ import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
-import { runMotion, motionSkipped, motionUnsupported, scrollTo } from './motion.mjs';
+import { runMotion, motionSkipped, motionUnsupported, scrollTo, hoverStep } from './motion.mjs';
 import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 
 export class UnreachableError extends Error {}
@@ -76,7 +76,7 @@ async function applySetup(page, steps = []) {
   for (const step of steps) {
     if ('click' in step) await page.click(step.click, { timeout: STEP_TIMEOUT });
     else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
-    else if ('hover' in step) await page.hover(step.hover, { timeout: STEP_TIMEOUT });
+    else if ('hover' in step) await hoverStep(page, step.hover);
     else if ('wait' in step) await page.waitForTimeout(step.wait);
     else if ('scroll' in step) {
       // Scroll, then two frames so scroll listeners, scroll timelines and observers have seen it. The mark tells

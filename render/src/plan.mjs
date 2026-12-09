@@ -7,6 +7,7 @@
 //   { click: "<css selector>" }
 //   { fill: ["<css selector>", "<value>"] }
 //   { hover: "<css selector>" }   real pointer hover (mouse move), so CSS :hover applies
+//   { hover: ["<css selector>", { x: 0..100, y: 0..100 }] }   the same, at that point of the element's box (percent)
 //   { wait: <milliseconds, 0..30000> }
 // A target may also carry an opt-in "motion" block (see validateMotion below).
 import { readFile } from 'node:fs/promises';
@@ -41,7 +42,14 @@ function validateStep(step, where, inTrigger = false) {
   if (key === 'click') {
     if (typeof val !== 'string' || !val) throw new PlanError(`${where}: click needs a selector string`);
   } else if (key === 'hover') {
-    if (typeof val !== 'string' || !val) throw new PlanError(`${where}: hover needs a selector string`);
+    // [selector, {x, y}]: the pointer goes to that point of the element's box, in percent, as the walker's pointer
+    // tool counts the screen. 0,0 is the top left corner, 100,50 the middle of the right edge (motion-lab finding 19).
+    const pct = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100;
+    const at = Array.isArray(val) && val.length === 2 && typeof val[0] === 'string' && val[0]
+      && val[1] && typeof val[1] === 'object' && pct(val[1].x) && pct(val[1].y) && Object.keys(val[1]).length === 2;
+    if (!at && (typeof val !== 'string' || !val)) {
+      throw new PlanError(`${where}: hover needs a selector string, or [selector, {"x": percent, "y": percent}] with both from 0 to 100`);
+    }
   } else if (key === 'scroll') {
     const at = !inTrigger && Array.isArray(val) && val.length === 2 && typeof val[0] === 'string' && val[0] && Number.isInteger(val[1]) && val[1] >= 0 && val[1] <= 100;
     if (!at && (typeof val !== 'string' || !val)) {

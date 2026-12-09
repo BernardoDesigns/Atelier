@@ -1082,11 +1082,22 @@ const range = (from, to, step) => {
   return out;
 };
 
+// A hover step: a selector (the element's centre), or [selector, {x, y}] for a point of its box in percent.
+// The point is kept one pixel inside the box, so 100 is the last pixel of the element and never its neighbour.
+export async function hoverStep(page, hover) {
+  if (typeof hover === 'string') return page.hover(hover, { timeout: STEP_TIMEOUT });
+  const [selector, at] = hover;
+  const box = await page.locator(selector).first().boundingBox({ timeout: STEP_TIMEOUT });
+  if (!box) throw new Error(`Hover on ${selector} failed: the element has no box (not visible)`);
+  const inside = (size, pct) => Math.min(Math.max(size - 1, 0), (size * pct) / 100);
+  return page.hover(selector, { timeout: STEP_TIMEOUT, position: { x: inside(box.width, at.x), y: inside(box.height, at.y) } });
+}
+
 async function applySteps(page, steps) {
   for (const step of steps) {
     if ('click' in step) await page.click(step.click, { timeout: STEP_TIMEOUT });
     else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
-    else if ('hover' in step) await page.hover(step.hover, { timeout: STEP_TIMEOUT });
+    else if ('hover' in step) await hoverStep(page, step.hover);
     // Scroll a section into view, then render a frame so scroll events and intersection observers see it.
     else if ('scroll' in step) { await scrollTo(page, step.scroll); await page.screenshot(TINY); }
     // A wait advances the page's fake clock, never real time.

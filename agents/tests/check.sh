@@ -3,6 +3,7 @@
 #
 #   bash agents/tests/check.sh                          run every check
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
+#   bash agents/tests/check.sh --validate-critique F --direction D    the same, and the Direction section is required
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
 #   bash agents/tests/check.sh --validate-split F       a Builder hand-back with a split names its riskiest slice
@@ -61,9 +62,9 @@ template_headings() {
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local req both=${2-}
+  local req both=${2-} dir=${3-}
   req=$(template_headings | paste -sd'|' -)
-  awk -v req="$req" -v need_both="${both:+1}" '
+  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" '
     function fail(m) { print "  " m; bad = 1 }
     # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
     function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
@@ -329,6 +330,9 @@ validate_critique() {
         nd = split("Type|Motion stack|References", DK, "|")
         for (i = 1; i <= nd; i++) if (dline[DK[i]] != 1) fail("the Direction section needs exactly one " DK[i] ": line, found " dline[DK[i]] + 0)
         for (i = 1; i <= ndb; i++) if (dbroken[i] < 1 || dbroken[i] > nf) fail("the Direction section points at finding " dbroken[i] ", which is not in Findings")
+      } else if (need_dir != "") {
+        # /build names the direction file when the SPEC has a Direction: line, so a build that holds everywhere still says so.
+        fail("the SPEC builds under " need_dir ", so the critique needs a ## Direction section after Motion: one line each for Type, Motion stack and References")
       } else {
         for (j in fdir) if (fdir[j]) { fail("a finding cites the direction file, so the critique needs a ## Direction section after Motion: one line each for Type, Motion stack and References"); break }
       }
@@ -497,7 +501,9 @@ if [ "${1-}" = "--validate-split" ]; then
   exit $?
 fi
 if [ "${1-}" = "--validate-critique" ]; then
-  validate_critique "${2:?file required}" "${3-}"
+  # --direction <path>: the SPEC has a Direction: line, so the Direction section is required.
+  if [ "${3-}" = "--direction" ]; then validate_critique "${2:?file required}" "" "${4:?direction file path required}"
+  else validate_critique "${2:?file required}" "${3-}"; fi
   exit $?
 fi
 if [ "${1-}" = "--validate-ranking" ]; then
@@ -1882,6 +1888,13 @@ check "validator: holds with nothing said after it is rejected" \
 check "validator: a Direction line that points at a finding that is not there is rejected" \
   dir_says 's/^Never: broken, finding 1\./Never: broken, finding 9./' "points at finding 9, which is not in Findings"
 check "validator: a critique with no direction finding needs no Direction section" validate_critique "$FIX/critique-good.md"
+# The gap #138 left: a build that holds everywhere cites nothing, so /build names the direction file.
+check "validator: --direction requires the section on a critique with no direction finding" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1" --direction docs/direction.md); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "the SPEC builds under docs/direction.md, so the critique needs a ## Direction section"' "$HERE/check.sh" "$FIX/critique-good.md"
+check "validator: --direction passes a critique that has the section, and checks its lines" \
+  bash -c 'bash "$0" --validate-critique "$1" --direction docs/direction.md && sed "/^References:/d" "$1" > "$2/n.md" && bash "$0" --validate-critique "$2/n.md" --direction docs/direction.md | grep -Fq "needs exactly one References: line"' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$DIR_DIR"
+check "build: names the direction file to the critique check when the SPEC has a Direction: line" \
+  bash -c 'grep -Fq "When the SPEC has a \`Direction:\` line, add \`--direction\` and the file it names to that command: \`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md\`" "$0"' "$BUILD"
 # Cross-state pass: the Critic reads the render's cross-state table, never compares states by eye.
 critic_cross_state() {
   local cross trace
