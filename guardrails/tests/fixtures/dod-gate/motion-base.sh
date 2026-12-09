@@ -34,6 +34,13 @@ write_spec() {
     printf '# SPEC: demo\n\n## Goal\n\nA demo.\n\n## Motion to cover\n\n%s\n\n## Visual baseline\n\nnone, first build\n' "$1" > SPEC.md
 }
 
+# write_spec_dod '<Motion to cover body>' '<Definition of done lines>': the same, with gate lines.
+write_spec_dod() {
+    printf '# SPEC: demo\n\n## Goal\n\nA demo.\n\n## Motion to cover\n\n%s\n\n## Definition of done\n\n%s\n\n## Visual baseline\n\nnone, first build\n' "$1" "$2" > SPEC.md
+}
+FOLLOW='- follow | state: default | starts: pointer over the section'
+G11_REDUCED='- G11 Motion | exception: the reduced-motion check fails on the marker following the pointer, which criterion 8 asks for'
+
 ok() { printf '%s' '{"status":"pass","reason":"fine","details":{"violations":[]}}'; }
 nc() { printf '%s' '{"status":"not-checked","reason":"no motion.primary selector in the plan","details":{}}'; }
 bad() { printf '{"status":"fail","reason":"%s","details":{}}' "$1"; }

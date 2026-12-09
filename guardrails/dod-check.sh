@@ -87,6 +87,12 @@
 #                so (only when something else is reported for that slug, decided from that slug's
 #                own count so the 20-line cap on an earlier slug can't hide it). With no
 #                baseline the messages say "no baseline, so every failure counts".
+#                A SPEC EXCEPTION. A failed check is not counted when the SPEC's G11 line under
+#                Definition of done carries an exception whose reason names that check
+#                (- G11 Motion | exception: the reduced-motion check fails on ...), read by
+#                spec-exceptions.sh. It becomes one "motion, excepted" line per transition and
+#                check, shown only when something else blocks. An exception that names no check,
+#                or another check, excepts nothing. A missing strip is never excepted.
 #                Text taken from a manifest is cleaned (control characters and | become
 #                spaces, cut to 160 characters) before it is shown. At most 20 findings are
 #                listed. No waiver.
@@ -296,9 +302,23 @@ $1"
 dod_motion() { # <atelier-dir>
     local a=$1 m slug bfile bstate bwhy when rows kind st th bp name chk x y z where lines mo=0 sc any=0 tokfile
     local top spec specp srows US pairs bullet sstate sslug sstarts sprim hit pnl ps pn pls plr
+    local exc why ewhere
     US=$(printf '\037')
     top=$(dirname "$a")
     pairs=""
+    spec=$(jq -r '.spec // empty' "$a/session.json" 2>/dev/null)
+    specp=""
+    case "$spec" in
+        "") ;;
+        /*) specp=$spec ;;
+        "~/"*) specp="$HOME/${spec#\~/}" ;;
+        *) specp="$top/$spec" ;;
+    esac
+    # The motion checks the SPEC's G11 line excepts, one "<check><TAB><reason>" per line (motion-lab
+    # findings 21 and 22). spec-exceptions.sh is the one reader: the critique check and the render
+    # harness call the same file.
+    exc=""
+    [ -z "$specp" ] || exc=$(bash "$(dirname "${BASH_SOURCE[0]}")/spec-exceptions.sh" "$specp" --motion 2>/dev/null)
     for m in "$a"/renders/*/manifest.json; do
         [ -f "$m" ] && { any=1; break; }
     done
@@ -337,6 +357,20 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
         lines=""; sc=0
         while IFS='|' read -r kind st th bp name chk x y z; do
             [ -n "$kind" ] || continue
+            # A failed check the SPEC excepts is logged and never counted: one line per transition
+            # and check, however many violations it has.
+            if [ -n "$exc" ] && { [ "$kind" = VIOL ] || [ "$kind" = FAILGEN ] || [ "$kind" = CHECKFAIL ]; }; then
+                why=$(printf '%s\n' "$exc" | awk -F'\t' -v k="$chk" '$1 == k { printf "%s", $2; exit }' | tr -c '[:print:]' ' ' | cut -c1-200)
+                if [ -n "$why" ]; then
+                    ewhere="- motion, excepted: $slug $st.$th.$bp transition $name fails the $chk check, and the SPEC's G11 line accepts it"
+                    case "$DOD_EXCEPTED" in
+                        *"$ewhere"*) ;;
+                        *) DOD_EXCEPTED="$DOD_EXCEPTED
+$ewhere ($why). Not blocking." ;;
+                    esac
+                    continue
+                fi
+            fi
             sc=$((sc + 1))
             mo=$((mo + 1))
             [ "$mo" -le 20 ] || continue
@@ -383,14 +417,6 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
     # SPEC cross-check: the SPEC's Motion to cover block says what was promised. The manifest alone
     # can't, because a build that leaves motion off the plan, drops a transition or ends with
     # motion: [] would pass every check above.
-    spec=$(jq -r '.spec // empty' "$a/session.json" 2>/dev/null)
-    specp=""
-    case "$spec" in
-        "") ;;
-        /*) specp=$spec ;;
-        "~/"*) specp="$HOME/${spec#\~/}" ;;
-        *) specp="$top/$spec" ;;
-    esac
     if [ ! -f "$a/session.json" ]; then
         : # no build marker (dod_missing called on an archived or closed build): no SPEC to read
     elif [ -z "$specp" ] || [ ! -f "$specp" ] || [ ! -r "$specp" ]; then
@@ -446,6 +472,7 @@ $(jq -r "$DOD_MOTION_PAIRS_JQ" "$m" 2>/dev/null)"
 dod_missing() {
     local a=$1 m p shots=0 f rule n=0 ov=0 slug rows kind st th bp px by
     DOD_MISSING=""
+    DOD_EXCEPTED=""
 
     for m in "$a"/renders/*/manifest.json; do
         [ -f "$m" ] || continue
@@ -542,6 +569,11 @@ dod_missing() {
     [ "$n" -le 20 ] || DOD_MISSING="$DOD_MISSING
 - lane: and $((n - 20)) more files under protected paths. Revert them all and tell the user."
     DOD_MISSING=$(printf '%s\n' "$DOD_MISSING" | sed '/^$/d')
+    # Excepted failures block nothing. They are listed under the reasons when something else blocks,
+    # so the reader sees they were looked at; with nothing else missing the gate stays silent.
+    DOD_EXCEPTED=$(printf '%s\n' "$DOD_EXCEPTED" | sed '/^$/d')
+    [ -z "$DOD_MISSING" ] || [ -z "$DOD_EXCEPTED" ] || DOD_MISSING="$DOD_MISSING
+$DOD_EXCEPTED"
 }
 
 # The jq program that finds the PR body in the words after `gh pr create` (see dod_pr_body).

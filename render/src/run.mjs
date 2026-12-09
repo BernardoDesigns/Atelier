@@ -10,6 +10,7 @@ import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
 import { runMotion, motionSkipped, motionUnsupported, scrollTo, hoverStep } from './motion.mjs';
 import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
+import { applyExceptions } from './exceptions.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -485,7 +486,7 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
   }
 }
 
-export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null } = {}) {
+export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [] } = {}) {
   const plan = validatePlan(rawPlan);
   if (!fixturesDir) await probe(plan.baseUrl);
 
@@ -631,7 +632,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
     if (seenPng.has(key)) warnings.push(`${s.path} is pixel-identical to ${seenPng.get(key)}: two states, one picture. Check that the setup of "${s.state}" took effect.`);
     else seenPng.set(key, s.path);
   }
+  // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
+  const excepted = applyExceptions(shots, exceptions);
   const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
   const manifestPath = await writeManifest(slugDir, manifest);
-  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath };
+  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath, excepted };
 }

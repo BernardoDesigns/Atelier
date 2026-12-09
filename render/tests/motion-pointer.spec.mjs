@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
 import { validatePlan, PlanError } from '../src/plan.mjs';
+import { motionExceptions, applyExceptions } from '../src/exceptions.mjs';
 import path from 'node:path';
 
 test.describe.configure({ mode: 'serial' });
@@ -26,7 +27,26 @@ test.beforeAll(async () => {
     t('pointer-follow-ignored', '/pointer-follow.html?ignore-reduced', POINTER),
     t('drag', '/drag.html', DRAG),
     t('drag-ignored', '/drag.html?ignore-reduced', DRAG),
-  ], { tokens: TOKENS });
+  ], { tokens: TOKENS, spec: path.join(fixtures('spec-g11'), 'SPEC.md') });
+});
+
+// Motion-lab findings 21 and 22. The run above was given a SPEC whose G11 line excepts the reduced-motion check.
+test('a SPEC exception: a failed check it names stays fail and carries the reason; nothing else is touched', async () => {
+  const REASON = 'the reduced-motion check fails on the marker following the pointer, which criterion 8 asks for';
+  const failed = motion(P.manifest, 'pointer-follow-ignored').checks;
+  expect(failed['reduced-motion']).toMatchObject({ status: 'fail', excepted: REASON });
+  expect(failed['reduced-motion'].details.violations.length).toBeGreaterThan(0);
+  // A check that passed, and a check the exception does not name, carry no mark.
+  expect(motion(P.manifest, 'pointer-follow').checks['reduced-motion'].excepted).toBeUndefined();
+  for (const k of ['tokens', 'layout-shift', 'load-budget']) expect(failed[k].excepted, k).toBeUndefined();
+  expect(P.res.stdout).toContain(`EXCEPTED pointer-follow-ignored.light.sm m: the reduced-motion check fails, and the SPEC's G11 line accepts it (${REASON})`);
+  expect(P.res.stdout).not.toContain('EXCEPTED pointer-follow.light.sm');
+  // The reader is the guardrails one: an exception that names no check gives nothing, and a SPEC that is not there is a usage error.
+  expect(await motionExceptions(path.join(fixtures('spec-g11'), 'SPEC.md'))).toEqual([{ check: 'reduced-motion', reason: REASON }]);
+  await expect(motionExceptions(path.join(fixtures('spec-g11'), 'GONE.md'))).rejects.toThrow(/--spec: no readable file at/);
+  const shots = [{ state: 's', theme: 'light', bp: 'sm', motion: [{ name: 'm', checks: { tokens: { status: 'fail' }, 'reduced-motion': { status: 'pass' } } }] }];
+  expect(applyExceptions(shots, [{ check: 'reduced-motion', reason: REASON }])).toEqual([]);
+  expect(applyExceptions(shots, [{ check: 'tokens', reason: 'x' }])).toHaveLength(1);
 });
 
 test('the run exits 0', () => {
