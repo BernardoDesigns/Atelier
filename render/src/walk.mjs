@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { PlanError, PRESS_KEYS, slugify } from './plan.mjs';
+import { goodBy, PlanError, PRESS_KEYS, slugify } from './plan.mjs';
 import { BROWSER_ARGS, installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
 
 export { PlanError, UnreachableError };
@@ -25,6 +25,7 @@ export const OUTLINE_CAP = 120;
 const CLICK_TIMEOUT = 2000;
 const NAV_WAIT = 8000; // a slow page load is waited for this long before the walk looks at what is there
 const HANG_MS = 4000; // any single page call that takes longer than this means the page stopped responding
+const REST_MS = 3000; // after a drag or a key, movement that has not come to rest by then is looked at as it is
 const CLOSE_WAIT = 3000; // shutdown waits this long for an action in flight
 const TYPED_MAX = 500;
 const WHY_MAX = 300;
@@ -936,6 +937,7 @@ export class Walk {
   press(args = {}) { return this.#queue(() => this.#act('press', args)); }
   scroll(args = {}) { return this.#queue(() => this.#act('scroll', args)); }
   pointer(args = {}) { return this.#queue(() => this.#act('pointer', args)); }
+  drag(args = {}) { return this.#queue(() => this.#act('drag', args)); }
   back(args = {}) { return this.#queue(() => this.#act('back', args)); }
 
   finish(args = {}) {
@@ -1070,6 +1072,23 @@ export class Walk {
         if (e instanceof HangError) throw e;
       });
     }
+  }
+
+  // After a drag's release or a key: wait for what it started to come to rest, so the next look is not taken
+  // mid-glide. The screenshot itself finishes CSS transitions and animations, so this is for a glide a script runs
+  // (a fling, a spring), which changes no text and which nothing else waits for. Rest is two screenshots 100ms
+  // apart that are the same. A page that never stops redrawing is looked at as it is after REST_MS, and the step
+  // says so in its notes, so a page that never settles cannot pass quietly. Returns whether it came to rest.
+  async #rest() {
+    const until = Date.now() + REST_MS;
+    let last = await this.#shot();
+    while (Date.now() < until) {
+      await sleep(100);
+      const now = await this.#shot();
+      if (now.equals(last)) return true;
+      last = now;
+    }
+    return false;
   }
 
   async #evalRetry(fn, arg) {
@@ -1265,14 +1284,21 @@ export class Walk {
     let target = null;
     const record = {};
     // A pointer goes to a listed control, or to a point given in percent of the screen, across then down.
-    if (tool === 'pointer' && args.ref === undefined) {
+    // A drag starts the same way, on a control or a point, and moves by [dx, dy] pixels: the shape of the render
+    // plan's drag step.
+    const aims = tool === 'pointer' || tool === 'drag';
+    if (aims && args.ref === undefined) {
       const pct = (v) => typeof v === 'number' && v >= 0 && v <= 100;
-      if (!pct(args.x) || !pct(args.y)) return this.#reject(tool, 'pointer needs "ref" from the latest view, or "x" and "y": numbers from 0 to 100, percent of the screen across and down.');
+      if (!pct(args.x) || !pct(args.y)) return this.#reject(tool, `${tool} needs "ref" from the latest view, or "x" and "y": numbers from 0 to 100, percent of the screen across and down.`);
       record.at = { x: args.x, y: args.y };
-    } else if (tool === 'pointer' && (args.x !== undefined || args.y !== undefined)) {
-      return this.#reject(tool, 'pointer takes "ref", or "x" and "y", not both.');
+    } else if (aims && (args.x !== undefined || args.y !== undefined)) {
+      return this.#reject(tool, `${tool} takes "ref", or "x" and "y", not both.`);
     }
-    if (tool === 'click' || tool === 'type' || (tool === 'pointer' && !record.at)) {
+    if (tool === 'drag') {
+      if (!goodBy(args.by)) return this.#reject(tool, 'drag needs "by": [dx, dy], whole pixels across and down, up to 2000 each, not both 0.');
+      record.by = [...args.by];
+    }
+    if (tool === 'click' || tool === 'type' || (aims && !record.at)) {
       if (typeof args.ref !== 'string' || !args.ref) return this.#reject(tool, `${tool} needs "ref", such as "e3", from the latest view.`);
       entry = this.#refs.get(args.ref);
       if (!entry) return this.#reject(tool, `Unknown ref "${args.ref}". Refs only last until the next action. Call look to get the current ones.`);
@@ -1356,6 +1382,26 @@ export class Walk {
           // In steps, so the page gets pointer moves along the way, as it does from a hand.
           await this.#g(() => page.mouse.move((v.width * record.at.x) / 100, (v.height * record.at.y) / 100, { steps: 8 }), 3000);
         }
+      } else if (tool === 'drag') {
+        // Like a pointer, a drag may change only a look, so the screen is compared too.
+        shotBefore = await this.#shot();
+        const v = page.viewportSize();
+        let from = record.at ? { x: (v.width * record.at.x) / 100, y: (v.height * record.at.y) / 100 } : null;
+        if (handle) {
+          await handle.scrollIntoViewIfNeeded({ timeout: CLICK_TIMEOUT });
+          const box = await handle.boundingBox();
+          if (!box) throw new Error('That control has no box on screen, so it cannot be dragged.');
+          from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        }
+        const [dx, dy] = record.by;
+        lead = `Dragged ${handle ? label : `from ${record.at.x} across, ${record.at.y} down (percent of the screen)`} by ${dx}px across, ${dy}px down.`;
+        await this.#g(async () => {
+          await page.mouse.move(from.x, from.y);
+          await page.mouse.down();
+          // In 8 moves, as a hand makes them, then the release.
+          await page.mouse.move(from.x + dx, from.y + dy, { steps: 8 });
+          await page.mouse.up();
+        }, 5000);
       } else if (tool === 'back') {
         lead = 'Went back.';
         await page.goBack({ waitUntil: 'load', timeout: 4000 });
@@ -1369,6 +1415,9 @@ export class Walk {
       await this.#settle();
       const left = await this.#ensureOrigin();
       if (left !== null) await this.#settle();
+      if ((tool === 'drag' || tool === 'press') && !(await this.#rest())) {
+        this.#notes.push(`The page did not settle after the ${tool === 'drag' ? 'drag' : 'key press'}, ${REST_MS / 1000} s: it was still changing when this was taken.`);
+      }
       after = await this.#capture();
     } catch {
       try {
@@ -1420,6 +1469,7 @@ export class Walk {
       ...(record.direction ? { direction: record.direction } : {}),
       ...(record.short ? { short: true } : {}),
       ...(record.at ? { at: record.at } : {}),
+      ...(record.by ? { by: record.by } : {}),
       why,
       sure,
       urlBefore: before.urlPath,
@@ -1577,7 +1627,7 @@ export async function runScript(walk, actions) {
     const where = `script action ${i + 1}`;
     if (!action || typeof action !== 'object') throw new ScriptError(`${where} must be an object`);
     const { tool, find, ...args } = action;
-    if (!['look', 'click', 'type', 'press', 'scroll', 'pointer', 'back', 'finish'].includes(tool)) throw new ScriptError(`${where}: unknown tool "${tool}"`);
+    if (!['look', 'click', 'type', 'press', 'scroll', 'pointer', 'drag', 'back', 'finish'].includes(tool)) throw new ScriptError(`${where}: unknown tool "${tool}"`);
     if (find) {
       const hit = walk.find(find);
       if (!hit) throw new ScriptError(`${where}: nothing on screen matches ${JSON.stringify(find)}`);

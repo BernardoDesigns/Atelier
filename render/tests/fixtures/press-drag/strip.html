@@ -16,10 +16,15 @@
   .card:nth-child(3) { background: #d6f5dd; }
   /* While pressed the track follows the hand, with no easing. */
   #track.held { transition: none; }
+  html.slow #track { transition: none; }
   /* Reduced motion: no glide, the track jumps to its card. ?glide-reduced keeps the glide, which is the fault. */
   @media (prefers-reduced-motion: reduce) { html:not(.glide) #track { transition: none; } }
 </style>
-<script>if (location.search.includes('glide-reduced')) document.documentElement.className = 'glide';</script>
+<script>
+  if (location.search.includes('glide-reduced')) document.documentElement.className = 'glide';
+  // ?slow: the glide is run by script and takes 2 seconds, so a look taken too soon after a drag or a key is mid-glide.
+  if (location.search.includes('slow')) document.documentElement.className = 'slow';
+</script>
 </head>
 <body>
 <main>
@@ -32,10 +37,26 @@
   // Arrow keys step one card while the strip has focus. A drag moves the track with the hand, and 60px or more steps one card on release.
   const strip = document.getElementById('strip');
   let at = 0, downX = null;
-  const go = (n) => {
+  // ?restless: the line under the strip never stops pulsing, by script, so the page never comes to rest.
+  if (location.search.includes('restless')) {
+    const pulse = (t) => { document.getElementById('say').style.opacity = 0.6 + 0.4 * Math.abs(Math.sin(t / 300)); requestAnimationFrame(pulse); };
+    requestAnimationFrame(pulse);
+  }
+  const slow = document.documentElement.className === 'slow';
+  // from: where the track is now, in px. Only ?slow uses it, to glide from there by script.
+  const go = (n, from = at * -300) => {
     at = Math.max(0, Math.min(2, n));
-    document.getElementById('track').style.setProperty('--at', at);
+    const track = document.getElementById('track');
+    track.style.setProperty('--at', at);
     document.getElementById('say').textContent = `Card ${at + 1} of 3`;
+    if (!slow || from === at * -300) return;
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / 2000);
+      track.style.transform = k < 1 ? `translateX(${from + (at * -300 - from) * k}px)` : '';
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    tick(t0);
   };
   strip.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') go(at + 1);
@@ -52,7 +73,7 @@
     downX = null;
     track.classList.remove('held');
     track.style.transform = '';
-    if (Math.abs(dx) >= 60) go(at + (dx < 0 ? 1 : -1));
+    go(Math.abs(dx) >= 60 ? at + (dx < 0 ? 1 : -1) : at, at * -300 + dx);
   });
 </script>
 </body>

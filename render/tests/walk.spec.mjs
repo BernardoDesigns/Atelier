@@ -410,10 +410,11 @@ test('MCP server: handshake, tools, a look and a click, errors, and a clean shut
 
   const list = await s.rpc('tools/list');
   const tools = Object.fromEntries(list.result.tools.map((t) => [t.name, t]));
-  expect(Object.keys(tools).sort()).toEqual(['back', 'click', 'finish', 'look', 'pointer', 'press', 'scroll', 'type']);
+  expect(Object.keys(tools).sort()).toEqual(['back', 'click', 'drag', 'finish', 'look', 'pointer', 'press', 'scroll', 'type']);
   for (const t of Object.values(tools)) expect(t.inputSchema.type).toBe('object');
   expect(tools.pointer.inputSchema.required).toEqual(['why', 'sure']);
-  for (const n of ['click', 'type', 'press', 'scroll', 'pointer', 'back']) {
+  expect(tools.drag.inputSchema.required).toEqual(['by', 'why', 'sure']);
+  for (const n of ['click', 'type', 'press', 'scroll', 'pointer', 'drag', 'back']) {
     expect(tools[n].inputSchema.required, n).toEqual(expect.arrayContaining(['why', 'sure']));
     expect(tools[n].inputSchema.properties.sure.enum).toEqual(['yes', 'unsure']);
   }
@@ -701,6 +702,80 @@ test('pointer needs a ref or a point, never both, and a script can find its cont
     { tool: 'finish', outcome: 'done' },
   ]);
   expect(await readLog(slugDir)).toMatchObject({ summary: { steps: 2, rejected: 5, deadEnds: 0 } });
+});
+
+// Motion-lab findings 26 and 27, the walker's side: a carousel is moved by a drag and by arrow keys. The fixture is
+// the render harness's (tests/fixtures/press-drag), walked to its last card.
+const stripPlan = async (start = '/strip.html') => {
+  const dir = await mkTmp();
+  const plan = { slug: 'strip', baseUrl: 'http://fixture.test', start, fixturesDir: path.join(here, 'fixtures', 'press-drag'), task: 'Get to the last card.', out: path.join(dir, 'walk'), doneWhen: { text: 'Card 3 of 3' } };
+  return { plan, slugDir: path.join(dir, 'walk', 'strip') };
+};
+const drag = (walk, args) => walk.drag({ why: 'bring the next card in', sure: 'yes', ...args });
+const walkStrip = async (start) => {
+  const { plan, slugDir } = await stripPlan(start);
+  const walk = await open(plan);
+  await walk.look();
+  const texts = [];
+  // Too short to step a card: the track goes with the hand and glides back.
+  texts.push((await drag(walk, { x: 15, y: 10, by: [-30, 0] })).text);
+  texts.push((await drag(walk, { x: 15, y: 10, by: [-120, 0] })).text);
+  // The drag's press left focus on the strip, so the key goes to it.
+  texts.push((await walk.press({ key: 'ArrowRight', why: 'one more card', sure: 'yes' })).text);
+  await walk.finish({ outcome: 'done' });
+  const shots = await Promise.all([1, 2, 3].map((n) => readFile(path.join(slugDir, `step-0${n}.png`))));
+  return { texts, shots, log: await readLog(slugDir) };
+};
+test('a carousel is walked to its last card by a drag and an arrow key, and every look is taken at rest', async () => {
+  const { texts, shots, log } = await walkStrip('/strip.html?slow');
+  expect(texts[0]).toContain('Dragged from 15 across, 10 down (percent of the screen) by -30px across, 0px down.');
+  // ?slow glides back by script over 2 seconds. A look taken before the track is at rest would show it on its way
+  // and count as a change.
+  expect(texts[0]).toContain('Nothing on the page seemed to change.');
+  expect(texts[1]).not.toContain('Nothing on the page seemed to change.');
+  expect(log.steps.map((s) => [s.tool, s.changed])).toEqual([['drag', false], ['drag', true], ['press', true]]);
+  expect(log.steps[1]).toMatchObject({ at: { x: 15, y: 10 }, by: [-120, 0], target: null });
+  expect(log.steps[2]).toMatchObject({ key: 'ArrowRight' });
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 3, metAtEnd: true, met: true });
+  expect(log.summary).toMatchObject({ steps: 3, deadEnds: 1 });
+  // The same walk on the 320ms CSS glide gives the same three pictures: each was taken with the track at its card.
+  const fast = await walkStrip('/strip.html');
+  for (const n of [0, 1, 2]) expect(shots[n].equals(fast.shots[n]), `step ${n + 1}`).toBe(true);
+  expect(shots[1].equals(shots[2])).toBe(false);
+});
+
+test('a page that never comes to rest says so on the drag and the key step, and a page that does says nothing', async () => {
+  const { plan, slugDir } = await stripPlan('/strip.html?restless');
+  const walk = await open(plan);
+  await walk.look();
+  const dragged = await drag(walk, { x: 15, y: 10, by: [-120, 0] });
+  expect(dragged.text).toContain('The page did not settle after the drag, 3 s: it was still changing when this was taken.');
+  await walk.press({ key: 'ArrowRight', why: 'one more card', sure: 'yes' });
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => s.notes)).toEqual([
+    ['The page did not settle after the drag, 3 s: it was still changing when this was taken.'],
+    ['The page did not settle after the key press, 3 s: it was still changing when this was taken.'],
+  ]);
+  expect(log.doneWhen).toMatchObject({ metAtStep: 2, met: true });
+  const calm = await walkStrip('/strip.html?slow');
+  expect(calm.log.steps.map((s) => s.notes)).toEqual([undefined, undefined, undefined]);
+});
+
+test('drag needs a start and a whole-pixel offset, and a script can run it', async () => {
+  const { plan, slugDir } = await stripPlan();
+  const walk = await open(plan);
+  await walk.look();
+  expect((await drag(walk, { by: [-120, 0] })).text).toContain('drag needs "ref" from the latest view, or "x" and "y"');
+  for (const by of [undefined, [0, 0], [1.5, 0], [-120], [2001, 0], '-120, 0']) {
+    expect((await drag(walk, { x: 15, y: 10, by })).text, String(by)).toContain('drag needs "by": [dx, dy], whole pixels across and down, up to 2000 each, not both 0.');
+  }
+  await runScript(walk, [
+    { tool: 'drag', x: 15, y: 10, by: [-120, 0], why: 'next card', sure: 'yes' },
+    { tool: 'drag', x: 15, y: 10, by: [-120, 0], why: 'last card', sure: 'yes' },
+    { tool: 'finish', outcome: 'done' },
+  ]);
+  expect(await readLog(slugDir)).toMatchObject({ summary: { steps: 2, rejected: 7, deadEnds: 0 }, doneWhen: { metAtStep: 2, met: true } });
 });
 
 // The re-test of motion-lab finding 18. Two sections look alike and only the lower one answers the pointer.
