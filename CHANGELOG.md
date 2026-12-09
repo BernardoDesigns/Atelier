@@ -71,6 +71,14 @@ Comparing across states, keeping what was proven, and checks that say what they 
 - Render: `reverse()` on a script animation no longer runs on the real clock before the harness holds it, so a reversed animation's first frame is exact on slow machines. (#109)
 - Render tests: the CLI helper no longer kills the render after a hidden 120 s, which silently overrode every heavier test's own budget and failed with empty output on slow CI shards. Each test's declared timeout is now the only guard. (#119, issue #117)
 
+### Known limits
+
+- Pointer films shoot only after the pointer rests, so a transition between rest points (the cursor follower's 320ms step) is filmed at arrival, not in flight. Fix planned for 2.5.1. Motion-lab finding 32.
+- The Critic's source-line count can change between passes. It is a note under G9, not a gate. Motion-lab finding 17.
+- An orphaned session marker can't be handed to a new session. Motion-lab finding 25.
+- `Findings: none` (#150) and the learning PR rule (#151) are proven on fixtures, not yet on a real Critic run or a real wrap.
+- Under reduced motion, a click film no longer compares a dialog the click opens outside its own section. (#147, issue #148)
+
 ## [2.4.0] - 2026-12-07
 
 Holding the work to what was agreed. Rand can write down a visual direction that Eames and the Critic are then held to, a SPEC carries the user's promises in their own words and the Critic grades a broken one `major`, the spec interview checks every criterion for a second reading before it writes, AI features start from "could this be a button?", and the render harness films scroll-linked, scroll-in, pointer and drag motion with the reduced-motion check on each. Every build PR says how dangerous it is to merge and how to undo it, `/tend` looks after a PR once it is open, `/wrap` leaves a project status file in the host repo, and the Canon rehearsal R5 findings are fixed. Five opt-in extras arrive behind a switchboard, all off until turned on, and `devup` retries a quick tunnel that came back empty. A minor release: nothing stops working after a `git pull` and `setup.sh` needs no re-run. The new command, guardrail scripts and disciplines are reached through links a pull already updates, and old SPECs still build. Turning an extra on is its own step, `bash extras/extras.sh on <name>`. Open terminals pick up the `devup` retry after `source ~/.dev-aliases.sh` or in a new window. PRs #83 to #107.
