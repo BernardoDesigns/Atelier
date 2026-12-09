@@ -1,0 +1,1 @@
+{"cwd":"{{CWD}}","session_id":"sess-build","tool_name":"Bash","tool_input":{"command":"cd {{CWD}} && gh pr create --head learn/demo --title Learning --body-file {{CWD}}/.atelier/pr-body.md"}}

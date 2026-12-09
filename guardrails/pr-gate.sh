@@ -68,6 +68,13 @@
 # lines inside an HTML comment pass though GitHub hides them; when `Merge danger:` appears
 # twice the first one is read.
 #
+# A learning PR (motion-lab finding 31) is the one PR the build session opens that is not the
+# build: its branch changes only quality.md, taste.md, conventions.md, failures.md and
+# taste-review/state.json. The SPEC's done-when and Not checked lines are not asked of it. It
+# owes a `Source build:` line and every contract item in the review state instead (see
+# _dod_learning_pr in dod-check.sh). The branch is --head, or the current branch of the folder
+# gh runs in. A branch the gate cannot read, or one that touches any other file, is a build PR.
+#
 # Third job, same hook, build session only: the Bash WRITE NUDGE
 # (atelier_bash_write_nudge below). The Builder must create and change files with
 # the Write and Edit tools, because the conventions injector, the fast gate and the
@@ -546,17 +553,20 @@ def scan(text, depth=0):
         r = is_pr_create(s, depth)
         if r == "cd":
             seen_cd = True
+            # The folder gh will run in, for the gate to read the PR branch there (finding 31).
+            CDTO[0] = s[-1] if len(s) > 1 and s[-2] in ("cd", "pushd") else ""
         elif r is not None:
             return (r[0], r[1] or seen_cd, r[2])
     return None
 
 
+CDTO = [""]
 found = scan(cmd)
 if found is None:
     print("no")
 else:
     print("yes")
-    print(json.dumps({"args": found[0], "cd": found[1], "unparsed": found[2]}))
+    print(json.dumps({"args": found[0], "cd": found[1], "unparsed": found[2], "cdto": CDTO[0]}))
 '
 is_pr=$(python3 -I -c "$DETECT" <<<"$command" 2>/dev/null) || {
     echo "Atelier PR gate: couldn't check this command (is python3 installed?), so it is blocked in a build session." >&2

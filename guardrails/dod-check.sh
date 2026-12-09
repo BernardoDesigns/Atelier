@@ -703,6 +703,68 @@ _dod_done_when() { # <cwd> <spec path> <body>
     return 0
 }
 
+# Motion-lab finding 31: a learning PR is not the build. It is opened from the build session, in
+# the Atelier repo, and changes only contract files, so the SPEC's done-when and Not checked
+# lines are not its to carry. Returns 0 when the PR this command creates is one, and then sets
+# DOD_LEARN_DIR and DOD_LEARN_HEAD. The PR's files are read from git: the branch is --head (or
+# the current branch of the folder gh runs in, a cd target or <cwd>), looked for in that folder
+# and then in the checkout this script is in, and compared with --base (main when not given).
+# Anything the gate cannot read (no such branch, no base, an empty diff) is not a learning PR,
+# so the build's proof is asked for as before. A PR that touches any other file is the build's.
+DOD_CONTRACT_FILES="quality.md taste.md conventions.md failures.md"
+_dod_learning_pr() { # <cwd> <info-json>
+    local cwd=$1 dir head base d b f files=""
+    dir=$(jq -r '.cdto // empty' <<<"$2" 2>/dev/null)
+    head=$(jq -r '.args as $a | [range(0; $a | length) | $a[.] as $t | if ($t == "--head" or $t == "-H") then $a[. + 1] elif ($t | startswith("--head=")) then $t[7:] else empty end] | last // empty' <<<"$2" 2>/dev/null)
+    base=$(jq -r '.args as $a | [range(0; $a | length) | $a[.] as $t | if ($t == "--base" or $t == "-B") then $a[. + 1] elif ($t | startswith("--base=")) then $t[7:] else empty end] | last // "main"' <<<"$2" 2>/dev/null)
+    case "$dir" in
+        "") dir=$cwd ;;
+        /*) ;;
+        "~/"*) dir="$HOME/${dir#\~/}" ;;
+        *) dir="$cwd/$dir" ;;
+    esac
+    head=${head##*:}
+    [ -n "$head" ] || head=$(git -C "$dir" symbolic-ref --short -q HEAD 2>/dev/null)
+    [ -n "$head" ] || return 1
+    for d in "$dir" "$(dirname "${BASH_SOURCE[0]}")"; do
+        git -C "$d" rev-parse -q --verify "refs/heads/$head^{commit}" >/dev/null 2>&1 || continue
+        for b in "origin/$base" "$base"; do
+            files=$(git -C "$d" diff --name-only "$b...refs/heads/$head" 2>/dev/null) && [ -n "$files" ] && break
+            files=""
+        done
+        break
+    done
+    [ -n "$files" ] || return 1
+    while IFS= read -r f; do
+        case " $DOD_CONTRACT_FILES taste-review/state.json " in *" $f "*) ;; *) return 1 ;; esac
+    done <<<"$files"
+    # A repo with no review state is not Atelier: a host file that happens to be called conventions.md.
+    git -C "$d" cat-file -e "refs/heads/$head:taste-review/state.json" 2>/dev/null || return 1
+    DOD_LEARN_DIR=$d DOD_LEARN_HEAD="refs/heads/$head"
+    return 0
+}
+
+# What a learning PR owes in place of the build's proof: a line that names the build it came
+# from, and every item of the contract files in the review state (the files' own rule, the one
+# skills/taste-review/tests/check.sh holds the checkout to).
+_dod_learning_rules() { # <body>
+    local tmp f want keys k lost="" gen
+    printf '%s\n' "$1" | grep -Eq '^Source build: [^[:space:]<]' || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: a learning PR names the build it came from. Add: Source build: <the host repo and its branch or PR>. It needs no Done when, proven section."
+    gen="$(dirname "${BASH_SOURCE[0]}")/../skills/taste-review/tests/gen-state.py"
+    [ -r "$gen" ] && tmp=$(mktemp -d) || return 0
+    for f in $DOD_CONTRACT_FILES; do git -C "$DOD_LEARN_DIR" show "$DOD_LEARN_HEAD:$f" > "$tmp/$f" 2>/dev/null; done
+    want=$(python3 -I -B "$gen" --ids "$tmp" 2>/dev/null)
+    keys=$(git -C "$DOD_LEARN_DIR" show "$DOD_LEARN_HEAD:taste-review/state.json" 2>/dev/null | jq -r '.items | keys[]' 2>/dev/null)
+    rm -rf "$tmp"
+    while IFS= read -r k; do
+        [ -z "$k" ] || printf '%s\n' "$keys" | grep -Fqx -- "$k" || lost="$lost${lost:+, }$k"
+    done <<<"$want"
+    [ -z "$lost" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- learning pr: $lost is not in taste-review/state.json on the PR's branch. Run skills/taste-review/tests/gen-state.py --sync in the worktree, commit the file and push."
+    return 0
+}
+
 # The PR body requirement, for pr-gate.sh only (dod-gate.sh never calls it, because the
 # Stop nudge has no command to read a body from).
 #
@@ -808,7 +870,9 @@ dod_pr_body() { # <cwd> <info-json>
         "~/"*) specp="$HOME/${spec#\~/}" ;;
         *) specp="$cwd/$spec" ;;
     esac
-    if [ -n "$specp" ] && [ -r "$specp" ]; then
+    if _dod_learning_pr "$cwd" "$info"; then
+        _dod_learning_rules "$body"
+    elif [ -n "$specp" ] && [ -r "$specp" ]; then
         while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do
             [ "$nrow" = T ] && [ -n "$nrest" ] || continue
             nall="$nall${nall:+, }$nname"
