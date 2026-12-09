@@ -73,6 +73,13 @@ export async function installFixtureRoutes(context, baseUrl, fixturesDir) {
   });
 }
 
+// Partial raster off. When Chromium can reuse its last drawing of a tile it redraws only the area that changed,
+// and when it cannot it redraws the whole tile. The two give the same page with anti-aliased corner pixels one
+// level apart, and which one happens depends on what was drawn before and on timing. So one page could give two
+// pictures: twice on CI the same film ended on frames 6 pixels apart (the motion-a-b determinism test, #131 and
+// #142). With this switch every drawing is a whole tile, so a picture no longer depends on how it was reached.
+export const BROWSER_ARGS = ['--disable-partial-raster'];
+
 async function applySetup(page, steps = []) {
   for (const step of steps) {
     if ('click' in step) await page.click(step.click, { timeout: STEP_TIMEOUT });
@@ -499,7 +506,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   await mkdir(slugDir, { recursive: true });
   await cleanSlugDir(outDir, slugDir);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: BROWSER_ARGS });
   const shots = [];
   const axeShots = [];
   const elementShots = [];
