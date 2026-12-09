@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pointer, long page</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; }
+  /* Two sections that look alike, each one screen tall, three screens apart. Only the lower one answers. */
+  section { height: 100vh; background: #eee; position: relative; }
+  .gap { height: 200vh; }
+  .dot { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: #c00; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<section id="story"><h2>Twelve lines</h2><div class="dot" aria-hidden="true"></div></section>
+<div class="gap"></div>
+<section id="follower"><h2>Twelve lines</h2><div class="dot" aria-hidden="true"></div></section>
+<script>
+  const follower = document.getElementById('follower');
+  follower.addEventListener('pointermove', (e) => {
+    const r = follower.getBoundingClientRect();
+    Object.assign(follower.querySelector('.dot').style, { left: `${e.clientX - 10}px`, top: `${e.clientY - r.top - 10}px` });
+  });
+</script>
+</body>
+</html>
