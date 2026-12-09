@@ -703,6 +703,32 @@ test('pointer needs a ref or a point, never both, and a script can find its cont
   expect(await readLog(slugDir)).toMatchObject({ summary: { steps: 2, rejected: 5, deadEnds: 0 } });
 });
 
+// The re-test of motion-lab finding 18. Two sections look alike and only the lower one answers the pointer.
+test('a pointer that changes nothing on a long page says how much page is left, until the part that answers', async () => {
+  const { plan, slugDir } = await probePlan('pointer-long');
+  const walk = await open(plan);
+  await walk.look();
+  const MORE = 'There is more of this page below: about 3 more screens. What answers to the pointer may be further down. Scroll on and try it there.';
+  const top = await point(walk, { x: 50, y: 50 });
+  expect(top.text).toContain('Nothing on the page seemed to change.');
+  expect(top.text).toContain(MORE);
+  // 2400px of page below an 800px screen, at 600px a scroll: four scrolls reach the end.
+  for (let i = 0; i < 4; i++) await walk.scroll({ direction: 'down', why: 'go on down the page', sure: 'yes' });
+  const low = await point(walk, { x: 40, y: 40 });
+  expect(low.text).not.toContain('Nothing on the page seemed to change.');
+  expect(low.text).not.toContain('more of this page below');
+  // At the end of the page a pointer that changes nothing is a plain dead end: there is nowhere left to send it.
+  await point(walk, { x: 40, y: 40 });
+  const still = await point(walk, { x: 40, y: 40 });
+  expect(still.text).toContain('Nothing on the page seemed to change.');
+  expect(still.text).not.toContain('more of this page below');
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  expect(log.steps[0].notes).toEqual([MORE]);
+  expect(log.steps[5]).toMatchObject({ tool: 'pointer', changed: true });
+  expect(log.steps[5].notes).toBeUndefined();
+});
+
 for (const [selector, heldAtStart] of [['.sr', false], ['#hidden-box', false], ['#shown', true]]) {
   test(`doneWhen selector ${selector} means a visible element`, async () => {
     const { plan, slugDir } = await probePlan('hidden-done', { doneWhen: { selector } });

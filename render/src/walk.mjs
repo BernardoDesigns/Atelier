@@ -1392,6 +1392,16 @@ export class Walk {
     // A short scroll that moved the page changed what is on screen, even when no line of text came or went.
     const looksNew = !!shotBefore && !!after.png && !after.png.equals(shotBefore);
     const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig) || !!record.short || looksNew;
+    // A pointer that changed nothing, with page left below: say how much. A long page can show the same thing
+    // twice and answer the pointer only lower down, and a walk that stops at the first one never gets there
+    // (the re-test of motion-lab finding 18).
+    if (tool === 'pointer' && !changed && !error) {
+      const screens = await this.#g(() => page.evaluate(() => (document.documentElement.scrollHeight - window.scrollY - window.innerHeight) / window.innerHeight), 3000).catch(() => 0);
+      if (screens >= 0.25) {
+        const n = Math.max(1, Math.round(screens));
+        this.#notes.push(`There is more of this page below: about ${n} more screen${n === 1 ? '' : 's'}. What answers to the pointer may be further down. Scroll on and try it there.`);
+      }
+    }
     const revisit = after.key !== before.key && this.#seen.has(after.key);
     const backtrack = tool === 'back' || (after.urlPS !== before.urlPS && this.#visited.has(after.urlPS));
     this.#seen.add(after.key);
