@@ -257,6 +257,18 @@ test.describe('what cannot be frozen', () => {
     await refuses((l) => { l.steps[2].target = { role: 'switch', name: '', visibleLabel: false }; }, 'Step 3 acted on a switch with no visible label');
   });
 
+  test('a pointer step is repeated: a hover on its control by role and label, or a move to its point', async () => {
+    const log = await passed();
+    log.steps[0] = { ...log.steps[0], tool: 'pointer' };
+    log.steps[1] = { ...log.steps[1], tool: 'pointer', target: null, at: { x: 25, y: 50 } };
+    const code = specSource(log, checkLog(log), { serve: 'site', hostRoot: '.', source: { path: 'log.json', sha256: 'x' } });
+    expect(code).toContain(`await test.step("1. pointer ${log.steps[0].target.role} \\"${log.steps[0].target.name}\\"", async () => {`);
+    expect(code).toContain('await control.hover();');
+    expect(code).toContain('await test.step("2. pointer 25, 50", async () => {');
+    expect(code).toContain('await pointTo(page, 25, 50);');
+    await refuses((l) => { l.steps[3] = { ...l.steps[3], tool: 'pointer', target: { role: 'clickable', name: 'Save', visibleLabel: true } }; }, 'Step 4 acted on "Save" that has no role');
+  });
+
   test('a live-server walk needs --serve, and the folder must be inside the host', async () => {
     const dir = await host((l) => { l.fixturesDir = null; });
     await expect(freeze({ root: dir, slug: 'gear-desk-clean' })).rejects.toThrow('Pass --serve <the built folder>');

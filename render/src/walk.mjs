@@ -933,6 +933,7 @@ export class Walk {
   type(args = {}) { return this.#queue(() => this.#act('type', args)); }
   press(args = {}) { return this.#queue(() => this.#act('press', args)); }
   scroll(args = {}) { return this.#queue(() => this.#act('scroll', args)); }
+  pointer(args = {}) { return this.#queue(() => this.#act('pointer', args)); }
   back(args = {}) { return this.#queue(() => this.#act('back', args)); }
 
   finish(args = {}) {
@@ -1159,14 +1160,18 @@ export class Walk {
     // animations: 'disabled' resets a scroll-linked animation for a moment: the shot showed a pinned build-up as
     // finished after one scroll, and a done check right after it saw text that was still behind its clip
     // (finding 11). A page with one is shot as it stands.
-    const linked = await this.#g(() => this.#page.evaluate(() => document.getAnimations().some((a) => a.timeline && !(a.timeline instanceof DocumentTimeline))), 3000).catch(() => false);
-    const png = await this.#g(() => this.#page.screenshot({ type: 'png', animations: linked ? 'allow' : 'disabled', caret: 'hide' }), 5000);
+    const png = await this.#shot();
     try {
       if (new URL(this.#page.url()).origin === this.#origin) this.#lastGood = this.#page.url();
     } catch {}
     const state = { ...m, title, png };
     this.#current = state;
     return state;
+  }
+
+  async #shot() {
+    const linked = await this.#g(() => this.#page.evaluate(() => document.getAnimations().some((a) => a.timeline && !(a.timeline instanceof DocumentTimeline))), 3000).catch(() => false);
+    return this.#g(() => this.#page.screenshot({ type: 'png', animations: linked ? 'allow' : 'disabled', caret: 'hide' }), 5000);
   }
 
   async #captureOrRecover(opts) {
@@ -1257,7 +1262,15 @@ export class Walk {
     let handle = null;
     let target = null;
     const record = {};
-    if (tool === 'click' || tool === 'type') {
+    // A pointer goes to a listed control, or to a point given in percent of the screen, across then down.
+    if (tool === 'pointer' && args.ref === undefined) {
+      const pct = (v) => typeof v === 'number' && v >= 0 && v <= 100;
+      if (!pct(args.x) || !pct(args.y)) return this.#reject(tool, 'pointer needs "ref" from the latest view, or "x" and "y": numbers from 0 to 100, percent of the screen across and down.');
+      record.at = { x: args.x, y: args.y };
+    } else if (tool === 'pointer' && (args.x !== undefined || args.y !== undefined)) {
+      return this.#reject(tool, 'pointer takes "ref", or "x" and "y", not both.');
+    }
+    if (tool === 'click' || tool === 'type' || (tool === 'pointer' && !record.at)) {
       if (typeof args.ref !== 'string' || !args.ref) return this.#reject(tool, `${tool} needs "ref", such as "e3", from the latest view.`);
       entry = this.#refs.get(args.ref);
       if (!entry) return this.#reject(tool, `Unknown ref "${args.ref}". Refs only last until the next action. Call look to get the current ones.`);
@@ -1294,6 +1307,7 @@ export class Walk {
     this.#notes = [];
     let error = null;
     let lead = '';
+    let shotBefore = null;
     const page = this.#page;
     // The lead line says only what a person could see: a control with no visible label is not named by what is
     // only announced.
@@ -1326,6 +1340,19 @@ export class Walk {
         else if (short) {
           record.short = true;
           this.#notes.push('That was a short scroll, a quarter of the screen: this part of the page changes as it scrolls. It cost half a step.');
+        }
+      } else if (tool === 'pointer') {
+        // What a pointer changes is often only a look (a hover colour, a follower), which the text key cannot
+        // see, so this one tool also compares the screen before and after.
+        shotBefore = await this.#shot();
+        if (handle) {
+          lead = `Moved the pointer over ${label}.`;
+          await handle.hover({ timeout: CLICK_TIMEOUT });
+        } else {
+          lead = `Moved the pointer to ${record.at.x} across, ${record.at.y} down (percent of the screen).`;
+          const v = page.viewportSize();
+          // In steps, so the page gets pointer moves along the way, as it does from a hand.
+          await this.#g(() => page.mouse.move((v.width * record.at.x) / 100, (v.height * record.at.y) / 100, { steps: 8 }), 3000);
         }
       } else if (tool === 'back') {
         lead = 'Went back.';
@@ -1363,7 +1390,8 @@ export class Walk {
     }
     // Focus moving is a change only for a key press; a click that does nothing else is not one.
     // A short scroll that moved the page changed what is on screen, even when no line of text came or went.
-    const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig) || !!record.short;
+    const looksNew = !!shotBefore && !!after.png && !after.png.equals(shotBefore);
+    const changed = after.key !== before.key || (tool === 'press' && after.focusSig !== before.focusSig) || !!record.short || looksNew;
     const revisit = after.key !== before.key && this.#seen.has(after.key);
     const backtrack = tool === 'back' || (after.urlPS !== before.urlPS && this.#visited.has(after.urlPS));
     this.#seen.add(after.key);
@@ -1379,6 +1407,7 @@ export class Walk {
       ...(record.key ? { key: record.key } : {}),
       ...(record.direction ? { direction: record.direction } : {}),
       ...(record.short ? { short: true } : {}),
+      ...(record.at ? { at: record.at } : {}),
       why,
       sure,
       urlBefore: before.urlPath,
@@ -1536,7 +1565,7 @@ export async function runScript(walk, actions) {
     const where = `script action ${i + 1}`;
     if (!action || typeof action !== 'object') throw new ScriptError(`${where} must be an object`);
     const { tool, find, ...args } = action;
-    if (!['look', 'click', 'type', 'press', 'scroll', 'back', 'finish'].includes(tool)) throw new ScriptError(`${where}: unknown tool "${tool}"`);
+    if (!['look', 'click', 'type', 'press', 'scroll', 'pointer', 'back', 'finish'].includes(tool)) throw new ScriptError(`${where}: unknown tool "${tool}"`);
     if (find) {
       const hit = walk.find(find);
       if (!hit) throw new ScriptError(`${where}: nothing on screen matches ${JSON.stringify(find)}`);

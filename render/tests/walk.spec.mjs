@@ -410,9 +410,10 @@ test('MCP server: handshake, tools, a look and a click, errors, and a clean shut
 
   const list = await s.rpc('tools/list');
   const tools = Object.fromEntries(list.result.tools.map((t) => [t.name, t]));
-  expect(Object.keys(tools).sort()).toEqual(['back', 'click', 'finish', 'look', 'press', 'scroll', 'type']);
+  expect(Object.keys(tools).sort()).toEqual(['back', 'click', 'finish', 'look', 'pointer', 'press', 'scroll', 'type']);
   for (const t of Object.values(tools)) expect(t.inputSchema.type).toBe('object');
-  for (const n of ['click', 'type', 'press', 'scroll', 'back']) {
+  expect(tools.pointer.inputSchema.required).toEqual(['why', 'sure']);
+  for (const n of ['click', 'type', 'press', 'scroll', 'pointer', 'back']) {
     expect(tools[n].inputSchema.required, n).toEqual(expect.arrayContaining(['why', 'sure']));
     expect(tools[n].inputSchema.properties.sure.enum).toEqual(['yes', 'unsure']);
   }
@@ -655,6 +656,51 @@ test('a short scroll is half a step against the cap', async () => {
   for (let i = 0; i < 3; i++) expect((await scrollDown(walk)).text).not.toContain('The walk is over.');
   expect((await scrollDown(walk)).text).toContain('That was the last step you were allowed. The walk is over.');
   expect(await readLog(slugDir)).toMatchObject({ outcome: 'step-cap', summary: { steps: 4 } });
+});
+
+// Motion-lab finding 18. A hover answer and a pointer follower: neither shows until a pointer is over it.
+const point = (walk, args) => walk.pointer({ why: 'see what answers', sure: 'yes', ...args });
+test('pointer moves to a control or a point: a hover shows, a follower follows, and a look-only change counts', async () => {
+  const { plan, slugDir } = await probePlan('pointer', { doneWhen: { text: 'Ships in two days' } });
+  const walk = await open(plan);
+  await walk.look();
+  const left = await point(walk, { x: 25, y: 50 });
+  expect(left.text).toContain('Moved the pointer to 25 across, 50 down (percent of the screen).');
+  expect(left.text).not.toContain('Nothing on the page seemed to change.');
+  // Same half, so no text changes: only the dot moves, and it is aria-hidden. The screen still changed.
+  const same = await point(walk, { x: 40, y: 60 });
+  expect(same.text).not.toContain('Nothing on the page seemed to change.');
+  // The move is made in steps, so on its way out the dot is dragged to the field's edge. Below the field nothing
+  // answers, and the dot stays where it was left.
+  expect((await point(walk, { x: 40, y: 95 })).text).not.toContain('Nothing on the page seemed to change.');
+  expect((await point(walk, { x: 60, y: 95 })).text).toContain('Nothing on the page seemed to change.');
+  const over = await act(walk, 'pointer', 'button', 'Delivery');
+  expect(over.text).toContain('Moved the pointer over button "Delivery".');
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => [s.tool, s.changed])).toEqual([['pointer', true], ['pointer', true], ['pointer', true], ['pointer', false], ['pointer', true]]);
+  expect(log.steps[0]).toMatchObject({ at: { x: 25, y: 50 }, target: null });
+  expect(log.steps[4].target).toEqual({ role: 'button', name: 'Delivery', visibleLabel: true });
+  expect(log.doneWhen).toEqual({ given: true, metAtStart: false, metAtStep: 5, metAtEnd: true, met: true });
+  expect(log.summary).toMatchObject({ steps: 5, deadEnds: 1 });
+  // The shot is taken with the pointer still there: the hover answer is in it.
+  expect((await readFile(path.join(slugDir, 'step-05.png'))).equals(await readFile(path.join(slugDir, 'step-04.png')))).toBe(false);
+});
+
+test('pointer needs a ref or a point, never both, and a script can find its control by name', async () => {
+  const { plan, slugDir } = await probePlan('pointer');
+  const walk = await open(plan);
+  await walk.look();
+  for (const bad of [{}, { x: 50 }, { x: 50, y: 101 }, { x: '50', y: 50 }]) {
+    expect((await point(walk, bad)).text).toContain('pointer needs "ref" from the latest view, or "x" and "y"');
+  }
+  expect((await point(walk, { ref: walk.find({ role: 'button', name: 'Delivery' }).ref, x: 1, y: 1 })).text).toContain('not both');
+  await runScript(walk, [
+    { tool: 'pointer', find: { role: 'button', name: 'Delivery' }, why: 'hover it', sure: 'yes' },
+    { tool: 'pointer', x: 75, y: 50, why: 'the other half', sure: 'yes' },
+    { tool: 'finish', outcome: 'done' },
+  ]);
+  expect(await readLog(slugDir)).toMatchObject({ summary: { steps: 2, rejected: 5, deadEnds: 0 } });
 });
 
 for (const [selector, heldAtStart] of [['.sr', false], ['#hidden-box', false], ['#shown', true]]) {

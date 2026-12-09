@@ -31,9 +31,9 @@ export function checkLog(log) {
   const skipped = [];
   for (const s of log.steps.filter((x) => x.n <= d.metAtStep)) {
     if (s.error) { skipped.push(s); continue; }
-    if (!['click', 'type', 'press', 'scroll', 'back'].includes(s.tool)) fail(`Step ${s.n} uses "${s.tool}", which a replay cannot repeat.`);
+    if (!['click', 'type', 'press', 'scroll', 'pointer', 'back'].includes(s.tool)) fail(`Step ${s.n} uses "${s.tool}", which a replay cannot repeat.`);
     const t = s.target;
-    if (s.tool === 'click' || s.tool === 'type') {
+    if (s.tool === 'click' || s.tool === 'type' || (s.tool === 'pointer' && !s.at)) {
       if (!t || !t.role || t.role === 'clickable') {
         fail(`Step ${s.n} acted on ${t && t.name ? `"${t.name}"` : 'a control'} that has no role, so a replay cannot find it by role. Give it a real one (a button, a link), walk again, then freeze.`);
       }
@@ -53,7 +53,7 @@ function locator(t) {
 }
 
 function stepCode(s, baseUrl) {
-  const head = `${s.n}. ${s.tool}${s.target ? ' ' + label(s.target) : s.key ? ' ' + s.key : s.direction ? ' ' + s.direction : ''}`;
+  const head = `${s.n}. ${s.tool}${s.target ? ' ' + label(s.target) : s.key ? ' ' + s.key : s.direction ? ' ' + s.direction : s.at ? ` ${s.at.x}, ${s.at.y}` : ''}`;
   const lines = [];
   if (s.target) {
     lines.push(`const control = ${locator(s.target)};`);
@@ -63,6 +63,7 @@ function stepCode(s, baseUrl) {
   if (s.tool === 'type') lines.push(`await typeInto(control, ${J(s.text)}, ${s.submit === true});`);
   if (s.tool === 'press') lines.push(`await page.keyboard.press(${J(s.key === 'Space' ? ' ' : s.key)});`);
   if (s.tool === 'scroll') lines.push(`await scrollPage(page, ${J(s.direction)}${s.short ? ', true' : ''});`);
+  if (s.tool === 'pointer') lines.push(s.target ? 'await control.hover();' : `await pointTo(page, ${J(s.at.x)}, ${J(s.at.y)});`);
   if (s.tool === 'back') lines.push('await page.goBack();');
   lines.push(`await expect(page, ${J(`step ${s.n}: the page should be at ${s.urlAfter}`)}).toHaveURL(${J(new URL(s.urlAfter, baseUrl).href)});`);
   return `  // why: ${s.why.replace(/\s+/g, ' ')}\n  await test.step(${J(head)}, async () => {\n${lines.map((l) => '    ' + l).join('\n')}\n  });`;
@@ -76,7 +77,7 @@ export function specSource(log, { steps, skipped }, { serve, hostRoot, source })
 // From ${source.path}, walked ${log.endedAt}, sha256 ${source.sha256}.
 /* eslint-disable */
 import { test, expect } from '@playwright/test';
-import { open, isDone, scrollPage, typeInto } from './frozen';
+import { open, isDone, pointTo, scrollPage, typeInto } from './frozen';
 
 const DONE_WHEN = ${J(cond)};
 
@@ -143,6 +144,12 @@ const scrollStep = ${scrollStep.toString()};
 
 export async function scrollPage(page, dir, short = false) {
   await page.evaluate(scrollStep, { direction: dir, short });
+}
+
+// The walk's pointer move to a point: percent of the screen, in steps so the page gets moves along the way.
+export async function pointTo(page, x, y) {
+  const v = page.viewportSize();
+  await page.mouse.move((v.width * x) / 100, (v.height * y) / 100, { steps: 8 });
 }
 
 export async function typeInto(control, text, submit) {
