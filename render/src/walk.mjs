@@ -1077,16 +1077,18 @@ export class Walk {
   // After a drag's release or a key: wait for what it started to come to rest, so the next look is not taken
   // mid-glide. The screenshot itself finishes CSS transitions and animations, so this is for a glide a script runs
   // (a fling, a spring), which changes no text and which nothing else waits for. Rest is two screenshots 100ms
-  // apart that are the same. A page that never stops redrawing is looked at as it is after REST_MS.
+  // apart that are the same. A page that never stops redrawing is looked at as it is after REST_MS, and the step
+  // says so in its notes, so a page that never settles cannot pass quietly. Returns whether it came to rest.
   async #rest() {
     const until = Date.now() + REST_MS;
     let last = await this.#shot();
     while (Date.now() < until) {
       await sleep(100);
       const now = await this.#shot();
-      if (now.equals(last)) return;
+      if (now.equals(last)) return true;
       last = now;
     }
+    return false;
   }
 
   async #evalRetry(fn, arg) {
@@ -1413,7 +1415,9 @@ export class Walk {
       await this.#settle();
       const left = await this.#ensureOrigin();
       if (left !== null) await this.#settle();
-      if (tool === 'drag' || tool === 'press') await this.#rest();
+      if ((tool === 'drag' || tool === 'press') && !(await this.#rest())) {
+        this.#notes.push(`The page did not settle after the ${tool === 'drag' ? 'drag' : 'key press'}, ${REST_MS / 1000} s: it was still changing when this was taken.`);
+      }
       after = await this.#capture();
     } catch {
       try {

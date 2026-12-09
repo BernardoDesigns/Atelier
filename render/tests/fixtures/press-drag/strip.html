@@ -37,6 +37,11 @@
   // Arrow keys step one card while the strip has focus. A drag moves the track with the hand, and 60px or more steps one card on release.
   const strip = document.getElementById('strip');
   let at = 0, downX = null;
+  // ?restless: the line under the strip never stops pulsing, by script, so the page never comes to rest.
+  if (location.search.includes('restless')) {
+    const pulse = (t) => { document.getElementById('say').style.opacity = 0.6 + 0.4 * Math.abs(Math.sin(t / 300)); requestAnimationFrame(pulse); };
+    requestAnimationFrame(pulse);
+  }
   const slow = document.documentElement.className === 'slow';
   // from: where the track is now, in px. Only ?slow uses it, to glide from there by script.
   const go = (n, from = at * -300) => {

@@ -744,6 +744,24 @@ test('a carousel is walked to its last card by a drag and an arrow key, and ever
   expect(shots[1].equals(shots[2])).toBe(false);
 });
 
+test('a page that never comes to rest says so on the drag and the key step, and a page that does says nothing', async () => {
+  const { plan, slugDir } = await stripPlan('/strip.html?restless');
+  const walk = await open(plan);
+  await walk.look();
+  const dragged = await drag(walk, { x: 15, y: 10, by: [-120, 0] });
+  expect(dragged.text).toContain('The page did not settle after the drag, 3 s: it was still changing when this was taken.');
+  await walk.press({ key: 'ArrowRight', why: 'one more card', sure: 'yes' });
+  await walk.finish({ outcome: 'done' });
+  const log = await readLog(slugDir);
+  expect(log.steps.map((s) => s.notes)).toEqual([
+    ['The page did not settle after the drag, 3 s: it was still changing when this was taken.'],
+    ['The page did not settle after the key press, 3 s: it was still changing when this was taken.'],
+  ]);
+  expect(log.doneWhen).toMatchObject({ metAtStep: 2, met: true });
+  const calm = await walkStrip('/strip.html?slow');
+  expect(calm.log.steps.map((s) => s.notes)).toEqual([undefined, undefined, undefined]);
+});
+
 test('drag needs a start and a whole-pixel offset, and a script can run it', async () => {
   const { plan, slugDir } = await stripPlan();
   const walk = await open(plan);
