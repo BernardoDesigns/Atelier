@@ -7,7 +7,7 @@ import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'no
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { PlanError, slugify } from './plan.mjs';
-import { installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
+import { BROWSER_ARGS, installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
 
 export { PlanError, UnreachableError };
 
@@ -776,7 +776,9 @@ export class Walk {
     }
     // The signals are the server's to handle (walk-mcp.mjs shuts down in order); Playwright's own handlers would
     // close the browser under an action in flight and exit at once.
-    this.#browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+    // BROWSER_ARGS: a pointer step compares two screenshots byte for byte, so a picture must not depend on how
+    // the browser came to draw it (see run.mjs). Preventive: no walk has been seen to go wrong this way.
+    this.#browser = await chromium.launch({ args: BROWSER_ARGS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
     this.#context = await this.#browser.newContext({ viewport: plan.viewport, serviceWorkers: 'block' });
     const context = this.#context;
     if (plan.fixturesDir) await installFixtureRoutes(context, plan.baseUrl, path.resolve(plan.fixturesDir));
