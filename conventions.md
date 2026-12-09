@@ -459,3 +459,9 @@ A focus test checks the focus ring itself, its colour against the focus token in
 Source: wrap:2026-12-05
 Check: Does each focus test compare the focused element's outline colour with the focus token?
 Status: draft
+
+### C76
+A SPEC that takes a reduced-motion exception on G11 lists a hand check with Reduce motion on, saying what the owner should see.
+Source: wrap:2026-12-09 finding 1
+Check: Does every SPEC with a G11 reduced-motion exception have a hand check that names Reduce motion?
+Status: draft

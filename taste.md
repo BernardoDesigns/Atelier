@@ -262,3 +262,9 @@ A size built from the system's tokens, with its reason in a comment, is not a ra
 Source: wrap:2026-12-05 finding 3
 Status: draft
 Applied as: Don't flag a token-derived size as a raw-size violation when a comment says why the component's own size doesn't fit. Flag it when the reason is missing.
+
+### T43
+Movement that is 1:1 with the hand and has no easing is not reduced-motion animation.
+Source: wrap:2026-12-09 finding 1
+Status: draft
+Applied as: Don't grade movement as a reduced-motion failure when it stops with the pointer and never eases.
