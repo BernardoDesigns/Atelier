@@ -21,6 +21,8 @@ Severity: `blocker` means the person cannot finish the SPEC's task or loses thei
 
 One finding per root cause. A problem that shows in both a screenshot and the diff, or again as a knock-on effect, is one finding with its best evidence line.
 
+When nothing is wrong, not even a minor, the section is not left empty: its whole body is the one line `Findings: none`, written on purpose. It goes with `Verdict: pass` only, and never beside a numbered finding. An empty section, or prose such as "No findings.", is refused as an accident.
+
 1. Severity: <blocker | major | minor>. <One-line reason.>
    Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>.png
 2. Severity: <blocker | major | minor>. <One-line reason.>
@@ -107,7 +109,7 @@ References: <holds. <which entry's take the shots show> | broken, finding <n>. <
 
 Verdict: <pass | revise>
 
-The verdict is `revise` whenever any principle scores below 3, or any finding is a `blocker` or a `major`. `pass` means only minors are left. It is a single line that starts with `Verdict:` and holds one word.
+The verdict is `revise` whenever any principle scores below 3, or any finding is a `blocker` or a `major`. `pass` means only minors are left, or nothing (`Findings: none`). It is a single line that starts with `Verdict:` and holds one word.
 
 ## Ranking
 

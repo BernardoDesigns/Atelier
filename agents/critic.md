@@ -34,6 +34,8 @@ A principle below 3 forces the verdict to `revise`.
 
 Any blocker or major finding forces the verdict to `revise`. `pass` means every finding left is minor. If a finding does not deserve to hold the build back, it is a minor, so grade it that way instead of passing over it.
 
+A build with nothing wrong is a valid result. When you have looked and found nothing, not even a minor, write the one line `Findings: none` under `## Findings` and nothing else there. It goes with `Verdict: pass` only. Never invent a finding, or grade one up, to have something to list. The other way round holds too: something you noticed that is wrong, however small, is a minor finding with its evidence line, never a remark in a note beside `Findings: none`.
+
 Flag drift from the SPEC: any state, criterion or protected path where the build differs from what was asked.
 
 ## Findings

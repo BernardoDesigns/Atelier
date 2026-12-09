@@ -128,6 +128,8 @@ validate_critique() {
         fail("finding " nf " breaks a promise: write it as Severity: major. Spec gap: breaks the promise \"<promise>\". <reason>")
       next
     }
+    # Motion-lab finding 30: a clean pass says so on purpose, in one line, and has no numbered findings.
+    sec == "Findings" && /^Findings: none[ ]*$/ { fnone++; next }
     sec == "Trace" && /^\|/ {
       trowtext = $0; gsub(/\\\|/, "\001", trowtext)
       tcells = split(trowtext, ta, "|")
@@ -286,7 +288,11 @@ validate_critique() {
       if (open) noev(lastf)
       if (h != n) fail("expected " n " headings, found " h)
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
-      if (nf < 1) fail("no numbered findings")
+      # A critique with nothing in Findings is an accident unless it says so. Saying so is for a pass only:
+      # a revise needs the blocker, major or low principle that holds the build back, as a numbered finding.
+      if (fnone && nf > 0) fail("the Findings section says Findings: none and also has numbered findings")
+      else if (fnone && verdict != "pass") fail("Findings: none goes with Verdict: pass only: a revise names what holds the build back as a numbered finding")
+      else if (nf < 1 && !fnone) fail("no numbered findings. A pass with nothing wrong writes the one line Findings: none under ## Findings")
       if (need_both && (shots < 1 || diffs < 1)) fail("expected at least one Screenshot and one Diff finding")
       if (g != 10 && g != 11) fail("expected 10 or 11 gate rows, found " g + 0)
       if (trace > 1) fail("more than one Trace section")
@@ -1962,6 +1968,24 @@ check "builder: scale 2 covers pairs the build adds, changes or only measures, a
     && grep -Fq "A build that changes nothing and only measures or reports still gets its render plan and its \`@2x\` stills." "$1"' _ "$BUILDER"
 check_not "self-test: the old scale rule (adds or changes only) fails the measure-only check" \
   grep -Fq 'adds, changes or only measures' <(sed 's/adds, changes or only measures/adds or changes/' "$BUILDER")
+# Motion-lab finding 30: a pass with nothing wrong has a form, so the Critic need not invent a finding.
+check "fixture: a clean pass with Findings: none validates" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fxq "Findings: none" "$1" && grep -Fxq "Verdict: pass" "$1" && ! grep -q "^[0-9]*\. Severity" "$1"' "$HERE/check.sh" "$FIX/critique-good-clean-pass.md"
+check "fixture: a pass with no Findings section fails, on the heading and on the findings" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "expected 5 headings, found 4" && printf "%s\n" "$out" | grep -Fq "no numbered findings. A pass with nothing wrong writes the one line Findings: none"' "$HERE/check.sh" "$FIX/critique-bad-pass-no-findings-section.md"
+check "fixture: Findings: none with Verdict: revise fails for exactly that reason" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "Findings: none goes with Verdict: pass only"' "$HERE/check.sh" "$FIX/critique-bad-none-revise.md"
+# The accidents stay refused: an empty section, prose in place of the line, and the line beside a finding.
+clean_case() { awk "$1" "$FIX/critique-good-clean-pass.md" > "$DIR_DIR/c.md"; bash "$HERE/check.sh" --validate-critique "$DIR_DIR/c.md" | grep -Fq -- "$2"; }
+clean_accidents() {
+  clean_case '!/^Findings: none/' 'writes the one line Findings: none' \
+    && clean_case '{ sub(/^Findings: none/, "No findings."); print }' 'writes the one line Findings: none' \
+    && clean_case '{ print } /^Findings: none/ { print "1. Severity: minor. Flat copy."; print "   Screenshot: a.png" }' 'says Findings: none and also has numbered findings'
+}
+check "critique check: an empty Findings section, prose such as No findings., and the line beside a finding all fail" clean_accidents
+check "critic and template: a clean pass writes Findings: none on purpose, and never fills the section to get through" \
+  bash -c 'grep -Fq "write the one line \`Findings: none\`" "$0" && grep -Fq "Never invent a finding, or grade one up, to have something to list" "$0" \
+    && grep -Fq "its whole body is the one line \`Findings: none\`" "$1" && grep -Fq "\`pass\` means only minors are left, or nothing" "$1"' "$CRITIC" "$CRITIQUE_TEMPLATE"
 check "fixture: each bad Walk fixture fails for exactly one reason" \
   bash -c 'for f in not-a-step-shot step-not-in-table facts-missing-field before-trace table-and-not-walked two-evidence done-not-met-silent two-slugs; do [ "$(bash "$0" --validate-critique "$1/critique-bad-walk-$f.md" | grep -c .)" -eq 1 ] || exit 1; done' "$HERE/check.sh" "$FIX"
 
