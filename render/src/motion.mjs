@@ -1117,11 +1117,33 @@ export async function hoverStep(page, hover) {
   return page.hover(selector, { timeout: STEP_TIMEOUT, position: { x: inside(box.width, at.x), y: inside(box.height, at.y) } });
 }
 
+// A press step: a key to whatever has focus, or [selector, key] to focus that control first.
+export async function pressStep(page, press) {
+  const [selector, key] = Array.isArray(press) ? press : [null, press];
+  if (selector) await page.locator(selector).first().focus({ timeout: STEP_TIMEOUT });
+  await page.keyboard.press(key === 'Space' ? ' ' : key);
+}
+
+// A drag step, [selector, [dx, dy]]: press on the control's centre, move there in steps as a hand does, release.
+export async function dragStep(page, [selector, [dx, dy]]) {
+  const el = page.locator(selector).first();
+  await el.scrollIntoViewIfNeeded({ timeout: STEP_TIMEOUT });
+  const box = await el.boundingBox({ timeout: STEP_TIMEOUT });
+  if (!box) throw new Error(`Drag on ${selector} failed: the element has no box (not visible)`);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 8 });
+  await page.mouse.up();
+}
+
 async function applySteps(page, steps) {
   for (const step of steps) {
     if ('click' in step) await page.click(step.click, { timeout: STEP_TIMEOUT });
     else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
     else if ('hover' in step) await hoverStep(page, step.hover);
+    else if ('press' in step) await pressStep(page, step.press);
+    else if ('drag' in step) await dragStep(page, step.drag);
     // Scroll a section into view, then render a frame so scroll events and intersection observers see it.
     else if ('scroll' in step) { await scrollTo(page, step.scroll); await page.screenshot(TINY); }
     // A wait advances the page's fake clock, never real time.

@@ -9,6 +9,9 @@
 //   { hover: "<css selector>" }   real pointer hover (mouse move), so CSS :hover applies
 //   { hover: ["<css selector>", { x: 0..100, y: 0..100 }] }   the same, at that point of the element's box (percent)
 //   { wait: <milliseconds, 0..30000> }
+//   { press: "<key>" }   one key, to whatever has focus ("Tab" moves focus as a keyboard does)
+//   { press: ["<css selector>", "<key>"] }   focus that control, then the key
+//   { drag: ["<css selector>", [dx, dy]] }   press on the control's centre, move by that many pixels, release
 // A target may also carry an opt-in "motion" block (see validateMotion below).
 import { readFile } from 'node:fs/promises';
 
@@ -16,6 +19,11 @@ export const THEMES = ['light', 'dark'];
 export const BREAKPOINTS = { sm: 375, md: 768, lg: 1280 };
 
 export class PlanError extends Error {}
+
+// The keys a press step takes, and the walker's press tool with it.
+export const PRESS_KEYS = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'];
+// A drag's offset: [dx, dy] in whole pixels, up to 2000 each, not both 0.
+const goodBy = (by) => Array.isArray(by) && by.length === 2 && by.every((n) => Number.isInteger(n) && Math.abs(n) <= 2000) && (by[0] !== 0 || by[1] !== 0);
 
 // File-name-safe form of a state name. Dots are replaced because the shot
 // file name is <state>.<theme>.<bp>.png and must stay parseable.
@@ -35,7 +43,7 @@ function validateStep(step, where, inTrigger = false) {
   }
   const keys = Object.keys(step);
   if (keys.length !== 1) {
-    throw new PlanError(`${where}: a setup step must have exactly one key (click, fill, hover or wait)`);
+    throw new PlanError(`${where}: a setup step must have exactly one key (click, fill, hover, press, drag, scroll or wait)`);
   }
   const [key] = keys;
   const val = step[key];
@@ -63,8 +71,20 @@ function validateStep(step, where, inTrigger = false) {
     if (typeof val !== 'number' || !Number.isFinite(val) || val < 0 || val > 30000) {
       throw new PlanError(`${where}: wait needs milliseconds between 0 and 30000`);
     }
+  } else if (key === 'press') {
+    // A key, or [selector, key]: a state or a transition that only a keyboard reaches (motion-lab findings 26, 27).
+    const k = Array.isArray(val) ? val[1] : val;
+    const sel = !Array.isArray(val) || (val.length === 2 && typeof val[0] === 'string' && val[0]);
+    if (!sel || !PRESS_KEYS.includes(k)) {
+      throw new PlanError(`${where}: press needs a key, or [selector, key], with the key one of ${PRESS_KEYS.join(', ')}`);
+    }
+  } else if (key === 'drag') {
+    const by = Array.isArray(val) && val.length === 2 ? val[1] : null;
+    if (!by || typeof val[0] !== 'string' || !val[0] || !goodBy(by)) {
+      throw new PlanError(`${where}: drag needs [selector, [dx, dy]], whole pixels up to 2000 each, not both 0`);
+    }
   } else {
-    throw new PlanError(`${where}: unknown setup step "${key}" (use click, fill or wait)`);
+    throw new PlanError(`${where}: unknown setup step "${key}" (use click, fill, hover, press, drag, scroll or wait)`);
   }
 }
 
@@ -120,8 +140,8 @@ export function validatePlan(plan) {
 
 // Motion block (opt-in, per target):
 //   motion: { primary?: "<css>", shots?: [ { theme, bp } ], transitions: [ { name, trigger, windowMs?, frames? } ] }
-//   trigger: "load" (the page load itself), a non-empty array of setup steps (click, fill, hover, and scroll,
-//   which brings a section into view) that start it,
+//   trigger: "load" (the page load itself), a non-empty array of setup steps (click, fill, hover, press, drag,
+//   and scroll, which brings a section into view) that start it,
 //   or { scrub: "<css>", range?: "cover" | "contain" }: scroll-linked motion, filmed at evenly spaced scroll
 //   positions through that section instead of over time (no windowMs; frames 5..8, default 5: 0, 25 ... 100%;
 //   or ranges: [[0, 20], [20, 40], ...], filmed at each range's start, middle and end, up to 16 positions),
@@ -166,7 +186,7 @@ function validatePath(trig, w) {
   if (typeof trig[kind] !== 'string' || !trig[kind].trim()) throw new PlanError(`${w}.trigger.${kind} needs a CSS selector string`);
   if (kind === 'pointer') return { pointer: trig.pointer };
   const by = trig.by === undefined ? DRAG_BY : trig.by;
-  if (!Array.isArray(by) || by.length !== 2 || by.some((n) => !Number.isInteger(n) || Math.abs(n) > 2000) || (!by[0] && !by[1])) {
+  if (!goodBy(by)) {
     throw new PlanError(`${w}.trigger.by must be [dx, dy], whole pixels up to 2000 each, not both 0`);
   }
   return { drag: trig.drag, by: [...by] };
