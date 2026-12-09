@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a scroll-linked story above a strip that is dragged</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  /* The story: two lines that rise as their section scrolls past. Under reduced motion a line is held hidden
+     only until its range starts, then shows whole. It is another section's motion, above the strip. */
+  #story { height: 1600px; padding: 24px; view-timeline-name: --story; }
+  .row { overflow: clip; font-size: 40px; }
+  @keyframes rise { from { translate: 0 105%; } to { translate: 0 0; } }
+  @keyframes hold { from, to { opacity: 0; } }
+  .line { animation: rise linear both; animation-timeline: --story; animation-range: contain 0% contain 40%; }
+  @media (prefers-reduced-motion: reduce) {
+    .line { animation: hold linear backwards; animation-timeline: --story; animation-range: contain 0% contain 20%; }
+  }
+  #cards { padding: 24px; min-height: 900px; }
+  #strip { width: 300px; height: 120px; overflow: clip; border: 1px solid #888; touch-action: none; }
+  /* Three cards. --x is where the track rests, in px. Normally it glides there. */
+  #track { display: flex; width: 900px; transform: translateX(var(--x, 0px)); transition: transform 320ms ease-out; }
+  .card { width: 300px; height: 120px; display: grid; place-items: center; font-size: 28px; }
+  .card:nth-child(1) { background: #dbe7ff; }
+  .card:nth-child(2) { background: #ffe9c7; }
+  .card:nth-child(3) { background: #d6f5dd; }
+  #track.held { transition: none; }
+  /* Reduced motion: no glide. A key jumps to its card, and a drag stops where it is released. */
+  @media (prefers-reduced-motion: reduce) {
+    #track { transition: none; }
+    /* ?hide: the fault. Reduced motion takes the second card away. */
+    html.hide .card:nth-child(2) { visibility: hidden; }
+  }
+</style>
+<script>if (location.search.includes('hide')) document.documentElement.className = 'hide';</script>
+</head>
+<body>
+<!-- Two sections of one main, as on motion-lab's page: the film's subject is the nearest one, not main. -->
+<main>
+  <section id="story">
+    <div class="row"><div class="line">BUILD IT</div></div>
+    <div class="row"><div class="line">SHIP IT</div></div>
+  </section>
+  <section id="cards">
+    <div id="strip" tabindex="0" role="group" aria-label="Cards">
+      <div id="track"><div class="card">Dawn</div><div class="card">Noon</div><div class="card">Strike</div></div>
+    </div>
+  </section>
+</main>
+<script>
+  // Arrow keys step one card. A drag moves the track with the hand. On release it glides to the nearest card,
+  // or, under reduced motion, stays where it was let go: no glide and no jump.
+  const strip = document.getElementById('strip'), track = document.getElementById('track');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let x = 0, downX = null;
+  const rest = (to) => { x = Math.max(-600, Math.min(0, to)); track.style.setProperty('--x', x + 'px'); };
+  strip.addEventListener('keydown', (e) => {
+    const card = Math.round(-x / 300);
+    if (e.key === 'ArrowRight') rest((card + 1) * -300);
+    if (e.key === 'ArrowLeft') rest((card - 1) * -300);
+  });
+  strip.addEventListener('pointerdown', (e) => { downX = e.clientX; track.classList.add('held'); });
+  addEventListener('pointermove', (e) => { if (downX !== null) track.style.transform = `translateX(${x + e.clientX - downX}px)`; });
+  addEventListener('pointerup', (e) => {
+    if (downX === null) return;
+    const to = x + e.clientX - downX;
+    downX = null;
+    track.classList.remove('held');
+    track.style.transform = '';
+    rest(still.matches ? to : Math.round(to / 300) * 300);
+  });
+</script>
+</body>
+</html>

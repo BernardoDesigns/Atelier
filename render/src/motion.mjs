@@ -658,14 +658,12 @@ const PAGE_INIT = String.raw`(() => {
     return out;
   };
 
-  // The content on the page right now: visible text and visible media/controls, as stable strings.
-  // withState: [content, where it sits and how opaque it is] pairs, for a scrub to tell a piece that has
-  // reached its end state from one still on its way.
-  M.content = (withState) => {
-    const out = new Set();
+  // The content under root right now: visible text and visible media/controls, as stable strings, each with
+  // where it sits and how opaque it is. across: leave out what sits wholly left or right of the viewport. What
+  // is above or below it stays in: a reveal left hidden below the fold is content that is missing.
+  const pieces = (root, across) => {
     const state = {};
-    const list = document.body ? allIn(document.body, []) : [];
-    for (const el of list) {
+    for (const el of root ? allIn(root, []) : []) {
       if (SKIP.has(el.tagName)) continue;
       let text = '';
       for (const n of el.childNodes) if (n.nodeType === 3) text += n.nodeValue;
@@ -673,15 +671,42 @@ const PAGE_INIT = String.raw`(() => {
       const media = ['IMG', 'SVG', 'VIDEO', 'CANVAS', 'INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(el.tagName.toUpperCase());
       if (!text && !media) continue;
       const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0 || r.right <= 0 || r.left >= innerWidth) continue;
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (across && (r.right <= 0 || r.left >= innerWidth)) continue;
       if (getComputedStyle(el).visibility !== 'visible') continue;
       const op = opacityOf(el);
       if (op < ${USABLE_OPACITY}) continue;
-      const key = text ? 'text:' + text : 'el:' + describe(el);
-      out.add(key);
-      state[key] = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), op.toFixed(2)].join(' ');
+      state[text ? 'text:' + text : 'el:' + describe(el)] = [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), op.toFixed(2)].join(' ');
     }
-    return withState ? [...out].sort().map((k) => [k, state[k]]) : [...out].sort();
+    return state;
+  };
+  // The film's subject: the section the trigger's target sits in, its nearest sectioning or landmark ancestor,
+  // itself included. With no target (a load film, a scrub) or no such ancestor, the whole page.
+  const SECTION = 'section,article,main,nav,aside,header,footer,form,dialog,[role=region],[role=main],[role=navigation],[role=complementary],[role=banner],[role=contentinfo],[role=form],[role=search],[role=dialog]';
+  const subjectOf = (selector) => {
+    let el = null;
+    try { el = selector ? document.querySelector(selector) : null; } catch {}
+    return (el && el.closest(SECTION)) || document.body;
+  };
+  M.subject = (selector) => (subjectOf(selector) === document.body ? 'page' : describe(subjectOf(selector)));
+  // The content right now, on the whole page or, with a target, in its section, off screen parts included.
+  // Another section's content is not this film's: a scroll-linked line two sections up is held at its start
+  // in a film that is not its scrub, and proves nothing (finding 28).
+  // withState: [content, state] pairs, for a scrub to tell a piece that has reached its end state from one
+  // still on its way.
+  M.content = (withState, target) => {
+    const state = pieces(subjectOf(target), true);
+    const keys = Object.keys(state).sort();
+    return withState ? keys.map((k) => [k, state[k]]) : keys;
+  };
+  // After a drag: everything still there in the dragged control's container, in view or not. The container is
+  // the nearest box that clips or scrolls, the control itself included, or else the control's parent.
+  M.reachable = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el) return [];
+    let c = el;
+    while (c && c !== document.body && !/auto|scroll|hidden|clip/.test(getComputedStyle(c).overflowX + getComputedStyle(c).overflowY)) c = c.parentElement;
+    return Object.keys(pieces(!c || c === document.body ? el.parentElement || el : c, false)).sort();
   };
 })();`;
 
@@ -986,7 +1011,11 @@ export function checkReducedMotion(normal, reduced) {
       details: { normalMovingElements: normal.movement.length, normalAnimations: normalAnimated.length, carriedElements: reduced.movement.carried || 0, violations },
     }, normal, keys);
   }
-  const have = new Set(reduced.content);
+  // The rule is that reduced motion must not hide content, not that both runs end on the same frame. After a
+  // drag the reduced run may rest somewhere else (a strip that stops where it is released, with no glide), so
+  // a piece that is still there in the dragged control's container counts, in view or not (finding 29). A
+  // piece that is gone, hidden or transparent there is still missing.
+  const have = new Set([...reduced.content, ...(reduced.reachable || [])]);
   const missing = normal.content.filter((c) => !have.has(c)).map((c) => [c, 'missing at the end of the reduced run']);
   // A scrub, position by position: a piece the normal run has brought to its end state (the box and opacity it
   // ends with) must be showing at that position in the reduced run too. A piece that only turns up later, or
@@ -1008,7 +1037,7 @@ export function checkReducedMotion(normal, reduced) {
     return withUnchecked({
       status: 'fail',
       reason: `${missing.length} piece(s) of content the normal run ends with are missing from the reduced-motion run: ${violations[0].element.replace(/^(text|el):/, '')} is ${violations[0].value}`,
-      details: { normalMovingElements: normal.movement.length, violations },
+      details: { normalMovingElements: normal.movement.length, contentScope: normal.contentScope, violations },
     }, normal, keys);
   }
   // Styles still changed in the reduced run with no Animation to explain it (most often a script). Their box,
@@ -1017,7 +1046,7 @@ export function checkReducedMotion(normal, reduced) {
   const scripted = reduced.jsDriven.length;
   const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present${normal.scrub ? ' at each position the normal run has it finished' : ''}`
     + (scripted ? `; ${scripted} element(s) still changed under reduced motion with no Animation to explain it (box, transform and paint geometry compared, nothing else)` : '');
-  return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
+  return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length, contentScope: normal.contentScope } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
 }
 
 export function checkLayoutShift(tokens, transition, cap) {
@@ -1355,7 +1384,16 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       // After a drag's release, 500ms more of samples (no frames) catch the snap or fling that follows.
       if (drag) for (let k = 0; k < TAIL_MS / POINTER_STEP_MS; k++) { t += POINTER_STEP_MS; await sampleAt(t, false); }
     }
-    const content = await page.evaluate('window.__atelierMotion.content()');
+    // What the trigger acts on: the last step that names an element, or the pointer area or dragged control.
+    const steps = Array.isArray(transition.trigger) ? transition.trigger : [];
+    const targetOf = (s) => { const [k, v] = Object.entries(s)[0]; return Array.isArray(v) ? v[0] : k === 'press' ? null : v; };
+    const subject = JSON.stringify(steps.map(targetOf).filter((s) => typeof s === 'string').pop() || (pathKind ? transition.trigger[pathKind] : null));
+    const content = await page.evaluate(`window.__atelierMotion.content(false, ${subject})`);
+    const contentScope = await page.evaluate(`window.__atelierMotion.subject(${subject})`);
+    // A drag, as a path or as a trigger step: what is still in the dragged control's container at the end.
+    const dragStepOf = steps.findLast((s) => s.drag);
+    const dragged = pathKind === 'drag' ? transition.trigger.drag : dragStepOf ? dragStepOf.drag[0] : null;
+    const reachable = dragged ? await page.evaluate(`window.__atelierMotion.reachable(${JSON.stringify(dragged)})`) : null;
     const observed = await page.evaluate('window.__atelierMotion.observed');
     const scrollDriven = await page.evaluate('window.__atelierMotion.scrollDriven');
     const stepErrors = await page.evaluate('window.__atelierMotion.stepErrors');
@@ -1368,7 +1406,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const fingerprint = sha(JSON.stringify(samples), ...frames.map((f) => f.buf));
     return {
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs, labels,
-      contentAt, positions: isScrub ? positionsOf(transition) : null,
+      contentAt, reachable, contentScope, positions: isScrub ? positionsOf(transition) : null,
       positional: !!acts || !!pathKind,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
