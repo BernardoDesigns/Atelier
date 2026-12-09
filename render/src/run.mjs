@@ -445,8 +445,11 @@ async function cleanSlugDir(outDir, slugDir) {
 // viewport where the scroll left it: Chromium resizes the viewport to take a full-page shot, which moves the
 // scroll position (2080 became 1309 on a pinned page), so the PNG showed the page at another place than the one
 // the setup asked for, with its scroll-linked build-up half done (motion-lab finding 9).
-const scrolled = (target) => (target.setup || []).some((s) => 'scroll' in s);
-const shotArea = (target, width, height) => (scrolled(target) ? {} : { fullPage: true, clip: { x: 0, y: 0, width, height } });
+// A still whose setup hovers is the viewport too: the same resize makes the page see the pointer leave, so
+// anything that hides on pointerleave was gone from the picture and the shot showed the default state
+// (motion-lab finding 20). The hover step has already scrolled its element into view.
+const viewportStill = (target) => (target.setup || []).some((s) => 'scroll' in s || 'hover' in s);
+const shotArea = (target, width, height) => (viewportStill(target) ? {} : { fullPage: true, clip: { x: 0, y: 0, width, height } });
 
 // Opt-in 2x still for a target with "scale": 2: the same state, set up the same way, shot again at
 // deviceScaleFactor 2 in a context of its own, for judging icon and label alignment by eye (failures.md
@@ -553,7 +556,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   const over = m.scrollWidth - width;
                   shot.overflowX = over > 1 ? over : 0;
                   // A setup that scrolled: where the page stands in this shot, so the reader knows where to look.
-                  if (scrolled(target)) shot.scrollY = Math.round(await page.evaluate('window.scrollY'));
+                  if (viewportStill(target)) shot.scrollY = Math.round(await page.evaluate('window.scrollY'));
                   if (shot.overflowX > 0 && m.culprit) shot.overflowBy = m.culprit;
                 } catch {}
                 await page.screenshot({ path: path.join(slugDir, file), ...shotArea(target, width, height), animations: 'allow' });
