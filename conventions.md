@@ -465,3 +465,9 @@ A SPEC that takes a reduced-motion exception on G11 lists a hand check with Redu
 Source: wrap:2026-12-09 finding 1
 Check: Does every SPEC with a G11 reduced-motion exception have a hand check that names Reduce motion?
 Status: draft
+
+### C77
+Draggable surfaces show grab at rest and grabbing while held, and grabbing holds until release even when the pointer leaves the surface (pointer capture).
+Source: wrap:2026-12-09 finding 1
+Check: Does every draggable surface show grab at rest and grabbing while held, until release, also when the pointer leaves it?
+Status: draft
