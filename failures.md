@@ -474,3 +474,11 @@ Shows up as: Text in a section the build never touched drops below AA on the new
 Instead: When a build changes the ground, out-of-scope text stays at AA contrast on the new ground, and the SPEC says so.
 Source: wrap:2026-12-08 assumption A14
 Status: draft
+
+### F59
+Name: SPEC colour on a surface the direction does not list
+Trap: A SPEC puts a palette colour on a surface missing from the direction's 'only on' list.
+Shows up as: The build follows the SPEC, the Critic flags the direction's palette line as broken, and the Builder has nothing to fix.
+Instead: Catch it at /spec, not at build: either amend the direction with that one place and a reason, or change the SPEC.
+Source: wrap:2026-12-09 finding 3
+Status: draft
