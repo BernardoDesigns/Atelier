@@ -97,6 +97,14 @@ Proof: <holds | does not hold>. <what you opened and what it shows>
 |---|---|---|---|---|---|---|
 | <name> (<state>.<theme>.<bp>) | <pass, fail or not-checked> | <pass, fail or not-checked> | <pass, fail or not-checked> | <pass, fail or not-checked> | <true, false or null> | <unchecked items and not-checked reasons, or none> |
 
+## Direction
+
+<Only when the host repo has `docs/direction.md`, and required then. What the build was held to in the direction file, section by section, even when the answer is that it holds. One line each for `Type`, `Motion stack` and `References`, and a line for `Palette`, `Motifs` or `Never` when there is something to say. A line that holds says what was compared and names the shot or strip. A break is a numbered finding and this line points at it. This section is never a finding by itself and changes no score. Every other critique leaves it out.>
+
+Type: <holds. <what you compared, and in which shot> | broken, finding <n>. <what> | not checked. <why>>
+Motion stack: <holds. <what you compared> | broken, finding <n>. <what> | not checked. <why>>
+References: <holds. <which entry's take the shots show> | broken, finding <n>. <what> | not checked. <why>>
+
 Verdict: <pass | revise>
 
 The verdict is `revise` whenever any principle scores below 3, or any finding is a `blocker` or a `major`. `pass` means only minors are left. It is a single line that starts with `Verdict:` and holds one word.

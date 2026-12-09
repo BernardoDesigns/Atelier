@@ -62,4 +62,12 @@ Not walked: the parent session gave no walk log
 
 No motion in the SPEC
 
+## Direction
+
+Type: broken, finding 3. The fare total is in the body face at 32px. Every timetable numeral is IBM Plex Mono in default.light.lg.png.
+Motion stack: holds. The line lists CSS transitions only, the SPEC has no motion, and no shot or strip shows any.
+References: holds. Departure times are set as large as the heading in default.light.lg.png, the take of the tide-tables reference. It is seen: still, so this speaks for look only.
+Never: broken, finding 1. The hero gradient.
+Motifs: broken, finding 2. No shot shows the waterline rule.
+
 Verdict: revise

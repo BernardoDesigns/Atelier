@@ -76,7 +76,7 @@ Nothing else from the SPEC goes in the plan, and no other key: the walker must n
 
 ## Tests
 
-Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done.
+Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done. Run them last, on the files as you will commit them, then commit all of those files. The record carries the tree it ran on, so a commit of exactly that tree keeps it good. Change anything after the run, a comment included, and you run the tests again.
 
 ## Hand back
 

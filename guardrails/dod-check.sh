@@ -510,10 +510,15 @@ dod_missing() {
         # included, leaves it stale (F44). Skipped when the repo has no commit yet or
         # ranAt can't be read as an ISO 8601 UTC time. A commit that only touches /wrap's
         # docs/atelier-status.md changes nothing that ships, so it is not counted.
-        local ran head
+        # A commit of exactly the files the tests ran on changes nothing either: the record
+        # carries their tree, and one equal to HEAD's is not stale whatever the clock says
+        # (motion-lab finding 15: record, then commit, was called stale on every pass).
+        local ran head tree
         ran=$(jq -r '.ranAt | fromdateiso8601' "$a/tests.json" 2>/dev/null)
         head=$(dod_last_code_commit "$(dirname "$a")")
-        if [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ]; then
+        tree=$(jq -r '.tree // empty' "$a/tests.json" 2>/dev/null)
+        if [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ] \
+            && { [ -z "$tree" ] || [ "$tree" != "$(dod_head_tree "$(dirname "$a")")" ]; }; then
             DOD_MISSING="$DOD_MISSING
 - tests: .atelier/tests.json was recorded before the last commit, so it doesn't describe what ships. Run the tests again through ~/.claude/atelier/guardrails/run-tests.sh <command>."
         fi
@@ -576,6 +581,19 @@ _dod_trim() { # <text>; prints it without leading or trailing whitespace
 # /wrap commits after the tests and the walk (docs/PLAN.md, P1). Empty with no such commit.
 dod_last_code_commit() { # <dir in the repo>
     git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude)docs/atelier-status.md' 2>/dev/null
+}
+
+# HEAD's tree less Atelier's own files, built in a throwaway index: the same tree run-tests.sh
+# records for the files the tests ran on. Empty when it can't be made.
+dod_head_tree() { # <dir in the repo>
+    local idx tree
+    idx=$(mktemp) || return 0
+    rm -f "$idx"
+    tree=$(GIT_INDEX_FILE="$idx" git -C "$1" read-tree HEAD 2>/dev/null \
+        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status.md' >/dev/null 2>&1 \
+        && GIT_INDEX_FILE="$idx" git -C "$1" write-tree 2>/dev/null)
+    rm -f "$idx"
+    printf '%s' "$tree"
 }
 
 # Reads a PR body and DOD_DW (the done-when strings, one per line). Prints one row per string:
