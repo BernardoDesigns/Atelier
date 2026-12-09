@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pointer over: a marker that steps to the nearest of two seams</title>
+<script>
+  // ?ease-reduced keeps the CSS ease under reduced motion. ?lerp-reduced eases by script under reduced motion.
+  const Q = location.search;
+  if (Q.includes('ease-reduced')) document.documentElement.className = 'ease';
+</script>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  /* Taller than the viewport, so a full-page shot would resize it. */
+  main { height: 1600px; }
+  #area { margin: 120px 24px 0; height: 300px; background: #f4f6fb; position: relative; }
+  #marker { position: absolute; top: 40px; left: 0; width: 24px; height: 220px; margin-left: -12px; background: #2a5bd7;
+    visibility: hidden; transition: left 320ms ease-out; }
+  #marker.on { visibility: visible; }
+  /* Reduced motion: the marker jumps seam to seam, with no travel. */
+  @media (prefers-reduced-motion: reduce) { html:not(.ease) #marker { transition: none; } }
+</style>
+</head>
+<body>
+<main><section id="area"><div id="marker"></div></section></main>
+<script>
+  // The marker goes to the nearest seam: a quarter or three quarters of the way across. It shows while the
+  // pointer is over the area and hides when it leaves.
+  const area = document.getElementById('area');
+  const marker = document.getElementById('marker');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const lerp = reduced && Q.includes('lerp-reduced');
+  let target = 0, at = 0, running = false;
+  const tick = () => {
+    at += (target - at) * 0.3;
+    if (Math.abs(target - at) < 0.5) at = target;
+    marker.style.left = at + 'px';
+    running = at !== target;
+    if (running) requestAnimationFrame(tick);
+  };
+  area.addEventListener('pointermove', (e) => {
+    const r = area.getBoundingClientRect();
+    target = e.clientX - r.left < r.width / 2 ? r.width / 4 : (r.width * 3) / 4;
+    marker.classList.add('on');
+    if (!lerp) { marker.style.left = target + 'px'; return; }
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  });
+  area.addEventListener('pointerleave', () => marker.classList.remove('on'));
+</script>
+</body>
+</html>

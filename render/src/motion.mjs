@@ -195,8 +195,14 @@ const PAGE_INIT = String.raw`(() => {
   M.roots = new Set();
   M.holdSheets = [];
   M.closedRoots = 0;
+  // A transition has run in real time since the frame that made it, a few milliseconds that differ from run to
+  // run. One never stepped yet goes back to 0, where step() starts it anyway: otherwise the frame painted next
+  // shows that sliver, and a transition on left or top reports it as a layout shift of a different size each run.
   const holdTransitions = () => {
-    for (const a of allAnims()) if (a instanceof CSSTransition && a.playState === 'running') { try { nativePause.call(a); } catch {} }
+    for (const a of allAnims()) {
+      if (!(a instanceof CSSTransition) || a.playState !== 'running') continue;
+      try { nativePause.call(a); if (!M.born.has(a)) a.currentTime = 0; } catch {}
+    }
   };
   const adoptRoot = (root, mode) => {
     if (M.roots.has(root)) return;
@@ -430,6 +436,12 @@ const PAGE_INIT = String.raw`(() => {
     }
     return finishedAny;
   };
+  // Is a stepped animation with an end still on its way there? A pointer film rests at a point until none is.
+  M.live = () => allAnims().some((a) => {
+    try {
+      return a.effect && M.born.has(a) && !M.skip.has(a) && !M.held.has(a) && !M.done.has(a) && a.effect.getComputedTiming().endTime !== Infinity;
+    } catch { return false; }
+  });
 
   // Is the primary element usable right now: in the viewport, not visibility:hidden, effective opacity at
   // least 0.9, not disabled, pointer-events not none, nothing painted above its centre, and a hit test at the
@@ -709,12 +721,22 @@ const zeroBox = (v) => !v[0] && !v[1] && !v[2] && !v[3];
 // and back (a bobbing cue, a two-frame shake), which has only two values but keeps moving.
 const MIN_CHANGES = 2;
 // from: count changes only from that sample on (a drag, from its release); descriptions come from all of them.
-export function findMovement(all, from = 0) {
+// moves: sample indexes where the pointer has just moved (a pointer film under reduced motion). What changed
+// with the move is the hand's and is not counted: each of those samples starts a new count, from the values it
+// has. Something that changes MIN_CHANGES times or more inside one rest is still moving after the pointer
+// stopped, and that is movement. One change in a rest is a step (a jump applied a frame late).
+export function findMovement(all, from = 0, moves = null) {
   const descs = mergeDescs(all);
   const paths = mergePaths(all);
   const samples = all.slice(from);
   const anchors = new Map(); // `${id}|${kind}` -> last value that counted
   const changes = new Map(); // `${id}|${kind}` -> number of changes
+  const total = new Map(); // the most changes seen in one stretch
+  const fold = () => {
+    for (const [k, n] of changes) total.set(k, Math.max(total.get(k) || 0, n));
+    changes.clear();
+  };
+  const starts = new Set((moves || []).map((i) => i - from));
   const boxDiffers = (a, b) => Math.abs(a[0] - b[0]) > MOVE_EPSILON || Math.abs(a[1] - b[1]) > MOVE_EPSILON;
   const see = (id, kind, value, differs) => {
     const k = `${id}|${kind}`;
@@ -724,7 +746,8 @@ export function findMovement(all, from = 0) {
     changes.set(k, (changes.get(k) || 0) + 1);
   };
   const strDiffers = (a, b) => a !== b;
-  for (const s of samples) {
+  for (const [i, s] of samples.entries()) {
+    if (starts.has(i)) { fold(); anchors.clear(); }
     for (const id of Object.keys(s.snap)) {
       const v = s.snap[id];
       // A sample where the box is all zero (hidden, or a pseudo-element) says nothing about position or size.
@@ -740,7 +763,8 @@ export function findMovement(all, from = 0) {
   }
   // One entry per element, not per description: two plain divs are two entries, told apart by their path.
   const moved = new Map(); // element id -> Set of kinds
-  for (const [k, n] of changes) {
+  fold();
+  for (const [k, n] of total) {
     if (n < MIN_CHANGES) continue;
     const cut = k.lastIndexOf('|');
     const id = k.slice(0, cut);
@@ -1157,8 +1181,16 @@ export async function scrollTo(page, to) {
   const [y] = await page.evaluate(SCRUB_RANGE, [to[0], 'contain', [to[1]]]);
   return page.evaluate((top) => window.scrollTo({ top, left: window.scrollX, behavior: 'instant' }), y);
 }
-// Fake time at each pointer point, for a follower's easing (a lerp, a spring, a CSS transition) to move.
+// Fake time at each pointer point, for a follower's easing (a lerp, a spring, a CSS transition) to move. The
+// pointer rests there at least POINTER_DWELL_MS, sampled every POINTER_STEP_MS, and longer while a transition or
+// animation the move started is still on its way, up to POINTER_REST_MAX_MS. The frame is taken at the end of the
+// rest, so a follower that eases is filmed where it arrives. Before this the frame was taken the moment the
+// transition was first stepped, at 0ms of it, and the next move cancelled it: the follower never moved on film
+// (motion-lab finding 23).
 const POINTER_DWELL_MS = 150;
+const POINTER_STEP_MS = 50;
+const POINTER_REST_MAX_MS = 1000;
+export const POINTER_REST = { stepMs: POINTER_STEP_MS, minMs: POINTER_DWELL_MS, maxMs: POINTER_REST_MAX_MS };
 // The pointer path in viewport pixels. pointer: a diagonal from 16px outside the area's top-left corner to 16px
 // outside its bottom-right, through its centre, so entering and leaving are both filmed. drag: from the control's
 // centre to centre + by. Points are clamped to the viewport.
@@ -1207,8 +1239,9 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const { windowMs, frames: n } = transition;
     let frameTimes;
     let times;
-    let acts = null; // scrub, pointer, drag: what happens before each sample (a scroll, a pointer move)
+    let acts = null; // scrub: what happens before each sample (a scroll)
     let labels = null;
+    let pts = null; // pointer, drag: the path, in viewport pixels
     const scrollYs = [];
     if (isScrub) {
       const ys = await page.evaluate(SCRUB_RANGE, [transition.trigger.scrub, transition.trigger.range, positionsOf(transition)]);
@@ -1221,24 +1254,16 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
         scrollYs.push(await page.evaluate('Math.round(window.scrollY)'));
       });
     } else if (pathKind) {
-      const pts = await page.evaluate(PATH_POINTS, [transition.trigger[pathKind], pathKind, transition.trigger.by || null, n]);
-      frameTimes = pts.map((_, i) => (i + 1) * POINTER_DWELL_MS);
+      pts = await page.evaluate(PATH_POINTS, [transition.trigger[pathKind], pathKind, transition.trigger.by || null, n]);
       const drag = pathKind === 'drag';
-      // A drag presses at the first point and releases at the last, after moving there.
-      acts = pts.map(([x, y], i) => async () => {
-        await page.mouse.move(x, y);
-        if (drag && i === 0) await page.mouse.down();
-        if (drag && i === pts.length - 1) await page.mouse.up();
-        await page.screenshot(TINY);
-      });
       labels = pts.map(([x, y], i) => `${drag && i === 0 ? 'press at ' : drag && i === pts.length - 1 ? 'release at ' : ''}x ${x}, y ${y}`);
+      frameTimes = [];
+      times = [];
     }
     if (acts) {
       times = frameTimes;
       acts = new Map(frameTimes.map((t, i) => [t, acts[i]]));
-      // After a drag's release, 500ms more of samples (no frames) catch the snap or fling that follows.
-      if (pathKind === 'drag') times = [...times, ...range(lastOf(frameTimes) + 50, lastOf(frameTimes) + TAIL_MS, 50)];
-    } else {
+    } else if (!pathKind) {
       frameTimes = Array.from({ length: n }, (_, i) => Math.round((i * windowMs) / (n - 1)));
       // The reduced run scans as long as the normal one, so late content is not compared with a run that ended early.
       const scanLoad = isLoad && primary;
@@ -1253,8 +1278,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const frames = [];
     const contentAt = []; // scrub: the content at each position
     let prev = 0;
-    for (const t of times) {
-      if (acts && acts.has(t)) await acts.get(t)();
+    const sampleAt = async (t, frame) => {
       if (t > prev) await page.clock.runFor(t - prev);
       prev = t;
       // Step every animation. One that reached its end is finished, which fires its events at the next frame;
@@ -1266,11 +1290,48 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       }
       // A real frame after the last step: it gives layout-shift entries a frame to be computed in. Frames the
       // strip needs are full viewport shots, the rest are 1x1 clips.
-      const buf = wantFrame(t) ? await page.screenshot({ animations: 'allow' }) : await page.screenshot(TINY);
+      const buf = frame ? await page.screenshot({ animations: 'allow' }) : await page.screenshot(TINY);
       const s = await page.evaluate(`window.__atelierMotion.sample(${JSON.stringify(primary || null)})`);
       samples.push({ t, ...s });
-      if (wantFrame(t)) frames.push({ t, buf });
+      if (frame) frames.push({ t, buf });
       if (isScrub) contentAt.push(await page.evaluate('window.__atelierMotion.content(true)'));
+    };
+    for (const t of times) {
+      if (acts && acts.has(t)) await acts.get(t)();
+      await sampleAt(t, wantFrame(t));
+    }
+    // Pointer and drag. At each point: move, sample at once (a transition the move starts is born here, and what
+    // jumped with the pointer is where it now is), then rest, sampling every step, until the dwell is over and
+    // nothing the move started is still travelling. The frame is the end of that rest.
+    const moves = []; // the index of the first sample after each move
+    let from = 0; // a drag: the first sample after the release
+    if (pathKind) {
+      const drag = pathKind === 'drag';
+      const last = pts.length - 1;
+      // The reduced run keeps two frames. A pointer path starts and ends outside the area, where a follower is
+      // hidden, so its two are the first and last points inside (motion-lab finding 21).
+      const keep = !reduced ? null : pathKind === 'pointer' && pts.length >= 4 ? [1, last - 1] : [0, last];
+      let t = 0;
+      for (let i = 0; i < pts.length; i++) {
+        await page.mouse.move(pts[i][0], pts[i][1]);
+        // A drag presses at the first point and releases at the last, after moving there.
+        if (drag && i === 0) await page.mouse.down();
+        if (drag && i === last) { await page.mouse.up(); from = samples.length; }
+        await page.screenshot(TINY);
+        moves.push(samples.length);
+        await sampleAt(t, false);
+        let rested = 0;
+        for (let done = false; !done;) {
+          t += POINTER_STEP_MS;
+          rested += POINTER_STEP_MS;
+          // Asked before this step: the last one left nothing travelling, so this sample is the settled frame.
+          done = rested >= POINTER_DWELL_MS && (rested >= POINTER_REST_MAX_MS || !(await page.evaluate('window.__atelierMotion.live()')));
+          await sampleAt(t, done && (!keep || keep.includes(i)));
+        }
+        frameTimes.push(t);
+      }
+      // After a drag's release, 500ms more of samples (no frames) catch the snap or fling that follows.
+      if (drag) for (let k = 0; k < TAIL_MS / POINTER_STEP_MS; k++) { t += POINTER_STEP_MS; await sampleAt(t, false); }
     }
     const content = await page.evaluate('window.__atelierMotion.content()');
     const observed = await page.evaluate('window.__atelierMotion.observed');
@@ -1286,13 +1347,15 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     return {
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs, labels,
       contentAt, positions: isScrub ? positionsOf(transition) : null,
-      positional: !!acts,
+      positional: !!acts || !!pathKind,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
       media: { canvas: Math.max(0, ...samples.map((s) => s.media.canvas)), video: Math.max(0, ...samples.map((s) => s.media.video)) },
       closedRoots: Math.max(0, ...samples.map((s) => s.closedRoots)),
       // A drag: what the hand moves while pressed is not motion to remove; movement counts from the release on.
-      movement: findMovement(samples, pathKind === 'drag' ? frameTimes.length - 1 : 0),
+      // A pointer film under reduced motion: what moves as the pointer moves is the hand's too, so only what
+      // keeps moving while the pointer rests counts (an ease finishing, a lerp catching up).
+      movement: findMovement(samples, from, reduced && pathKind === 'pointer' ? moves : null),
       jsDriven: findJsDriven(samples),
     };
   } finally {
@@ -1389,7 +1452,8 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
       Object.assign(entry, {
         frameTimes: scrub || ptr ? [] : normal.frameTimes,
         ...(scrub ? { scrollY: normal.scrollYs } : {}),
-        ...(ptr ? { pointerPath: normal.labels } : {}),
+        // How long the pointer rests at each point: at least minMs, and until a transition the move started ends.
+        ...(ptr ? { pointerPath: normal.labels, pointerRest: POINTER_REST } : {}),
         frames: [],
         contactSheet: null,
         deterministic: null,
@@ -1450,8 +1514,8 @@ export async function runMotion({ browser, makeContext, target, theme, bp, token
         const sheet = `${base}.sheet.png`;
         try {
           const span = scrub ? `scrub through ${scrub.scrub}, ${scrub.range === 'contain' ? 'while pinned' : 'full pass'}`
-            : ptr && ptr.pointer ? `pointer over ${ptr.pointer}, ${POINTER_DWELL_MS} ms per point`
-              : ptr ? `drag ${ptr.drag} by ${ptr.by.join(', ')}, ${POINTER_DWELL_MS} ms per point` : `${transition.windowMs} ms window`;
+            : ptr && ptr.pointer ? `pointer over ${ptr.pointer}, each frame once the pointer has rested (${POINTER_DWELL_MS} ms or more)`
+              : ptr ? `drag ${ptr.drag} by ${ptr.by.join(', ')}, each frame once the pointer has rested (${POINTER_DWELL_MS} ms or more)` : `${transition.windowMs} ms window`;
           await writeContactSheet(browser, path.join(slugDir, sheet), `${target.state} / ${transition.name} / ${theme} ${bp} (${span})`, normal.frames);
           written.push(sheet);
           entry.contactSheet = sheet;
