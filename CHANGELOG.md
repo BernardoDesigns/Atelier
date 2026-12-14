@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Aurora auto-pause: a pause point now stops the work. While a limit is at or past its pause point, the billboard mod holds every tool call in every Claude Code session and tells Claude to schedule its own wakeup for the reset plus 2 minutes, so a session nobody is watching stops spending and picks up by itself. One push on pause and one on resume. `aurora resume` lifts the hold until the paused window resets, and a new `unattended` profile pauses at 95% on both 5h and 7d. Profiles with no pause points (`default`) are unchanged. A reading over 15 minutes old, or a guard that fails, lets the call through.
+- Aurora auto-pause: a pause point now stops the work. While a limit is at or past its pause point, the billboard mod holds every tool call in every Claude Code session and tells Claude to schedule its own wakeup for the reset plus 2 minutes, so a session nobody is watching stops spending and picks up by itself. One push on pause and one on resume. `aurora resume` lifts the hold until the paused window resets, and a new `unattended` profile pauses at 95% on both 5h and 7d. A shared file with no pause points never holds. A reading over 15 minutes old, or a guard that fails, lets the call through.
 
 ### Changed
 
 - Aurora `fable-run` profile: both pause points move to 95% (5h was 85%, 7d was 90%). The heads-up lines stay at 5h 70% and 7d 45%. If `fable-run` is active, run `aurora profile fable-run` again to pick it up.
+- Aurora `default` profile: it now has pause points, 95% on both 5h and 7d, so everyday sessions stop before credits too. The heads-up lines stay at 5h 75% and 7d 90%. The shared file keeps the numbers from the last switch, so run `aurora profile default` once to pick it up. `/billboard hide` on a paused limit now points to `aurora resume`, since switching to `default` no longer clears a pause.
 
 ## [2.5.0] - 2026-12-09
 

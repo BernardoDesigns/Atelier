@@ -420,7 +420,7 @@ test('hide waits for the next step up to the pause point, and a paused limit can
   await measure($, usageAt(10, PAUSE_7D))
   const paused = await $.command.run({ command: 'billboard', args: 'hide' } as any)
   expect(paused.text).toContain("7d is at a pause point")
-  expect(paused.text).toContain('aurora profile default')
+  expect(paused.text).toContain('aurora resume')
   const ui = await mountBand($)
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeTruthy()
   await ui.unmount()
@@ -466,14 +466,26 @@ test('/billboard lists the profile and its pause points', async ($, on) => {
   expect(res.text).toContain(`Pause at 5h ${PAUSE_5H}% · 7d ${PAUSE_7D}%`)
 })
 
-test('the default profile keeps today\'s lines and has no pause point', async ($, on) => {
-  const toasts: string[] = []
-  stubEngine(on, usageAt(99, 99), seeded({ profile: 'default', ...PROFILES.default }), toasts)
+test('the default profile keeps today\'s lines and stops at 95% on both', async ($, on) => {
+  expect(PROFILES.default.pauseAt).toEqual({ '5h': 95, '7d': 95 })
+  stubEngine(on, usageAt(94, 94), seeded({ profile: 'default', ...PROFILES.default }))
+  await start($)
+  const ui = await mountBand($)
+  expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
+  await measure($, usageAt(95, 94))
+  expect(await ui.find({ type: 'Text', text: /Time to stop · 5h hit 95%/ })).toBeTruthy()
+  await ui.unmount()
+  const res = await $.command.run({ command: 'billboard', args: '' } as any)
+  expect(res.text).toContain('Shows at 5h 75% · 7d 90%')
+  expect(res.text).toContain('Pause at 5h 95% · 7d 95%')
+})
+
+test('a shared file with no pause points has no stop, as before any profile is applied', async ($, on) => {
+  stubEngine(on, usageAt(99, 99), seeded({ showAt: { '5h': 75, '7d': 90 } }))
   await start($)
   const ui = await mountBand($)
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
   await ui.unmount()
   const res = await $.command.run({ command: 'billboard', args: '' } as any)
-  expect(res.text).toContain('Shows at 5h 75% · 7d 90%')
   expect(res.text).toContain('Pause at none')
 })

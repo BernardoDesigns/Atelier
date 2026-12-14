@@ -2,7 +2,7 @@
 // pause point, every tool call is held, so a session stops spending on its own
 // and picks up again after the reset. Pure: register.tsx reads the shared file
 // and the clock and hands them in. pausedLimits() is the same rule the band and
-// the HUD use, so a profile with no pause points can never hold.
+// the HUD use, so a shared file with no pause points can never hold.
 
 import type { Gate, LimitKey, Shared } from '../types'
 import { pauseOf, pausedLimits, type Readings } from './gate'

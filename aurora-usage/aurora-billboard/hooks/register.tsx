@@ -279,7 +279,7 @@ export const register: Register = on => {
         const stop = pausedLimits(g, r)
         return {
           text: stop.length
-            ? `${stop.join(' and ')} ${stop.length > 1 ? 'are' : 'is'} at a pause point, which doesn't hide. It clears at the reset, or switch profiles with: aurora profile default`
+            ? `${stop.join(' and ')} ${stop.length > 1 ? 'are' : 'is'} at a pause point, which doesn't hide. It clears at the reset. To work past it until then: aurora resume`
             : 'Nothing to hide: no limit is holding it up.',
         }
       }

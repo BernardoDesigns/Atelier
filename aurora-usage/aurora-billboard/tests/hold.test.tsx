@@ -86,8 +86,18 @@ test('7. override from the previous window: ignored, hold again', () => {
   expect(decide(file(95, 10, { override: { '5h': at(-4.5) } })).hold).toBe(true)
 })
 
-test('8. the default profile at 99%: allow', () => {
-  expect(decide(file(99, 99, { profile: 'default', ...PROFILES.default! }))).toEqual({ hold: false, why: 'clear' })
+test('8. no pause points at 99%: allow', () => {
+  // A file no profile has been applied to, or one with its pause points emptied.
+  expect(decide(file(99, 99, { pauseAt: {} }))).toEqual({ hold: false, why: 'clear' })
+  expect(decide(file(99, 99, { pauseAt: undefined }))).toEqual({ hold: false, why: 'clear' })
+})
+
+test('8b. the default profile holds at 95%, like the others', () => {
+  const asDefault = { profile: 'default', ...PROFILES.default! }
+  expect(PROFILES.default!.pauseAt).toEqual({ '5h': 95, '7d': 95 })
+  expect(decide(file(94, 94, asDefault))).toEqual({ hold: false, why: 'clear' })
+  expect(decide(file(95, 10, asDefault)).hold).toBe(true)
+  expect(decide(file(10, 95, asDefault)).hold).toBe(true)
 })
 
 test('9. the tools that book the resume pass while held', () => {

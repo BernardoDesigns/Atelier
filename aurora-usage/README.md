@@ -75,7 +75,7 @@ aurora resume              # lift an auto-pause hold until the reset
 
 | Profile | 5h heads-up | 5h pause | 7d heads-up | 7d pause |
 | --- | --- | --- | --- | --- |
-| `default` | 75% | none | 90% | none |
+| `default` | 75% | 95% | 90% | 95% |
 | `fable-run` | 70% | 95% | 45% | 95% |
 | `unattended` | 75% | 95% | 90% | 95% |
 
@@ -90,7 +90,7 @@ Switching writes the lines into the shared file and clears any snoozes. Both pie
 - The band leads with `⏸ Time to stop · 7d hit 95%` in bold, ahead of everything else
 - The HUD comes up, its border glows hot, and the footer says the same thing in words. Collapsed, the pill reads `⏸ Stop · 7d 96%`
 - A `⏸ Pause point` toast fires once per window
-- A snooze or an Off line can't hide it, and `/billboard hide` explains why. It clears at the reset, or when you switch profiles
+- A snooze or an Off line can't hide it, and `/billboard hide` explains why. It clears at the reset
 
 A snooze on a heads-up waits for the next step up: 90, 95, or the pause point if that comes sooner.
 
@@ -101,7 +101,7 @@ A pause point also stops the work. While a limit sits at or past its pause point
 - **The hold.** The call is refused before it runs, so no file is left half-written. Claude is told which limit, the percent and the reset time, and to schedule its own wakeup for the reset plus 2 minutes, end the turn and start nothing new
 - **The resume.** At the wakeup the window has reset and reads 0%, so the next tool call goes through and the work carries on where it stopped
 - **Two pushes.** One on pause (`⏸ Paused at 7d at 93%, resuming ~2:02 PM`) and one on resume, once per window per session. They go through Claude Code's own notifications, so with Remote Control on they reach your phone
-- **Only profiles with pause points.** `default` has none, so nothing changes for everyday use. `aurora profile unattended` is the one made for this: it pauses at 95% on both 5h and 7d, under 100% so it stops before credits
+- **Every profile stops at 95%.** `default`, `fable-run` and `unattended` all pause at 95% on both 5h and 7d, under 100% so they stop before credits. The pause points come from the shared file, so a file no profile has been applied to has none and never holds: run `aurora profile default` once to turn the stop on
 - **The escape hatch.** `aurora resume` lifts the hold for the limits paused right now, until their windows reset. Use it when you decide to spend credits anyway. The hold comes back by itself in the next window
 
 Good to know:
