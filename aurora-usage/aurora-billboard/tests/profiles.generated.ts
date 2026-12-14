@@ -16,8 +16,8 @@ export default {
       "7d": 45
     },
     "pauseAt": {
-      "5h": 85,
-      "7d": 90
+      "5h": 95,
+      "7d": 95
     }
   },
   "unattended": {

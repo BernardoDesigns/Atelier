@@ -76,7 +76,7 @@ aurora resume              # lift an auto-pause hold until the reset
 | Profile | 5h heads-up | 5h pause | 7d heads-up | 7d pause |
 | --- | --- | --- | --- | --- |
 | `default` | 75% | none | 90% | none |
-| `fable-run` | 70% | 85% | 45% | 90% |
+| `fable-run` | 70% | 95% | 45% | 95% |
 | `unattended` | 75% | 95% | 90% | 95% |
 
 The usage data has no separate Fable gauge: every response reports one 5-hour and one weekly window, account-wide. Fable's allowance caps at 50% of weekly, so `fable-run` warns on 7d at 45% to land before that cap. `/usage` has the real per-model split.
@@ -87,12 +87,12 @@ Switching writes the lines into the shared file and clears any snoozes. Both pie
 
 **Pause points** mean stop, not look. At one:
 
-- The band leads with `⏸ Time to stop · 7d hit 90%` in bold, ahead of everything else
-- The HUD comes up, its border glows hot, and the footer says the same thing in words. Collapsed, the pill reads `⏸ Stop · 7d 91%`
+- The band leads with `⏸ Time to stop · 7d hit 95%` in bold, ahead of everything else
+- The HUD comes up, its border glows hot, and the footer says the same thing in words. Collapsed, the pill reads `⏸ Stop · 7d 96%`
 - A `⏸ Pause point` toast fires once per window
 - A snooze or an Off line can't hide it, and `/billboard hide` explains why. It clears at the reset, or when you switch profiles
 
-A snooze on a heads-up waits for the pause point first, then 90 and 95.
+A snooze on a heads-up waits for the next step up: 90, 95, or the pause point if that comes sooner.
 
 ## Auto-pause
 
