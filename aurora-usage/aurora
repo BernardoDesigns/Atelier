@@ -4,6 +4,7 @@
 #   aurora profile             list profiles, mark the active one
 #   aurora profile fable-run   apply a profile
 #   aurora profile default     back to the everyday lines
+#   aurora resume              lift the auto-pause hold until the paused window resets
 #
 # Profiles live in profiles.json next to this script. Applying one writes its
 # heads-up lines (showAt) and pause points (pauseAt) into the shared file
@@ -68,10 +69,31 @@ apply() {
     echo "  (billboard and HUD pick this up within 30s; snoozes cleared)"
 }
 
+# The escape hatch for auto-pause. Each limit at or past its pause point gets an
+# override named by its window's reset time, so the hold lets work through for
+# that one window and comes back by itself after the reset.
+resume() {
+    local next lifted
+    next=$(jq '. as $s
+        | [ {k: "5h", l: .fiveHour}, {k: "7d", l: .sevenDay} ]
+        | map(select(.l.resetsAt != null and ($s.pauseAt[.k] // 0) > 0 and .l.percent >= $s.pauseAt[.k])
+              | {key: .k, value: .l.resetsAt})
+        | from_entries as $o
+        | $s + {override: $o}' "$SHARED" 2>/dev/null || echo '{"override":{}}')
+    lifted=$(jq -r '.override | to_entries | map("\(.key) (until \(.value))") | join(" and ")' <<<"$next")
+    if [ -z "$lifted" ]; then echo "Nothing to resume: no limit is at a pause point."; return; fi
+    local tmp="$SHARED.tmp.$$"
+    printf '%s\n' "$next" > "$tmp" && mv -f "$tmp" "$SHARED"
+    echo "Aurora hold lifted: $lifted"
+    echo "  (sessions can work again; this may spend usage credits. The hold returns after the reset)"
+}
+
 case "${1:-}" in
     profile)
         if [ -n "${2:-}" ]; then apply "$2"; else list; fi ;;
+    resume)
+        resume ;;
     *)
-        echo "Usage: aurora profile [name]" >&2
+        echo "Usage: aurora profile [name] | aurora resume" >&2
         exit 1 ;;
 esac

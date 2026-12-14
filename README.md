@@ -379,7 +379,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `dev-aliases.sh` | `cc`, `devup`, `devdown` |
 | `aurora-usage/aurora-billboard/` | Usage billboard mod for Claude Code |
 | `aurora-usage/aurora-hud/` | Floating usage HUD for macOS (`main.swift` + build scripts) |
-| `aurora-usage/aurora`, `profiles.json` | `aurora profile <name>`: swap threshold profiles (`default`, `fable-run`) |
+| `aurora-usage/aurora`, `profiles.json` | `aurora profile <name>`: swap threshold profiles (`default`, `fable-run`, `unattended`). `aurora resume` lifts an auto-pause hold |
 | `tests/aurora-profiles/check.sh` | Fails if the billboard tests' copy of `profiles.json` is out of step. `--write` regenerates it |
 | `guardrails/` | Ask and allow rules, the outside-repo write hook, the curl/wget host hook, the build-session hooks (conventions injector, fast gate, Stop and PR gates, lane guard), the session scripts `/build` and `/wrap` use, `run-tests.sh`, `VETTING.md`, tests, and the installer (`--enforce`, `--relax`) |
 | `mcp/servers.json` | Pinned manifest of the MCP servers Claude Code installs locally |

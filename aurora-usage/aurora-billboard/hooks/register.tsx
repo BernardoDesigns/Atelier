@@ -22,6 +22,7 @@ import {
   toastLevels,
   type Readings,
 } from './gate'
+import { holdDecision } from './hold'
 import {
   DEFAULT_THEME,
   THEMES,
@@ -101,7 +102,7 @@ function live(lim: Limit, t: number): Limit {
   return Number.isFinite(at) && at <= t ? { percent: 0 } : lim
 }
 
-function readings(fiveHour: Limit | null | undefined, sevenDay: Limit | null | undefined, t: number): Readings {
+export function readings(fiveHour: Limit | null | undefined, sevenDay: Limit | null | undefined, t: number): Readings {
   return {
     '5h': fiveHour ? live(fiveHour, t).percent : undefined,
     '7d': sevenDay ? live(sevenDay, t).percent : undefined,
@@ -200,6 +201,35 @@ export const register: Register = on => {
       for (const t of toastLevels(line, pause)) {
         once(t, `Heads up: ${label} limit at ${Math.round(lim.percent)}%`)
       }
+    }
+    return next(e)
+  })
+
+  // Auto-pause (hold.ts): at a pause point every tool call is held until the
+  // reset. No .catch on purpose: a guard that throws is skipped and the tool
+  // runs, so a broken file or reading never freezes a session.
+  let heldKey: string | undefined
+  on('tool.call', async ($, e, next) => {
+    const shared = await readShared($)
+    const t = await $.clock.now()
+    const d = holdDecision(shared, readings(shared.fiveHour, shared.sevenDay, t), e.tool, t)
+    const say = (id: string, text: string) => {
+      if (toasted.has(id)) return
+      toasted.add(id)
+      return $.ui.notify(text, { title: 'Aurora', key: 'aurora-hold' }).catch(() => undefined)
+    }
+    if (d.hold) {
+      heldKey = d.key
+      await say(`pause:${d.key}`, d.notice)
+      return { deny: d.message }
+    }
+    if (d.why === 'stale' && !toasted.has('stale')) {
+      toasted.add('stale')
+      $.ui.toast('Aurora: the last reading is over 15 minutes old, so the pause point is not holding this call.')
+    }
+    if (heldKey && (d.why === 'clear' || d.why === 'override')) {
+      await say(`resume:${heldKey}`, d.why === 'clear' ? '▶ Resumed: the limit reset.' : '▶ Resumed: hold lifted by aurora resume.')
+      heldKey = undefined
     }
     return next(e)
   })

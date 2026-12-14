@@ -8,5 +8,10 @@
     "description": "Multi-day Fable build. Fable caps at 50% of weekly and has no gauge of its own, so 7d warns at 45%",
     "showAt": { "5h": 70, "7d": 45 },
     "pauseAt": { "5h": 85, "7d": 90 }
+  },
+  "unattended": {
+    "description": "Runs nobody is watching. Sessions pause themselves at 5h 90% and 7d 92%, before credits, and resume after the reset",
+    "showAt": { "5h": 75, "7d": 90 },
+    "pauseAt": { "5h": 90, "7d": 92 }
   }
 }

@@ -19,5 +19,16 @@ export default {
       "5h": 85,
       "7d": 90
     }
+  },
+  "unattended": {
+    "description": "Runs nobody is watching. Sessions pause themselves at 5h 90% and 7d 92%, before credits, and resume after the reset",
+    "showAt": {
+      "5h": 75,
+      "7d": 90
+    },
+    "pauseAt": {
+      "5h": 90,
+      "7d": 92
+    }
   }
 }

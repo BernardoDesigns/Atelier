@@ -34,6 +34,8 @@ export type Shared = {
   snooze?: Gate['snooze']
   // Set by `aurora profile <name>`. Informational: the lines above are what count.
   profile?: string
+  // Set by `aurora resume`: per limit, the resetsAt of the one window whose hold is lifted.
+  override?: Partial<Record<LimitKey, string>>
 }
 
 declare module 'claude-code' {
