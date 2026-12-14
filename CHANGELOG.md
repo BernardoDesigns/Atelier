@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Aurora auto-pause: a pause point now stops the work. While a limit is at or past its pause point, the billboard mod holds every tool call in every Claude Code session and tells Claude to schedule its own wakeup for the reset plus 2 minutes, so a session nobody is watching stops spending and picks up by itself. One push on pause and one on resume. `aurora resume` lifts the hold until the paused window resets, and a new `unattended` profile pauses at 5h 90% and 7d 92%. Profiles with no pause points (`default`) are unchanged. A reading over 15 minutes old, or a guard that fails, lets the call through.
+- Aurora auto-pause: a pause point now stops the work. While a limit is at or past its pause point, the billboard mod holds every tool call in every Claude Code session and tells Claude to schedule its own wakeup for the reset plus 2 minutes, so a session nobody is watching stops spending and picks up by itself. One push on pause and one on resume. `aurora resume` lifts the hold until the paused window resets, and a new `unattended` profile pauses at 95% on both 5h and 7d. Profiles with no pause points (`default`) are unchanged. A reading over 15 minutes old, or a guard that fails, lets the call through.
 
 ## [2.5.0] - 2026-12-09
 

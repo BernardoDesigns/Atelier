@@ -77,7 +77,7 @@ aurora resume              # lift an auto-pause hold until the reset
 | --- | --- | --- | --- | --- |
 | `default` | 75% | none | 90% | none |
 | `fable-run` | 70% | 85% | 45% | 90% |
-| `unattended` | 75% | 90% | 90% | 92% |
+| `unattended` | 75% | 95% | 90% | 95% |
 
 The usage data has no separate Fable gauge: every response reports one 5-hour and one weekly window, account-wide. Fable's allowance caps at 50% of weekly, so `fable-run` warns on 7d at 45% to land before that cap. `/usage` has the real per-model split.
 
@@ -101,7 +101,7 @@ A pause point also stops the work. While a limit sits at or past its pause point
 - **The hold.** The call is refused before it runs, so no file is left half-written. Claude is told which limit, the percent and the reset time, and to schedule its own wakeup for the reset plus 2 minutes, end the turn and start nothing new
 - **The resume.** At the wakeup the window has reset and reads 0%, so the next tool call goes through and the work carries on where it stopped
 - **Two pushes.** One on pause (`⏸ Paused at 7d at 93%, resuming ~2:02 PM`) and one on resume, once per window per session. They go through Claude Code's own notifications, so with Remote Control on they reach your phone
-- **Only profiles with pause points.** `default` has none, so nothing changes for everyday use. `aurora profile unattended` is the one made for this: it pauses at 5h 90% and 7d 92%, under 100% so it stops before credits
+- **Only profiles with pause points.** `default` has none, so nothing changes for everyday use. `aurora profile unattended` is the one made for this: it pauses at 95% on both 5h and 7d, under 100% so it stops before credits
 - **The escape hatch.** `aurora resume` lifts the hold for the limits paused right now, until their windows reset. Use it when you decide to spend credits anyway. The hold comes back by itself in the next window
 
 Good to know:

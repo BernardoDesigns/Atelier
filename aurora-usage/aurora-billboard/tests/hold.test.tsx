@@ -29,8 +29,8 @@ const file = (fiveHour: number, sevenDay: number, extra: Shared = {}): Shared =>
 const decide = (shared: Shared, tool = 'Bash', now = NOW) =>
   holdDecision(shared, readings(shared.fiveHour, shared.sevenDay, now), tool, now)
 
-test('unattended pauses at 5h 90% and 7d 92%', () => {
-  expect(UNATTENDED.pauseAt).toEqual({ '5h': 90, '7d': 92 })
+test('unattended pauses at 95% on both limits', () => {
+  expect(UNATTENDED.pauseAt).toEqual({ '5h': 95, '7d': 95 })
 })
 
 test('1. under the pause point: allow', () => {
@@ -66,12 +66,12 @@ test('3b. a reset past the one-hour wakeup asks for a one-shot cron, or hourly r
 
 test('4. reset passed: allow, the window reads zero', () => {
   const afterReset = Date.parse(RESET_5H) + WAKE_AFTER_MS
-  // The file still says 95%: no response has reported the new window yet.
-  expect(decide(file(95, 10), 'Bash', afterReset)).toEqual({ hold: false, why: 'clear' })
+  // The file still says 99%: no response has reported the new window yet.
+  expect(decide(file(99, 10), 'Bash', afterReset)).toEqual({ hold: false, why: 'clear' })
 })
 
 test('5. a reading older than 15 minutes: allow, flagged stale', () => {
-  const shared = file(95, 10)
+  const shared = file(99, 10)
   expect(decide(shared, 'Bash', NOW + STALE_MS).hold).toBe(true)
   expect(decide(shared, 'Bash', NOW + STALE_MS + 1)).toEqual({ hold: false, why: 'stale' })
 })
