@@ -349,20 +349,20 @@ const FABLE = { profile: 'fable-run', ...PROFILES['fable-run'], snooze: {} }
 const PAUSE_5H = FABLE.pauseAt['5h']
 const PAUSE_7D = FABLE.pauseAt['7d']
 
-test('fable-run pauses 7d at 90%, and 5h stays at 85%', async ($, on) => {
-  expect(PAUSE_7D).toBe(90)
-  expect(PAUSE_5H).toBe(85)
+test('fable-run pauses at 95% on both limits', async ($, on) => {
+  expect(PAUSE_7D).toBe(95)
+  expect(PAUSE_5H).toBe(95)
   expect(FABLE.showAt).toEqual({ '5h': 70, '7d': 45 })
 
-  // 89% is past the old 75% line: heads-up only, no stop.
-  stubEngine(on, usageAt(40, 89), seeded(FABLE))
+  // 94% is past the earlier 75% and 90% lines: heads-up only, no stop.
+  stubEngine(on, usageAt(40, 94), seeded(FABLE))
   await start($)
   const ui = await mountBand($)
-  expect(await ui.find({ type: 'Text', text: /89%/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /94%/ })).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
 
-  await measure($, usageAt(40, 90))
-  expect(await ui.find({ type: 'Text', text: /Time to stop · 7d hit 90%/ })).toBeTruthy()
+  await measure($, usageAt(40, 95))
+  expect(await ui.find({ type: 'Text', text: /Time to stop · 7d hit 95%/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -406,17 +406,21 @@ test('a pause point shows through a snooze and an off line', async ($, on) => {
   await ui.unmount()
 })
 
-test('hide waits for the pause point first, and a paused limit can\'t be hidden', async ($, on) => {
+test('hide waits for the next step up to the pause point, and a paused limit can\'t be hidden', async ($, on) => {
   const files = seeded(FABLE)
   stubEngine(on, usageAt(10, 50), files)
   await start($)
+  // The pause point sits at 95, so the 90 step comes first.
   const first = await $.command.run({ command: 'billboard', args: 'hide' } as any)
-  expect(first.text).toContain(`7d hits ${PAUSE_7D}%`)
+  expect(first.text).toContain('7d hits 90%')
+  await measure($, usageAt(10, 91))
+  const second = await $.command.run({ command: 'billboard', args: 'hide' } as any)
+  expect(second.text).toContain(`7d hits ${PAUSE_7D}%`)
 
   await measure($, usageAt(10, PAUSE_7D))
   const paused = await $.command.run({ command: 'billboard', args: 'hide' } as any)
   expect(paused.text).toContain("7d is at a pause point")
-  expect(paused.text).toContain('aurora profile default')
+  expect(paused.text).toContain('aurora resume')
   const ui = await mountBand($)
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeTruthy()
   await ui.unmount()
@@ -462,14 +466,26 @@ test('/billboard lists the profile and its pause points', async ($, on) => {
   expect(res.text).toContain(`Pause at 5h ${PAUSE_5H}% · 7d ${PAUSE_7D}%`)
 })
 
-test('the default profile keeps today\'s lines and has no pause point', async ($, on) => {
-  const toasts: string[] = []
-  stubEngine(on, usageAt(99, 99), seeded({ profile: 'default', ...PROFILES.default }), toasts)
+test('the default profile keeps today\'s lines and stops at 95% on both', async ($, on) => {
+  expect(PROFILES.default.pauseAt).toEqual({ '5h': 95, '7d': 95 })
+  stubEngine(on, usageAt(94, 94), seeded({ profile: 'default', ...PROFILES.default }))
+  await start($)
+  const ui = await mountBand($)
+  expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
+  await measure($, usageAt(95, 94))
+  expect(await ui.find({ type: 'Text', text: /Time to stop · 5h hit 95%/ })).toBeTruthy()
+  await ui.unmount()
+  const res = await $.command.run({ command: 'billboard', args: '' } as any)
+  expect(res.text).toContain('Shows at 5h 75% · 7d 90%')
+  expect(res.text).toContain('Pause at 5h 95% · 7d 95%')
+})
+
+test('a shared file with no pause points has no stop, as before any profile is applied', async ($, on) => {
+  stubEngine(on, usageAt(99, 99), seeded({ showAt: { '5h': 75, '7d': 90 } }))
   await start($)
   const ui = await mountBand($)
   expect(await ui.find({ type: 'Text', text: /Time to stop/ })).toBeFalsy()
   await ui.unmount()
   const res = await $.command.run({ command: 'billboard', args: '' } as any)
-  expect(res.text).toContain('Shows at 5h 75% · 7d 90%')
   expect(res.text).toContain('Pause at none')
 })
