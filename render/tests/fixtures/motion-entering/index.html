@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>entering and leaving</title>
+<style>
+  /* ease-in is on this host's token list, so only the direction can be wrong. One case per ?case=. */
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  main { padding: 24px; }
+  #card { max-width: 320px; padding: 20px; border: 1px solid #888; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes slide { from { transform: translateY(16px); } }
+  @keyframes leave { to { opacity: 0; transform: translateY(16px); } }
+  .enter-in #card { animation: rise 250ms ease-in both; }
+  .enter-out #card { animation: rise 250ms ease-out both; }
+  .slide-in #card { animation: fade 250ms ease-out both, slide 250ms ease-in both; }
+  .leave-in #card { animation: leave 250ms ease-in both; }
+  .reversed #card { animation: rise 250ms ease-in reverse both; }
+  .move-in #card { animation: slide 250ms ease-in both; }
+</style>
+</head>
+<body>
+<main><div id="card"><h1>Welcome back</h1></div></main>
+<script>document.body.className = new URLSearchParams(location.search).get('case');</script>
+</body>
+</html>

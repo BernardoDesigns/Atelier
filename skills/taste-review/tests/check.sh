@@ -41,6 +41,7 @@ spec.loader.exec_module(gen)
 TAGS = {"principle", "spec-convention", "plan"}
 def tag_ok(t):
     return (t in TAGS or re.fullmatch(r"log:[A-Z]+\d+", t) is not None
+            or re.fullmatch(r"read:[\w.-]+/[\w.-]+@[0-9a-f]{7,40} [\w./-]+", t) is not None
             or re.fullmatch(r"wrap:\d{4}-\d{2}-\d{2}(?: (?:finding \d+|assumption A\d+|kill opt-\d+|kill all))?(?: \(my generalisation\))?", t) is not None)
 
 check("source tag: wrap form with a finding or assumption reference is accepted",
@@ -54,6 +55,10 @@ check("source tag: free text and malformed wrap tags are rejected",
                                   "wrap:2026-12-01 kill opt-", "wrap:2026-12-01 kill 3", "wrap:2026-12-01 kill opt-3 because it was ugly", "wrap:2026-12-01 kill everything",
                                   "wrap:2026-12-12 image link render (my generalisation)", "(my generalisation)", "plan (my generalisation)", "wrap:2026-12-01 kill opt-3 (generalised)",
                                   "wrap:19-11-2026", "wrap:", "user", "")))
+check("source tag: a read tag names the repo, the commit and the file, and nothing looser passes",
+      tag_ok("read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md")
+      and not any(tag_ok(t) for t in ("read:emilkowalski/skills", "read:emilkowalski/skills@main a.md", "read:emilkowalski/skills@2f93ed7",
+                                      "read:emilkowalski/skills@2f93ed7 a.md because it is good", "read:a blog post")))
 
 for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md", "F")):
     items = gen.parse_blocks(name, read(root + "/" + name))

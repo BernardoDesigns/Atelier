@@ -48,6 +48,8 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 
 Show the sheet, name the one you would pick and why in a line, and wait.
 
+While the pick is open, the parts no option changes can always be built. The option you recommend can be built only when switching to another one is a styling change, and the message that shows it says so. Anything dearer waits for the pick.
+
 ## The kill lines
 
 Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept. A reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.

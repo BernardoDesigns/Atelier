@@ -274,3 +274,39 @@ Display capitals that can wrap get a line height at which stacked lines do not t
 Source: wrap:2026-12-10 finding 6 (my generalisation)
 Status: draft
 Applied as: Flag a display heading whose wrapped lines touch at the longest realistic title.
+
+### T45
+What enters eases out. Easing in holds back the first moment, which is the one the person is watching.
+Source: read:emilkowalski/skills@2f93ed7 skills/review-animations/STANDARDS.md
+Status: draft
+Applied as: Flag an ease-in on anything that appears. The render's tokens check catches one on an element that fades in. An exit may ease in.
+
+### T46
+Hover styles sit behind `@media (hover: hover) and (pointer: fine)`. A tap leaves a hover stuck on a touch screen.
+Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
+Status: draft
+Applied as: Flag a `:hover` rule in the diff with no such query around it. Tailwind v4's `hover:` already has the hover half. Touch gets its feedback from `:active`.
+
+### T47
+Text in an input, textarea or select is at least 16px on touch. Under that, iOS zooms the page on focus and stays zoomed.
+Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
+Status: draft
+Applied as: Flag a field under 16px at `sm`. A smaller size is fine where the pointer is fine.
+
+### T48
+Zoom is never turned off. Blocking it to stop the iOS jump takes it away from the people who need it.
+Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
+Status: draft
+Applied as: Flag `user-scalable=no` or `maximum-scale=1` in a viewport tag, and fix the field's size instead.
+
+### T49
+A transition names the properties it moves, never `all`. With `all`, a later style change animates by accident.
+Source: read:emilkowalski/skills@2f93ed7 skills/emil-design-eng/SKILL.md
+Status: draft
+Applied as: Flag `transition: all` and Tailwind's `transition-all` in the diff.
+
+### T50
+Nothing enters from `scale(0)`. Start near full size, about 0.9 or more, with a fade.
+Source: read:emilkowalski/skills@2f93ed7 skills/emil-design-eng/SKILL.md
+Status: draft
+Applied as: Flag an entrance whose first keyframe is `scale(0)` in the diff or the first frame of the strip.
