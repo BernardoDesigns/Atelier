@@ -1619,6 +1619,22 @@ check "kill lines: --out without --spec is refused" kill_out_needs_spec "$FIX/ki
 check "kill lines: a reason is recorded verbatim, commas and all" \
   bash -c 'grep -Fq "too many clicks to see one rental, and I lose the list" "$1"' _ "$FIX/kill-good-2.expected"
 
+# N12: the sketch round before a SPEC. If the first one fails, run check-sketch.py alone to see which case.
+check "sketch round: the record check, its planted mistakes and the parser's --sketch form (check-sketch.py)" \
+  python3 -I -B "$HERE/check-sketch.py"
+check "sketch round: five inputs, two kinds, kill lines through the parser, the record check, and no server" \
+  bash -c 'for s in "1. **How many.**" "2. **Wireframe or polished.**" "3. **The one surface,**" "4. **Which real components must appear.**" "5. **The look.**" \
+      "**Flat,** for layout" "**Interactive,** when motion or feel" "Never start a server for it." "--sketch <surface> opt-1 opt-2" \
+      "guardrails/sketch-check.py docs/sketches/<surface>" "Each option lists what it assumes"; do grep -Fq -- "$s" "$0" || { echo "missing: $s"; exit 1; }; done' \
+  "$ROOT/disciplines/sketch-round.md"
+check "sketch round: P47 is a hard rule, with a stop when the real component is out of reach, and a playable sketch settles feel only" \
+  bash -c 'grep -Fq "## Hard rule: UI that already exists is never redrawn" "$0" && grep -Fq "is built from the real components, state by state" "$0" \
+    && grep -Fq "say so and stop" "$0" && grep -Fq "settles feel, not edges" "$0" && grep -Fq "the Critic still runs on the build" "$0"' \
+  "$ROOT/disciplines/sketch-round.md"
+check "eames and rand: offer a sketch round before any SPEC, only on a yes, and read the discipline" \
+  bash -c 'for f in "$@"; do grep -Fq "offer a sketch round in one line before any SPEC, and start it only on a yes" "$f" && grep -Fq "disciplines/sketch-round.md" "$f" || exit 1; done' \
+  _ "$ROOT/commands/eames.md" "$ROOT/commands/rand.md"
+
 # The diverge fixtures: complete, valid, and nothing outside the README says one option repaints another.
 DIVERGE="$FIX/diverge"
 diverge_fixtures_complete() {

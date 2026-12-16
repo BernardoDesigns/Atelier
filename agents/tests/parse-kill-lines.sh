@@ -10,8 +10,9 @@
 # The reply comes from a file (the safe form: no quoting on the command line) or as the first
 # argument. The rest are the option ids in ranking order.
 # --out writes the whole kill-lines file itself: `SPEC: <path>`, `Run: <date>`, then the option
-# lines. It needs --spec, never overwrites an existing file, and writes nothing when the reply is
-# refused. The option lines still go to stdout.
+# lines. A sketch round has no SPEC yet, so it passes --sketch <surface> in place of --spec, and the
+# first line is `Sketch: <surface>`. --out needs exactly one of the two, never overwrites an existing
+# file, and writes nothing when the reply is refused. The option lines still go to stdout.
 # Output: one line per option, in ranking order, in the shape of .atelier/kill-lines.md:
 #   - opt-<n> | kept
 #   - opt-<n> | killed | <reason> | <yyyy-mm-dd>
@@ -42,6 +43,7 @@ partial=0
 file=""
 out=""
 spec=""
+sketch=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --partial) partial=1; shift ;;
@@ -51,6 +53,9 @@ while [ "$#" -gt 0 ]; do
     --spec)
       if [ "$#" -lt 2 ]; then echo "--spec needs a path" >&2; exit 2; fi
       spec=$2; shift 2 ;;
+    --sketch)
+      if [ "$#" -lt 2 ]; then echo "--sketch needs a surface name" >&2; exit 2; fi
+      sketch=$2; shift 2 ;;
     --file)
       if [ "$#" -lt 2 ]; then echo "--file needs a path" >&2; exit 2; fi
       file=$2; shift 2 ;;
@@ -71,12 +76,15 @@ if [ "${#ids[@]}" -eq 0 ]; then
   echo "no option ids given" >&2
   exit 2
 fi
+if [ -n "$spec" ] && [ -n "$sketch" ]; then echo "--spec and --sketch do not go together" >&2; exit 2; fi
+head="SPEC: $spec"
+[ -n "$sketch" ] && head="Sketch: $sketch"
 if [ -n "$out" ]; then
-  if [ -z "$spec" ]; then echo "--out needs --spec <SPEC path> for the file's first line" >&2; exit 2; fi
-  case "$spec" in *$'\n'*) echo "--spec holds a new line" >&2; exit 2 ;; esac
+  if [ -z "$spec$sketch" ]; then echo "--out needs --spec <SPEC path> or --sketch <surface> for the file's first line" >&2; exit 2; fi
+  case "$head" in *$'\n'*) echo "--spec or --sketch holds a new line" >&2; exit 2 ;; esac
   if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
-elif [ -n "$spec" ]; then
-  echo "--spec is only for --out" >&2; exit 2
+elif [ -n "$spec$sketch" ]; then
+  echo "--spec and --sketch are only for --out" >&2; exit 2
 fi
 
 # The option lines are gathered, then printed, and with --out also written to the file under its two
@@ -87,7 +95,7 @@ finish() {
   printf '%s' "$lines"
   if [ -n "$out" ]; then
     if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
-    { printf 'SPEC: %s\nRun: %s\n' "$spec" "$today"; printf '%s' "$lines"; } > "$out" || { echo "cannot write $out" >&2; exit 2; }
+    { printf '%s\nRun: %s\n' "$head" "$today"; printf '%s' "$lines"; } > "$out" || { echo "cannot write $out" >&2; exit 2; }
   fi
   exit 0
 }

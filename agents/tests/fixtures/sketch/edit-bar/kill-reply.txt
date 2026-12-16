@@ -1,0 +1,3 @@
+keep opt-1
+kill opt-2: exit gets lost inside the menu
+kill opt-3: the rail eats the photo on a laptop

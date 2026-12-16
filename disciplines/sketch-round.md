@@ -1,0 +1,72 @@
+# Sketch round
+
+Several cheap sketches of one surface, side by side, before anyone writes a SPEC. The owner kills most of them, and the one that is left feeds the SPEC. Think of it as paper models before the foundation is poured: moving a wall costs nothing here.
+
+Whoever is running the session (Eames or Rand) runs the round in their own voice. How you ask is in `~/.claude/atelier/disciplines/interview.md`.
+
+## When
+
+- For something new that a person will look at. Offer it in one line before the spec interview, and start only on a yes. When the owner asks for sketches outright, start.
+- Not for logic with nothing to see, and not for a small fix whose value is already picked.
+
+## The five inputs
+
+Settle these before you draw. Say back what the session already knows, and ask only for what is missing, one at a time, each with a `Recommended:` line.
+
+1. **How many.** Two or more, usually 3 to 5. One picture is not a round: there is nothing to choose between.
+2. **Wireframe or polished.**
+3. **The one surface,** by name. Two surfaces are two rounds.
+4. **Which real components must appear.** Look in the host repo first, then name them. `none, everything is new` is an answer.
+5. **The look.** A named look (the host's `docs/direction.md` when it has one), or `structure only`.
+
+## Flat or interactive
+
+Pick by what has to be judged, and say which one and why.
+
+- **Flat,** for layout and hierarchy: Figma frames, or Claude Code's `/design` artboards. `/design` is a preview and its picks are saved by hand.
+- **Interactive,** when motion or feel is the question: one self-contained HTML page with the options on it and a control for every value worth tuning (duration, distance, easing, size). Each control shows its current value, so the owner can read the pick's settings off the page. Give the owner the file to open. Never start a server for it.
+
+A playable sketch settles feel, not edges. It says nothing about the empty, crowded or failed state, so the SPEC after it still lists its states and the Critic still runs on the build.
+
+## Hard rule: UI that already exists is never redrawn
+
+A sketch that shows UI which already exists is built from the real components, state by state. Drawing by hand is only for the parts that are new.
+
+- Real means the component itself: imported from the host's code, its story, its instance from the Figma library, or a capture of the running build. A lookalike made from boxes and text is a redraw, however close it is.
+- List every existing component on the sheet with where it came from and which states are shown.
+- If you can't get at the real one, say so and stop. Leave it out and label the gap, or ask the owner for a way in. Never fill the gap by hand.
+
+Source: portfolio finding P47. A publish bar redrawn by hand showed signals the real bar does not have, and put settled ones in doubt.
+
+## Draw the options
+
+- Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on.
+- Options disagree about hierarchy or structure: what is on the surface, how it is grouped and ordered, what comes first, how a person moves through it. Colour, type, spacing and copy tone are not a difference. Write each option's structure in one line first. If two lines say the same thing, you have one option.
+- In an interactive round the structure is how the thing behaves: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
+- If you can't find as many as were asked for, draw fewer and say so. Never pad with a repaint.
+- Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
+
+Show the sheet, name the one you would pick and why in a line, and wait.
+
+## The kill lines
+
+Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept. A reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.
+
+Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
+
+`bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt --out docs/sketches/<surface>/kill-lines.md --sketch <surface> opt-1 opt-2 ...`
+
+A non-zero exit means it could not read the reply: show its message and ask again. If the owner wants parts of two options, draw that as a new option and run another round. A new round first moves the old file aside as `kill-lines-round-<n>.md`, with `mv`. Nothing is deleted.
+
+## What the round leaves behind
+
+A folder in the host repo, `docs/sketches/<surface>/`, named in lowercase with hyphens. It is committed with the SPEC, since the build and the Critic both read it:
+
+- `sketch.md`, filled from `~/.claude/atelier/templates/sketch.md`.
+- `kill-lines.md`, written by the parser and by nothing else.
+- The picked sketch: a still of it for every state the sheet shows, and the HTML page when it was interactive. A Figma link alone is not enough. A link can change after the pick, and the Critic can't open it.
+- The pick's settings, every value as the owner left it.
+
+Then run `python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketches/<surface>` from the root of the host repo, and fix every line it prints. The round is closed only at `sketch: ok`. It checks that the record is complete. It can't see whether a component was redrawn or whether two options are a repaint, so look at the sheet yourself for those two.
+
+End by saying where the pick is, and offer the spec interview in one line. Start it only on a yes.

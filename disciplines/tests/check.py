@@ -41,7 +41,7 @@ def degrades(text):
 # claude.ai must contain none of them.
 FORBIDDEN = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
 BUNDLED = ("interview.md", "critique-framing.md")
-DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md")
+DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md")
 SEVERITIES = ("blocker", "major", "minor")
 TILDE_PATH = re.compile(r"~/\.claude/([A-Za-z0-9_./-]*)")
 
@@ -259,7 +259,7 @@ check("no command file mentions /spec or /taste-review in another command",
       str([m for m in seen_mentions if m[1] in ("/spec", "/taste-review")]))
 
 # 3. Disciplines exist, and the two bundled ones carry no Claude Code only string.
-check("the three disciplines exist", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
+check("the four disciplines exist", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
 
 # The matcher itself: a bracket, a quote, `*` or `:` in front of a command still counts.
 check("negative: (/spec) in brackets is caught", len(mentions("see (/spec) here", names)) == 1)
@@ -353,7 +353,7 @@ check("everything the commands, skills and agents point at resolves through the 
 # The disciplines must be reached through that crawl, or it proves nothing about them.
 want = [os.path.realpath(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES]
 not_reached = [os.path.basename(w) for w in want if w not in visited]
-check("the upgrade crawl visits all three disciplines by path", not not_reached, "not visited: " + ", ".join(not_reached))
+check("the upgrade crawl visits all four disciplines by path", not not_reached, "not visited: " + ", ".join(not_reached))
 
 # Negative controls: the crawl must be able to fail.
 fixture_dir = os.path.join(home, "fixture")

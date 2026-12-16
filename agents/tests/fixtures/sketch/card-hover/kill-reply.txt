@@ -1,0 +1,2 @@
+kill opt-1: covers the part of the photo I want seen
+keep opt-2

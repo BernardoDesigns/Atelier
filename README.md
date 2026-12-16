@@ -198,11 +198,12 @@ Each entry has the trap, how it shows up, and what to do instead. There are 40 s
 
 ### Disciplines
 
-A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Three so far:
+A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Four so far:
 
 | File | What it holds |
 |---|---|
 | `disciplines/interview.md` | How to run an interview: look up what you can before asking, one question at a time, every question with a recommended answer, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
+| `disciplines/sketch-round.md` | The round before a SPEC: five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
 
@@ -236,7 +237,7 @@ Walks through every draft item in the contract files, one at a time, and records
 bash packaging/build.sh
 ```
 
-Builds `dist/eames.zip`, `dist/rand.zip` and `dist/design-director.zip`, one skill folder in each. Eames and Rand hold `SKILL.md`, `taste.md`, `conventions.md`, `interview.md` and `critique-framing.md`. `spec-writing.md` stays out, because a SPEC needs a repo and the build loop. Design Director is a router, so it ships `SKILL.md` only. The same input gives the same bytes. The commands are translated for claude.ai, not copied: the Claude Code only parts (`/wrap`, the `~/.claude` paths, the `quality.md` mention, the SPEC handoff in the Disciplines section) are dropped, the two bundled disciplines get the same scan for Claude Code only text, and the bundled `taste.md` and `conventions.md` lose the `/taste-review` sentence. The build fails loudly if a translation finds nothing to change. `dist/` is git-ignored; the zips are build output. If you uploaded Eames, Rand or Design Director before 2.0.0, upload the new zips. The zip layout is confirmed: all three uploaded to claude.ai as built.
+Builds `dist/eames.zip`, `dist/rand.zip` and `dist/design-director.zip`, one skill folder in each. Eames and Rand hold `SKILL.md`, `taste.md`, `conventions.md`, `interview.md` and `critique-framing.md`. `spec-writing.md` and `sketch-round.md` stay out, because both need a repo. Design Director is a router, so it ships `SKILL.md` only. The same input gives the same bytes. The commands are translated for claude.ai, not copied: the Claude Code only parts (`/wrap`, the `~/.claude` paths, the `quality.md` mention, the SPEC handoff in the Disciplines section) are dropped, the two bundled disciplines get the same scan for Claude Code only text, and the bundled `taste.md` and `conventions.md` lose the `/taste-review` sentence. The build fails loudly if a translation finds nothing to change. `dist/` is git-ignored; the zips are build output. If you uploaded Eames, Rand or Design Director before 2.0.0, upload the new zips. The zip layout is confirmed: all three uploaded to claude.ai as built.
 
 ---
 
@@ -362,9 +363,10 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `failures.md` | Known traps and how to avoid them, read by the Critic and the Builder, draft |
 | `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
+| `templates/sketch.md` | The record of a sketch round: the inputs, the options, where existing UI came from, the pick and its settings |
 | `templates/pr.md` | The build PR body `/wrap` writes, with the required `Merge danger:` and `How to undo:` lines |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
-| `disciplines/` | Shared working methods read by path: `interview.md`, `spec-writing.md`, `critique-framing.md`. Tests: `bash disciplines/tests/check.sh` |
+| `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `critique-framing.md`. Tests: `bash disciplines/tests/check.sh` |
 | `skills/spec/` | `spec` skill: thin entry point that reads the interview and spec-writing disciplines and produces a SPEC.md |
 | `skills/taste-review/` | `taste-review` skill: one-item-at-a-time review of the contract files |
 | `taste-review/state.json` | Review state, resumable on any machine |

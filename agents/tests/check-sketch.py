@@ -1,0 +1,151 @@
+"""Cases for guardrails/sketch-check.py and parse-kill-lines.sh --sketch (N12).
+
+    python3 -I -B agents/tests/check-sketch.py
+
+Each case builds a small host repo in a temp folder from fixtures/sketch/, lets the real parser
+write kill-lines.md from the owner's reply, plants one mistake, and reads what the checker prints.
+The stills are written here, so no image is committed. Prints PASS or FAIL per case.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+CHECKER = os.path.join(ROOT, "guardrails", "sketch-check.py")
+PARSER = os.path.join(HERE, "parse-kill-lines.sh")
+PNG = b"\x89PNG\r\n\x1a\n" + b"fixture"
+ROUNDS = {"edit-bar": (["opt-1", "opt-2", "opt-3"], ["pick-draft.png", "pick-failed.png"]),
+          "card-hover": (["opt-1", "opt-2"], ["pick.png"])}
+fails = total = 0
+
+
+def report(name, ok, detail=""):
+    global fails, total
+    total += 1
+    fails += not ok
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + detail))
+
+
+def parse(host, surface, ids, *extra):
+    env = dict(os.environ, KILL_DATE="2026-12-16")
+    folder = f"docs/sketches/{surface}"
+    return subprocess.run(["bash", PARSER, "--file", f"{folder}/kill-reply.txt", "--out", f"{folder}/kill-lines.md",
+                           *(extra or ("--sketch", surface)), *ids], cwd=host, env=env, capture_output=True, text=True)
+
+
+def run(surface, edit=None, reply=None):
+    """The checker's exit code and lines for one round, after edit(folder) has planted its mistake."""
+    with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
+        folder = os.path.join(host, "docs", "sketches", surface)
+        shutil.copytree(os.path.join(HERE, "fixtures", "sketch", surface), folder)
+        os.makedirs(os.path.join(host, "src", "components"))
+        for name in ("PublishBar.tsx", "ExitLink.tsx"):
+            open(os.path.join(host, "src", "components", name), "w").close()
+        ids, shots = ROUNDS[surface]
+        for shot in shots:
+            with open(os.path.join(folder, shot), "wb") as f:
+                f.write(PNG)
+        if reply is not None:
+            with open(os.path.join(folder, "kill-reply.txt"), "w", encoding="utf-8") as f:
+                f.write(reply)
+        made = parse(host, surface, ids)
+        if made.returncode:
+            return made.returncode, ["parser: " + made.stderr.strip()]
+        if edit:
+            edit(folder)
+        out = subprocess.run([sys.executable, "-I", "-B", CHECKER, f"docs/sketches/{surface}"],
+                             cwd=host, capture_output=True, text=True)
+        return out.returncode, (out.stdout + out.stderr).strip().splitlines()
+
+
+def swap(old, new, name="sketch.md"):
+    def edit(folder):
+        path = os.path.join(folder, name)
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        assert old in text, old
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace(old, new, 1))
+    return edit
+
+
+def drop(name):
+    return lambda folder: os.remove(os.path.join(folder, name))
+
+
+def not_a_png(folder):
+    with open(os.path.join(folder, "pick-failed.png"), "w", encoding="utf-8") as f:
+        f.write("a note, not an image")
+
+
+for surface in ROUNDS:
+    code, lines = run(surface)
+    report(f"sketch-check: the {surface} round passes", code == 0 and lines == ["sketch: ok"], str(lines))
+
+# One planted mistake each: exactly one line, and it names that mistake.
+EDIT, HOVER = "edit-bar", "card-hover"
+BAD = [
+    ("P47: a real component with no source", EDIT,
+     swap("- ExitLink | from: src/components/ExitLink.tsx | states: default, focus\n", ""), "ExitLink is a real component with no line"),
+    ("P47: a source that is not in the repo", EDIT, swap("from: src/components/PublishBar.tsx", "from: src/components/Gone.tsx"),
+     "PublishBar: nothing at src/components/Gone.tsx"),
+    ("P47: existing UI with no states", EDIT, swap(" | states: default, focus", ""), "write existing UI as"),
+    ("existing UI the inputs never named", EDIT, swap("PublishBar, ExitLink", "PublishBar"), "ExitLink is under Existing UI but not"),
+    ("an option with no assumptions", EDIT, swap(" | assumes: the page menu stays open while editing", ""), "write an option as"),
+    ("two options with one structure", HOVER,
+     swap("the image shrinks and uncovers the caption under it", "The caption slides up over the image from its bottom edge"),
+     "opt-2 has the same structure as opt-1"),
+    ("an input is missing", EDIT, swap("- Look: structure only\n", ""), 'Inputs needs exactly one "- Look:" line'),
+    ("a finish that is neither", EDIT, swap("Finish: wireframe", "Finish: rough"), "Finish is wireframe or polished"),
+    ("a kind that is neither", EDIT, swap("Kind: flat", "Kind: video"), "Kind is flat or interactive"),
+    ("a count the sheet does not match", EDIT, swap("Options: 3", "Options: 4"), "Inputs says 4 options"),
+    ("a sheet that is not there", EDIT, swap("https://www.figma.com/design/fixture/edit-bar?node-id=1-2", "sheet.png"), "Sheet is neither"),
+    ("no kill lines", EDIT, drop("kill-lines.md"), "no kill-lines.md"),
+    ("a kill line the parser did not write", EDIT, swap("exit gets lost inside the menu | 2026-12-16", "meh", "kill-lines.md"),
+     "a line the parser did not write"),
+    ("a pick the owner killed", EDIT, swap("Pick: opt-1", "Pick: opt-3"), "the one option kill-lines.md keeps"),
+    ("a still that was never saved", EDIT, drop("pick-failed.png"), "Shot is not a .png in the folder: pick-failed.png"),
+    ("a still that is not an image", EDIT, not_a_png, "Shot is not a .png in the folder: pick-failed.png"),
+    ("a still from outside the folder", EDIT, swap("Shot: pick-failed.png", "Shot: ../../../src/pick.png"), "Shot is not a .png"),
+    ("an interactive pick with no page", HOVER, swap("Source: sheet.html", "Source: https://example.com/sheet"), "naming its .html page"),
+    ("an interactive pick with no settings", HOVER,
+     swap("- Setting: duration = 240ms\n- Setting: easing = cubic-bezier(0.2, 0, 0, 1)\n- Setting: image scale = 0.92\n", "- Settings: none\n"),
+     "an interactive pick needs its settings"),
+    ("a setting with no value", HOVER, swap("duration = 240ms", "duration"), "write a setting as <name> = <value>: duration"),
+    ("a placeholder left in", EDIT, swap("structure only", "<the named look>"), "<placeholder>"),
+    ("sections out of order", EDIT, swap("## Existing UI", "## Real UI"), "the sections must be"),
+]
+for name, surface, edit, want in BAD:
+    code, lines = run(surface, edit)
+    report("sketch-check: " + name + " fails for that alone", code == 1 and len(lines) == 1 and want in lines[0], str(lines))
+
+code, lines = run(HOVER, reply="keep opt-1\nkeep opt-2\n")
+report("sketch-check: two options kept is not a pick", code == 1 and any("keeps 2" in l for l in lines), str(lines))
+code, lines = run(HOVER, reply="kill all: none of these feel right\n")
+report("sketch-check: kill all is not a pick", code == 1 and any("keeps 0" in l for l in lines), str(lines))
+code, lines = run(HOVER, reply="keep opt-2\nkill opt-1: meh\n")
+report("sketch round: a one-word reason never reaches the record", code == 1 and lines[0].startswith("parser: "), str(lines))
+template = subprocess.run([sys.executable, "-I", "-B", CHECKER, os.path.join(ROOT, "templates")], capture_output=True, text=True)
+report("sketch-check: the unfilled template fails", template.returncode == 1 and "template's comment" in template.stdout, template.stdout)
+
+with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
+    folder = os.path.join(host, "docs", "sketches", EDIT)
+    shutil.copytree(os.path.join(HERE, "fixtures", "sketch", EDIT), folder)
+    ids = ROUNDS[EDIT][0]
+    both = parse(host, EDIT, ids, "--sketch", EDIT, "--spec", "specs/x/SPEC.md")
+    report("kill lines: --sketch and --spec together are refused, nothing written",
+           both.returncode == 2 and not os.path.exists(os.path.join(folder, "kill-lines.md")), both.stderr)
+    parse(host, EDIT, ids)
+    with open(os.path.join(folder, "kill-lines.md"), encoding="utf-8") as f:
+        text = f.read()
+    report("kill lines: --sketch needs no SPEC and heads the file with the surface",
+           text.startswith("Sketch: edit-bar\nRun: 2026-12-16\n- opt-1 | kept\n") and "exit gets lost inside the menu" in text, text)
+    again = parse(host, EDIT, ids)
+    report("kill lines: a second round never overwrites the first", again.returncode == 2 and "refusing to overwrite" in again.stderr, again.stderr)
+
+print(f"{total - fails} of {total} passed")
+sys.exit(1 if fails else 0)
