@@ -37,6 +37,8 @@ none, no motion
 
 none, first build
 
+Sketch: none, the diverge run compares the layouts
+
 ## Out of scope and protected paths
 
 Out of scope:

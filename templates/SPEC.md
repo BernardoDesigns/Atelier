@@ -61,7 +61,10 @@ A screen with no motion says the literal words "none, no motion" and nothing els
 ## Visual baseline
 
 <!-- A screenshot path, a Figma frame link, or the words "none, first build". Example: "https://www.figma.com/design/<file>?node-id=1-2"
-When the host repo has a direction file, one more line under it: "Direction: docs/direction.md". The Critic audits the renders against it. -->
+When the host repo has a direction file, one more line under it: "Direction: docs/direction.md". The Critic audits the renders against it.
+Every new SPEC then has one Sketch line: the folder the sketch round left, "Sketch: docs/sketches/<surface>/", or "Sketch: none, <reason of three words or more>", for example "Sketch: none, the layout does not change". The gate refuses a new SPEC without it. An older SPEC still builds. -->
+
+Sketch:
 
 ## Out of scope and protected paths
 
