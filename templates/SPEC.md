@@ -28,7 +28,7 @@ Promises:
 
 ## States to cover
 
-<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". If the feature shows model output and the Button version line under Goal says the model is needed, add six more: "pending", "failed", "low confidence", "overridden", "out of scope" (the reply says what it won't do and offers the closest real control) and "answers with actions" (the reply carries real controls for the next step). One that waits on a later ticket stays, written "- overridden | not applicable until S6: <reason of three words or more>", and is not rendered. Ugly data cases from Data to cover go here too, by the names given in that section. -->
+<!-- A plain bullet list. One state name per line and nothing else on the line. The render plan and the Critic both read this list. Keep the standard names below, delete the ones that do not apply and add your own. Example: "- partially saved". Five of them are never deleted when the build shows anything: "default", "empty" (nothing in it yet, a field with no text included), "least room" (the narrowest place the piece really sits in, not the narrowest screen), "selected" and "shortest content" (one character, or the shortest real value). One that does not fit stays with its reason, "- selected | does not apply: <reason of three words or more>", and is not rendered. The gate refuses a new SPEC that is missing one. An older SPEC still builds. A build with nothing to look at says "Nothing visible: <reason>" on its own line above its states, and the five are not asked for. If the feature shows model output and the Button version line under Goal says the model is needed, add six more: "pending", "failed", "low confidence", "overridden", "out of scope" (the reply says what it won't do and offers the closest real control) and "answers with actions" (the reply carries real controls for the next step). One that waits on a later ticket stays, written "- overridden | not applicable until S6: <reason of three words or more>", and is not rendered. Ugly data cases from Data to cover go here too, by the names given in that section. -->
 
 - default
 - hover
@@ -37,6 +37,9 @@ Promises:
 - loading
 - empty
 - error
+- least room
+- selected
+- shortest content
 
 ## Data to cover
 

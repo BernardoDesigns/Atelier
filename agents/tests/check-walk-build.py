@@ -45,8 +45,8 @@ missing = gate.spec_gate(text)
 if missing:
     problems.append("SPEC.md fails the reference gate: " + str(missing))
 _, body = gate.sections(text)
-if gate.state_names(body) != ["default", "settings", "notifications"]:
-    problems.append("SPEC.md states are not exactly: default, settings, notifications")
+if gate.active_states(body) != ["default", "settings", "notifications"]:
+    problems.append("SPEC.md states that get a render are not exactly: default, settings, notifications")
 goal = [l.strip() for l in body.get("Goal", []) if l.strip()]
 task = next((l[len("Core task: "):] for l in goal if l.startswith("Core task: ")), None)
 done = next((l[len("Core task done when: "):] for l in goal if l.startswith("Core task done when: ")), None)

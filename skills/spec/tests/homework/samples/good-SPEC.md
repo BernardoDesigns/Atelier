@@ -39,6 +39,9 @@ Promises:
 - missing optional fields
 - one item
 - many items
+- least room
+- selected
+- shortest content
 
 ## Data to cover
 

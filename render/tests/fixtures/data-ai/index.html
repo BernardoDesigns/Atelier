@@ -87,7 +87,10 @@
       'low-confidence': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'low' }]); },
       'overridden': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'overridden' }]); },
       'out-of-scope': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'scope' }]); },
-      'answers-with-actions': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'actions' }]); }
+      'answers-with-actions': function () { return list([{ name: 'Priya Raman', company: 'Northwind Traders', assignee: 'Dev', kind: 'actions' }]); },
+      'least-room': function () { return '<div style="width: 240px">' + list([base]) + '</div>'; },
+      'selected': function () { return list([base]).replace('<li>', '<li aria-current="true" style="border-color: var(--accent)">'); },
+      'shortest-content': function () { return list([{ name: 'P' }]); }
     };
 
     var key = new URLSearchParams(location.search).get('state') || 'default';

@@ -15,6 +15,9 @@
     { "state": "low confidence", "url": "/index.html?state=low-confidence" },
     { "state": "overridden", "url": "/index.html?state=overridden" },
     { "state": "out of scope", "url": "/index.html?state=out-of-scope" },
-    { "state": "answers with actions", "url": "/index.html?state=answers-with-actions" }
+    { "state": "answers with actions", "url": "/index.html?state=answers-with-actions" },
+    { "state": "least room", "url": "/index.html?state=least-room" },
+    { "state": "selected", "url": "/index.html?state=selected" },
+    { "state": "shortest content", "url": "/index.html?state=shortest-content" }
   ]
 }

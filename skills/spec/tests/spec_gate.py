@@ -10,6 +10,8 @@ It prints one line per problem and exits 1, or prints the one Exceptions line an
 Stated exceptions (Canon rehearsal findings 9, 11, 17 and 21). Each one carries a real reason,
 at least three words, so a gate is never passed by a shrug:
     - overridden | not applicable until <ticket>: <reason>    an AI state, with a ticket ID
+    - selected | does not apply: <reason>                      one of the visible states (U30), never default
+    Nothing visible: <reason>                                  under States to cover, no visible states asked for
     - Counts: 0 covered by <state>: <reason>; ...              count 0 shown by another state
     Core task: none, visual-only  +  Proof: <reason>           nothing to walk; the proof names
                                                                a .png path, a `command` or a check
@@ -32,6 +34,9 @@ LEGACY_HEADINGS = [h for h in NINE_HEADINGS if h != "Data to cover"]
 NONE_LITERAL = "none, not data-driven"
 NONE_MOTION = "none, no motion"
 AI_STATES = ["pending", "failed", "low confidence", "overridden", "out of scope", "answers with actions"]
+# U30: what every visible piece has to show. One that doesn't fit stays in the list with a reason.
+VISIBLE_STATES = ["default", "empty", "least room", "selected", "shortest content"]
+NOTHING_VISIBLE = "Nothing visible:"
 BUTTON_RE = re.compile(r"Button version: (?P<button>.+?)\. Model needed for: (?P<model>.+)")
 NO_MODEL = "nothing, build the button"
 # label on a Data to cover line -> the states the skill must add for it
@@ -45,6 +50,7 @@ VISUAL_ONLY = "Core task: none, visual-only"
 DONE_WHEN = "Core task done when:"
 NOT_WALKED = "not walked: the walk plan does not match the SPEC's Core task line"
 NA_RE = re.compile(r"not applicable until (?P<ticket>[^:]*): ?(?P<reason>.*)")
+DNA_RE = re.compile(r"does not apply: ?(?P<reason>.*)")
 COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)")
 NOT_FILMABLE = "not filmable:"
 # F42: a done-when that names who reads the screen, or what they conclude, is an answer, not
@@ -97,7 +103,8 @@ def meaningful(lines):
 
 
 def state_lines(body):
-    return [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", []) if l.strip()]
+    lines = [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", []) if l.strip()]
+    return [l for l in lines if not l.startswith(NOTHING_VISIBLE)]
 
 
 def state_names(body):
@@ -106,11 +113,21 @@ def state_names(body):
 
 
 def state_exceptions(body):
-    """(problems, [(state, ticket)]) for the states marked not applicable until a ticket."""
+    """(problems, [(state, ticket)]) for the states marked not applicable until a ticket, and the
+    visible states marked does not apply, whose ticket is None."""
     problems, na = [], []
     for line in state_lines(body):
         name, sep, rest = line.partition(" | ")
         if not sep:
+            continue
+        m = DNA_RE.fullmatch(rest.strip())
+        if m:
+            if name.strip() not in VISIBLE_STATES[1:]:
+                problems.append("States to cover: only " + ", ".join(VISIBLE_STATES[1:]) + " can say does not apply: " + line)
+            elif not real_reason(m.group("reason")):
+                problems.append("States to cover: does not apply needs a real reason: " + line)
+            else:
+                na.append((name.strip(), None))
             continue
         m = NA_RE.fullmatch(rest.strip())
         if not m:
@@ -127,9 +144,29 @@ def state_exceptions(body):
 
 
 def active_states(body):
-    """States that get a render: every state but the ones marked not applicable."""
+    """States that get a render: every state but the ones marked not applicable or does not apply."""
     na = {s for s, _ in state_exceptions(body)[1]}
     return [s for s in state_names(body) if s not in na]
+
+
+def nothing_visible(body):
+    """The reason on a Nothing visible: line under States to cover, or None when there is no such line."""
+    lines = [re.sub(r"^- ", "", l.strip()) for l in body.get("States to cover", [])]
+    return next((l[len(NOTHING_VISIBLE):].strip() for l in lines if l.startswith(NOTHING_VISIBLE)), None)
+
+
+def visible_gate(body):
+    """U30: a SPEC for a visible piece lists every one of VISIBLE_STATES, the ones that don't fit
+    with a reason. Count 0 covered by another state stands in for empty."""
+    reason = nothing_visible(body)
+    if reason is not None:
+        return [] if real_reason(reason) else ["States to cover: Nothing visible needs a real reason, three words or more"]
+    names = state_names(body) + (["empty"] if count_cover(body) else [])
+    gone = [s for s in VISIBLE_STATES if s not in names]
+    if not gone or not state_names(body):
+        return []
+    return ["States to cover: a visible piece also lists " + ", ".join(gone)
+            + " (one that does not fit stays, as '- <state> | does not apply: <reason>')"]
 
 
 def core_task(body):
@@ -284,7 +321,7 @@ def data_gate(body):
             cases[label] = rest
     if not cases:
         problems.append("Data to cover: no cases")
-    states = state_names(body)
+    states = active_states(body)
     for label in cases:
         needed = CASE_STATES[label]
         if label == "Counts" and "covered by" in cases[label]:
@@ -387,7 +424,7 @@ def motion_gate(body):
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
     need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
-    not held to the Core task line or the Sketch line either."""
+    not held to the Core task line, the Sketch line or the visible states either."""
     order, body = sections(text)
     missing = []
     if order != HEADINGS:
@@ -408,6 +445,7 @@ def spec_gate(text, need_promises=True):
         missing.extend(motion_gate(body))
     if need_promises:
         missing.extend(sketch_gate(body)[0])
+        missing.extend(visible_gate(body))
     return missing
 
 
@@ -427,9 +465,14 @@ def exceptions(text):
     """The one line the gate prints on a pass: every stated exception the SPEC used."""
     _, body = sections(text)
     parts = []
-    na = state_exceptions(body)[1]
+    na = [(s, t) for s, t in state_exceptions(body)[1] if t]
     if na:
         parts.append(f"{len(na)} not applicable (" + ", ".join(f"{s} until {t}" for s, t in na) + ")")
+    dna = [s for s, t in state_exceptions(body)[1] if not t]
+    if dna:
+        parts.append(f"{len(dna)} left out (" + ", ".join(dna) + ")")
+    if nothing_visible(body) is not None:
+        parts.append("1 nothing visible")
     cover = count_cover(body)
     if cover:
         parts.append(f"1 count covered (0 by {cover})")

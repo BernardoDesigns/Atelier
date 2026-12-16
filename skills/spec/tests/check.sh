@@ -307,6 +307,45 @@ check("spec-writing.md asks for the Sketch line in step 7, offers the round for 
       and "No SPEC.md is written without one: the picked sketch's folder" in skill
       and "The same goes for one with no `Sketch:` line." in skill and "Say back the pick and each thing it assumes" in skill and "The sketch never stands in for the states" in skill)
 
+# U30: a SPEC for a visible piece lists the five visible states. The kit SPEC is also what render/tests/kit-states.spec.mjs renders.
+kit = read(os.path.join(os.path.dirname(fix_p), "fixture-kit-SPEC.md"))
+FIVE = "- default\n- empty\n- least room\n- selected\n- shortest content\n"
+NEED_FIVE = "a visible piece also lists "
+SEL_OUT = "- selected | does not apply: nothing here can be selected\n"
+check("gate accepts a kit SPEC that lists the five visible states", FIVE in kit and spec_gate(kit) == [], str(spec_gate(kit)))
+for label, text, want in [
+    ("a kit SPEC with no states list", kit.replace(FIVE, ""), "States to cover"),
+    ("a kit SPEC with only its own states", kit.replace(FIVE, "- saving\n- error\n"), NEED_FIVE + "default, empty, least room, selected, shortest content"),
+    ("a kit SPEC with no empty state", kit.replace("- empty\n", ""), NEED_FIVE + "empty ("),
+    ("a visible state left out with no reason", kit.replace("- selected\n", "- selected | does not apply:\n"), "does not apply needs a real reason"),
+    ("a visible state left out with one word", kit.replace("- selected\n", "- selected | does not apply: never\n"), "does not apply needs a real reason"),
+    ("default marked does not apply", kit.replace("- default\n", "- default | does not apply: there is no normal view\n"), "can say does not apply"),
+    ("a state outside the five marked does not apply", kit.replace(FIVE, FIVE + "- hover | does not apply: touch screens only here\n"), "can say does not apply"),
+    ("Nothing visible with no real reason", kit.replace(FIVE, "Nothing visible: script\n\n- default\n"), "Nothing visible needs a real reason"),
+]:
+    got = spec_gate(text)
+    check("gate rejects " + label + ", and only for that", len(got) == 1 and want in got[0], str(got))
+for label, text, line in [
+    ("a visible state that does not apply, with its reason", kit.replace("- selected\n", SEL_OUT), "Exceptions: 1 left out (selected)"),
+    ("a build with nothing visible", kit.replace(FIVE, "Nothing visible: the build only renames a database column\n\n- default\n"), "Exceptions: 1 nothing visible"),
+]:
+    check("gate accepts " + label + ", and its pass line says so", spec_gate(text) == [] and g.exceptions(text) == line,
+          f"{spec_gate(text)} / {g.exceptions(text)}")
+sel_body = sections(kit.replace("- selected\n", SEL_OUT))[1]
+check("a state that does not apply keeps its name and gets no render",
+      "selected" in state_names(sel_body) and "selected" not in g.active_states(sel_body))
+check("count 0 can't land on an empty state marked does not apply",
+      "States to cover: empty" in spec_gate(read(ai_p).replace("- empty\n", "- empty | does not apply: the list is never empty\n")))
+check("older SPECs still build with fewer than the five (that kit SPEC, eight, nine and the evals tickets)",
+      build_gate(kit.replace(FIVE, "- default\n")) == [] and all(build_gate(read(p)) == [] for p in [legacy_p, nine_p] + glob.glob(os.path.join(tickets_p, "*", "SPEC.md"))))
+tpl_states = sections(read(tpl_p))[1]
+check("template lists the five visible states, and says what to do with one that does not fit",
+      g.visible_gate(tpl_states) == [] and "- selected | does not apply: <reason of three words or more>" in read(tpl_p) and "Nothing visible: <reason>" in read(tpl_p))
+check("spec-writing.md asks for the five in one draft list, explains each, and refuses a SPEC missing one",
+      "`- selected | does not apply: <reason>`" in skill and "so this stays one question and not five" in skill
+      and "`Nothing visible: <reason>`" in skill and "the narrowest place the piece really sits in" in skill
+      and "The same applies to the five visible states." in skill and "lists fewer than the five visible states" in skill)
+
 # U14 evidence, real run 4: the user said "a return can never be lost" at turn 4. The recorded SPEC kept it
 # only as tension prose and criterion 7 (a failed save), so nothing held the rule itself. The new gate refuses
 # that SPEC, and the step 2 promise, quoted from turn 4, makes it pass.
@@ -317,14 +356,16 @@ rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
 rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n\n## Acceptance criteria", 1)
 # The run was also recorded before finding 27 and N12, so it has no Core task or Sketch line; both are added here, never in the recording.
 rr4_kept = rr4_kept.replace("none, first build\n", "none, first build\n\nSketch: none, the layout does not change\n", 1)
+# Recorded before U30 too, so the visible states it lacks are added the same way.
+rr4_kept = rr4_kept.replace("\n- default\n", "\n- default\n- least room\n- selected\n- shortest content\n", 1)
 rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the oldest overdue rental as returned.\n\n## User and core tension", 1)
 check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
       [r["turn"] for r in said] == [4]
       and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
-check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line and Sketch line, and only for those",
-      len(spec_gate(rr4_spec)) == 3 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
-      and "needs one Sketch: line" in spec_gate(rr4_spec)[2], str(spec_gate(rr4_spec)))
-check("real run 4: with step 2's promise, quoted word for word from turn 4, a Core task line and a Sketch line, the same SPEC passes",
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line, Sketch line and visible states, and only for those",
+      len(spec_gate(rr4_spec)) == 4 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
+      and "needs one Sketch: line" in spec_gate(rr4_spec)[2] and NEED_FIVE in spec_gate(rr4_spec)[3], str(spec_gate(rr4_spec)))
+check("real run 4: with step 2's promise, quoted word for word from turn 4, a Core task line, a Sketch line and the visible states, the same SPEC passes",
       spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
       str(spec_gate(rr4_kept)))
 
@@ -794,7 +835,7 @@ check("template Goal guidance carries the Button version line, in the comment on
       and "Model needed for: nothing, build the button" in tpl
       and "Button version" not in re.sub(r"<!--.*?-->", "", tpl, flags=re.S))
 check("template States to cover is bullets only",
-      all(re.fullmatch(r"- [a-z]+", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
+      all(re.fullmatch(r"- [a-z]+( [a-z]+)?", l.strip()) for l in sections(tpl)[1]["States to cover"] if l.strip()))
 check("the AI fixture SPEC carries a Core task line with no done line, and the gate accepts it",
       EX_GOAL in ai and "Core task done when" not in ai and spec_gate(ai) == [])
 check("template Goal guidance names both core task lines, the example, and that only an older SPEC may lack the line",
