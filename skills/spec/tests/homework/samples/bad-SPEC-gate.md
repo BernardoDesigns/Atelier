@@ -47,6 +47,8 @@ Promises:
 
 none, first build
 
+Sketch: none, the layout does not change
+
 ## Out of scope and protected paths
 
 Out of scope:

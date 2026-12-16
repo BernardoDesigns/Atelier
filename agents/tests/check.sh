@@ -595,7 +595,7 @@ build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
     && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'Size section of' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'"
 builder_source_only() {
   has "$SPECW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SPECW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -630,8 +630,8 @@ source_pathspec_counts_source_only() {
       printf 'a\nb\nc\n' > "$f"
     done
     # Motion-lab finding 8: the SPEC and Atelier's own files in the host never count. The host's other docs do.
-    mkdir -p docs apps/web .atelier
-    for f in SPEC.md apps/web/SPEC.md docs/direction.md docs/atelier-status.md .atelier/assumptions.md docs/notes.md; do
+    mkdir -p docs/sketches/edit-bar apps/web .atelier
+    for f in SPEC.md apps/web/SPEC.md docs/sketches/edit-bar/sketch.md docs/sketches/edit-bar/sheet.html docs/direction.md docs/atelier-status.md .atelier/assumptions.md docs/notes.md; do
       printf 'a\nb\nc\n' > "$f"
     done
     git add -A && git commit -q -m feat
@@ -1631,6 +1631,9 @@ check "sketch round: P47 is a hard rule, with a stop when the real component is 
   bash -c 'grep -Fq "## Hard rule: UI that already exists is never redrawn" "$0" && grep -Fq "is built from the real components, state by state" "$0" \
     && grep -Fq "say so and stop" "$0" && grep -Fq "settles feel, not edges" "$0" && grep -Fq "the Critic still runs on the build" "$0"' \
   "$ROOT/disciplines/sketch-round.md"
+check "builder: opens the picked sketch the SPEC names, the SPEC wins, and its markup is never copied" \
+  bash -c 'grep -Fq "If the SPEC'"'"'s \`Sketch:\` line names a folder, read its \`sketch.md\` and open the pick'"'"'s stills before you build" "$0" \
+    && grep -Fq "the SPEC wins" "$0" && grep -Fq "Never copy the sketch'"'"'s markup" "$0"' "$BUILDER"
 check "eames and rand: offer a sketch round before any SPEC, only on a yes, and read the discipline" \
   bash -c 'for f in "$@"; do grep -Fq "offer a sketch round in one line before any SPEC, and start it only on a yes" "$f" && grep -Fq "disciplines/sketch-round.md" "$f" || exit 1; done' \
   _ "$ROOT/commands/eames.md" "$ROOT/commands/rand.md"

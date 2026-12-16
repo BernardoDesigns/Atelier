@@ -274,6 +274,39 @@ check("template carries the Promises block under User and core tension, with the
       "Promises: none, on the user's say-so" in read(tpl_p)
       and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n\n## Acceptance criteria", read(tpl_p)) is not None)
 
+# N12 part 2: the Sketch line under Visual baseline, a folder or none with a reason.
+SKETCH = "Sketch: none, the layout does not change\n"
+NEED_SKETCH = "needs one Sketch: line"
+for label, line, want in [
+    ("a picked sketch's folder", "Sketch: docs/sketches/edit-bar/\n", None),
+    ("the folder with no trailing slash", "Sketch: docs/sketches/edit-bar\n", None),
+    ("none with a reason", SKETCH, None),
+    ("no Sketch line", "", NEED_SKETCH),
+    ("an empty Sketch line", "Sketch:\n", NEED_SKETCH),
+    ("a bare none", "Sketch: none\n", NEED_SKETCH),
+    ("a none with a one-word reason", "Sketch: none, skipped\n", "needs a real reason"),
+    ("a Figma link in place of the folder", "Sketch: https://www.figma.com/design/x\n", NEED_SKETCH),
+    ("a folder in scratch", "Sketch: .atelier/sketches/edit-bar/\n", NEED_SKETCH),
+    ("a path that climbs out of docs/sketches", "Sketch: docs/sketches/../../x\n", NEED_SKETCH),
+    ("two Sketch lines", SKETCH + SKETCH, NEED_SKETCH),
+]:
+    got = spec_gate(fix.replace(SKETCH, line))
+    check(("gate accepts " if want is None else "gate rejects ") + label + ("" if want is None else ", and only for that"),
+          got == [] if want is None else len(got) == 1 and want in got[0], str(got))
+no_sketch = fix.replace(SKETCH, "")
+check("older SPECs still build with no Sketch line (that one, eight, nine and the evals tickets)",
+      "Sketch:" not in no_sketch and build_gate(no_sketch) == [] and build_gate(read(legacy_p)) == [] and build_gate(read(nine_p)) == []
+      and all("Sketch:" not in read(p) and build_gate(read(p)) == [] for p in glob.glob(os.path.join(tickets_p, "*", "SPEC.md"))))
+baseline = read(tpl_p).split("## Visual baseline")[1].split("## Out of scope")[0]
+check("template has the Sketch line under Visual baseline, both forms in the comment, and left blank the gate refuses it",
+      baseline.rstrip().endswith("-->\n\nSketch:")
+      and "Sketch: docs/sketches/<surface>/" in baseline and "Sketch: none, <reason of three words or more>" in baseline
+      and NEED_SKETCH in g.sketch_gate(sections(read(tpl_p))[1])[0][0])
+check("spec-writing.md asks for the Sketch line in step 7, offers the round for a new surface, and refuses a SPEC without it",
+      "`Sketch: docs/sketches/<surface>/`" in skill and "offer the sketch round in one line before you write a none" in skill
+      and "No SPEC.md is written without one: the picked sketch's folder" in skill
+      and "The same goes for one with no `Sketch:` line." in skill and "Say back the pick and each thing it assumes" in skill and "The sketch never stands in for the states" in skill)
+
 # U14 evidence, real run 4: the user said "a return can never be lost" at turn 4. The recorded SPEC kept it
 # only as tension prose and criterion 7 (a failed save), so nothing held the rule itself. The new gate refuses
 # that SPEC, and the step 2 promise, quoted from turn 4, makes it pass.
@@ -282,14 +315,16 @@ rr4 = [json.loads(l) for l in read(os.path.join(hw_p, "samples", "real-run-4.jso
 said = [r for r in rr4 if r["role"] == "user" and "a return can never be lost" in r["text"]]
 rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
 rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n\n## Acceptance criteria", 1)
-# The run was also recorded before finding 27, so it has no Core task line; one is added here, never in the recording.
+# The run was also recorded before finding 27 and N12, so it has no Core task or Sketch line; both are added here, never in the recording.
+rr4_kept = rr4_kept.replace("none, first build\n", "none, first build\n\nSketch: none, the layout does not change\n", 1)
 rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the oldest overdue rental as returned.\n\n## User and core tension", 1)
 check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
       [r["turn"] for r in said] == [4]
       and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
-check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block and Core task line, and only for those",
-      len(spec_gate(rr4_spec)) == 2 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1], str(spec_gate(rr4_spec)))
-check("real run 4: with step 2's promise, quoted word for word from turn 4, and a Core task line, the same SPEC passes",
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line and Sketch line, and only for those",
+      len(spec_gate(rr4_spec)) == 3 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
+      and "needs one Sketch: line" in spec_gate(rr4_spec)[2], str(spec_gate(rr4_spec)))
+check("real run 4: with step 2's promise, quoted word for word from turn 4, a Core task line and a Sketch line, the same SPEC passes",
       spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
       str(spec_gate(rr4_kept)))
 
@@ -616,7 +651,7 @@ check("spec-writing.md's Size section states the whole rule: what counts, what i
       and size_sec.count("':(exclude,glob)**/LICENSE*'") == 2 and size_sec.count("':(exclude,glob)**/vendor/**'") == 2
       and "license files (`LICENSE*`, `LICENCE*`, `OFL*`, `NOTICE*`, `COPYING*`, in any folder" in size_sec
       and "vendored third-party text" in size_sec
-      and size_sec.count("':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'") == 2
+      and size_sec.count("':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'") == 2
       and "The SPEC sets the size and is never part of it." in size_sec
       and "multiplied by 1.4 (F49)" in size_sec and "the cap less 50, 350 source lines" in size_sec
       and "Stop and ask past 350." in size_sec and len(size_copies([specw_p])) > 0)
@@ -656,6 +691,20 @@ code, out = gate_cli(ai.replace("- low confidence\n", "- low confidence | not ap
 check("the gate command prints its problems and exits 1 on a fail, with no Exceptions line",
       code == 1 and out.startswith("SPEC gate: States to cover: not applicable needs a real reason") and "Exceptions" not in out,
       f"{code} {out!r}")
+
+# N12: run from a host repo's root, the command also looks for the record the Sketch line points at.
+with tempfile.TemporaryDirectory() as host:
+    with open(os.path.join(host, "SPEC.md"), "w", encoding="utf-8") as f:
+        f.write(fix.replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n"))
+    def in_host():
+        return subprocess.run([sys.executable, "-I", "-B", gate_p, "SPEC.md"], cwd=host, capture_output=True, text=True)
+    r = in_host()
+    check("the gate command refuses a Sketch line whose folder holds no sketch.md",
+          r.returncode == 1 and r.stdout.startswith("SPEC gate: Visual baseline: no sketch.md in docs/sketches/edit-bar/"), r.stdout)
+    os.makedirs(os.path.join(host, "docs", "sketches", "edit-bar"))
+    open(os.path.join(host, "docs", "sketches", "edit-bar", "sketch.md"), "w").close()
+    r = in_host()
+    check("the gate command accepts it once the record is there", r.returncode == 0 and r.stdout == "Exceptions: none\n", r.stdout)
 
 # U12: the walk plan is stamped with a hash of the SPEC's Core task line, and /build compares hashes.
 # Done when: a one-word change to the core task line makes the next build say not walked.

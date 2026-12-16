@@ -198,6 +198,22 @@ def promises(body):
     return [], got
 
 
+SKETCH_RE = re.compile(r"Sketch: (?:(?P<path>docs/sketches/[a-z0-9][a-z0-9-]*)/?|none, (?P<reason>.+))")
+
+
+def sketch_gate(body):
+    """(problems, folder) for the Sketch: line under Visual baseline (N12): the picked sketch's folder
+    in the host repo, or none with a reason. An older SPEC has no such line and still builds."""
+    lines = [l.strip() for l in body.get("Visual baseline", []) if l.strip().startswith("Sketch:")]
+    m = SKETCH_RE.fullmatch(lines[0]) if len(lines) == 1 else None
+    if not m:
+        return ["Visual baseline: a new SPEC needs one Sketch: line, 'Sketch: docs/sketches/<surface>/'"
+                " or 'Sketch: none, <reason>'" + "".join(": " + l for l in lines)], None
+    if m.group("reason") and not real_reason(m.group("reason")):
+        return ["Visual baseline: Sketch: none needs a real reason, three words or more: " + lines[0]], None
+    return [], m.group("path")
+
+
 def split_gate(body):
     """U13: a SPEC split before any build names its riskiest slice, and that slice is PR 1."""
     lines = [l.strip() for l in body.get("Definition of done", [])]
@@ -371,7 +387,7 @@ def motion_gate(body):
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
     need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
-    not held to the Core task line either."""
+    not held to the Core task line or the Sketch line either."""
     order, body = sections(text)
     missing = []
     if order != HEADINGS:
@@ -390,6 +406,8 @@ def spec_gate(text, need_promises=True):
     missing.extend(data_gate(body))
     if "Motion to cover" in body:
         missing.extend(motion_gate(body))
+    if need_promises:
+        missing.extend(sketch_gate(body)[0])
     return missing
 
 
@@ -478,6 +496,9 @@ def main(argv):
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()
     problems = spec_gate(text)
+    folder = sketch_gate(sections(text)[1])[1]
+    if folder and not os.path.isfile(os.path.join(folder, "sketch.md")):
+        problems.append(f"Visual baseline: no sketch.md in {folder}/ (read from the host repo's root, where this runs)")
     for p in problems:
         print("SPEC gate: " + p)
     if problems:
