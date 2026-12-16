@@ -4,8 +4,8 @@ Run as: python3 -I build_skills.py <repo> <stage_dir> <dist_dir>
 
 Each skill is a folder named after the skill, zipped to <dist_dir>/<name>.zip.
 Eames and rand hold SKILL.md, taste.md, conventions.md, interview.md and
-critique-framing.md (the last two come from disciplines/; spec-writing.md is
-Claude Code only and is not bundled). Design Director is a router and holds
+critique-framing.md (the last two come from disciplines/; spec-writing.md and
+sketch-round.md are Claude Code only and are not bundled). Design Director is a router and holds
 SKILL.md only. Which files a skill bundles, and which
 translations it gets, are set per skill in SKILL_CONFIG.
 
@@ -75,8 +75,9 @@ USER_REQUEST_HEADING = "## User Request"
 USER_REQUEST_BODY = "$ARGUMENTS"
 
 # Disciplines. interview.md and critique-framing.md are plain files under
-# <repo>/disciplines/ and are bundled flat next to SKILL.md. spec-writing.md is
-# Claude Code only (a SPEC needs a repo and the build loop) and is not bundled.
+# <repo>/disciplines/ and are bundled flat next to SKILL.md. spec-writing.md and
+# sketch-round.md are Claude Code only (a SPEC needs a repo and the build loop, a
+# sketch round leaves its record in a repo) and are not bundled.
 # They get the same forbidden scan as the contract files, plus the strings that
 # only exist in Claude Code.
 BUNDLED_DISCIPLINES = ("interview.md", "critique-framing.md")
@@ -93,6 +94,10 @@ DISCIPLINES_SOURCE = (
     "Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. "
     "Read one when the work calls for it.\n"
     "\n"
+    "- **A sketch round before a SPEC.** When the work is something new that a person will look at, offer a sketch round "
+    "in one line before any SPEC, and start it only on a yes, or straight away when the user asks for sketches. "
+    "Read `~/.claude/atelier/disciplines/sketch-round.md` first and run it yourself, in your own voice. "
+    "UI that already exists is never redrawn by hand in a sketch.\n"
     "- **A SPEC when asked.** When the user asks for a SPEC, read `~/.claude/atelier/disciplines/interview.md` and "
     "`~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, "
     "in your own voice, carrying over what the session already knows.\n"

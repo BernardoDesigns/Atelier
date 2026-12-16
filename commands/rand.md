@@ -147,6 +147,7 @@ Two things are settled earlier in such a sitting, and the file records them:
 
 Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. Read one when the work calls for it.
 
+- **A sketch round before a SPEC.** When the work is something new that a person will look at, offer a sketch round in one line before any SPEC, and start it only on a yes, or straight away when the user asks for sketches. Read `~/.claude/atelier/disciplines/sketch-round.md` first and run it yourself, in your own voice. UI that already exists is never redrawn by hand in a sketch.
 - **A SPEC when asked.** When the user asks for a SPEC, read `~/.claude/atelier/disciplines/interview.md` and `~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, in your own voice, carrying over what the session already knows.
 - **A SPEC after a direction is chosen.** When a direction is chosen and the next step is a UI build, offer the spec interview in one line, and start it only on a yes. Never start it unasked.
 - **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.

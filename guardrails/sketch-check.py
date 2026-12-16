@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Checks the record a sketch round leaves in a host repo (N12).
+
+    python3 -I -B sketch-check.py docs/sketches/<surface>      run from the host repo's root
+
+The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
+  - the five inputs, the kind and the sheet; two options or more, as many as the Options input says;
+  - every option has a structure no other option repeats word for word, and at least one assumption;
+  - P47: every real component named has a line saying where it came from and which states are shown;
+  - kill-lines.md has one line per option, exactly one kept, and the pick is that one;
+  - the pick's stills are in the folder, an interactive pick has its .html page and its settings.
+It can't see whether a component was redrawn by hand, or whether two options are a repaint.
+Prints "sketch: ok", or one "sketch: <problem>" line each and exits 1.
+Tests: bash agents/tests/check.sh (the sketch-check cases).
+"""
+
+import os
+import re
+import sys
+
+SECTIONS = ["Inputs", "Options", "Existing UI", "Pick"]
+INPUTS = ["Options", "Finish", "Surface", "Real components", "Look", "Kind", "Sheet"]
+ALL_NEW = "none, everything is new"
+OPTION = re.compile(r"- (opt-\d+) \| structure: (\S.*?) \| assumes: (\S.*)")
+EXISTING = re.compile(r"- (\S.*?) \| from: (\S.*?) \| states: (\S.*)")
+KILL = re.compile(r"- (opt-\d+) \| (?:(kept)|killed(?: \(all\))? \| [^|]+ \| \d{4}-\d\d-\d\d|undecided)")
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def is_link(value):
+    return re.fullmatch(r"https://\S+", value) is not None
+
+
+def local(folder, name, ext=""):
+    """A real file inside the folder. A path that leads out of it is not left behind by the round."""
+    root, path = os.path.realpath(folder), os.path.realpath(os.path.join(folder, name))
+    return path.startswith(root + os.sep) and os.path.isfile(path) and path.lower().endswith(ext)
+
+
+def is_png(path):
+    with open(path, "rb") as f:
+        return f.read(8) == PNG
+
+
+def fields(lines, names):
+    """{name: [values]} from "- Name: value" lines, and the lines that are none of them."""
+    got, other = {n: [] for n in names}, []
+    for line in lines:
+        m = re.fullmatch(r"- ([^:]+): (\S.*)", line)
+        if m and m.group(1) in got:
+            got[m.group(1)].append(m.group(2).strip())
+        else:
+            other.append(line)
+    return got, other
+
+
+def check(folder):
+    text = read(os.path.join(folder, "sketch.md"))
+    if text is None:
+        return ["cannot read " + os.path.join(folder, "sketch.md")]
+    if "<!--" in text or re.search(r"<[a-z][^>]*>", text):
+        return ["sketch.md still holds the template's comment or a <placeholder>"]
+    bad, order, body = [], [], {}
+    for line in (l.strip() for l in text.splitlines()):
+        if line.startswith("## "):
+            order.append(line[3:])
+            body[line[3:]] = []
+        elif line and order:
+            body[order[-1]].append(line)
+    if not re.match(r"# Sketch: \S", text):
+        bad.append('the first line must be "# Sketch: <surface>"')
+    if order != SECTIONS:
+        return bad + ["the sections must be ## " + ", ## ".join(SECTIONS) + ", in that order"]
+
+    got, other = fields(body["Inputs"], INPUTS)
+    bad += ["Inputs: not one of its lines: " + l for l in other]
+    bad += [f'Inputs needs exactly one "- {n}:" line' for n in INPUTS if len(got[n]) != 1]
+    if bad:
+        return bad
+    inputs = {n: v[0] for n, v in got.items()}
+    if inputs["Finish"] not in ("wireframe", "polished"):
+        bad.append("Finish is wireframe or polished: " + inputs["Finish"])
+    if inputs["Kind"] not in ("flat", "interactive"):
+        bad.append("Kind is flat or interactive: " + inputs["Kind"])
+    if not (is_link(inputs["Sheet"]) or local(folder, inputs["Sheet"])):
+        bad.append("Sheet is neither an https link nor a file in the folder: " + inputs["Sheet"])
+
+    options, structures = [], {}
+    for line in body["Options"]:
+        m = OPTION.fullmatch(line)
+        if not m:
+            bad.append('write an option as "- opt-<n> | structure: <..> | assumes: <..>": ' + line)
+            continue
+        options.append(m.group(1))
+        same = structures.setdefault(m.group(2).lower().rstrip("."), m.group(1))
+        if same != m.group(1):
+            bad.append(f"{m.group(1)} has the same structure as {same}: they are one option")
+    if len(options) != len(body["Options"]):
+        return bad  # a line it can't read would only repeat itself in the counts below
+    if len(set(options)) != len(options):
+        bad.append("an option id is used twice")
+    if len(options) < 2:
+        bad.append("a round needs two options or more on one sheet; one picture is nothing to choose between")
+    if inputs["Options"] != str(len(options)):
+        bad.append(f"Inputs says {inputs['Options']} options, the Options section has {len(options)}")
+
+    # P47: what already exists comes from the real thing, state by state.
+    named = [] if inputs["Real components"] == ALL_NEW else [c.strip() for c in inputs["Real components"].split(",")]
+    shown = []
+    for line in body["Existing UI"]:
+        if line.lstrip("- ") == ALL_NEW:
+            continue
+        m = EXISTING.fullmatch(line)
+        if not m:
+            return bad + ['write existing UI as "- <name> | from: <path or link> | states: <..>": ' + line]
+        shown.append(m.group(1))
+        if not (is_link(m.group(2)) or os.path.exists(m.group(2))):
+            bad.append(f"{m.group(1)}: nothing at {m.group(2)} (paths are read from the repo's root)")
+    bad += [f"{c} is a real component with no line under Existing UI: say where it came from (P47)"
+            for c in named if c not in shown]
+    bad += [f"{c} is under Existing UI but not in the Real components input" for c in shown if c not in named]
+    if not named and not body["Existing UI"]:
+        bad.append('Existing UI is empty: write "' + ALL_NEW + '"')
+
+    kills = read(os.path.join(folder, "kill-lines.md"))
+    kept = []
+    if kills is None:
+        bad.append("no kill-lines.md: parse-kill-lines.sh writes it from the owner's reply")
+    else:
+        rows = [KILL.fullmatch(l) for l in kills.splitlines() if l.startswith("- ")]
+        if not all(rows):
+            return bad + ["kill-lines.md has a line the parser did not write"]
+        if sorted(m.group(1) for m in rows) != sorted(options):
+            bad.append("kill-lines.md must have one line for every option")
+        kept = [m.group(1) for m in rows if m.group(2)]
+        if len(kept) != 1:
+            bad.append(f"a round ends with one option kept; kill-lines.md keeps {len(kept)}")
+
+    pick, other = fields(body["Pick"], ["Pick", "Shot", "Source", "Setting", "Settings"])
+    bad += ["Pick: not one of its lines: " + l for l in other]
+    if len(pick["Pick"]) != 1 or (len(kept) == 1 and pick["Pick"] != kept):
+        bad.append("Pick must name the one option kill-lines.md keeps")
+    if not pick["Shot"]:
+        bad.append("Pick has no Shot: line; the build and the Critic need a still of it")
+    for shot in pick["Shot"]:
+        if not local(folder, shot, ".png") or not is_png(os.path.join(folder, shot)):
+            bad.append("Shot is not a .png in the folder: " + shot)
+    source = pick["Source"][0] if len(pick["Source"]) == 1 else ""
+    if inputs["Kind"] == "interactive":
+        if not local(folder, source, ".html"):
+            bad.append("an interactive pick needs one Source: line naming its .html page in the folder")
+        if not pick["Setting"]:
+            bad.append('an interactive pick needs its settings, one "- Setting: <name> = <value>" line each')
+    elif not (is_link(source) or local(folder, source)):
+        bad.append("Pick needs one Source: line, an https link or a file in the folder")
+    if pick["Settings"] not in ([], ["none"]) or bool(pick["Setting"]) == bool(pick["Settings"]):
+        bad.append('write the settings as "- Setting: <name> = <value>" lines, or the one line "- Settings: none"')
+    bad += ["write a setting as <name> = <value>: " + s for s in pick["Setting"] if not re.fullmatch(r"\S.* = \S.*", s)]
+    return bad
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("usage: sketch-check.py docs/sketches/<surface>")
+        return 2
+    problems = check(argv[1])
+    for p in problems:
+        print("sketch: " + p)
+    if not problems:
+        print("sketch: ok")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

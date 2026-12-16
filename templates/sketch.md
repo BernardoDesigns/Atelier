@@ -1,0 +1,32 @@
+<!--
+The record of one sketch round, written by Eames or Rand to docs/sketches/<surface>/sketch.md in the
+host repo, beside kill-lines.md and the picked sketch. How the round runs:
+~/.claude/atelier/disciplines/sketch-round.md. Delete this comment first. Then, from the host repo's
+root, run python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketches/<surface>
+-->
+# Sketch: <surface>
+
+## Inputs
+
+- Options: <how many are on the sheet, two or more>
+- Finish: <wireframe or polished>
+- Surface: <the one surface, by name>
+- Real components: <names, split by commas, or: none, everything is new>
+- Look: <the named look, or: structure only>
+- Kind: <flat or interactive>
+- Sheet: <the sheet with every option on it: a file in this folder, or an https link>
+
+## Options
+
+<one line per option: - opt-1 | structure: <what is on it, in what order, what comes first> | assumes: <each assumption, split by semicolons>>
+
+## Existing UI
+
+<one line per real component named above: - <name> | from: <its path in the repo, or an https link> | states: <the states shown>. With no existing UI, the one line: none, everything is new>
+
+## Pick
+
+- Pick: <opt-n, the one kept>
+- Shot: <a .png still of the pick in this folder, one line per still>
+- Source: <the .html page in this folder for an interactive sketch, or the https link to the frame>
+- Setting: <name> = <value, as the owner left it; one line per setting. A flat sketch with none has the one line "- Settings: none">
