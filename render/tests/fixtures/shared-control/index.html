@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Shared control fixture</title></head>
+<body>
+<main><h1 id="name"></h1><div id="bar"></div></main>
+<script>
+  // One publish bar on three pages. The plant: home was wired up by hand and never got the exit link or the
+  // failed-save message. ?fixed=1 is the same site with home repaired.
+  const q = new URLSearchParams(location.search);
+  const page = q.get('page');
+  const state = q.get('state');
+  const html = {
+    exit: '<a href="#out">Exit editing</a>',
+    saving: '<p role="status">Saving</p>',
+    'save failed': '<p role="alert">Not saved. Try again.</p>',
+  };
+  const forgotten = page === 'home' && !q.has('fixed') ? ['exit', 'save failed'] : [];
+  document.getElementById('name').textContent = page;
+  document.getElementById('bar').innerHTML = forgotten.includes(state) ? '' : html[state];
+</script>
+</body>
+</html>
