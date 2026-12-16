@@ -3,7 +3,11 @@
 # session. Run by /build (and by the Builder, once per option worktree in
 # diverge mode) through Bash, as the ONLY command on the line:
 #
-#   ~/.claude/atelier/guardrails/session-open.sh <spec> <branch> [<dir>]
+#   ~/.claude/atelier/guardrails/session-open.sh <spec> <branch> [<dir>] [--lane <lane>]
+#
+# <lane> is quick-fix, logic, sketch-first or sketch-first-heavy (disciplines/lanes.md), written to
+# the marker as "lane". dod-check.sh reads it to know what this build owes. With no lane it owes
+# everything. A quick fix has no SPEC: its <spec> is the word none, and no other lane takes that.
 #
 # <dir> defaults to the current directory (the repo or option worktree that gets
 # the marker). The marker is { "spec": ..., "branch": ..., "sessionId": ... }, plus
@@ -27,7 +31,9 @@
 #   - no marker, or one with no sessionId and the same spec: claimed for this session
 #   - a marker with no sessionId for a different spec: exit 1 (ask the user)
 #   - marker owned by this session, same spec: refreshed (re-claim), exit 0
-#   - marker owned by this session, different spec: exit 1 (ask the user)
+#   - marker owned by this session, different spec: exit 1 (ask the user), unless it is a quick fix
+#     moving up to a lane that has a SPEC
+#   - a lane lighter than the open marker's: exit 1. A build moves up a lane, never down
 #   - marker owned by another session: never touched, exit 1, says so
 #   - no claim at all: exit 1 (the enforce hooks aren't installed, or the command
 #     wasn't the bare script call); nothing is written
@@ -45,9 +51,26 @@
 # Needs jq. Writes <dir>/.atelier/session.json (via a temp file), moves old
 # artefacts into .atelier/archive/, and deletes the claim.
 
+usage() { echo "usage: session-open.sh <spec> <branch> [<dir>] [--lane quick-fix|logic|sketch-first|sketch-first-heavy]" >&2; exit 2; }
+# How much a lane asks for. A marker with no lane runs everything, so it ranks with the heaviest.
+lane_rank() { case "$1" in quick-fix) echo 0 ;; logic) echo 1 ;; sketch-first) echo 2 ;; *) echo 3 ;; esac; }
+lane=""; words=()
+while [ $# -gt 0 ]; do
+    if [ "$1" = --lane ]; then
+        case "${2:-}" in quick-fix|logic|sketch-first|sketch-first-heavy) lane=$2 ;; *) usage ;; esac
+        shift 2
+    else
+        words+=("$1"); shift
+    fi
+done
+set -- "${words[@]}"
 spec=${1:-}; branch=${2:-}; dir=${3:-.}
-if [ -z "$spec" ] || [ -z "$branch" ] || [ $# -gt 3 ]; then
-    echo "usage: session-open.sh <spec> <branch> [<dir>]" >&2; exit 2
+if [ -z "$spec" ] || [ -z "$branch" ] || [ $# -gt 3 ]; then usage; fi
+if [ "$lane" = quick-fix ] && [ "$spec" != none ]; then
+    echo "session-open: a quick fix has no SPEC. Write the word none in its place, or name another lane." >&2; exit 2
+fi
+if [ "$spec" = none ] && [ "$lane" != quick-fix ]; then
+    echo "session-open: only the quick-fix lane opens with no SPEC." >&2; exit 2
 fi
 command -v jq >/dev/null 2>&1 || { echo "session-open: needs jq" >&2; exit 2; }
 dir=$(cd "$dir" 2>/dev/null && pwd -P) || { echo "session-open: no such directory: ${3:-.}" >&2; exit 2; }
@@ -80,8 +103,18 @@ if [ -f "$marker" ]; then
         echo "session-open: a build is already open here (spec $mspec) and it belongs to another session. Not touching it. Tell the user; they can close it from that session with /wrap, or remove $marker by hand." >&2
         exit 1
     fi
-    if [ "$mspec" != "$spec" ]; then
+    mlane=$(jq -r '.lane // ""' "$marker" 2>/dev/null)
+    # A quick fix that outgrew its lane gets a SPEC, so its marker may take one.
+    if [ "$mspec" != "$spec" ] && ! { [ -n "$owner" ] && [ "$mlane" = quick-fix ] && [ -n "$lane" ]; }; then
         echo "session-open: a build marker for a different spec ($mspec) already exists here. Stop and ask the user; do not overwrite it." >&2
+        exit 1
+    fi
+    if [ "$spec" = none ] && [ "$(jq -r '.branch // ""' "$marker" 2>/dev/null)" != "$branch" ]; then
+        echo "session-open: another quick fix is open here. Close it first, then open this one." >&2
+        exit 1
+    fi
+    if [ -n "$lane" ] && [ "$(lane_rank "$lane")" -lt "$(lane_rank "$mlane")" ]; then
+        echo "session-open: this build is open in a heavier lane (${mlane:-no lane, so every check}), and a build only moves up. Stop and ask the user." >&2
         exit 1
     fi
 fi
@@ -118,17 +151,17 @@ if [ -f "$marker" ]; then
     # Refresh: keep what the first open recorded (starting commit, baseline), so
     # the Builder's own errors never become part of the baseline.
     fresh=0
-    jq --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" \
-        '. + {spec: $spec, branch: $branch, sessionId: $sid}' "$marker" >"$tmp" && mv -f "$tmp" "$marker" \
+    jq --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" --arg lane "$lane" \
+        '. + {spec: $spec, branch: $branch, sessionId: $sid} + (if $lane != "" then {lane: $lane} else {} end)' "$marker" >"$tmp" && mv -f "$tmp" "$marker" \
         || { rm -f "$tmp"; echo "session-open: couldn't write $marker" >&2; exit 2; }
 else
     fresh=1
     start=$(cd "$dir" && git rev-parse --verify -q HEAD 2>/dev/null) || start=""
-    jq -n --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" --arg start "$start" \
-        '{spec: $spec, branch: $branch, sessionId: $sid} + (if $start != "" then {startCommit: $start} else {} end)' >"$tmp" && mv -f "$tmp" "$marker" \
+    jq -n --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" --arg start "$start" --arg lane "$lane" \
+        '{spec: $spec, branch: $branch, sessionId: $sid} + (if $lane != "" then {lane: $lane} else {} end) + (if $start != "" then {startCommit: $start} else {} end)' >"$tmp" && mv -f "$tmp" "$marker" \
         || { rm -f "$tmp"; echo "session-open: couldn't write $marker" >&2; exit 2; }
 fi
-echo "opened: $marker (spec $spec, branch $branch, bound to this session)"
+echo "opened: $marker (spec $spec, branch $branch${lane:+, lane $lane}, bound to this session)"
 
 # Baseline: the type errors the repo already has, so the fast gate only reports
 # what the Builder causes. Taken once, on a fresh open. Never stops the open:

@@ -19,7 +19,12 @@ without them (FilterBar, not the tag form).
 A filled example (indented here so the gate does not count it):
     Merge danger: two-way door. The new filter ships behind a flag, and with it off the table is as before.
     How to undo: turn off the `table-filter` flag, or revert the merge commit.
+
+The Lane line says which lane the build ran in: quick fix, logic, sketch first, or
+sketch first, heavy. The gate checks it against the build's marker.
 -->
+
+Lane: <quick fix, logic, sketch first, or sketch first, heavy>
 
 ## Done when, proven
 

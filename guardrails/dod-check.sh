@@ -9,7 +9,13 @@
 #                               find the body in. dod_missing and the Stop nudge never run it.
 #                               See the comment above the function, at the end of this file.
 #
-#   screenshots  renders/<slug>/manifest.json with at least one .png beside it
+# LANES. "lane" in session.json decides which of the requirements below a build owes:
+#   quick-fix            overflow (in shots it took), tests, lane
+#   logic                the same, plus assumptions and critique
+#   sketch-first         everything but critique
+#   sketch-first-heavy, no lane, or a lane this file doesn't know: everything
+#
+#   screenshots renders/<slug>/manifest.json with at least one .png beside it
 #   overflow     no shot in renders/<slug>/manifest.json has overflowX above 0 (the
 #                page was wider than its viewport). Names the shot (state, theme,
 #                breakpoint) and overflowBy when the manifest has it. A manifest
@@ -469,10 +475,22 @@ $ewhere ($why). Not blocking." ;;
 - motion: and $((mo - 20)) more motion findings. Fix the motion, then render again."
 }
 
+# The build's lane from the marker (disciplines/lanes.md). Empty for a build with no lane, which owes
+# everything, and so does a lane this file doesn't know.
+dod_lane() { jq -r '.lane // empty' "$1/session.json" 2>/dev/null; } # <atelier-dir>
+
 dod_missing() {
     local a=$1 m p shots=0 f rule n=0 ov=0 slug rows kind st th bp px by
+    local due_shots=1 due_log=1 due_critique=1
     DOD_MISSING=""
     DOD_EXCEPTED=""
+    # What every lane owes is below with no condition: no overflow in a shot that was taken, a
+    # passing test run on what ships, and no change under a protected path.
+    case "$(dod_lane "$a")" in
+        quick-fix) due_shots=0 due_log=0 due_critique=0 ;;
+        logic) due_shots=0 ;;
+        sketch-first) due_critique=0 ;;
+    esac
 
     for m in "$a"/renders/*/manifest.json; do
         [ -f "$m" ] || continue
@@ -480,7 +498,7 @@ dod_missing() {
             [ -f "$p" ] && { shots=1; break 2; }
         done
     done
-    [ "$shots" -eq 1 ] || DOD_MISSING="$DOD_MISSING
+    [ "$shots" -eq 1 ] || [ "$due_shots" -eq 0 ] || DOD_MISSING="$DOD_MISSING
 - screenshots: no .atelier/renders/<slug>/manifest.json with at least one .png beside it. Run the render harness."
 
     # overflow: any shot with overflowX above 0 fails (failures.md F28, retired into this check).
@@ -518,9 +536,9 @@ dod_missing() {
     [ "$ov" -le 20 ] || DOD_MISSING="$DOD_MISSING
 - overflow: and $((ov - 20)) more overflow findings. Fix the overflow, then render again."
 
-    dod_motion "$a"
+    [ "$due_shots" -eq 0 ] || dod_motion "$a"
 
-    [ -s "$a/assumptions.md" ] || DOD_MISSING="$DOD_MISSING
+    [ -s "$a/assumptions.md" ] || [ "$due_log" -eq 0 ] || DOD_MISSING="$DOD_MISSING
 - assumptions: .atelier/assumptions.md is missing or empty. Log every unspecified choice and invented component."
 
     if [ ! -f "$a/tests.json" ] || ! jq -e 'type == "object"' "$a/tests.json" >/dev/null 2>&1; then
@@ -551,7 +569,7 @@ dod_missing() {
         fi
     fi
 
-    if [ ! -s "$a/critique.md" ] || ! grep -qE '^Verdict:' "$a/critique.md"; then
+    if [ "$due_critique" -eq 1 ] && { [ ! -s "$a/critique.md" ] || ! grep -qE '^Verdict:' "$a/critique.md"; }; then
         DOD_MISSING="$DOD_MISSING
 - critique: .atelier/critique.md is missing, empty, or has no line starting 'Verdict:'. Get the Critic's review and save it."
     fi
@@ -675,6 +693,8 @@ _dod_done_when() { # <cwd> <spec path> <body>
     [ -z "$short" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: $short is listed under '## Owed' with a reason under three words. Say why it can't be proven yet in three words or more."
     [ -n "$proven" ] || return 0
+    # These two lanes have no walk, so the command and its output in the body are the proof.
+    case "$(dod_lane "$cwd/.atelier")" in logic|sketch-first) return 0 ;; esac
     slug=$(jq -r '.slug // empty' "$cwd/.atelier/walk-plan.json" 2>/dev/null)
     log="$cwd/.atelier/walk/$slug/log.json"
     if [ -z "$slug" ] || [ ! -r "$log" ]; then
@@ -763,6 +783,20 @@ _dod_learning_rules() { # <body>
     [ -z "$lost" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - learning pr: $lost is not in taste-review/state.json on the PR's branch. Run skills/taste-review/tests/gen-state.py --sync in the worktree, commit the file and push."
     return 0
+}
+
+# A build opened in a lane says which one in the PR body, and it has to be the marker's (N9).
+_dod_lane_line() { # <cwd> <body>
+    local say
+    case "$(dod_lane "$1/.atelier")" in
+        quick-fix) say="quick fix" ;;
+        logic) say="logic" ;;
+        sketch-first) say="sketch first" ;;
+        sketch-first-heavy) say="sketch first, heavy" ;;
+        *) return 0 ;;
+    esac
+    printf '%s\n' "$2" | grep -Eq "^Lane: $say(\. .*)?[[:space:]]*$" || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: no line that names this build's lane. Add: Lane: $say"
 }
 
 # The PR body requirement, for pr-gate.sh only (dod-gate.sh never calls it, because the
@@ -872,7 +906,11 @@ dod_pr_body() { # <cwd> <info-json>
     esac
     if _dod_learning_pr "$cwd" "$info"; then
         _dod_learning_rules "$body"
-    elif [ -n "$specp" ] && [ -r "$specp" ]; then
+        specp=""
+    else
+        _dod_lane_line "$cwd" "$body"
+    fi
+    if [ -n "$specp" ] && [ -r "$specp" ]; then
         while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do
             [ "$nrow" = T ] && [ -n "$nrest" ] || continue
             nall="$nall${nall:+, }$nname"
