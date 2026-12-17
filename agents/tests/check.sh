@@ -2488,6 +2488,17 @@ check "build: a broken promise is not ready, whatever the Critic said (U21)" bui
 check_not "self-test: a build that ships a broken promise fails" build_promises <(sed 's/is not ready either, whatever the Critic said/is noted/' "$BUILD")
 check "builder: writes each promise's check, sees it fail once, and never edits the command or the record" \
   bash -c 'grep -Fq "write the test each command names and never change the command" "$1" && grep -Fq "Break the promise on purpose once, see the check fail, and undo the break" "$1" && grep -Fq "guardrails/promise-check.sh <SPEC path>" "$1" && grep -Fq "which is never yours to edit" "$1"' _ "$ROOT/agents/builder.md"
+# The gate reads these two lines by their opening words, so every file that teaches them spells them the same.
+owed_default() {
+  has "$1" '- Touch on a real phone: ' && has "$1" 'against: preview. Owner: ' && has "$1" 'only checked against a fake, so ' \
+    && has "$1" 'An emulator is a preview' && has "$1" 'Never write that line on your own word'
+}
+check "owed: lanes.md shows the two debts owed by default, the way the gate reads them (U26, T4)" owed_default "$LANES"
+check_not "self-test: lanes that take an emulator for a phone fail" owed_default <(sed 's/An emulator is a preview/An emulator will do/' "$LANES")
+check "owed: the gate, wrap and the PR template know both" \
+  bash -c 'grep -Fq "Touch on a real phone" "$1" && grep -Fq "Touch on a real phone" "$2" && grep -Fq "Touch on a real phone" "$3" \
+    && grep -Fq "a promise checked only against a fake" "$2" && grep -Fq "a promise checked only against a fake" "$3" && grep -Fq "guardrails/promise-check.sh <SPEC path>" "$2"' \
+  _ "$ROOT/guardrails/dod-check.sh" "$WRAP" "$PR_TEMPLATE"
 check "critic: a passing check never settles a promise" grep -Fq 'a passing one never settles the promise' "$ROOT/agents/critic.md"
 check "floor: lanes.md shows the six lines the gate reads, and wrap and the PR template carry them" \
   bash -c 'sed -n "/^FLOOR\$/q; /<<.FLOOR.\$/,\$p" "$2" | sed 1d | cut -d"|" -f1 | while read -r n; do grep -q "^- $n: " "$1" || exit 1; done \

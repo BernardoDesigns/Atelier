@@ -128,6 +128,14 @@ A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body an
 - **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight, so nobody has to remember to pass it on.
 - Two PRs that add lines to the same file will conflict. Keep both sides.
 
+Two debts are owed by default, and the PR gate blocks a body that leaves one out. They don't hold the merge, they keep the green honest:
+
+- **A promise checked only on a fake.** A SPEC promise whose every `Check:` says `against: fake` gets its hand check, the promise word for word:
+  `- "a return can never be lost": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane.`
+- **Touch.** A PR that changes how touch works owes a real phone. An emulator is a preview, so a green one never means tested on a phone:
+  `- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane.`
+  Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
+
 ## One owner per file
 
 Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, as the only command on the line:

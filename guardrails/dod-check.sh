@@ -8,6 +8,8 @@
 #                               Called by pr-gate.sh only, because it needs the PR command to
 #                               find the body in. dod_missing and the Stop nudge never run it.
 #                               See the comment above the function, at the end of this file.
+#                               It also holds the SPEC's promises to their checks (_dod_promises)
+#                               and touch work to a real phone (_dod_touch).
 #
 # LANES. "lane" in session.json decides which of the requirements below a build owes:
 #   quick-fix            overflow (in shots it took), tests, lane
@@ -878,6 +880,67 @@ _dod_done_when() { # <cwd> <spec path> <body>
     return 0
 }
 
+_dod_under() { awk -v want="$1" '/^## /{ sub(/^## /, ""); sub(/[ \t]+$/, ""); on = ($0 == want); next } on' <<<"$2"; } # <heading> <text>
+
+# The SPEC's promises (U21, U26). Each `Check:` has to be in the record promise-check.sh wrote, holding,
+# on what ships. A promise whose only checks ran against a fake also needs its hand check under "## Owed".
+# An older SPEC has no Check lines and owes none of this.
+_dod_promises() { # <cwd> <spec path> <body>
+    local a="$1/.atelier" want rec fakes row s line why="" again
+    again="Run ~/.claude/atelier/guardrails/promise-check.sh <SPEC path> on the committed files."
+    want=$(python3 -I -B "$(dirname "${BASH_SOURCE[0]}")/../skills/spec/tests/spec_gate.py" --promises "$2" 2>/dev/null)
+    if ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$want"; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- promises: couldn't read the checks in the SPEC, so nothing says its promises hold. Run skills/spec/tests/spec_gate.py on it to see why."
+        return 0
+    fi
+    [ "$want" != "[]" ] || return 0
+    rec="$a/promises.json"
+    if ! jq -e '.checks | type == "array"' "$rec" >/dev/null 2>&1; then
+        why="nothing recorded the SPEC's checks. $again"
+    elif ! jq -e --argjson want "$want" '[.checks[] | del(.exitCode)] == $want' "$rec" >/dev/null 2>&1; then
+        why="the SPEC's checks are not the ones that were recorded. $again"
+    elif _dod_stale "$a" "$rec"; then
+        why="the checks were recorded before the last commit, so they don't describe what ships. $again"
+    fi
+    [ -z "$why" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- promises: $why"
+    [ -n "$why" ] || while IFS= read -r line; do
+        [ -z "$line" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- promises: $line. Fix the build, commit, and run promise-check.sh again."
+    done < <(jq -r '.checks[] | select(.exitCode != 0) | "\"\(.promise)\" is broken, `\(.command)` exited \(.exitCode)"' "$rec")
+    fakes=$(jq -r 'group_by(.promise)[] | select(all(.[]; .against == "fake")) | .[0].promise' <<<"$want")
+    [ -n "$fakes" ] || return 0
+    while IFS="$(printf '\037')" read -r row s; do
+        [ "$row" = O ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the promise \"$s\" was only checked against a fake, and '## Owed' has no hand check for it. Add: - \"$s\": only checked against a fake, so <what to try by hand, and where>. Owner: <who>, this lane."
+    done < <({ echo "## Owed"; _dod_under Owed "$3"; } | DOD_DW="$fakes" awk "$DOD_DONE_WHEN_AWK")
+}
+
+# Touch work (T4). When the PR changes a line that handles touch, "## Owed" carries the real phone by
+# default, because an emulator is a preview and never a phone. Once a person has tried it, the same line
+# goes under "Done when, proven" instead. The files come from git, so a quick fix with no SPEC is covered.
+DOD_TOUCH_RE='touch(start|move|end|cancel)|Touch(Start|Move|End|Cancel|Event)|touch-(action|none|pan|manipulation)|touchAction|pointer(down|move|cancel)|Pointer(Down|Move|Cancel)|onPan|onSwipe|useDrag|useSwipe|visualViewport|(pointer|any-pointer): ?coarse|hover: ?none'
+_dod_touch() { # <cwd> <body>
+    local b files="" line
+    for b in origin/HEAD origin/main main "$(jq -r '.startCommit // empty' "$1/.atelier/session.json" 2>/dev/null)"; do
+        [ -n "$b" ] && git -C "$1" merge-base "$b" HEAD >/dev/null 2>&1 || continue
+        files=$(git -C "$1" diff --name-only -G"$DOD_TOUCH_RE" "$b...HEAD" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.css' '*.scss' '*.vue' '*.svelte' '*.astro' '*.html' \
+            ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/e2e/**' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/docs/**' 2>/dev/null)
+        break
+    done
+    [ -n "$files" ] || return 0
+    _dod_under Owed "$2" | grep -Eq '^- Touch on a real phone: .*[^ ].* against: preview\. Owner: ' && return 0
+    line=$(_dod_under "Done when, proven" "$2" | grep -m1 -E '^- Touch on a real phone: .*[^ ].* against: real\.?[[:space:]]*$')
+    if [ -z "$line" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: this PR changes how touch works ($(paste -sd' ' - <<<"$files" | cut -c1-200)), and no line says a real phone has tried it. Under '## Owed' add: - Touch on a real phone: <what to try, and where>. against: preview. Owner: <who>, this lane."
+    elif grep -Eiq 'emulat|simulat|headless|playwright|devtools|viewport' <<<"$line"; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: an emulator is a preview, never a phone: $line. Move it under '## Owed' with against: preview, until a person has tried it on a real one."
+    fi
+}
+
 # Motion-lab finding 31: a learning PR is not the build. It is opened from the build session, in
 # the Atelier repo, and changes only contract files, so the SPEC's done-when and Not checked
 # lines are not its to carry. Returns 0 when the PR this command creates is one, and then sets
@@ -1065,6 +1128,7 @@ dod_pr_body() { # <cwd> <info-json>
     else
         _dod_lane_line "$cwd" "$body"
         _dod_owed "$cwd" "$body"
+        _dod_touch "$cwd" "$body"
     fi
     if [ -n "$specp" ] && [ -r "$specp" ]; then
         while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do
@@ -1081,6 +1145,7 @@ dod_pr_body() { # <cwd> <info-json>
 - pr body: the SPEC marks $nbad not filmable, and '## Not checked' has no line for it. Add one line each: - <name>: not filmable, <the SPEC's reason>"
         fi
         _dod_done_when "$cwd" "$specp" "$body"
+        _dod_promises "$cwd" "$specp" "$body"
     fi
     PR_BODY_MISSING=$(printf '%s\n' "$PR_BODY_MISSING" | sed '/^$/d')
 }
