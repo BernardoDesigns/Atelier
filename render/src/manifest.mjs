@@ -11,6 +11,7 @@
 //       "error": "<reason, only when status is not ok>",
 //       "overflowX": n,          // only on shots with a PNG: px the document is wider than the viewport, 0 when none
 //       "overflowBy": "<desc>",   // only when overflowX > 0 and an element could be named
+//       "focusOnLoad": "<desc>",  // only when the page loaded with this element showing as focused; never on a story
 //       "path2x": "<state>.<theme>.<bp>@2x.png",  // only for a target with "scale": 2 whose 2x still was taken
 //       "error2x": "<reason>",   // only when that 2x still failed; status stays as the 1x shot set it
 //       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
@@ -18,7 +19,8 @@
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },
 //   "overflow": n,               // number of shots with overflowX > 0
 //   "crossState": "cross-state.md",  // the cross-state table beside this file (see elements.mjs)
-//   "warnings": ["<a>.png is pixel-identical to <b>.png: ..."],  // only when two states of one theme and bp gave the same PNG
+//   "warnings": ["<a>.png is pixel-identical to <b>.png: ..."],  // only when two states of one theme and bp gave the same PNG,
+//                                // or "<state> loads with a focus ring on <desc>, ...", one per state and element
 //                                // a shot whose setup scrolled also carries "scrollY": n, where the page stood
 //   "motion": { "transitions": n, "checks": { "<check>": { "pass": n, "fail": n, "not-checked": n } } }
 //                                // only when the plan has a target with a `motion` key

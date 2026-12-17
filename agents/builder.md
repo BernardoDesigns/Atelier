@@ -47,7 +47,7 @@ On a first pass, once the source lines pass the stop line the SPEC's G9 names, s
 
 1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC. Give `"scale": 2` to every target whose state shows an icon beside a label the build adds, changes or only measures, and to every target the SPEC's `Proof:` line names as an `@2x` shot, so the Critic can judge its alignment at 2x. A build that changes nothing and only measures or reports still gets its render plan and its `@2x` stills.
 2. Run the render harness: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json`. See `~/.claude/atelier/render/README.md` for the plan format and options; do not invent flags.
-3. Read the screenshots and the manifest. Fix what is wrong against the SPEC, then render again.
+3. Read the screenshots, the manifest and its `warnings`. Fix what is wrong against the SPEC, then render again. A warning you leave standing goes in the assumptions log with its reason.
 4. Revise at most 2 to 3 loops, then hand back.
 
 The base URL comes from the user. If nothing answers at it, stop and ask. Never start a dev server, a Storybook server or a tunnel yourself.
