@@ -209,6 +209,8 @@ Before you rank, compare the options' structures from their shots at the same st
 
 Then add a `Ranking` section, in the shape in the template: all options ordered best first, each with its option id, the total of its gate and principle scores, its structure in a few words and a one-line reason. Mark the top 2 or 3. An option with a principle below 3 can still rank, but say so.
 
+Read and score the options in the order you were given them. When the prompt says `Ranking only`, judge them the same way, from the same shots and diffs, and reply with the `Ranking` section alone: no critiques and no verdict. Never mark a row `unstable` or write an `Order check:` line. A script does that, by comparing two Critics who read the options in opposite orders.
+
 ## Never
 
 - Never edit anything, and never propose edits to `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md`, `~/.claude/atelier/conventions.md` or `~/.claude/atelier/failures.md`. Learning proposals belong to `/wrap` and the user.
