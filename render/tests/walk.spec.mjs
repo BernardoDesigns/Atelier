@@ -4,7 +4,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkTmp, cleanupTmp } from './helpers.mjs';
-import { startWalk, prepareWalk, runScript, validateWalkPlan, loadWalkPlan, redirectLeaves, PlanError } from '../src/walk.mjs';
+import { startWalk, comesToRest, prepareWalk, runScript, validateWalkPlan, loadWalkPlan, redirectLeaves, PlanError } from '../src/walk.mjs';
 
 test.afterAll(cleanupTmp);
 test.setTimeout(90000);
@@ -760,6 +760,20 @@ test('a page that never comes to rest says so on the drag and the key step, and 
   expect(log.doneWhen).toMatchObject({ metAtStep: 2, met: true });
   const calm = await walkStrip('/strip.html?slow');
   expect(calm.log.steps.map((s) => s.notes)).toEqual([undefined, undefined, undefined]);
+});
+
+test('rest is three pictures alike, so the two sides of a pulse are not taken for rest', async () => {
+  // Each letter is one picture.
+  const rest = (pictures, ms) => {
+    let i = 0;
+    return comesToRest(async () => Buffer.from(pictures[Math.min(i++, pictures.length - 1)]), { ms, gap: 1 }).then((rested) => [rested, i]);
+  };
+  expect(await rest('ABBCDDEFFF', 5000)).toEqual([true, 10]);
+  expect(await rest('AAA', 5000)).toEqual([true, 3]);
+  // Out of time at once: one picture is taken and nothing is alike, so it did not rest.
+  expect(await rest('AB', 0)).toEqual([false, 1]);
+  let n = 0;
+  expect(await comesToRest(async () => Buffer.from(String(Math.floor(n++ / 2))), { ms: 60, gap: 1 })).toBe(false);
 });
 
 test('drag needs a start and a whole-pixel offset, and a script can run it', async () => {

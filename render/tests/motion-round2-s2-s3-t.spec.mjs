@@ -62,6 +62,7 @@ test('declarative and attachShadow roots are both stepped: frame 0 is the start,
     const b = motion(T.manifest, state);
     expect(a.checks.tokens.details.animations, state).toBe(1);
     expect(a.checks['reduced-motion'].details.violations.map((v) => v.element), state).toContain('div.b');
+    // The box is see-through on purpose: Chromium draws a solid one differently mid-slide (render/README.md, Frames).
     // 250ms animation: frames at 0 and 160 differ, then from 320 on the end state does not change.
     expect(await same(S, a.frames[0], S, a.frames[2]), `${state} f0 vs f2`).toBe(false);
     expect(await same(S, a.frames[2], S, a.frames[4]), `${state} f2 vs f4`).toBe(true);

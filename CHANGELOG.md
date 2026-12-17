@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Motion and touch rules (U27): `taste.md` gains T45 to T50, read from Emil Kowalski's published skills and written in our words, with nothing installed. What enters eases out, hover styles sit behind a hover media query, inputs are at least 16px on touch, zoom is never turned off, a transition names its properties, and nothing enters from `scale(0)`. All are drafts. The render's `tokens` check now fails an ease-in on an element that fades in, even when the host's tokens file allows `ease-in`. A new `Source:` tag, `read:<owner>/<repo>@<commit> <file>`, marks a rule that came from someone else's public repo. (#168)
 - Sketch round: while a pick is open, the recommended option can be built only when switching to another is a styling change, and the message says so. The parts no option changes can always be built (T5). (#168)
 
+### Fixed
+
+- Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row. (#171)
+- Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit. (#171)
+
 ### Changed
 
 - Aurora `fable-run` profile: both pause points move to 95% (5h was 85%, 7d was 90%). The heads-up lines stay at 5h 70% and 7d 45%. If `fable-run` is active, run `aurora profile fable-run` again to pick it up.
