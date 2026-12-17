@@ -741,7 +741,7 @@ END { for (i = 1; i <= n; i++) if (want[i] != "") print (i in got ? got[i] : "N"
 dod_owed_rows() { # <text>
     printf '%s\n' "$1" | tr -d '\r' | awk '
     /^## / { on = ($0 ~ /^## Owed[ \t]*$/); next }
-    !on || /^[ \t]*$/ { next }
+    !on || /^[ \t]*$/ || /^(Merge danger|How to undo):/ { next }
     {
       line = $0; sub(/[ \t]+$/, "", line); lane = "BAD"
       if (tolower(line) ~ /^(- )?(none|nothing)( is owed)?\.?$/) next
