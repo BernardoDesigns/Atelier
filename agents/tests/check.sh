@@ -2348,6 +2348,11 @@ check "found: wrap commits the finding before the PR, in every lane, and lanes.m
     && grep -Fq "Then, in every lane, what was found" "$0" && grep -q "^## What was found$" "$1" && grep -q "^Finding: <" "$2" && [ -r "$3" ]' "$WRAP" "$ROOT/disciplines/lanes.md" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-findings.md"
 check "found: a line from the findings file is never passed off as the user's verdict, and is offered once" \
   bash -c 'grep -Fq "not the user'"'"'s verdict, so it may target \`failures.md\` or a check only" "$0" && grep -Fq "so it is never offered twice" "$0"' "$WRAP"
+# U32: a call that flipped is logged next to the findings. The gate is proven in lanes.sh.
+check "flip: wrap logs what flipped, build never rebuilds the side that lost, and a thread ends its day with the table" \
+  bash -c 'h="| When | What flipped | Caught at | Cost |"; grep -Fq "look back over the session for calls that flipped" "$0" && grep -Fq "never build the side that lost without asking" "$1" \
+    && grep -Fq "**At the end of a working day**" "$2" && grep -Fq "$h" "$2" && grep -Fqx "$h" "$3" && grep -Fq "$h" "$4" && grep -Fq "Nothing flipped today." "$5"' \
+  "$WRAP" "$BUILD" "$ROOT/disciplines/lanes.md" "$ROOT/templates/atelier-findings.md" "$ROOT/templates/pr.md" "$ROOT/global/CLAUDE.md"
 # N13: a shipped SPEC is history. The stamp itself is proven in guardrails/tests/lanes.sh.
 check "retire: wrap stamps after the PR exists and before the marker closes, on the build's branch" \
   bash -c 'c=$(grep -n "^gh pr create .*pr-body.md$" "$0" | tail -n 1 | cut -d: -f1); s=$(grep -n "spec-status.sh --ship <SPEC path> <PR number>$" "$0" | cut -d: -f1); e=$(grep -n "session-close.sh$" "$0" | tail -n 1 | cut -d: -f1)
