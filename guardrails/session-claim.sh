@@ -43,6 +43,11 @@ if not toks:
 prog = os.path.realpath(os.path.expanduser(toks[0]))
 args = toks[1:]
 if prog == os.path.realpath(os.path.join(gdir, "session-open.sh")):
+    if "--lane" in args:
+        k = args.index("--lane")
+        if k + 1 >= len(args):
+            sys.exit(1)
+        del args[k:k + 2]
     if len(args) not in (2, 3) or any(a.startswith("-") for a in args):
         sys.exit(1)
     d = args[2] if len(args) == 3 else "."

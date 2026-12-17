@@ -29,7 +29,7 @@ Read these, nothing else is needed:
 
 ## Scoring
 
-Score every rubric gate (`G1` to `G11`, as numbered in `~/.claude/atelier/quality.md`) and each of the five principles (`P1` to `P5`) from 1 to 5. Whole numbers only. Put a one-line note on each score. The one exception: G11 Motion is the literal `n/a` when the SPEC has no motion, which includes `none, no motion` and an older SPEC with no "Motion to cover" heading. `n/a` is never a score for any other gate.
+Score every rubric gate (`G1` to `G11`, as numbered in `~/.claude/atelier/quality.md`) and each of the five principles (`P1` to `P5`) from 1 to 5. Whole numbers only. Put a one-line note on each score. The one exception: G11 Motion is the literal `n/a` when the SPEC has no motion, which includes `none, no motion` and an older SPEC with no "Motion to cover" heading. `n/a` is never a score for any other gate, except in a code-only review (below).
 
 A principle below 3 forces the verdict to `revise`.
 
@@ -187,6 +187,16 @@ With departures of both kinds, the line takes the finding and names the other af
 ## Output
 
 Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), Sketch (only with a picked sketch), then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+
+## Code-only review
+
+When the parent session says this is a code-only review (the logic lane), there is no render, no walk and nothing to look at. You judge the diff against the SPEC, and the tests are the proof.
+
+- Read the SPEC, the diff, `.atelier/tests.json`, `.atelier/assumptions.md` and the contract files. Missing screenshots are not drift.
+- Use the same template. Score `n/a` on G5, G6, G10, G11, P1, P3 and P5, because they judge a screen you did not see, and score the rest from the diff. Every finding cites a `Diff:` line.
+- Open with the core tension as always, and say whether the logic holds it. Then read the tests against the acceptance criteria: a criterion that no test in the diff or the suite would catch breaking is a finding, at least `major` when the criterion is about someone's data.
+- The Trace is required. Walk is the `not walked` line you were given, as `Not walked: <reason>`. Motion is the one line "No motion in the SPEC".
+- If the diff changes what a person sees, say so in a `major` finding: the work has outgrown the logic lane.
 
 ## Diverge mode
 

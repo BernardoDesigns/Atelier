@@ -1,0 +1,61 @@
+# Lanes
+
+Every build runs in one of three lanes. The lane says how much ceremony the work gets, so a picked colour doesn't go through a full review and a new screen doesn't skip one. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
+
+## Which lane
+
+| Lane | For | `--lane` | Line in the PR body |
+|---|---|---|---|
+| Quick fix | A bug, or a value the user already picked. Visual ones too | `quick-fix` | `Lane: quick fix` |
+| Logic | Work with nothing new to look at: data, rules, plumbing | `logic` | `Lane: logic` |
+| Sketch first | Anything new that a person will look at | `sketch-first` | `Lane: sketch first` |
+| Sketch first, on its heavy setting | The same, when the piece carries risk | `sketch-first-heavy` | `Lane: sketch first, heavy` |
+
+- Name the lane you would take and why, in one line, and wait for the answer. If the user's message already names a lane, take it and don't ask. With nobody to ask, take `sketch-first-heavy` when there is a SPEC, and stop when there is none.
+- A quick fix never chooses a new behaviour. If the fix needs one chosen (what happens on a second click, where the panel opens), ship the fix without it and put that choice to the user as a pick of its own.
+- Sketch first goes heavy when the user asks for it, when the sketch was a playable one, or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
+
+## What each lane runs
+
+| | Quick fix | Logic | Sketch first | Heavy |
+|---|---|---|---|---|
+| SPEC | none | short | short, with its states | short, with its states |
+| Who builds | this session | Builder | Builder | Builder |
+| Tests, recorded by `run-tests.sh` | yes | yes, they are the proof | yes | yes |
+| Assumptions log | no | yes | yes | yes |
+| Renders and motion checks | no | no | yes | yes |
+| Check against the sketch | no | no | yes | by the Critic |
+| Walk | no | no | no | yes |
+| Critic | no | code only | no | full |
+
+A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`. A logic SPEC also says `Nothing visible: <reason>` above its states and `Sketch: none, <reason>`.
+
+**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Reproduce a bug before you fix it. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
+
+**Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the diff and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
+
+**Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. A difference the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body.
+
+**Heavy.** Every step of the build command, as written there.
+
+## One owner per file
+
+Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, as the only command on the line:
+
+`~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
+
+A folder counts as every file in it. Exit 1 means an open PR already touches one. The first open PR owns that file until it merges, so stop: show the user what it printed, and offer to take the ask to that PR instead. Build here only if the user says so. If it says a PR was not checked, pass that on. The list is a guess until the work is done, so run it again on the files that really changed before you report.
+
+## When an ask outgrows its lane
+
+Stop as soon as you see it, before the next edit. Say which lane it is in, which one it needs now, and what made it grow: a behaviour that has to be chosen, a new thing to look at, a risk nobody saw. Go on only on the user's yes. Then do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with the new lane. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
+
+## Closing
+
+The wrap command closes every lane, and takes the marker's `lane` from `.atelier/session.json`.
+
+- Quick fix: straight to the pull request. No critique, no verdicts, no learning proposals. The status file changes only when something is owed.
+- Sketch first: no critique to post, so the verdict line covers the assumptions only.
+- Logic and heavy: all the steps.
+
+A marker with no lane is a build opened before lanes existed, or a diverge option. It runs everything the heavy setting runs.

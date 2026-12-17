@@ -7,7 +7,8 @@
 # requirements dod-gate.sh checks are met: screenshots, no horizontal overflow in
 # any shot, no new motion failure in any filmed transition, assumptions, a passing test run, a reviewed critique, and lane (no
 # protected path changed, by any means; read from git). Both scripts source dod-check.sh so they can't drift.
-# The missing items are listed on stderr.
+# The missing items are listed on stderr. A build opened in a lane owes only what that lane asks
+# for, and its PR body needs a `Lane:` line that matches the marker (disciplines/lanes.md).
 #
 # dod-gate.sh (Stop) is only a nudge, because a Stop hook has to yield. This one
 # never yields. NO BYPASS: no override file, no environment variable, no flag.

@@ -5,6 +5,7 @@
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
 #   bash agents/tests/check.sh --validate-critique F --direction D    the same, and the Direction section is required
 #   bash agents/tests/check.sh --validate-critique F --spec S         the same, reading S for gate exceptions and its Sketch: line
+#   bash agents/tests/check.sh --validate-critique F --code-only      a logic lane critique: no render, the screen rows are n/a
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
 #   bash agents/tests/check.sh --validate-split F       a Builder hand-back with a split names its riskiest slice
@@ -63,13 +64,13 @@ template_headings() {
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local req both=${2-} dir=${3-} spec=${4-} exc="" sketch=""
+  local req both=${2-} dir=${3-} spec=${4-} code=${5-} exc="" sketch=""
   # N12: the folder the SPEC's Sketch: line names. None, a missing line or a missing SPEC leaves it empty.
   [ -z "$spec" ] || sketch=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$spec" 2>/dev/null | head -1)
   req=$(template_headings | paste -sd'|' -)
   # The motion checks the SPEC's G11 line excepts, from the reader the stop hook and the harness use.
   [ -z "$spec" ] || exc=$(bash "$ROOT/guardrails/spec-exceptions.sh" "$spec" --motion | cut -f1 | paste -sd'|' -)
-  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v need_sketch="$sketch" -v exc="$exc" '
+  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v need_sketch="$sketch" -v exc="$exc" -v code="$code" '
     function fail(m) { print "  " m; bad = 1 }
     # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
     function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
@@ -255,7 +256,11 @@ validate_critique() {
       g++; s = cell($0)
       split($0, ra, "|"); split(trim(ra[2]), rw, " "); gid = rw[1]
       if (gid != "G" g) fail("gate row " g " is " gid ", expected G" g)
-      if (s == "n/a") {
+      # N9: a code-only critique saw no screen, so the rows that judge one are n/a, and only those.
+      if (code && gid ~ /^G(5|6|10|11)$/) {
+        if (s != "n/a") fail("a code-only critique has no screen to judge, so " gid " is n/a: " $0)
+        if (gid == "G11") g11na = 1
+      } else if (s == "n/a") {
         if (gid != "G11") fail("n/a is allowed on G11 only: " $0)
         else g11na = 1
       } else if (s !~ /^[1-5]$/) fail("rubric score out of range: " $0)
@@ -293,7 +298,9 @@ validate_critique() {
     }
     sec == "Principle scores" && /^\| P[0-9]+ / {
       p++; s = cell($0)
-      if (s !~ /^[1-5]$/) fail("principle score out of range: " $0)
+      if (code && $0 ~ /^\| P[135] /) {
+        if (s != "n/a") fail("a code-only critique has no screen to judge, so this principle is n/a: " $0)
+      } else if (s !~ /^[1-5]$/) fail("principle score out of range: " $0)
       else if (s + 0 < 3) lowp = 1
       next
     }
@@ -312,6 +319,8 @@ validate_critique() {
       else if (fnone && verdict != "pass") fail("Findings: none goes with Verdict: pass only: a revise names what holds the build back as a numbered finding")
       else if (nf < 1 && !fnone) fail("no numbered findings. A pass with nothing wrong writes the one line Findings: none under ## Findings")
       if (need_both && (shots < 1 || diffs < 1)) fail("expected at least one Screenshot and one Diff finding")
+      if (code && (shots || frames || nwalkev)) fail("a code-only critique cites Diff lines only")
+      if (code && (!trace || tnodiff)) fail("a code-only critique rests on the diff, so it needs a Trace section that traces it")
       if (g != 10 && g != 11) fail("expected 10 or 11 gate rows, found " g + 0)
       if (trace > 1) fail("more than one Trace section")
       if (trace) {
@@ -545,16 +554,18 @@ fi
 if [ "${1-}" = "--validate-critique" ]; then
   # --direction <path>: the SPEC has a Direction: line, so the Direction section is required.
   # --spec <path>: the SPEC, so a failed motion check its G11 line excepts needs no finding.
-  vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""
+  # --code-only: the logic lane's critique, made from the diff with no render.
+  vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""; vc_code=""
   shift 2
   while [ $# -gt 0 ]; do
     case "$1" in
       --direction) vc_dir=${2:?direction file path required}; shift 2 ;;
       --spec) vc_spec=${2:?SPEC path required}; shift 2 ;;
+      --code-only) vc_code=1; shift ;;
       *) vc_both=$1; shift ;;
     esac
   done
-  validate_critique "$vc_file" "$vc_both" "$vc_dir" "$vc_spec"
+  validate_critique "$vc_file" "$vc_both" "$vc_dir" "$vc_spec" "$vc_code"
   exit $?
 fi
 if [ "${1-}" = "--validate-ranking" ]; then
@@ -2348,11 +2359,43 @@ check "build and spec-writing read the status file's Next and Owed lines when it
 check "build: preflight says one line when the host has no status file, never nothing" \
   has "$BUILD" 'never stay silent about it: say the one line `No status file yet; the first /wrap writes it.` and go on'
 
+# ---- lanes (N9, T1 to T3) ----------------------------------------------------
+
+LANES="${LANES:-$ROOT/disciplines/lanes.md}"
+build_asks_lane() {
+  has "$1" 'read `~/.claude/atelier/disciplines/lanes.md`, ask which lane this is (quick fix, logic or sketch first)' \
+    && has "$1" 'session-open.sh <SPEC path> <branch> --lane <lane>' && has "$1" 'stop if another PR owns one' \
+    && has "$1" 'When the work outgrows its lane, stop and name the new one'
+}
+check "build: asks for the lane, opens the marker with it, checks open PRs and stops when the work outgrows it" build_asks_lane "$BUILD"
+check_not "self-test: a build that never asks for the lane fails" build_asks_lane <(sed 's/ask which lane this is/pick a lane/' "$BUILD")
+check "lanes: a quick fix never chooses a behaviour, the first open PR owns a file, a build only moves up" \
+  bash -c 'grep -Fq "A quick fix never chooses a new behaviour" "$1" && grep -Fq "The first open PR owns that file until it merges" "$1" \
+    && grep -Fq "A build only moves up this way" "$1"' _ "$LANES"
+# The four names are spelled in the discipline, the opener and the gate. One set, everywhere.
+check "lanes: the marker values and PR lines in lanes.md are the ones the scripts know" \
+  bash -c 'for p in "quick-fix|quick fix" "logic|logic" "sketch-first|sketch first" "sketch-first-heavy|sketch first, heavy"; do
+      grep -Fq "| \`${p%%|*}\` | \`Lane: ${p#*|}\` |" "$1" && grep -Eq "[ |]${p%%|*}[|)]" "$2" \
+        && grep -Fq "${p%%|*}) say=\"${p#*|}\"" "$3" && grep -Fq "\`Lane: ${p#*|}\`" "$4" || exit 1
+    done' _ "$LANES" "$ROOT/guardrails/session-open.sh" "$ROOT/guardrails/dod-check.sh" "$WRAP"
+co() { sed "$1" "$FIX/critique-good-code-only.md" > "$STMP/co.md"; bash "$HERE/check.sh" --validate-critique "$STMP/co.md" --code-only; }
+co_bad() { local out; out=$(co "$1") && return 1; printf '%s\n' "$out" | grep -Fq -- "$2"; }
+check "code-only: the logic lane critique holds" co ''
+check_not "code-only: the same critique is refused without the flag" validate_critique "$FIX/critique-good-code-only.md"
+check "code-only: a score on a screen gate is refused" co_bad 's/^| G6 Visual | n\/a/| G6 Visual | 4/' 'so G6 is n/a'
+check "code-only: a score on a screen principle is refused" co_bad 's/^\(| P1 .* | \)n\/a/\14/' 'so this principle is n/a'
+check "code-only: n/a on a code gate is refused" co_bad 's/^| G4 Tests | 3/| G4 Tests | n\/a/' 'n/a is allowed on G11 only'
+check "code-only: a screenshot is refused" co_bad 's/^   Diff: .*:52/   Screenshot: .atelier\/renders\/x\/a.light.sm.png/' 'cites Diff lines only'
+check "code-only: no Trace is refused" co_bad '/^## Trace/,/^Not traced/d' 'needs a Trace section'
+check "critic, template and builder know the logic lane" \
+  bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$2" \
+    && grep -Fq "in \`logic\` skip Render loop, Motion and Walk plan" "$3"' _ "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILDER"
+
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
 no_em_dash() { ! grep -q '—' "$@"; }
 check "no em dashes in agents, templates, commands" \
-  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$TEND" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE" "$PR_TEMPLATE"
+  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$TEND" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE" "$PR_TEMPLATE" "$LANES"
 check "no em dashes in the diverge fixtures or the new test scripts" \
   bash -c '! grep -rq "—" "$1" "$2" "$3"' _ "$DIVERGE" "$PK" "$HERE/check-diverge-fixtures.py"
 check "no em dashes in the walk-build fixtures, the walk critique fixtures or the walker" \
