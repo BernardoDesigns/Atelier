@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Diverged options are ranked in both orders (U18). A second, fresh Critic reads them in reverse and only ranks, and a script compares the two rankings. A top pick that changes with the reading order is marked `unstable` and comes to you as your call, never as a confident first place. (#174)
 
 - Renders and walks check whose server they are looking at (U35). A render or a live walk refuses a server that runs from another checkout or worktree, and names both folders, so shots can't show someone else's branch. When there's no telling, such as a remote preview, it warns and goes on. (#173)
+- A bug is shown before it's fixed (U19). In `/tend`, a quick fix and the Builder's revise passes, a bug gets a failing test or a render of the bad state first, and the fix has to flip that same proof. `/tend` won't push a fix with no before, and the PR gate blocks a half-proven one. The PR shows both, with the two pictures side by side for anything visual. (#175)
 
 ### Fixed
 

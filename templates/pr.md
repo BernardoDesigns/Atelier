@@ -32,7 +32,7 @@ Finding: <what bit. Instead: what to do>
 
 ## Done when, proven
 
-<Every PR keeps this section. One entry per thing the PR says is done: the command you ran and the line it printed. With no SPEC, write them free-form, the command in backticks and its output beside it. When the SPEC has a Core task done when line, one line per quoted string (or the whole text, if it quotes nothing), as - "the string": `the walk command` printed `the met line`. The PR gate checks each against the walk log, which must have met its check and ended after the last commit.>
+<Every PR keeps this section. One entry per thing the PR says is done: the command you ran and the line it printed. With no SPEC, write them free-form, the command in backticks and its output beside it. A bug that was fixed shows its before and after here, pasted from fix-proof.sh show. When the SPEC has a Core task done when line, one line per quoted string (or the whole text, if it quotes nothing), as - "the string": `the walk command` printed `the met line`. The PR gate checks each against the walk log, which must have met its check and ended after the last commit.>
 
 ## Owed
 

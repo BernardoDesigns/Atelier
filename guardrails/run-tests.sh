@@ -42,19 +42,8 @@ code=$?
 ran=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 pass=false
 [ "$code" -eq 0 ] && pass=true
-# The files the tests ran on, as one git tree: everything a commit from here would hold, less
-# Atelier's own (.atelier/, the status and findings files). Built in a throwaway index, so nothing is
-# staged. Left out when this is not a git repo or the tree can't be made.
-tree=$(
-    top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-    idx=$(mktemp) || exit 0
-    cp "$(git rev-parse --git-path index)" "$idx" 2>/dev/null || rm -f "$idx"
-    export GIT_INDEX_FILE="$idx"
-    git -C "$top" add -A . >/dev/null 2>&1 \
-        && git -C "$top" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' >/dev/null 2>&1 \
-        && git -C "$top" write-tree 2>/dev/null
-    rm -f "$idx"
-)
+# The files the tests ran on. Left out when there is no telling.
+tree=$(. "$(dirname "$0")/tree-lib.sh" && atelier_tree)
 mkdir -p "$(dirname "$out")"
 tmp=$(mktemp "$out.XXXXXX") || { echo "run-tests.sh: couldn't write $out." >&2; exit "$code"; }
 if jq -n --argjson pass "$pass" --arg cmd "$*" --arg ran "$ran" --argjson code "$code" --arg tree "$tree" \
