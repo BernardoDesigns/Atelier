@@ -25,6 +25,7 @@ Read these, nothing else is needed:
 - `.atelier/assumptions.md`, to see what the Builder admitted to
 - `.atelier/tests.json`, the last test result the Builder recorded
 - `docs/direction.md`, when the host repo has one: the project's direction file, which the SPEC cites under Visual baseline
+- The folder the SPEC's `Sketch:` line names, when it names one: `sketch.md` and the picked stills beside it
 
 ## Scoring
 
@@ -165,9 +166,27 @@ One line each for `Type`, `Motion stack` and `References`, always. Add a line fo
 
 A `seen: still` reference speaks for look only, here as in the findings. The section is never a finding by itself and changes no score.
 
+## Sketch
+
+When the SPEC's `Sketch:` line names a folder, the owner picked that sketch before the build. Compare the build with it and name every departure, in a `## Sketch` section after Motion (after Direction when there is one) and before the Verdict. With `Sketch: none, <reason>`, or an older SPEC with no such line, leave the section out.
+
+Open `sketch.md`, then each `Shot:` under its Pick next to the render of the same state. Compare with the picked option only, never with a killed one. Two lines, always:
+
+- `Structure:` what is on the surface, how it is grouped and ordered, what comes first, and the primary action. A wireframe or a `structure only` sketch says nothing about colour, type or spacing, so a difference there is not a departure.
+- `Settings:` each `Setting:` value against the value in the diff or the strip. A pick with `Settings: none` is `matches. the pick has no settings`.
+
+Each line is one of four:
+
+- `matches. <the still and the shot you compared, or the values>`
+- `departs, finding <n>. <what>` when nothing explains it. Write the numbered finding first, with the still's path in its reason and an ordinary evidence line. A structure departure is at least `major`: the owner picked one thing and the person sees another. A setting that is off is `minor`, unless the strip or the shot shows a difference a person would notice.
+- `departs, the SPEC asks for it. <what, and the SPEC's own words>` when the SPEC changed it after the pick. The SPEC wins, so it is not a finding. The Builder's assumptions log never explains a departure: only the SPEC does.
+- `not checked. <why>` when you could not open the still, or no shot shows that state.
+
+With departures of both kinds, the line takes the finding and names the other after it. A playable sketch settles feel and nothing else. It never vouches for an empty, crowded or failed state, and a build that matches its sketch is judged on every gate as if there were none.
+
 ## Output
 
-Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
+Use the shape in `~/.claude/atelier/templates/critique.md`: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), Sketch (only with a picked sketch), then a last line `Verdict: pass` or `Verdict: revise`. Return it as plain text.
 
 ## Diverge mode
 

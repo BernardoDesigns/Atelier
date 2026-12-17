@@ -1,6 +1,6 @@
 # Critique
 
-The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof, Motion, then the Verdict line. Trace, Walk and Motion are optional in a critique written before they existed, and strict when present. Proof is for a visual-only build only. Scores are whole numbers from 1 to 5.
+The Critic returns this shape as its reply. The parent session saves it to `.atelier/critique.md`. Sections appear in this order: Core tension, Findings, Rubric scores, Principle scores, Spec drift, Trace, Walk, Proof, Motion, Direction, Sketch, then the Verdict line. Trace, Walk and Motion are optional in a critique written before they existed, and strict when present. Proof is for a visual-only build only, Direction for a host with a direction file, Sketch for a SPEC that names a picked sketch. Scores are whole numbers from 1 to 5.
 
 ## Core tension
 
@@ -106,6 +106,13 @@ Proof: <holds | does not hold>. <what you opened and what it shows>
 Type: <holds. <what you compared, and in which shot> | broken, finding <n>. <what> | not checked. <why>>
 Motion stack: <holds. <what you compared> | broken, finding <n>. <what> | not checked. <why>>
 References: <holds. <which entry's take the shots show> | broken, finding <n>. <what> | not checked. <why>>
+
+## Sketch
+
+<Only when the SPEC's `Sketch:` line names a folder, and required then. The build against the sketch the owner picked, both lines always. A departure nothing explains is a numbered finding and the line points at it. One the SPEC asks for is named here and is not a finding. A playable sketch settles feel only, so a match never raises a score. Every other critique leaves this section out.>
+
+Structure: <matches. <which still against which shot> | departs, finding <n>. <what> | departs, the SPEC asks for it. <what, and the SPEC's words> | not checked. <why>>
+Settings: <matches. <the values, or the pick has no settings> | departs, finding <n>. <what> | departs, the SPEC asks for it. <what, and the SPEC's words> | not checked. <why>>
 
 Verdict: <pass | revise>
 
