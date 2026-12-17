@@ -204,6 +204,18 @@ const MEASURE_PAGE = `((vw) => {
   }
   return { scrollWidth, culprit };
 })`;
+// Read once the page is ready and before any setup step, so only the page itself can have moved focus: names
+// the element that shows as focused (:focus-visible) though nobody has touched the page (failures.md F93), else
+// null. A layer that takes focus with tabindex="-1" and draws no outline is the fix F93 asks for, so it is left
+// out. Looks inside open shadow roots.
+const FOCUS_ON_LOAD = `(() => {
+  const describe = ${DESCRIBE_SRC};
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el === document.body || el === document.documentElement || !el.matches(':focus-visible')) return null;
+  if (el.getAttribute('tabindex') === '-1' && getComputedStyle(el).outlineStyle === 'none') return null;
+  return describe(el);
+})()`;
 // Height is read on its own so a failed overflow measurement still gives a full-height shot.
 const PAGE_HEIGHT = `(() => {
   const de = document.documentElement, b = document.body;
@@ -545,6 +557,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 const isStory = isStoryFrame(target.url, plan.baseUrl);
                 await waitUntilReady(page, target, plan.baseUrl);
                 if (isStory) await assertStoryTheme(page, theme, 3000);
+                // Not for a story: its play function may focus a control on purpose.
+                const focused = isStory ? null : await page.evaluate(FOCUS_ON_LOAD).catch(() => null);
+                if (focused) shot.focusOnLoad = focused;
                 await applySetup(page, target.setup);
                 await applyHover(page, target, isStory);
                 // Motion is settled only now, after the finished phase (and after hover, which can start transitions).
@@ -643,6 +658,16 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
     const key = `${s.theme}.${s.bp}.${createHash('sha256').update(await readFile(path.join(slugDir, s.path))).digest('hex')}`;
     if (seenPng.has(key)) warnings.push(`${s.path} is pixel-identical to ${seenPng.get(key)}: two states, one picture. Check that the setup of "${s.state}" took effect.`);
     else seenPng.set(key, s.path);
+  }
+  // One line per state and element, not one per shot: the same page shows it in every theme and width.
+  const focusedShots = new Map();
+  for (const s of shots.filter((x) => x.status === 'ok' && x.focusOnLoad)) {
+    const key = JSON.stringify([s.state, s.focusOnLoad]);
+    focusedShots.set(key, [...(focusedShots.get(key) || []), s.path]);
+  }
+  for (const [key, paths] of focusedShots) {
+    const [state, el] = JSON.parse(key);
+    warnings.push(`${state} loads with a focus ring on ${el}, before anyone touched the page (${paths.length} shots, first ${paths[0]}). Don't move focus on page load, unless the SPEC asks for it (failures.md F93).`);
   }
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><title>Shadow</title></head>
+<body><main><h1>Editor</h1><div id="host"></div></main>
+<script>
+const root = document.getElementById('host').attachShadow({ mode: 'open' });
+root.innerHTML = '<button id="inner">Save</button>';
+root.getElementById('inner').focus();
+</script></body></html>
