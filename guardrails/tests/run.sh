@@ -77,6 +77,7 @@ if [ -z "$only" ] || [ "$only" = lane-init ]; then known=1; run_lane_init_tests;
 if [ -z "$only" ] || [ "$only" = session-scripts ]; then known=1; run_session_tests; fi
 if [ -z "$only" ] || [ "$only" = lanes ]; then known=1; run_suite lanes.sh 1; fi
 if [ -z "$only" ] || [ "$only" = fix-proof ]; then known=1; run_suite fix-proof.sh 1; fi
+if [ -z "$only" ] || [ "$only" = promise-check ]; then known=1; run_suite promise-check.sh 1; fi
 if [ -z "$only" ] || [ "$only" = loop-gaps ]; then known=1; run_loop_gap_tests; fi
 if [ -z "$only" ] || [ "$only" = live-check ]; then known=1; run_live_check_tests; fi
 if [ -z "$only" ] || [ "$only" = reason-parity ]; then known=1; run_reason_parity_tests; fi

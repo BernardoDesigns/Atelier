@@ -2483,6 +2483,12 @@ build_floor() {
 }
 check "build: doesn't start without the floor's commands, and isn't ready until floor-check.sh passes" build_floor "$BUILD"
 check_not "self-test: a build that calls itself ready without the floor fails" build_floor <(sed 's/the build is not ready/say so/' "$BUILD")
+build_promises() { has "$1" 'guardrails/promise-check.sh <SPEC path>' && has "$1" '`promises: broken` is not ready either, whatever the Critic said'; }
+check "build: a broken promise is not ready, whatever the Critic said (U21)" build_promises "$BUILD"
+check_not "self-test: a build that ships a broken promise fails" build_promises <(sed 's/is not ready either, whatever the Critic said/is noted/' "$BUILD")
+check "builder: writes each promise's check, sees it fail once, and never edits the command or the record" \
+  bash -c 'grep -Fq "write the test each command names and never change the command" "$1" && grep -Fq "Break the promise on purpose once, see the check fail, and undo the break" "$1" && grep -Fq "guardrails/promise-check.sh <SPEC path>" "$1" && grep -Fq "which is never yours to edit" "$1"' _ "$ROOT/agents/builder.md"
+check "critic: a passing check never settles a promise" grep -Fq 'a passing one never settles the promise' "$ROOT/agents/critic.md"
 check "floor: lanes.md shows the six lines the gate reads, and wrap and the PR template carry them" \
   bash -c 'sed -n "/^FLOOR\$/q; /<<.FLOOR.\$/,\$p" "$2" | sed 1d | cut -d"|" -f1 | while read -r n; do grep -q "^- $n: " "$1" || exit 1; done \
     && [ "$(grep -c "^- \(Gate e2e\|Production build\|Throwaway content\|Sketch\|Carry\|Could not test\): " "$1")" -eq 6 ] \

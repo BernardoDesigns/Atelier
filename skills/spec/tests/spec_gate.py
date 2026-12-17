@@ -16,6 +16,7 @@ at least three words, so a gate is never passed by a shrug:
     Core task: none, visual-only  +  Proof: <reason>           nothing to walk; the proof names
                                                                a .png path, a `command` or a check
     - <name> | state: <s> | starts: <t> | not filmable: <reason>   the harness can't film it
+    Check: read, not checked                                 a promise no command can test (U21)
     - G4 Tests | exception: <reason>                           a gate under Definition of done,
                                                                G1 to G11 (motion-lab finding 6)
 """
@@ -224,15 +225,54 @@ def promises(body):
     after = [l for l in lines[lines.index("Promises:") + 1:] if l]
     got = []
     for l in after:
-        if not l.startswith("- "):
+        if l.startswith("- "):
+            got.append(l[2:].strip())
+        elif not l.startswith("Check:"):
             break
-        got.append(l[2:].strip())
     if not 1 <= len(got) <= 3:
         return [f"User and core tension: Promises: needs one to three lines, found {len(got)}"], got
     short = [p for p in got if not real_reason(p)]
     if short:
         return ["User and core tension: a promise needs three words or more: " + short[0]], got
     return [], got
+
+
+NOT_CHECKED = "Check: read, not checked"
+AGAINST = ("real", "preview", "fake")
+CHECK_RE = re.compile(r"Check: `(?P<command>[^`]+)` \| against: (?P<against>\w+)")
+
+
+def promise_checks(body):
+    """(problems, [{promise, command, against}]) for the Check: lines under each promise (U21, U26).
+    A check is a command that fails when the promise breaks, and says what it runs against. A promise
+    nothing can test says so, and has no entry."""
+    problems, checks, seen, promise = [], [], {}, None
+    lines = [l.strip() for l in body.get("User and core tension", []) if l.strip()]
+    for l in lines[lines.index("Promises:") + 1:] if "Promises:" in lines else []:
+        if l.startswith("- "):
+            promise = l[2:].strip()
+            seen[promise] = []
+        elif not l.startswith("Check:") or promise is None:
+            break
+        else:
+            seen[promise].append(l)
+    for promise, found in seen.items():
+        if not found:
+            problems.append("a promise needs a line under it, 'Check: `<command>` | against: <real, preview or fake>'"
+                            " or '" + NOT_CHECKED + "': " + promise)
+        elif NOT_CHECKED in found:
+            if len(found) > 1:
+                problems.append("a promise with a check is not '" + NOT_CHECKED + "': " + promise)
+        else:
+            for l in found:
+                m = CHECK_RE.fullmatch(l)
+                if m and m.group("against") in AGAINST:
+                    checks.append({"promise": promise, "command": m.group("command"), "against": m.group("against")})
+                elif "against:" not in l:
+                    problems.append("a check says what it runs against, '| against: <real, preview or fake>': " + l)
+                else:
+                    problems.append("write a check as 'Check: `<command>` | against: <real, preview or fake>': " + l)
+    return ["User and core tension: " + p for p in problems], checks
 
 
 SKETCH_RE = re.compile(r"Sketch: (?:(?P<path>docs/sketches/[a-z0-9][a-z0-9-]*)/?|none, (?P<reason>.+))")
@@ -434,6 +474,7 @@ def spec_gate(text, need_promises=True):
             missing.append(h)
     if need_promises:
         missing.extend(promises(body)[0])
+        missing.extend(promise_checks(body)[0])
     missing.extend(goal_gate(body, need_task=need_promises)[0])
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
@@ -482,6 +523,9 @@ def exceptions(text):
                 if l.startswith("- ") and l.split(" | ")[-1].strip().startswith(NOT_FILMABLE)]
     if unfilmed:
         parts.append(f"{len(unfilmed)} not filmable (" + ", ".join(unfilmed) + ")")
+    read = [l for l in body.get("User and core tension", []) if l.strip() == NOT_CHECKED]
+    if read:
+        parts.append(f"{len(read)} promise{'s' if len(read) > 1 else ''} read, not checked")
     gates = gate_exceptions(body)[1]
     if gates:
         parts.append(f"{len(gates)} gate exception{'s' if len(gates) > 1 else ''} (" + ", ".join(gates) + ")")
@@ -533,8 +577,13 @@ def walk_plan(argv):
 def main(argv):
     if len(argv) == 4 and argv[1] in ("--walk-stamp", "--walk-check"):
         return walk_plan(argv)
+    if len(argv) == 3 and argv[1] == "--promises" and os.path.isfile(argv[2]):
+        # What guardrails/promise-check.sh runs. An older SPEC has no Check lines, so this prints [].
+        with open(argv[2], encoding="utf-8") as f:
+            print(json.dumps(promise_checks(sections(f.read())[1])[1]))
+        return 0
     if len(argv) != 2 or not os.path.isfile(argv[1]):
-        print("usage: spec_gate.py <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
+        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()

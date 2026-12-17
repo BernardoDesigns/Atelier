@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Renders and walks check whose server they are looking at (U35). A render or a live walk refuses a server that runs from another checkout or worktree, and names both folders, so shots can't show someone else's branch. When there's no telling, such as a remote preview, it warns and goes on. (#173)
 - A bug is shown before it's fixed (U19). In `/tend`, a quick fix and the Builder's revise passes, a bug gets a failing test or a render of the bad state first, and the fix has to flip that same proof. `/tend` won't push a fix with no before, and the PR gate blocks a half-proven one. The PR shows both, with the two pictures side by side for anything visual. (#175)
+- A promise in a SPEC says how it is checked (U21, U26). Under each one goes a `Check:` line with a command that fails when the promise breaks, and `against: real`, `preview` or `fake` for what that command really touches. One nothing can test says `Check: read, not checked`. The spec gate refuses a new SPEC with a promise that has no line, or a check with no `against:`. The new `guardrails/promise-check.sh` runs them with no Critic involved, and `/build` isn't ready while one is broken. An older SPEC still builds. (#176)
 
 ### Fixed
 

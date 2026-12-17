@@ -13,6 +13,7 @@ A support agent wants to skim fast but cannot afford to act on a wrong summary. 
 Promises:
 
 - the model never overwrites what the agent wrote
+  Check: `npx playwright test e2e/summary.spec.ts` | against: fake
 
 ## Acceptance criteria
 

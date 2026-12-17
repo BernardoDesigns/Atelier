@@ -13,6 +13,7 @@ A desk clerk on a busy counter wants to see at a glance what is overdue, but mus
 Promises:
 
 - never mark the wrong rental as returned
+  Check: read, not checked
 
 ## Acceptance criteria
 

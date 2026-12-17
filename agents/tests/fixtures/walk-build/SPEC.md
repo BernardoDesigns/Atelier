@@ -14,6 +14,7 @@ A desk lead is tired of overdue texts in the middle of a rental but is afraid of
 Promises:
 
 - an overdue alert always reaches me by email
+  Check: read, not checked
 
 ## Acceptance criteria
 
