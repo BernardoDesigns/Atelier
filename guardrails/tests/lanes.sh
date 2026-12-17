@@ -77,7 +77,8 @@ expect "owes: a lane nobody knows owes everything" "$([ "$(owes tiny)" = "$all" 
 
 # 4. the Lane line in the PR body, through the real gate
 # pr <lane> <body line...>: a build whose tests and floor passed, then gh pr create. Sets code and
-# err. FLOOR is the section it carries.
+# err. FLOOR is the section it carries, FOUND its Finding line.
+FOUND="Finding: none, nothing new here"
 GOOD_FLOOR='
 ## Floor
 
@@ -97,7 +98,7 @@ record() {
 pr() {
     local r lane=$1; shift
     r=$(newrepo); mkdir -p "$r/.atelier"
-    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$@" "$FLOOR"
+    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR"
     jq -n --arg l "$lane" '{spec: (if $l == "quick-fix" then "none" else "SPEC.md" end), branch: "feat/x", sessionId: "sess-A", lane: $l}' >"$r/.atelier/session.json"
     echo '{"pass":true,"command":"npm test","ranAt":"2026-12-16T10:00:00Z","exitCode":0}' >"$r/.atelier/tests.json"
     echo "A1 nothing to log" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
@@ -106,6 +107,10 @@ pr() {
     if [ -n "${CMS:-}" ]; then # the cms lane's status file, committed with $CMS under Owed
         mkdir -p "$r/docs"; printf '# Atelier status, cms lane\n\n## Next\n\nx\n\n## Owed\n\n%s\n\n## Decisions\n' "$CMS" >"$r/docs/atelier-status-cms.md"
         git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Project status"
+    fi
+    if [ -n "${KEPT:-}" ]; then # the findings file, committed unless KEPT_ONLY_ON_DISK
+        mkdir -p "$r/docs"; printf '# Atelier findings\n\n%s\n' "$KEPT" >"$r/docs/atelier-findings.md"
+        [ -n "${KEPT_ONLY_ON_DISK:-}" ] || { git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Findings"; }
     fi
     hook "$r" "gh pr create --title x --body-file .atelier/pr-body.md"; code=$?
     err=$(cat "$ROOT/hook.err")
@@ -151,6 +156,35 @@ expect "owed: with the line in that file it goes through, and the status commit 
 CMS=""
 pr logic "Lane: logic" "## Done when, proven" "" "## Owed" '- "42 rows": later. Owner: Bernardo, this lane.'
 expect "owed: the owner doesn't stand in for the reason" "$([ $code -eq 2 ] && grep -q 'a reason under three words' <<<"$err"; echo $?)" "exit $code: $err"
+
+# 4a-2. every lane leaves a finding, and it is in the host's file (U31)
+WORDS='a fixed bar hides the focused field [on a phone]. Instead: scroll it into view.'
+found() { FOUND=$1; pr quick-fix "Lane: quick fix"; FOUND="Finding: none, nothing new here"; }
+found "No finding line."
+expect "found: a quick fix with no Finding line is blocked" "$(says "no line starting 'Finding:'"; echo $?)" "exit $code: $err"
+FOUND="No finding line."
+pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "found: so is a logic build" "$(says "no line starting 'Finding:'"; echo $?)" "exit $code: $err"
+found "Finding: none."
+expect "found: a none needs its reason" "$(says "a none needs its reason"; echo $?)" "exit $code: $err"
+found "Finding: <what bit>"
+expect "found: a placeholder is blocked" "$(says "still holds a <placeholder>"; echo $?)" "exit $code: $err"
+found "Finding: fixed it"
+expect "found: two words are not a finding" "$(says "say what bit"; echo $?)" "exit $code: $err"
+found "Finding: $WORDS"
+expect "found: a finding with no file in the repo is blocked, and the message names the file" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+KEPT="- 2026-12-17, quick fix: something else bit here."
+found "Finding: $WORDS"
+expect "found: a file without these words doesn't count" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+KEPT="- 2026-12-17, quick fix: $WORDS"; KEPT_ONLY_ON_DISK=1
+found "Finding: $WORDS"
+expect "found: a line nobody committed doesn't count" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+KEPT_ONLY_ON_DISK=""
+found "Finding: $WORDS"
+expect "found: committed word for word it goes through, and that commit makes nothing stale" "$code" "$err"
+found "Finding: $WORDS"$'\n'"Finding: and a second one that was never kept"
+expect "found: each of two findings is checked" "$(says "a second one that was never kept': it isn't in"; echo $?)" "exit $code: $err"
+KEPT=""
 
 FLOOR=""
 pr quick-fix "Lane: quick fix"
