@@ -169,7 +169,15 @@ Elements has one row per element and distinct look. A candidate is a lead for th
 ## Exit codes
 - `0` ok (some missing targets are reported in the manifest, not failed)
 - `1` axe found serious or critical violations; stdout has one `FAIL <state>.<theme>.<bp>: <rule id> (<impact>)` line per violation
-- `2` usage error, bad plan, nothing answering at the base URL (one stderr line starting `Nothing answering at <baseUrl>`), no shot rendered `ok` (manifest and axe.json are still written), or the run could not complete
+- `2` usage error, bad plan, nothing answering at the base URL (one stderr line starting `Nothing answering at <baseUrl>`), a server that runs from another checkout (below), no shot rendered `ok` (manifest and axe.json are still written), or the run could not complete
+
+## Whose server is it
+A plan names a port, and any checkout's server can be the one answering there. So before a live render or walk, the harness finds the process listening on that port (`lsof`) and compares the git checkout it runs from with the one you are in. Each worktree counts as its own checkout.
+- Another checkout, or two servers on the port and one of them is another's: refused, exit 2, one line naming both folders. Nothing is rendered.
+- No telling (a remote address, a process that runs outside git, no `lsof`): it goes on, with a `WARNING` that is also in the manifest's `warnings`. A walk prints it to stderr.
+- `--fixtures-dir` and `fixturesDir` have no server, so nothing is checked.
+
+It goes by the folder the server was started in. One started in the main checkout but pointed at a worktree's files is refused too: start it from the worktree.
 
 ## Reruns
 At the start of a run, `*.png`, `manifest.json`, `axe.json`, `elements.json` and `cross-state.md` inside that one slug folder are deleted, so a renamed or dropped state never leaves a stale PNG beside the new manifest. Nothing else is touched.
@@ -188,7 +196,7 @@ In live mode (no `fixturesDir`) same-origin documents are also fetched with redi
 The agent that drives it is `agents/walker.md`, linked into `~/.claude/agents/` by `setup.sh`. Its frontmatter gives it the seven walk tools and nothing else (`tools: mcp__walk__*`) and declares `walk-mcp.mjs` as an inline stdio server, started through `sh -c` with `$HOME` because a tilde is not expanded there, so no global MCP registration is needed. `/build` runs it after each Builder pass when the SPEC has a `Core task:` line, and hands the Critic the log. Where the walker or the tool can't be started, the build records `not walked` and goes on.
 
 ### Plan
-`.atelier/walk-plan.json` in the working directory, or `--plan <file>`:
+`.atelier/walk-plan.json` in the build's own worktree, or `--plan <file>`. Claude Code starts the walk server in the project's main checkout even when the build is in a worktree, so with no `--plan` the server looks for the worktree whose `.atelier/session.json` carries this session's id, and reads the plan, serves `fixturesDir` and writes the log there. A session with no build open in a repo with several worktrees is refused (exit 2), as is one with two builds that both have a plan. `walk.mjs` always uses the working directory.
 ```json
 { "slug": "retire-gear", "baseUrl": "http://localhost:3000", "fixturesDir": "dist", "start": "/",
   "task": "Turn off text messages for overdue alerts and save.",

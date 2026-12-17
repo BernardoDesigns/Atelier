@@ -2,11 +2,13 @@
 // Stdio MCP server for the task walk. Newline-delimited JSON-RPC 2.0 on stdin and stdout, written by hand
 // (no SDK). Nothing but protocol messages goes to stdout; diagnostics go to stderr.
 //   node render/walk-mcp.mjs [--plan .atelier/walk-plan.json] [--allow-outside]
+// With no --plan it walks the worktree whose build this session opened, wherever the server was started.
 // The plan is read and checked at start (exit 2 if it is bad). The browser opens on the first tool call.
 // When stdin closes the browser is shut down and the log is left on disk.
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { loadWalkPlan, prepareWalk, KEYS, WALK_DEFAULTS } from './src/walk.mjs';
+import { buildRoot } from './src/worktree.mjs';
 
 // Anything that prints by habit must not corrupt the protocol stream.
 console.log = (...a) => console.error(...a);
@@ -83,14 +85,16 @@ const TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
 
 let args;
 try {
-  args = parseArgs({ options: { plan: { type: 'string', default: WALK_DEFAULTS.plan }, 'allow-outside': { type: 'boolean', default: false } }, allowPositionals: false }).values;
+  args = parseArgs({ options: { plan: { type: 'string' }, 'allow-outside': { type: 'boolean', default: false } }, allowPositionals: false }).values;
 } catch (err) {
   process.stderr.write(`Usage error: ${err.message}\n`);
   process.exit(2);
 }
 let plan;
 try {
-  plan = await loadWalkPlan(args.plan, { allowOutside: args['allow-outside'] });
+  // With no --plan, the plan, the folder it serves and the log are all the build's own worktree's.
+  if (!args.plan) process.chdir(await buildRoot({ planFile: WALK_DEFAULTS.plan }));
+  plan = await loadWalkPlan(args.plan || WALK_DEFAULTS.plan, { allowOutside: args['allow-outside'] });
 } catch (err) {
   process.stderr.write(String(err.message).split('\n')[0] + '\n');
   process.exit(2);

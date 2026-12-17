@@ -4,7 +4,7 @@
 //   node render/cli.mjs storybook --index <file-or-http-url> --base-url <url> --slug <slug>
 //                                 [--out <plan.json>] [--include <glob>]... [--exclude <glob>]... [--allow-outside]
 //   node render/cli.mjs cross-state --manifest <manifest.json>
-// Exit codes: 0 ok, 1 axe found serious or critical violations, 2 bad plan, bad usage, nothing at the base URL, no shot rendered ok, or the run could not complete.
+// Exit codes: 0 ok, 1 axe found serious or critical violations, 2 bad plan, bad usage, nothing at the base URL, a server from another checkout, no shot rendered ok, or the run could not complete.
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadPlan, loadMotionTokens, PlanError, BREAKPOINTS } from './src/plan.mjs';

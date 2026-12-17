@@ -11,6 +11,7 @@ import { DESCRIBE_SRC } from './describe.mjs';
 import { runMotion, motionSkipped, motionUnsupported, scrollTo, hoverStep, pressStep, dragStep } from './motion.mjs';
 import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 import { applyExceptions } from './exceptions.mjs';
+import { checkServer } from './worktree.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -512,6 +513,8 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
 
 export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [] } = {}) {
   const plan = validatePlan(rawPlan);
+  // Before the probe: a server from another checkout is refused without asking it for anything.
+  const unsureServer = fixturesDir ? null : await checkServer(plan.baseUrl);
   if (!fixturesDir) await probe(plan.baseUrl);
 
   const slugDir = path.resolve(outDir, plan.slug);
@@ -652,7 +655,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const crossStatePath = await writeCrossState(slugDir, plan.slug, elementShots);
   // Two states, one picture: a setup that did not take effect (a scroll that changed nothing, a click that
   // missed) gives the same PNG as another state. Said as a warning, since two states can honestly look alike.
-  const warnings = [];
+  const warnings = unsureServer ? [unsureServer] : [];
   const seenPng = new Map();
   for (const s of shots.filter((x) => x.status === 'ok')) {
     const key = `${s.theme}.${s.bp}.${createHash('sha256').update(await readFile(path.join(slugDir, s.path))).digest('hex')}`;
