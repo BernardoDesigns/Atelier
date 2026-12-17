@@ -408,7 +408,7 @@ validate_critique() {
 
 # Validate the Ranking section of a diverge critique (the section runs from "## Ranking" to the
 # next heading or the end). Prints reasons, returns 1 on failure.
-#   row:      <n>. opt-<id> | total <sum> | <structure> | <reason> [| top pick | repaint of opt-<m>]
+#   row:      <n>. opt-<id> | total <sum> | <structure> | <reason> [| top pick | repaint of opt-<m>] [| unstable]
 #   closing:  Repaints: none   or   Repaints: opt-<n> of opt-<m> (<shot>.png, <shot>.png); ...
 validate_ranking() {
   awk '
@@ -434,6 +434,7 @@ validate_ranking() {
       toppick = 0; rep = ""
       for (i = 5; i <= k; i++) {
         if (c[i] == "top pick") toppick = 1
+        else if (c[i] == "unstable" && i == k) unst++
         else if (c[i] ~ /^repaint of opt-[0-9]+$/) rep = substr(c[i], 12)
         else fail("row " n " (" id ") has a mark that is neither top pick nor repaint of opt-<m> (a cell cannot contain \" | \"): " c[i])
       }
@@ -450,6 +451,7 @@ validate_ranking() {
       if (!divfirst) fail("\"The run did not diverge.\" is valid only as the first line of the Ranking")
       next
     }
+    /^Order check: unstable\. / { swayed = 1; next }
     /^Repaints:/ {
       nl++; rl = $0; sub(/^Repaints:[ ]*/, "", rl); rl = trim(rl)
       if (rl != "none") {
@@ -484,6 +486,9 @@ validate_ranking() {
         if (div && !undiv) fail("the Ranking says the run did not diverge, but not every option but one is a repaint of that one")
         if (!div && (ntop < 1 || ntop > 3)) fail("the Ranking has " ntop + 0 " top picks, and needs at least one and at most three")
         if (div && ntop > 3) fail("the Ranking has more than three top picks")
+        # order-check.py writes the unstable marks and their line together, so one without the other is made up.
+        if (unst && !swayed) fail("a row is marked unstable with no \"Order check: unstable.\" line")
+        if (swayed && !unst) fail("the Order check line says unstable, but no row is marked")
         if (nl != 1) fail("expected exactly one Repaints line, found " nl + 0)
         if (nlisted + 0 != nrep + 0) fail("the Repaints line lists " nlisted + 0 " repaint(s) but the rows mark " nrep + 0)
       }
@@ -1101,7 +1106,7 @@ build_no_pr_no_server() {
   ! grep -Fq 'gh pr create' "$BUILD" && grep -Fq 'never creates a PR' "$BUILD" && grep -Fq 'Do not start one' "$BUILD"
 }
 build_diverge() {
-  grep -Fq '## Diverge mode' "$BUILD" && grep -Fq 'one Critic call' "$BUILD" && grep -Fq 'top 2 or 3' "$BUILD"
+  grep -Fq '## Diverge mode' "$BUILD" && grep -Fq 'the two Critic calls' "$BUILD" && grep -Fq 'top 2 or 3' "$BUILD"
 }
 check "build: file exists"                       test -f "$BUILD"
 check "build: frontmatter is description only"   build_frontmatter_desc_only
@@ -1127,7 +1132,7 @@ check "build: says an earlier build's artefacts are archived on open" build_arch
 check "builder: archive/ is earlier output, not to be read or used" \
   has "$BUILDER" '`.atelier/archive/` holds earlier builds'"'"' output'
 check "builder: says not to read the archive" has "$BUILDER" 'do not read it or use anything in it'
-check "build: diverge mode ranks with one Critic call" build_diverge
+check "build: diverge mode ranks with two Critic calls" build_diverge
 check "build: under 60 lines"                    test "$(wc -l < "$BUILD")" -lt 60
 # Preflight (Canon rehearsal findings 14 and 19): the installed checkout is compared with origin/main,
 # a product rule in the /build message has to be in the SPEC, a process note never stops the build,
@@ -1527,6 +1532,40 @@ check "ranking: the did-not-diverge sentence on a run that did diverge is reject
   ranking_rejects_with ranking-bad-no-diverge-false-claim.md "not every option but one is a repaint of that one"
 check "ranking: a run where every option but one repaints it must say it did not diverge" \
   ranking_rejects_with ranking-bad-no-diverge-missing-sentence.md "must say \"The run did not diverge.\""
+# Rank in both orders (U18): the script that compares two rankings, and who is told to run it.
+order_check() { # <first> <reversed> <exit code> <text it must print>
+  local tmp out rc
+  tmp=$(mktemp -d) || return 1
+  cp "$FIX/$1" "$tmp/critique.md"
+  out=$(python3 -I -B "$HERE/order-check.py" "$tmp/critique.md" "$FIX/$2" 2>&1); rc=$?
+  if [ "$rc" -eq "$3" ] && printf '%s\n' "$out" | grep -Fq -- "$4"; then
+    # What it wrote still validates, and a second run changes nothing.
+    if [ "$rc" -ne 2 ]; then
+      cp "$tmp/critique.md" "$tmp/once.md"
+      validate_ranking "$tmp/critique.md" && python3 -I -B "$HERE/order-check.py" "$tmp/critique.md" "$FIX/$2" >/dev/null 2>&1
+      [ $? -eq "$rc" ] && cmp -s "$tmp/once.md" "$tmp/critique.md"; rc=$?
+    else cmp -s "$FIX/$1" "$tmp/critique.md"; rc=$?; fi
+  else rc=1; fi
+  rm -rf "$tmp"; return "$rc"
+}
+check "order check: a pick that changes with the reading order is marked unstable" \
+  order_check ranking-good.md order-reversed-flips.md 1 "opt-3 is 1 and a top pick in id order, 2 and a top pick reversed; opt-1 is 2 and a top pick in id order, 1 and a top pick reversed"
+check "order check: a top pick one order drops is unstable" \
+  order_check ranking-good.md order-reversed-drops.md 1 "Order check: unstable. opt-1 is 2 and a top pick in id order, 3, not a top pick reversed"
+check "order check: the same picks in both orders hold, whatever happens below them" \
+  order_check ranking-good.md order-reversed-holds.md 0 "every top pick holds in both orders"
+check "order check: rankings of different options can't be compared, and nothing is written" \
+  order_check ranking-good.md ranking-good-none.md 2 "don't cover the same options"
+for f in "$FIX"/order-reversed-*.md; do check "ranking: $(basename "$f") validates" validate_ranking "$f"; done
+check "ranking: an unstable mark the script did not write is rejected" \
+  ranking_rejects_with ranking-bad-unstable-no-line.md "marked unstable with no"
+ranks_both_orders() {
+  has "$BUILD" 'with the same paths listed in reverse, the words `Ranking only`, and nothing about the first ranking' \
+    && has "$BUILD" 'agents/tests/order-check.py .atelier/critique.md .atelier/ranking-reversed.md' \
+    && has "$BUILD" 'never report one as the winner' && has "$BUILD" '`order not checked: <the reason>`' \
+    && has "$CRITIC" 'When the prompt says `Ranking only`' && has "$CRITIC" 'Never mark a row `unstable`'
+}
+check "build, critic: diverged options are ranked in both orders, and an unstable pick goes to the owner" ranks_both_orders
 check "ranking: no top pick is rejected" ranking_rejects_with ranking-bad-no-top-pick.md "needs at least one and at most three"
 check "ranking: four top picks are rejected" ranking_rejects_with ranking-bad-four-top-picks.md "needs at least one and at most three"
 check "ranking: an extra cell from a pipe in a cell is rejected, and the message says so" \
