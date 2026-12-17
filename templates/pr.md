@@ -22,9 +22,13 @@ A filled example (indented here so the gate does not count it):
 
 The Lane line says which lane the build ran in: quick fix, logic, sketch first, or
 sketch first, heavy. The gate checks it against the build's marker.
+
+The Finding line is what this build ran into and what to do instead, or: none, and why. The
+same words have to be in the host's docs/atelier-findings.md, committed, or the gate blocks.
 -->
 
 Lane: <quick fix, logic, sketch first, or sketch first, heavy>
+Finding: <what bit. Instead: what to do>
 
 ## Done when, proven
 

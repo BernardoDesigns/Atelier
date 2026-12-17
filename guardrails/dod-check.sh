@@ -694,11 +694,11 @@ _dod_trim() { # <text>; prints it without leading or trailing whitespace
     printf '%s' "$s"
 }
 
-# The committer time of the last commit that touches anything but docs/atelier-status.md and the
-# other lanes' docs/atelier-status-<lane>.md, which /wrap commits after the tests and the walk
-# (docs/PLAN.md, P1). Empty with no such commit.
+# The committer time of the last commit that touches anything but docs/atelier-*.md, the status
+# files and the findings file, which are committed after the tests and the walk (docs/PLAN.md, P1).
+# Empty with no such commit.
 dod_last_code_commit() { # <dir in the repo>
-    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-status*.md' 2>/dev/null
+    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-*.md' 2>/dev/null
 }
 
 # HEAD's tree less Atelier's own files, built in a throwaway index: the same tree run-tests.sh
@@ -708,7 +708,7 @@ dod_head_tree() { # <dir in the repo>
     idx=$(mktemp) || return 0
     rm -f "$idx"
     tree=$(GIT_INDEX_FILE="$idx" git -C "$1" read-tree HEAD 2>/dev/null \
-        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status*.md' >/dev/null 2>&1 \
+        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' >/dev/null 2>&1 \
         && GIT_INDEX_FILE="$idx" git -C "$1" write-tree 2>/dev/null)
     rm -f "$idx"
     printf '%s' "$tree"
@@ -775,6 +775,31 @@ _dod_owed() { # <cwd> <body>
                 ;;
         esac
     done < <(dod_owed_rows "$2")
+}
+
+# Every lane leaves what it found (disciplines/lanes.md, "What was found"): a "Finding:" line in the
+# PR body, whose words are also in docs/atelier-findings.md as committed, so the next build reads
+# them. "Finding: none, <reason>" needs no line in the file.
+_dod_finding() { # <cwd> <body>
+    local line rest why any="" file
+    file=$(git -C "$1" show "HEAD:./docs/atelier-findings.md" 2>/dev/null | tr -d '\r')
+    while IFS= read -r line; do
+        any=1 why=""
+        rest=$(_dod_trim "${line#Finding:}")
+        if [[ $rest == *"<"*">"* ]]; then
+            why="it still holds a <placeholder>"
+        elif [[ $rest =~ ^[Nn]one([,.[:space:]].*)?$ ]]; then
+            [ "$(wc -w <<<"${rest:4}")" -ge 3 ] || why="a none needs its reason, in three words or more"
+        elif [ "$(wc -w <<<"$rest")" -lt 3 ]; then
+            why="say what bit and what to do instead"
+        elif ! grep -Fq -- "$rest" <<<"$file"; then
+            why="it isn't in docs/atelier-findings.md, where the next build would read it. Add it there word for word (the form is in templates/atelier-findings.md) and commit it"
+        fi
+        [ -z "$why" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the line '$line': $why."
+    done < <(grep '^Finding:' <<<"$2")
+    [ -n "$any" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: no line starting 'Finding:'. Add what this build ran into and what to do instead, or: Finding: none, <reason>"
 }
 
 # The SPEC's Goal line "Core task done when:" (item 10). Each quoted string in it, or the whole
@@ -898,7 +923,7 @@ _dod_learning_rules() { # <body>
 }
 
 # A build opened in a lane says which one in the PR body, and it has to be the marker's (N9). Its
-# body carries the floor too. A build with no lane owes neither line.
+# body carries its finding and the floor too. A build with no lane owes none of them.
 _dod_lane_line() { # <cwd> <body>
     local say
     case "$(dod_lane "$1/.atelier")" in
@@ -910,6 +935,7 @@ _dod_lane_line() { # <cwd> <body>
     esac
     printf '%s\n' "$2" | grep -Eq "^Lane: $say(\. .*)?[[:space:]]*$" || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: no line that names this build's lane. Add: Lane: $say"
+    _dod_finding "$1" "$2"
     dod_floor "$1" "$2"
     PR_BODY_MISSING="$PR_BODY_MISSING
 $FLOOR_MISSING"

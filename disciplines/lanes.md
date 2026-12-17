@@ -75,6 +75,19 @@ Some work has two halves in two lanes, such as a site page and the cms field tha
 
 Say it before you start: which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
+## What was found
+
+Every lane leaves what it learned, quick fixes included, because the cause of one bug is often the next one's too. The PR body carries a line under its lane:
+
+`Finding: a fixed bar hides the focused field on a phone. Instead: scroll the field into view when it takes focus.`
+
+- Write what bit and what to do instead, in words that help somebody who wasn't there. A bug's cause is a finding. "Fixed the bar" is not.
+- With nothing to report, write `Finding: none, <reason>`, in three words or more. Never make one up to fill the line. Two findings get two lines.
+- **The same words go in `docs/atelier-findings.md` in the host repo**, in the same PR, as `- <yyyy-mm-dd>, <lane>: <the words>`. Start the file from `~/.claude/atelier/templates/atelier-findings.md`. Commit it by name. The PR gate blocks a finding that isn't in the committed file, and the commit leaves the recorded tests good.
+- **The next build reads the file before it starts**, and names the lines that touch its work.
+- Delete a line when the code makes its trap impossible, in the PR that does it.
+- Every PR adds to this file, so the one owner rule below doesn't cover it. On a conflict, keep both sides.
+
 ## What is owed
 
 A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body and in a status file, holds one debt and ends with who owes it and where:
@@ -103,7 +116,7 @@ Stop as soon as you see it, before the next edit. Say which lane it is in, which
 
 The wrap command closes every lane, and takes the marker's `lane` from `.atelier/session.json`.
 
-- Quick fix: straight to the pull request. No critique, no verdicts, no learning proposals. The status file changes only when something is owed.
+- Quick fix: straight to the pull request. No critique, no verdicts, no learning proposals, so its `Finding:` line is the only place its lesson is kept. The status file changes only when something is owed.
 - Sketch first: no critique to post, so the verdict line covers the assumptions only.
 - Logic and heavy: all the steps.
 
