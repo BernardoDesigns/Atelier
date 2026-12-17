@@ -80,9 +80,11 @@ Nothing else from the SPEC goes in the plan, and no other key: the walker must n
 
 Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done. Run them last, on the files as you will commit them, then commit all of those files. The record carries the tree it ran on, so a commit of exactly that tree keeps it good. Change anything after the run, a comment included, and you run the tests again.
 
+When the SPEC's promises carry `Check:` lines, write the test each command names and never change the command. Break the promise on purpose once, see the check fail, and undo the break. Then run them all, after the tests and on the committed files: `~/.claude/atelier/guardrails/promise-check.sh <SPEC path>`. It writes `.atelier/promises.json`, which is never yours to edit. If a check really runs against something weaker than its `against:` says, stop and hand back: the SPEC has to say so.
+
 ## Hand back
 
-Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, each line of the findings file you built around, quoted, anything you ran into that the next build should know, and anything you stopped on, including a split proposal.
+Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, what `promise-check.sh` printed, each line of the findings file you built around, quoted, anything you ran into that the next build should know, and anything you stopped on, including a split proposal.
 
 ## Never
 

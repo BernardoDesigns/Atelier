@@ -13,6 +13,7 @@ A desk clerk at the counter needs to be fast but cannot lose a return record. Sp
 Promises:
 
 - a return can never be lost
+  Check: `npx playwright test e2e/returns.spec.ts` | against: fake
 
 ## Acceptance criteria
 

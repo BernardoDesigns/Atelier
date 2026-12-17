@@ -13,6 +13,7 @@ A writer wants the title to look like plain text, and still has to find it when 
 Promises:
 
 - I can always click back into it
+  Check: `npx playwright test e2e/title.spec.ts` | against: fake
 
 ## Acceptance criteria
 

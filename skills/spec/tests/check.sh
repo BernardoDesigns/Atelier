@@ -242,12 +242,14 @@ check("ambiguity sample: three flags, each quoting a line of the planted SPEC ex
 
 # U14 Promises: a labelled block under User and core tension, never an eleventh heading.
 TENSION = "Billing notices win if the two conflict.\n"
-PROMISE = "\nPromises:\n\n- a billing notice is never switched off\n"
+BILLING_CHECK = "  Check: `npx playwright test e2e/billing.spec.ts` | against: fake\n"
+READ = "  Check: read, not checked\n"
+PROMISE = "\nPromises:\n\n- a billing notice is never switched off\n" + BILLING_CHECK
 check("fixture SPEC carries a Promises: block inside User and core tension, and the ten headings stay ten",
       g.promises(body) == ([], ["a billing notice is never switched off"]) and order == HEADINGS)
 for label, text, want in [
     ("the explicit none", fix.replace(PROMISE, "\nPromises: none, on the user's say-so\n"), None),
-    ("three promises", fix.replace(PROMISE, PROMISE + "- a security email always arrives\n- an unsubscribe link never breaks\n"), None),
+    ("three promises", fix.replace(PROMISE, PROMISE + "- a security email always arrives\n" + READ + "- an unsubscribe link never breaks\n" + READ), None),
     ("no Promises block", fix.replace(PROMISE, ""), "needs a Promises: block"),
     ("a bare none", fix.replace(PROMISE, "\nPromises: none\n"), "needs a Promises: block"),
     ("an empty block", fix.replace(PROMISE, "\nPromises:\n\n- \n"), "found 0"),
@@ -272,7 +274,38 @@ check("spec-writing.md runs a promise check next to the ambiguity pass and count
       and "`Promise check: <n> criteria read against <p> promises, <m> brought to you.`" in skill)
 check("template carries the Promises block under User and core tension, with the none literal in the comment",
       "Promises: none, on the user's say-so" in read(tpl_p)
-      and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n\n## Acceptance criteria", read(tpl_p)) is not None)
+      and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n  Check: \n\n## Acceptance criteria", read(tpl_p)) is not None)
+
+# U21 and U26: every promise says how it is checked, and every check says what it ran against.
+for label, line, want in [
+    ("a check against the real thing", BILLING_CHECK.replace("fake", "real"), None),
+    ("a check against a preview", BILLING_CHECK.replace("fake", "preview"), None),
+    ("a promise that is read, not checked", READ, None),
+    ("two checks on one promise", BILLING_CHECK + BILLING_CHECK.replace("fake", "real"), None),
+    ("a promise with no check line", "", "a promise needs a line under it"),
+    ("a check with no against:", "  Check: `npx playwright test e2e/billing.spec.ts`\n", "says what it runs against"),
+    ("an against: that is none of the three", BILLING_CHECK.replace("fake", "staging"), "write a check as"),
+    ("a check that is prose, not a command", "  Check: someone looks at it | against: real\n", "write a check as"),
+    ("a check left blank", "  Check: \n", "says what it runs against"),
+    ("a promise both checked and only read", BILLING_CHECK + READ, "is not 'Check: read, not checked'"),
+]:
+    got = spec_gate(fix.replace(BILLING_CHECK, line))
+    check(("gate accepts " if want is None else "gate rejects ") + label + ("" if want is None else ", and only for that"),
+          got == [] if want is None else len(got) == 1 and want in got[0], str(got))
+check("a second promise can't borrow the first one's check",
+      any("a security email always arrives" in p for p in spec_gate(fix.replace(PROMISE, PROMISE + "- a security email always arrives\n"))))
+check("the gate says out loud how many promises are only read",
+      g.exceptions(fix.replace(BILLING_CHECK, READ)).count("1 promise read, not checked") == 1 and "promise" not in g.exceptions(fix))
+listed = subprocess.run([sys.executable, "-I", "-B", gate_p, "--promises", fix_p], capture_output=True, text=True).stdout
+check("--promises prints the promise, its command and what it runs against",
+      '"command": "npx playwright test e2e/billing.spec.ts"' in listed and '"against": "fake"' in listed and "a billing notice is never switched off" in listed, listed)
+check("older SPECs still build with no Check line, and have no check to run",
+      build_gate(fix.replace(BILLING_CHECK, "")) == [] and g.promise_checks(sections(read(legacy_p))[1]) == ([], []))
+check("spec-writing.md proposes a check per promise, says what against: means, and refuses a promise with no line",
+      "## Checks on promises" in skill and "propose how each promise is checked" in skill
+      and "A green check against a fake says the code agrees with the fake and nothing more" in skill
+      and "When parts differ, name the weakest" in skill and "Don't use it because a test would be work" in skill
+      and "The gate refuses a new SPEC with a promise that has no line, or a check with no `against:`" in skill)
 
 # N12 part 2: the Sketch line under Visual baseline, a folder or none with a reason.
 SKETCH = "Sketch: none, the layout does not change\n"
@@ -360,7 +393,7 @@ import json
 rr4 = [json.loads(l) for l in read(os.path.join(hw_p, "samples", "real-run-4.jsonl")).splitlines() if l.strip()]
 said = [r for r in rr4 if r["role"] == "user" and "a return can never be lost" in r["text"]]
 rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
-rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n\n## Acceptance criteria", 1)
+rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n" + READ + "\n## Acceptance criteria", 1)
 # The run was also recorded before finding 27 and N12, so it has no Core task or Sketch line; both are added here, never in the recording.
 rr4_kept = rr4_kept.replace("none, first build\n", "none, first build\n\nSketch: none, the layout does not change\n", 1)
 # Recorded before U30 too, so the visible states it lacks are added the same way.

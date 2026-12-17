@@ -14,6 +14,7 @@ Desk staff at the counter, usually with a customer waiting. Speed at the counter
 Promises:
 
 - a return can never be lost
+  Check: read, not checked
 
 ## Acceptance criteria
 

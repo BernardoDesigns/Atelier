@@ -14,6 +14,7 @@ An account owner wants fewer emails but is afraid of missing a billing notice. B
 Promises:
 
 - a billing notice is never switched off
+  Check: `npx playwright test e2e/billing.spec.ts` | against: fake
 
 ## Acceptance criteria
 

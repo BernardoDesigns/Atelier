@@ -16,11 +16,13 @@ If the feature shows model output, one more line under the goal sentences says w
 ## User and core tension
 
 <!-- Who uses this, and the one tension the design has to resolve. The Critic leads with this. Example: "A busy account owner wants fewer emails but is afraid of missing a billing notice."
-Then the Promises block, written before the acceptance criteria: one to three bullets in the user's own words, the things that must never break, for example "- a billing notice is never switched off". The Critic treats a build that breaks one as a spec gap that comes back to the user. Only when the user says there is nothing, write the one line "Promises: none, on the user's say-so" in place of the block. -->
+Then the Promises block, written before the acceptance criteria: one to three bullets in the user's own words, the things that must never break, for example "- a billing notice is never switched off". The Critic treats a build that breaks one as a spec gap that comes back to the user. Only when the user says there is nothing, write the one line "Promises: none, on the user's say-so" in place of the block.
+Under each promise, indented, how it is checked: "Check: `npx playwright test e2e/billing.spec.ts` | against: fake". The command fails when the promise breaks. "against:" is what it runs on: "real" (the real service, data or device), "preview" (a deployed preview, or an emulator) or "fake" (mocks, fixtures, a stub). A promise no command can test says "Check: read, not checked", and only the Critic reads it. -->
 
 Promises:
 
 - 
+  Check: 
 
 ## Acceptance criteria
 
