@@ -482,3 +482,267 @@ Shows up as: The build follows the SPEC, the Critic flags the direction's palett
 Instead: Catch it at /spec, not at build: either amend the direction with that one place and a reason, or change the SPEC.
 Source: wrap:2026-12-09 finding 3
 Status: draft
+
+### F60
+Name: A closed palette still ships Tailwind's defaults
+Trap: Defining a project's few colours in Tailwind 4 `@theme` leaves the default palette registered, so `bg-white` and `text-red-500` still compile.
+Shows up as: A "no colour outside the tokens" promise that passes a source scan while every default colour utility still works.
+Instead: Put `--color-*: initial;` first in `@theme`, then test that the built CSS holds only the token values.
+Source: wrap:2026-12-10 assumption A21
+Status: draft
+
+### F61
+Name: A named source swapped for another
+Trap: The owner names where a file comes from, the Builder finds that source doesn't meet a criterion, and takes the file from somewhere else as a logged assumption.
+Shows up as: Files in the build that differ from what the owner asked for, found at review and not at the moment of the swap.
+Instead: When a source the owner named can't meet the SPEC, stop and ask which one gives way.
+Source: wrap:2026-12-10 assumption A10
+Status: draft
+
+### F62
+Name: A size factor borrowed from another repo
+Trap: A project's estimate factor is carried over from a different codebase and kept after this repo's first PR lands with an actual size.
+Shows up as: An estimate that forces a split the work doesn't need, as in 261 raw lines read as 491.
+Instead: Never carry a factor over from another repo. Start from the one in the Size section of `disciplines/spec-writing.md`, and when this repo's first actuals disagree with it, show the owner both numbers and ask which to use.
+Source: wrap:2026-12-10
+Status: draft
+
+### F63
+Name: A criterion that breaks the direction's own limit
+Trap: An acceptance criterion sets a value outside a limit the direction file states, and the SPEC is written anyway.
+Shows up as: The Critic holds revise on a direction finding the Builder cannot fix without breaking the criterion, and a pass is spent waiting on the owner.
+Instead: Before the SPEC is written, read every criterion with a size, weight or color against the direction's limits, and settle each clash with the owner: change the criterion or amend the direction.
+Source: wrap:2026-12-10 finding 1
+Status: draft
+
+### F64
+Name: Type baseline taken without the generated types
+Trap: The type baseline is taken with bare `tsc --noEmit` on a Next.js repo whose route types are generated, so it records errors that CI never sees.
+Shows up as: The build opens with a baseline of type errors on a main branch whose CI typecheck is green.
+Instead: Run the project's own typecheck command (here `next typegen` first) before taking the baseline.
+Source: wrap:2026-12-11
+Status: draft
+
+### F65
+Name: A Counts line that says counts do not apply
+Trap: A `Counts:` line in Data to cover that says counts do not apply still makes the spec gate ask for the empty, one item and many items states.
+Shows up as: The spec gate fails on `States to cover: empty / one item / many items` for a SPEC with no list to count.
+Instead: Leave the Counts line out when counts do not apply, and say why in the nearest data line.
+Source: wrap:2026-12-11
+Status: draft
+
+### F66
+Name: One SPEC for a split build
+Trap: A SPEC that is split into several PRs stays one file, so the first PR's gate asks for the states and films of the later ones.
+Shows up as: The stop hook lists transitions that belong to a later PR as missing, and the session can't close.
+Instead: When a SPEC is split, write one SPEC file per PR, with the agreed criteria moved over word for word and number for number.
+Source: wrap:2026-12-11
+Status: draft
+
+### F67
+Name: Spec files that are not named SPEC.md count as source
+Trap: The size count leaves out only files named SPEC.md, so specs kept under another name (docs/specs/<slug>.md) count toward the cap.
+Shows up as: A 119-line PR reads as 616 and fails G9.
+Instead: Land the spec files in their own PR first and stack the build on it, or get the owner's G9 exception before the build.
+Source: wrap:2026-12-11 finding 3
+Status: draft
+
+### F68
+Name: Promises asked without the limit
+Trap: The spec interview asks what must never break without saying the block holds three at most.
+Shows up as: The owner writes five, the gate refuses the SPEC, and two are demoted after the fact.
+Instead: Say "up to three" in the question, and offer to hold any others as criteria.
+Source: wrap:2026-12-11
+Status: draft
+
+### F69
+Name: Pushing to a merged stack base
+Trap: In a stack of PRs, the session keeps committing to a base branch whose PR has merged while the build ran.
+Shows up as: New spec or fix commits sit on a branch nobody will merge again, and the next PR targets a dead base.
+Instead: Fetch before any push. Put commits that are not on main yet on a fresh branch off main with its own PR, and merge main into the open build branch, with no rebase and no force push.
+Source: wrap:2026-12-11
+Status: draft
+
+### F70
+Name: Sketch groupings dropped as "not asked"
+Trap: The Builder sees groups or dividers in a sketch the SPEC names for layout, finds no criterion for them, and leaves them out.
+Shows up as: A row of controls with no grouping, and an assumption that says "not asked by a criterion".
+Instead: A sketch that sets layout sets its groupings too. Build the dividers and groups it draws unless the SPEC says otherwise.
+Source: wrap:2026-12-11 assumption A11 (my generalisation)
+Status: draft
+
+### F71
+Name: Packed lines under the stop line
+Trap: The Builder packs code into long lines to stay under the stop line, and the count reads fine.
+Shows up as: The Critic asks for readable lines, the unpacked count passes the cap (one build read 326 packed and 412 unpacked), and the split comes two passes late.
+Instead: Estimate and count readable code. If only packing keeps it under the stop line, propose the split on that pass.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F72
+Name: The keyboard promise that skips the first step
+Trap: A promise that the keyboard can do everything the pointer can is held by a list of criteria, and every one covers a control reached after the first step.
+Shows up as: Nothing selects a block by keyboard. The walk selects only by a workaround, the Critic scores accessibility 2, and two criteria are added a pass late.
+Instead: When writing the SPEC, walk the Core task by keyboard on paper, and give its first step its own criterion.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F73
+Name: A Core task that names its target loosely
+Trap: The Core task names its target by a word that fits more than one thing on the screen.
+Shows up as: "The first picture" collided with the header's cover, the largest picture in view. The walker selected the header, found no width control, and ran out of steps.
+Instead: Name the target by something only it has on the screen, such as its caption.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F74
+Name: A parent's contract kept in the build log
+Trap: A presentational piece needs its parent to do something (close a layer first, route a key), and that is written only in the assumptions log and a story.
+Shows up as: The lane that mounts the piece never reads either, so it can wire the piece without the contract and the behaviour breaks there.
+Instead: Write the contract as a doc comment on the props that carry it.
+Source: wrap:2026-12-11 finding 2 (my generalisation)
+Status: draft
+
+### F75
+Name: New chrome with the direction out of scope
+Trap: A SPEC adds a piece that draws a color, under a direction whose palette lists places one by one, and leaves the direction file out of scope.
+Shows up as: The Critic breaks the Palette line on every new place and the Builder may not edit the direction. It cost two builds three passes and an owner question.
+Instead: When a SPEC adds a piece that draws a color, put the direction's palette lines in scope from the start, and have the Builder name every place in the first pass.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F76
+Name: A new criterion that narrows an old behaviour without naming it
+Trap: An amendment adds a rule ("focus returns only if...") to a spec whose earlier criteria already promise that behaviour in some cases, and names none of them.
+Shows up as: Existing tests fail on the first pass, and the Builder invents a mechanism to satisfy both, such as a global key listener.
+Instead: When a criterion changes a behaviour other criteria describe, search the specs for that behaviour and name each criterion it leaves standing, as an exception clause, before the build.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F77
+Name: A timing claim proven only under the test harness
+Trap: Code depends on what runs first (a microtask, React's flush, a timer), and its tests run inside act() or a helper that flushes React before anything else.
+Shows up as: All tests pass and the behaviour is wrong in a browser. Storybook plays wrap user events in act() too, so they do not catch it either.
+Instead: Give a timing claim one test with a real root and a real event outside act(), and show that it fails on the wrong ordering before trusting it.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F78
+Name: A new control that goes live before the other lane wires it
+Trap: One lane adds a control to a piece the other lane already mounts, and the control's handler is optional or falls into the parent's catch-all.
+Shows up as: The mounted page shows a control that does nothing, or does the wrong thing (a Preview item that left edit mode), until the other lane follows.
+Instead: A new control reads disabled until its handler is passed. Before the PR, read how the mounting code treats an action it does not know, and say in the PR whether the two PRs must merge together.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F79
+Name: A hit-area story with the neighbours left out
+Trap: A story proves a press target with elementFromPoint, but renders the block alone, without the overlays the real page lays around it.
+Shows up as: The play passes; on the edit page a press lands on a neighbour's invisible layer (an add line's gap or its unseen "+") and does nothing or the wrong thing.
+Instead: Any story that proves a hit area renders the real neighbours (the block above and below, each with its add line) and probes the edges of the area as well as its middle.
+Source: wrap:2026-12-12 (my generalisation)
+Status: draft
+
+### F80
+Name: pointer-events gated on :hover
+Trap: Making a control take no pointer events until its parent is hovered, to stop it catching presses while it is invisible.
+Shows up as: Testing-library clicks (and voice control, switch access) refuse the control, since they press it without a real hover first.
+Instead: Keep the control pressable and order it with z-index instead: under the thing it must not steal from while unseen, over it once shown.
+Source: wrap:2026-12-12
+Status: draft
+
+### F81
+Name: An inline link around an image
+Trap: A link wraps an image but stays inline, so its focus ring draws around one text line.
+Shows up as: The focus ring or hover outline hugs a line box at the image's foot, not the picture.
+Instead: Make the anchor a block the size of the image.
+Source: wrap:2026-12-12
+Status: draft
+
+### F82
+Name: A size pinned from hand geometry
+Trap: A criterion pins a size worked out by hand from one assumed height.
+Shows up as: The build measures something else and the criterion cannot be met as written.
+Instead: Pin the rule (which box wins where) and measure the number in the story before it goes in the SPEC.
+Source: wrap:2026-12-12 (my generalisation)
+Status: draft
+
+### F83
+Name: Shots from someone else's server
+Trap: The render harness hits whatever answers at the plan's port, which can be a server running another checkout or branch.
+Shows up as: Screenshots and passing plays that show main's or another branch's code, not the build's.
+Instead: Before rendering, confirm the server's working directory is the build's worktree (lsof on the port's process), or render from that worktree's own static build.
+Source: wrap:2026-12-13
+Status: draft
+
+### F84
+Name: The walk reads the wrong checkout
+Trap: The walk server resolves the plan and the log folder from the main checkout, so a build in a worktree is walked on someone else's plan and its log lands in another tree.
+Shows up as: A walk log for a different task, and no log in the build's own `.atelier/walk/`.
+Instead: Before trusting a walk, check that the log sits in the build's worktree and its task matches the build's walk plan; otherwise record not walked.
+Source: wrap:2026-12-13
+Status: draft
+
+### F85
+Name: A morph that only moves the box
+Trap: A shared-element transition between elements of different shapes keeps each snapshot at its natural size, so the box grows while the content inside it crossfades small-out, big-in.
+Shows up as: Frames with the old element at its own size and the new one already at full size, with no size in between.
+Instead: Name the smallest shared thing (the type, not the row), let the group move it, and scale old and new together by the size ratio from a matching origin; check the sheet for in-between sizes before the Critic sees it.
+Source: wrap:2026-12-13
+Status: draft
+
+### F86
+Name: A ViewTransition boundary that never enters
+Trap: A React `ViewTransition` sits inside a host element that mounts at the same time as it does, and React drops the enter for a boundary nested that way.
+Shows up as: The exit plays and the enter never does, with no error.
+Instead: Wrap the parent that mounts, once, so the boundary is the outermost thing that enters.
+Source: wrap:2026-12-13
+Status: draft
+
+### F87
+Name: A critique with nothing to trace
+Trap: The branch diff is never saved or handed over, and the Critic reviews the build anyway.
+Shows up as: A critique whose Trace says no diff was given and nothing was traced, and that still carries a verdict.
+Instead: Give the Critic the branch diff on every pass. A critique that traced nothing does not count as a pass: save the diff and run it again.
+Source: wrap:2026-12-13
+Status: draft
+
+### F88
+Name: A second copy of a layout rule
+Trap: A second surface gets its own copy of a layout rule.
+Shows up as: The two surfaces match on the day and drift on the next edit.
+Instead: Widen the one rule to name both parents, and test that no rule names one without the other.
+Source: wrap:2026-12-16
+Status: draft
+
+### F89
+Name: A nested grid that counts its own columns
+Trap: A nested grid repeats its parent's column count.
+Shows up as: The tracks only line up while the nested box has no padding or border.
+Instead: Make the nested box a subgrid of the parent's tracks.
+Source: wrap:2026-12-16
+Status: draft
+
+### F90
+Name: Margins that leaned on collapsing
+Trap: A stack moves from margins to a grid gap.
+Shows up as: Negative margins written to fold into the old margin stop working, because grid items do not collapse margins.
+Instead: List every margin that leaned on the old model and add a state for each.
+Source: wrap:2026-12-16
+Status: draft
+
+### F91
+Name: A shared callback widened in one lane
+Trap: A shared callback's values or shape are widened in one lane.
+Shows up as: The other lane's old handler takes the new value for an old one, and typecheck stays green.
+Instead: Add a new optional callback or a trailing argument, so the old caller keeps working until its lane adopts it.
+Source: wrap:2026-12-16
+Status: draft
+
+### F92
+Name: A dimmed state given as a fraction
+Trap: A dimmed state is given as a fraction of strength.
+Shows up as: Small type in that state falls under 4.5:1, and axe does not see it through an opacity.
+Instead: Give the dimmed state as the lowest strength the direction allows for text, and compute the contrast from the tokens before the build.
+Source: wrap:2026-12-16 (my generalisation)
+Status: draft
