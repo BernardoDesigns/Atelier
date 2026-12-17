@@ -50,7 +50,7 @@ On a first pass, once the source lines pass the stop line the SPEC's G9 names, s
 3. Read the screenshots, the manifest and its `warnings`. Fix what is wrong against the SPEC, then render again. A warning you leave standing goes in the assumptions log with its reason.
 4. Revise at most 2 to 3 loops, then hand back.
 
-The base URL comes from the user. If nothing answers at it, stop and ask. Never start a dev server, a Storybook server or a tunnel yourself.
+The base URL comes from the user. If nothing answers at it, stop and ask. If the render says the server runs from another checkout, stop and ask for one started from yours: its shots would show someone else's code. Never change folders to get past that line. Never start a dev server, a Storybook server or a tunnel yourself.
 
 ## Motion
 

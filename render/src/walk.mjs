@@ -8,6 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { goodBy, PlanError, PRESS_KEYS, slugify } from './plan.mjs';
 import { BROWSER_ARGS, installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
+import { checkServer } from './worktree.mjs';
 
 export { PlanError, UnreachableError };
 
@@ -788,6 +789,8 @@ export class Walk {
       } catch {}
       if (!st || !st.isDirectory()) throw new PlanError(`Invalid walk plan: "fixturesDir" is not a folder: ${plan.fixturesDir}`);
     } else {
+      const unsure = await checkServer(plan.baseUrl);
+      if (unsure) this.#onWarn(unsure);
       await probeBase(plan.baseUrl);
     }
     // The signals are the server's to handle (walk-mcp.mjs shuts down in order); Playwright's own handlers would
