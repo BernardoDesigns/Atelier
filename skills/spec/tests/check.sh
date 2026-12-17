@@ -341,6 +341,13 @@ check("older SPECs still build with fewer than the five (that kit SPEC, eight, n
 tpl_states = sections(read(tpl_p))[1]
 check("template lists the five visible states, and says what to do with one that does not fit",
       g.visible_gate(tpl_states) == [] and "- selected | does not apply: <reason of three words or more>" in read(tpl_p) and "Nothing visible: <reason>" in read(tpl_p))
+# U34: the function itself is proven on a planted page in render/tests/parity.spec.mjs.
+check("spec-writing.md gives a control on several pages one criterion and one parity test, and the pattern exists",
+      "Every page that uses the control this build adds or changes, when it lives on more than one" in skill
+      and "held by one parity test (pattern: ~/.claude/atelier/templates/parity.mjs)" in skill
+      and "One test per control, never one per page" in skill
+      and "A page that differs on purpose is left out only on the user's yes" in skill
+      and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(sys.argv[5])), "parity.mjs")))
 check("spec-writing.md asks for the five in one draft list, explains each, and refuses a SPEC missing one",
       "`- selected | does not apply: <reason>`" in skill and "so this stays one question and not five" in skill
       and "`Nothing visible: <reason>`" in skill and "the narrowest place the piece really sits in" in skill
