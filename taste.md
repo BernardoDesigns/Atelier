@@ -268,3 +268,9 @@ Movement that is 1:1 with the hand and has no easing is not reduced-motion anima
 Source: wrap:2026-12-09 finding 1
 Status: draft
 Applied as: Don't grade movement as a reduced-motion failure when it stops with the pointer and never eases.
+
+### T44
+Display capitals that can wrap get a line height at which stacked lines do not touch, even when a tighter value looks better on one line.
+Source: wrap:2026-12-10 finding 6 (my generalisation)
+Status: draft
+Applied as: Flag a display heading whose wrapped lines touch at the longest realistic title.
