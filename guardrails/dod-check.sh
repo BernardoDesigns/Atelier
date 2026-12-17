@@ -475,6 +475,78 @@ $ewhere ($why). Not blocking." ;;
 - motion: and $((mo - 20)) more motion findings. Fix the motion, then render again."
 }
 
+# True when a record run-tests.sh wrote is older than the last commit and ran on other files.
+_dod_stale() { # <atelier-dir> <record>
+    local ran head tree top
+    top=$(dirname "$1")
+    ran=$(jq -r '.ranAt | fromdateiso8601' "$2" 2>/dev/null)
+    head=$(dod_last_code_commit "$top")
+    tree=$(jq -r '.tree // empty' "$2" 2>/dev/null)
+    [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ] \
+        && { [ -z "$tree" ] || [ "$tree" != "$(dod_head_tree "$top")" ]; }
+}
+
+# The SPEC's path from the marker, against the repo root. Empty when the marker names none.
+_dod_spec_path() { # <cwd>
+    local spec
+    spec=$(jq -r '.spec // empty' "$1/.atelier/session.json" 2>/dev/null)
+    case "$spec" in
+        "") ;;
+        /*) echo "$spec" ;;
+        "~/"*) echo "$HOME/${spec#\~/}" ;;
+        *) echo "$1/$spec" ;;
+    esac
+}
+
+# The floor every lane stands on (disciplines/lanes.md, "The floor"): six filled lines under
+# "## Floor". Three of them name a command, and run-tests.sh --as must have recorded that command
+# passing on what ships. Sets FLOOR_MISSING to one line per problem. Read by dod_pr_body (the hard
+# gate) and floor-check.sh (which /build runs before it calls a build ready).
+dod_floor() { # <cwd> <text>
+    local a="$1/.atelier" sec name key rest why rec cmd picked="" specp
+    FLOOR_MISSING=""
+    sec=$(printf '%s\n' "$2" | tr -d '\r' | awk '/^## /{ on = ($0 ~ /^## Floor[ \t]*$/); next } on')
+    specp=$(_dod_spec_path "$1")
+    [ -r "$specp" ] && picked=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$specp" | head -n 1)
+    while IFS='|' read -r name key; do
+        why=""
+        rest=$(_dod_trim "$(printf '%s\n' "$sec" | sed -n "s/^- $name://p" | head -n 1)")
+        if [ -z "$rest" ]; then
+            why="no line under '## Floor' that starts '- $name:' and says something"
+        elif [[ $rest == *"<"*">"* ]]; then
+            why="the line still holds a <placeholder>"
+        elif [[ $rest =~ ^(none|nothing)([,.[:space:]].*)?$ ]]; then
+            rest=${rest#none}; rest=${rest#nothing}
+            if [ "$name" = Sketch ] && [ -n "$picked" ]; then
+                why="the SPEC names the sketch in $picked, so compare the build with it"
+            elif [ "$(printf '%s\n' "${rest#,}" | wc -w)" -lt 3 ]; then
+                why="a none needs its reason, in three words or more"
+            fi
+        elif [ -n "$key" ]; then
+            rec="$a/floor/$key.json"
+            cmd=$(jq -r 'select((.exitCode | type) == "number") | .command // empty' "$rec" 2>/dev/null)
+            if [ -z "$cmd" ]; then
+                why="nothing recorded it. Run it through ~/.claude/atelier/guardrails/run-tests.sh --as $key <command>"
+            elif [[ $rest != *"\`$cmd\`"* ]]; then
+                why="the line doesn't name the command that was recorded, \`$cmd\`"
+            elif ! jq -e '.pass == true and .exitCode == 0' "$rec" >/dev/null 2>&1; then
+                why="\`$cmd\` was recorded failing"
+            elif _dod_stale "$a" "$rec"; then
+                why="\`$cmd\` was recorded before the last commit. Run it again on what ships"
+            fi
+        fi
+        [ -z "$why" ] || FLOOR_MISSING="$FLOOR_MISSING${FLOOR_MISSING:+
+}- floor: $name: $why."
+    done <<'FLOOR'
+Gate e2e|e2e
+Production build|build
+Throwaway content|
+Sketch|
+Carry|carry
+Could not test|
+FLOOR
+}
+
 # The build's lane from the marker (disciplines/lanes.md). Empty for a build with no lane, which owes
 # everything, and so does a lane this file doesn't know.
 dod_lane() { jq -r '.lane // empty' "$1/session.json" 2>/dev/null; } # <atelier-dir>
@@ -558,12 +630,7 @@ dod_missing() {
         # A commit of exactly the files the tests ran on changes nothing either: the record
         # carries their tree, and one equal to HEAD's is not stale whatever the clock says
         # (motion-lab finding 15: record, then commit, was called stale on every pass).
-        local ran head tree
-        ran=$(jq -r '.ranAt | fromdateiso8601' "$a/tests.json" 2>/dev/null)
-        head=$(dod_last_code_commit "$(dirname "$a")")
-        tree=$(jq -r '.tree // empty' "$a/tests.json" 2>/dev/null)
-        if [[ $ran =~ ^[0-9]+$ ]] && [[ $head =~ ^[0-9]+$ ]] && [ "$ran" -lt "$head" ] \
-            && { [ -z "$tree" ] || [ "$tree" != "$(dod_head_tree "$(dirname "$a")")" ]; }; then
+        if _dod_stale "$a" "$a/tests.json"; then
             DOD_MISSING="$DOD_MISSING
 - tests: .atelier/tests.json was recorded before the last commit, so it doesn't describe what ships. Run the tests again through ~/.claude/atelier/guardrails/run-tests.sh <command>."
         fi
@@ -785,7 +852,8 @@ _dod_learning_rules() { # <body>
     return 0
 }
 
-# A build opened in a lane says which one in the PR body, and it has to be the marker's (N9).
+# A build opened in a lane says which one in the PR body, and it has to be the marker's (N9). Its
+# body carries the floor too. A build with no lane owes neither line.
 _dod_lane_line() { # <cwd> <body>
     local say
     case "$(dod_lane "$1/.atelier")" in
@@ -797,6 +865,9 @@ _dod_lane_line() { # <cwd> <body>
     esac
     printf '%s\n' "$2" | grep -Eq "^Lane: $say(\. .*)?[[:space:]]*$" || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: no line that names this build's lane. Add: Lane: $say"
+    dod_floor "$1" "$2"
+    PR_BODY_MISSING="$PR_BODY_MISSING
+$FLOOR_MISSING"
 }
 
 # The PR body requirement, for pr-gate.sh only (dod-gate.sh never calls it, because the
@@ -896,14 +967,8 @@ dod_pr_body() { # <cwd> <info-json>
     fi
     # A transition the SPEC marks not filmable has no strip, so the PR says so. Only when the SPEC
     # has one: a PR with none needs no Not checked section.
-    local spec specp nrow nname nrest nbad="" nall=""
-    spec=$(jq -r '.spec // empty' "$cwd/.atelier/session.json" 2>/dev/null)
-    case "$spec" in
-        "") specp="" ;;
-        /*) specp=$spec ;;
-        "~/"*) specp="$HOME/${spec#\~/}" ;;
-        *) specp="$cwd/$spec" ;;
-    esac
+    local specp nrow nname nrest nbad="" nall=""
+    specp=$(_dod_spec_path "$cwd")
     if _dod_learning_pr "$cwd" "$info"; then
         _dod_learning_rules "$body"
         specp=""

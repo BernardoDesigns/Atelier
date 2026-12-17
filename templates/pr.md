@@ -34,6 +34,10 @@ Lane: <quick fix, logic, sketch first, or sketch first, heavy>
 
 <What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Delete this section when nothing is owed.>
 
+## Floor
+
+<The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>
+
 ## Critique
 
 <The Critic's verdict line and the ranked findings, one line each.>

@@ -76,10 +76,28 @@ expect "owes: heavy owes what a build with no lane owes" "$([ "$(owes sketch-fir
 expect "owes: a lane nobody knows owes everything" "$([ "$(owes tiny)" = "$all" ]; echo $?)" "got $(owes tiny)"
 
 # 4. the Lane line in the PR body, through the real gate
-# pr <lane> <body line...>: a build whose tests passed, then gh pr create. Sets code and err.
+# pr <lane> <body line...>: a build whose tests and floor passed, then gh pr create. Sets code and
+# err. FLOOR is the section it carries.
+GOOD_FLOOR='
+## Floor
+
+- Gate e2e: `npm run e2e` passed
+- Production build: `npm run build` passed
+- Throwaway content: a page made for the proof, deleted after
+- Sketch: none, no sketch for this
+- Carry: none, only site files changed
+- Could not test: a real phone
+'
+FLOOR=$GOOD_FLOOR
+# record <repo> <name> <command> [<exit code>]: what run-tests.sh --as leaves.
+record() {
+    mkdir -p "$1/.atelier/floor"
+    jq -n --arg c "$3" --argjson e "${4:-0}" '{pass: ($e == 0), command: $c, ranAt: "2026-12-16T10:00:00Z", exitCode: $e}' >"$1/.atelier/floor/$2.json"
+}
 pr() {
     local r lane=$1; shift
     r=$(newrepo); mkdir -p "$r/.atelier"
+    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$@" "$FLOOR"
     jq -n --arg l "$lane" '{spec: (if $l == "quick-fix" then "none" else "SPEC.md" end), branch: "feat/x", sessionId: "sess-A", lane: $l}' >"$r/.atelier/session.json"
     echo '{"pass":true,"command":"npm test","ranAt":"2026-12-16T10:00:00Z","exitCode":0}' >"$r/.atelier/tests.json"
     echo "A1 nothing to log" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
@@ -101,6 +119,51 @@ pr logic "Lane: logic" "## Done when, proven" "It works."
 expect "pr: in the logic lane an unproven done-when is still blocked" "$([ $code -eq 2 ] && grep -q 'neither proven' <<<"$err"; echo $?)" "exit $code: $err"
 pr sketch-first-heavy "Lane: sketch first" "## Done when, proven" "$PROOF"
 expect "pr: heavy isn't named as the light one, and still needs its walk" "$([ $code -eq 2 ] && grep -q 'Add: Lane: sketch first, heavy$' <<<"$err" && grep -q 'no walk log' <<<"$err"; echo $?)" "exit $code: $err"
+
+FLOOR=""
+pr quick-fix "Lane: quick fix"
+expect "floor: a quick fix with no Floor section is blocked, one reason per line of it" "$([ $code -eq 2 ] && [ "$(grep -c '^- floor: ' <<<"$err")" -eq 6 ]; echo $?)" "exit $code: $err"
+FLOOR=$GOOD_FLOOR
+
+# 4b. the floor itself, through floor-check.sh
+F=$(newrepo); echo x >"$F/a"; git -C "$F" add a
+GIT_COMMITTER_DATE=2026-12-16T09:00:00Z git -C "$F" -c user.name=t -c user.email=t@t commit -qm one
+mkdir -p "$F/.atelier"; echo '{"spec":"SPEC.md","lane":"sketch-first"}' >"$F/.atelier/session.json"
+printf '## Visual baseline\n\nSketch: none, nothing new to see\n' >"$F/SPEC.md"
+# floor <sed expression>: check the good section with one thing changed. Sets code and out.
+floor() {
+    sed "$1" <<<"$GOOD_FLOOR" >"$F/.atelier/floor.md"
+    (cd "$F" && "$G/floor-check.sh") >"$ROOT/out" 2>&1; code=$?; out=$(cat "$ROOT/out")
+}
+only() { [ $code -eq 1 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && grep -Fq -- "$1" <<<"$out"; } # exactly this reason
+reset() { record "$F" e2e "npm run e2e"; record "$F" build "npm run build"; rm -f "$F/.atelier/floor/carry.json"; }
+reset
+floor ''; expect "floor: six filled lines and two passing records are ok" "$([ $code -eq 0 ] && [ "$out" = "floor: ok" ]; echo $?)" "exit $code: $out"
+floor '/^- Could not test/d'; expect "floor: what could not be tested has to be said" "$(only '- floor: Could not test: no line'; echo $?)" "$out"
+floor 's/a real phone/nothing/'; expect "floor: a bare nothing is refused" "$(only 'Could not test: a none needs its reason'; echo $?)" "$out"
+floor 's/a real phone/nothing, all of it ran here/'; expect "floor: nothing with a reason is ok" "$code" "$out"
+floor 's/a page made.*/<what>/'; expect "floor: a placeholder is refused" "$(only 'Throwaway content: the line still holds'; echo $?)" "$out"
+floor 's/`npm run e2e` passed/none, this repo has no browser tests/'; expect "floor: no e2e in the host is ok with its reason" "$code" "$out"
+floor 's/`npm run build`/`npm run dev`/'; expect "floor: a command nobody recorded is refused" "$(only "doesn't name the command that was recorded"; echo $?)" "$out"
+record "$F" e2e "npm run e2e" 1
+floor ''; expect "floor: a failing e2e is refused" "$(only 'Gate e2e: `npm run e2e` was recorded failing'; echo $?)" "$out"
+reset; rm "$F/.atelier/floor/build.json"
+floor ''; expect "floor: a build nobody ran is refused" "$(only 'Production build: nothing recorded it'; echo $?)" "$out"
+reset; floor 's/none, only site files changed/the cms, `npm run gate:cms` passed/'
+expect "carry: the other lane's gate has to be recorded" "$(only 'Carry: nothing recorded it'; echo $?)" "$out"
+record "$F" carry "npm run gate:cms"; floor 's/none, only site files changed/the cms, `npm run gate:cms` passed/'
+expect "carry: with that gate recorded it is ok" "$code" "$out"
+printf '## Visual baseline\n\nSketch: docs/sketches/edit-bar/\n' >"$F/SPEC.md"
+floor ''; expect "floor: no sketch check is refused when the SPEC names one" "$(only 'Sketch: the SPEC names the sketch in docs/sketches/edit-bar'; echo $?)" "$out"
+floor 's/none, no sketch for this/matches docs\/sketches\/edit-bar/'; expect "floor: the sketch check said is ok" "$code" "$out"
+echo y >"$F/a"; GIT_COMMITTER_DATE=2026-12-16T11:00:00Z git -C "$F" -c user.name=t -c user.email=t@t commit -qam two
+floor 's/none, no sketch for this/matches docs\/sketches\/edit-bar/'
+expect "floor: a commit after the runs makes both stale" "$([ $code -eq 1 ] && [ "$(grep -c 'recorded before the last commit' <<<"$out")" -eq 2 ]; echo $?)" "$out"
+(cd "$F" && "$G/run-tests.sh" --as e2e true && "$G/run-tests.sh" --as build false) >/dev/null 2>&1; code=$?
+expect "floor: run-tests.sh --as records each check on its own, leaves tests.json alone and keeps the exit code" \
+    "$([ $code -eq 1 ] && [ "$(jq -c '[.pass, .command]' "$F/.atelier/floor/e2e.json" "$F/.atelier/floor/build.json" | paste -sd' ' -)" = '[true,"true"] [false,"false"]' ] && [ ! -e "$F/.atelier/tests.json" ]; echo $?)" "exit $code"
+(cd "$F" && "$G/run-tests.sh" --as lint true) >/dev/null 2>&1; code=$?
+expect "floor: run-tests.sh --as takes no other name" "$([ $code -eq 2 ] && [ ! -e "$F/.atelier/floor/lint.json" ]; echo $?)" "exit $code"
 
 # 5. open-pr-check.sh (T2), with a gh that reads canned answers
 mkdir -p "$ROOT/bin"
