@@ -15,12 +15,19 @@
 # and this script exits with the command's own exit code. dod-check.sh reads that
 # file, and treats one with no exitCode as typed by hand, not recorded.
 #
+# `run-tests.sh --as <e2e|build|carry> <command> [args...]` records a floor check the same way,
+# in .atelier/floor/<name>.json, and leaves tests.json alone (disciplines/lanes.md, "The floor").
+#
 # Needs an existing .atelier/ directory in the current directory and refuses
 # otherwise (exit 2, nothing run). It does not need the session marker, so /wrap
 # can re-run the tests through it too. Run it from the repo root.
 
+out=.atelier/tests.json
+if [ "${1:-}" = --as ]; then
+    case "${2:-}" in e2e|build|carry) out=.atelier/floor/$2.json; shift 2 ;; *) set -- ;; esac
+fi
 if [ $# -eq 0 ]; then
-    echo "usage: run-tests.sh <command> [args...]" >&2
+    echo "usage: run-tests.sh [--as e2e|build|carry] <command> [args...]" >&2
     exit 2
 fi
 if [ ! -d .atelier ]; then
@@ -48,13 +55,14 @@ tree=$(
         && git -C "$top" write-tree 2>/dev/null
     rm -f "$idx"
 )
-tmp=$(mktemp ".atelier/tests.json.XXXXXX") || { echo "run-tests.sh: couldn't write .atelier/tests.json." >&2; exit "$code"; }
+mkdir -p "$(dirname "$out")"
+tmp=$(mktemp "$out.XXXXXX") || { echo "run-tests.sh: couldn't write $out." >&2; exit "$code"; }
 if jq -n --argjson pass "$pass" --arg cmd "$*" --arg ran "$ran" --argjson code "$code" --arg tree "$tree" \
     '{pass: $pass, command: $cmd, ranAt: $ran, exitCode: $code} + (if $tree == "" then {} else {tree: $tree} end)' >"$tmp" \
-    && mv "$tmp" .atelier/tests.json; then
+    && mv "$tmp" "$out"; then
     :
 else
-    echo "run-tests.sh: couldn't write .atelier/tests.json." >&2
+    echo "run-tests.sh: couldn't write $out." >&2
     rm -f "$tmp"
 fi
 exit "$code"

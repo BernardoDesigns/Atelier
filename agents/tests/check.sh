@@ -2378,6 +2378,17 @@ check "lanes: the marker values and PR lines in lanes.md are the ones the script
       grep -Fq "| \`${p%%|*}\` | \`Lane: ${p#*|}\` |" "$1" && grep -Eq "[ |]${p%%|*}[|)]" "$2" \
         && grep -Fq "${p%%|*}) say=\"${p#*|}\"" "$3" && grep -Fq "\`Lane: ${p#*|}\`" "$4" || exit 1
     done' _ "$LANES" "$ROOT/guardrails/session-open.sh" "$ROOT/guardrails/dod-check.sh" "$WRAP"
+build_floor() {
+  has "$1" 'With neither a command nor a reason there is none, don'"'"'t start' && has "$1" 'guardrails/floor-check.sh` as the only command on the line' \
+    && has "$1" 'Until it prints `floor: ok`, the build is not ready'
+}
+check "build: doesn't start without the floor's commands, and isn't ready until floor-check.sh passes" build_floor "$BUILD"
+check_not "self-test: a build that calls itself ready without the floor fails" build_floor <(sed 's/the build is not ready/say so/' "$BUILD")
+check "floor: lanes.md shows the six lines the gate reads, and wrap and the PR template carry them" \
+  bash -c 'sed -n "/^FLOOR\$/q; /<<.FLOOR.\$/,\$p" "$2" | sed 1d | cut -d"|" -f1 | while read -r n; do grep -q "^- $n: " "$1" || exit 1; done \
+    && [ "$(grep -c "^- \(Gate e2e\|Production build\|Throwaway content\|Sketch\|Carry\|Could not test\): " "$1")" -eq 6 ] \
+    && grep -Fq "the \`## Floor\` section of \`.atelier/floor.md\` goes in as it is" "$3" && grep -q "^## Floor\$" "$4"' \
+  _ "$LANES" "$ROOT/guardrails/dod-check.sh" "$WRAP" "$PR_TEMPLATE"
 co() { sed "$1" "$FIX/critique-good-code-only.md" > "$STMP/co.md"; bash "$HERE/check.sh" --validate-critique "$STMP/co.md" --code-only; }
 co_bad() { local out; out=$(co "$1") && return 1; printf '%s\n' "$out" | grep -Fq -- "$2"; }
 check "code-only: the logic lane critique holds" co ''

@@ -22,6 +22,7 @@ Every build runs in one of three lanes. The lane says how much ceremony the work
 | SPEC | none | short | short, with its states | short, with its states |
 | Who builds | this session | Builder | Builder | Builder |
 | Tests, recorded by `run-tests.sh` | yes | yes, they are the proof | yes | yes |
+| The floor (below) | yes | yes | yes | yes |
 | Assumptions log | no | yes | yes | yes |
 | Renders and motion checks | no | no | yes | yes |
 | Check against the sketch | no | no | yes | by the Critic |
@@ -37,6 +38,42 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 **Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. A difference the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body.
 
 **Heavy.** Every step of the build command, as written there.
+
+## The floor
+
+Every lane stands on the same floor, quick fixes included. A build isn't ready, and isn't called ready, until it holds.
+
+**Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests CI gates a merge on) and the production-mode build. If you can't find one, ask. With no answer and no reason, don't start.
+
+**When the work is done and committed**, run each through the recorder, as the only command on the line:
+
+`~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
+`~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
+
+Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. On exit 1, fix what it names. Report the build as ready only after `floor: ok`.
+
+```
+## Floor
+
+- Gate e2e: `npm run test:e2e` passed
+- Production build: `npm run build` passed
+- Throwaway content: the proof ran on a page made for it and deleted after
+- Sketch: matches docs/sketches/edit-bar
+- Carry: none, only site files changed
+- Could not test: the keyboard on a real phone
+```
+
+- A line that doesn't apply says `none, <reason>` in three words or more. `Could not test:` may say `nothing, <reason>`.
+- **Throwaway content.** A proof never edits, publishes or deletes content somebody uses. Make your own, prove it there, and remove it.
+- **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
+- **Could not test** is what a reader would otherwise assume you did. An emulator is not a phone.
+- A commit after a recorded run makes it stale, so run it again.
+
+## The carry
+
+Some work has two halves in two lanes, such as a site page and the cms field that feeds it. Both halves go in one PR, so main never holds one without the other.
+
+Say it before you start: which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## One owner per file
 
