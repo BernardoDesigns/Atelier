@@ -703,7 +703,7 @@ Status: draft
 Name: A critique with nothing to trace
 Trap: The branch diff is never saved or handed over, and the Critic reviews the build anyway.
 Shows up as: A critique whose Trace says no diff was given and nothing was traced, and that still carries a verdict.
-Instead: Give the Critic the branch diff on every pass. A critique that traced nothing does not count as a pass: save the diff and run it again.
+Instead: Save the branch diff and give it to the Critic on every pass. With no diff the Critic refuses to run, and a refusal is not a pass: save the diff and run it again.
 Source: wrap:2026-12-13
 Status: draft
 

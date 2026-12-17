@@ -21,9 +21,9 @@ Steps 1 to 3 never create or push a PR. Step 4 may open one PR in the Atelier re
 
 ## Step 1. Critic
 
-First check for a reusable critique. If `.atelier/critique.md` exists, has a `Verdict:` line, and no commits were made on the branch after it was written, reuse it and do not run the Critic again. To tell: compare the file's modification time with the last commit time (`git log -1 --format=%ct`, against `stat -f %m .atelier/critique.md` on macOS). If you are unsure, ask the user.
+First check for a reusable critique. If `.atelier/critique.md` exists, has a `Verdict:` line, and no commits were made on the branch after it was written, reuse it and do not run the Critic again. To tell: compare the file's modification time with the last commit time (`git log -1 --format=%ct`, against `stat -f %m .atelier/critique.md` on macOS). If you are unsure, ask the user. A critique that says `No diff given, nothing traced` is never reused.
 
-Otherwise run the `critic` subagent. Give it the SPEC path from `.atelier/session.json`, the render manifest path, and the branch diff. In the logic lane there is no manifest: say it is a code-only review. Save its reply, unchanged, to `.atelier/critique.md`.
+Otherwise save the diff, `git diff main...HEAD --output=.atelier/branch.diff`, and run the `critic` subagent. Give it the SPEC path from `.atelier/session.json`, the render manifest path, and the path `.atelier/branch.diff`. In the logic lane there is no manifest: say it is a code-only review. A reply that starts `Refused: no diff` is not a critique: save the diff it names, check the file isn't empty, and run the Critic again. If it refuses twice, stop and tell the user what it said. Save its reply, unchanged, to `.atelier/critique.md`.
 
 Post the ranked findings in the session. Each finding keeps its number, severity, one-line reason and evidence line (`Screenshot:`, `Diff:` or `Walk:`). If the reply has no `Verdict:` line, or a finding has no evidence line, send it back to the Critic once. Ask once, the same way, for a missing Trace section, but only on a reply the Critic just wrote. A critique reused above that was written before the Trace existed stays valid, so do not ask for one.
 
