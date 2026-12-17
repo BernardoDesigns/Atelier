@@ -22,7 +22,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 
 - Take components from the system. Check the manifest before writing any new one.
 - Follow `~/.claude/atelier/conventions.md` literally. Treat `~/.claude/atelier/taste.md` as judgment to apply, not a checklist.
-- Cover every state named under `States to cover` in the SPEC. A state marked `| not applicable until <ticket>: <reason>` is the one exception: build nothing for it and give it no render target.
+- Cover every state named under `States to cover` in the SPEC. A state marked `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` is the one exception: build nothing for it and give it no render target. `least room` is rendered in the narrowest place the piece really sits in on the host's pages, and `shortest content` with one character or the shortest real value. An empty field keeps its width and its target size.
 - If the SPEC has a `Data to cover` section, build the fixtures for its states from the source it names. Never invent the data. The ugly-data states (`longest string`, `missing optional fields`, `one item`, `many items`) are ordinary states: each gets a render target. A SPEC without that section is older and still valid, and `none, not data-driven` needs nothing.
 - If the SPEC's `Sketch:` line names a folder, read its `sketch.md` and open the pick's stills before you build. The picked structure and its settings are what the owner chose, so build those, not a killed option. Where the sketch and the SPEC disagree, the SPEC wins and you log the difference in `.atelier/assumptions.md`. Never copy the sketch's markup: build it from the host's components.
 - Stay out of the paths listed under `Out of scope and protected paths`.

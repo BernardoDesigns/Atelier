@@ -24,6 +24,10 @@ Promises:
 ## States to cover
 
 - default
+- empty | does not apply: the options are compared on one full page
+- least room | does not apply: the options are compared on one full page
+- selected | does not apply: the options are compared on one full page
+- shortest content | does not apply: the options are compared on one full page
 
 ## Data to cover
 

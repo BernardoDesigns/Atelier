@@ -26,6 +26,10 @@ Promises:
 - default
 - saving
 - error
+- empty | does not apply: the form always opens with saved values
+- least room | does not apply: the form has one page to itself
+- selected | does not apply: nothing on the form can be selected
+- shortest content | does not apply: the saved values are fixed here
 
 ## Data to cover
 

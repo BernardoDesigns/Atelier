@@ -27,6 +27,10 @@ Promises:
 - default
 - settings
 - notifications
+- empty | does not apply: every switch already has a value
+- least room | does not apply: each page has the full width
+- selected | does not apply: the walk only turns switches off
+- shortest content | does not apply: the labels never change here
 
 ## Data to cover
 

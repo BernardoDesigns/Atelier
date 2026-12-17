@@ -28,7 +28,7 @@ Every build runs in one of three lanes. The lane says how much ceremony the work
 | Walk | no | no | no | yes |
 | Critic | no | code only | no | full |
 
-A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`.
+A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`. A logic SPEC also says `Nothing visible: <reason>` above its states and `Sketch: none, <reason>`.
 
 **Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Reproduce a bug before you fix it. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
 

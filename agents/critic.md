@@ -78,7 +78,7 @@ Check each of the six states has a shot and that the answers hold in all of them
 - `out of scope`: the reply says what it won't do and offers a real control, the closest one the product has. An apology with no control, or a "try asking something else", is a finding.
 - `answers with actions`: the controls in the reply work, not just appear. Each one has to reach its next step, in the walk log or in the handler the diff wires to it. A control that is drawn but does nothing is a finding, with a `Walk:` or `Diff:` line.
 
-If the build shows model output but the SPEC lists none of the six states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` has no shot and is not scored. Its missing shot is not a finding.
+If the build shows model output but the SPEC lists none of the six states, that is drift from the SPEC. A state the SPEC marks `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` has no shot and is not scored. Its missing shot is not a finding.
 
 ## Cross-state
 

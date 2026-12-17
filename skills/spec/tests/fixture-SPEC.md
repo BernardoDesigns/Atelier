@@ -30,6 +30,10 @@ Promises:
 - loading
 - saving
 - error
+- empty
+- least room
+- selected
+- shortest content
 
 ## Data to cover
 

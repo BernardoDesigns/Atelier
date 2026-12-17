@@ -17,6 +17,10 @@ Promises: none, on the user's say-so
 ## States to cover
 
 - default
+- empty
+- least room
+- selected
+- shortest content
 
 ## Data to cover
 
