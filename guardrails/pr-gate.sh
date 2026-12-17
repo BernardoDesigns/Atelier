@@ -585,7 +585,10 @@ if ! . "$(dirname "$0")/dod-check.sh"; then
 fi
 dod_missing "$a"
 dod_pr_body "$cwd" "$pr_args"
-all_missing=$(printf '%s\n%s\n' "$DOD_MISSING" "$PR_BODY_MISSING" | sed '/^$/d')
+# A bug shown and never shown fixed, or fixed and never shown (fix-proof.sh).
+unproven=""
+[ ! -d "$a/fixes" ] || unproven=$(cd "$cwd" && "$(dirname "$0")/fix-proof.sh" check 2>&1) && unproven=""
+all_missing=$(printf '%s\n%s\n%s\n' "$DOD_MISSING" "$PR_BODY_MISSING" "$unproven" | sed '/^$/d')
 [ -n "$all_missing" ] || exit 0
 
 {

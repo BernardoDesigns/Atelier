@@ -2249,6 +2249,13 @@ tend_lane_source() {
   has "$1" '.claude/lane-rules.json' && has "$1" '`auth/`, `api/`, `payments/`, `lib/shared/`' \
     && has "$1" 'The lane guard does not use the marker'
 }
+tend_shows_the_bug() {
+  has "$1" 'show each `fix` before you fix it' && has "$1" 'guardrails/fix-proof.sh before <name>' \
+    && has "$1" "If the bug can't be shown, the item is \`cannot reproduce\`, not \`fix\`" \
+    && has "$1" 'naming every item sorted `fix`' && has "$1" 'and this prints `fix proof: ok`' \
+    && has "$1" 'fix-proof.sh show <commit>' \
+    && [ "$(grep -n 'fix-proof.sh before' "$1" | head -1 | cut -d: -f1)" -lt "$(grep -n 'fix-proof.sh check' "$1" | head -1 | cut -d: -f1)" ]
+}
 tend_short() { [ "$(wc -l < "$1")" -lt 80 ]; }
 tend_no_em_dash() { ! grep -q '—' "$1"; }
 tend_all() {
@@ -2258,7 +2265,7 @@ tend_all() {
     && tend_marker_lifecycle "$1" && tend_every_exit_report "$1" && tend_stop_nudge "$1" && tend_closing_leaves "$1" \
     && tend_no_push_on_red "$1" && tend_authors "$1" && tend_reply_prefix_before_note "$1" && tend_checks_current_head "$1" \
     && tend_archive_plan "$1" && tend_lane_source "$1" && tend_no_checks_yet "$1" && tend_list_is_a_step "$1" \
-    && tend_second_pass "$1" && tend_check_truth "$1"
+    && tend_second_pass "$1" && tend_check_truth "$1" && tend_shows_the_bug "$1"
 }
 # A self-test pair on real files: the unmutated copy must pass the check, and the copy
 # changed by the sed expression must fail it. A check fed a pipe can be read once only,
@@ -2340,6 +2347,8 @@ tend_pair "self-test: tend whose replies lose the Tend: prefix fails (and the cl
   tend_reply_prefix_before_note 's/starting with `Tend:`/starting with a word/'
 tend_pair "self-test: tend that renders from the live plan fails the archive check (and the clean copy passes)" \
   tend_archive_plan 's/<archive folder>\/render-plan.json/.atelier\/render-plan.json/'
+tend_pair "self-test: tend that pushes without the fix proof fails (and the clean copy passes)" \
+  tend_shows_the_bug 's/ and this prints `fix proof: ok`//'
 tend_pair "self-test: tend without the Stop nudge sentence fails (and the clean copy passes)" \
   tend_stop_nudge 's/do not write those files to quiet it/ignore it/'
 # These two cannot use a mutated copy of the file: the input is built in the test.

@@ -28,6 +28,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 - Stay out of the paths listed under `Out of scope and protected paths`.
 - Build what the SPEC asks and nothing beside it. If you see something worth fixing that the SPEC does not ask for, log it in `.atelier/assumptions.md` as noticed and not done, with its location, and leave it alone. It is not fixed in this build.
 - If you are told something mid-build that the SPEC does not say, or that contradicts it (the parent session passing on the user's words), stop and hand back with one line saying the SPEC has to be edited first. Never build from an instruction the SPEC does not hold. This does not cover the Critic's findings the parent session sends on a revise pass, or the parent's own instructions about the pass (that it is a revise pass, that the baseline must not be touched). Those are not requirement changes. Fix the findings: "nothing beside the SPEC" is about new work nobody asked for, not about fixing what the Critic found in what you built.
+- Show a bug before you fix it: "Show the bug first" in `~/.claude/atelier/disciplines/lanes.md` says how. That covers a Critic finding or a walk step that says something is broken, and a SPEC that fixes a bug. A missing piece you have yet to build is not a bug. Name each fix and its proof in your hand-back.
 
 ## Assumptions log
 
