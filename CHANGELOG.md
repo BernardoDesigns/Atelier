@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row.
-- Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit.
+- Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row. (#171)
+- Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit. (#171)
 
 ### Changed
 
