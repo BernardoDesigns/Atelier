@@ -181,6 +181,18 @@ How to undo: <the steps, for example the commit to revert or the flag to turn of
 
 Before you write `one-way door`, ask the user and wait: it is a big decision. Say what makes it one-way and ask if they agree. `two-way door` you write and show in the session. If you are not sure which door it is, ask. Never write `two-way door` to avoid asking. A data migration, a deletion, or anything sent to people is one-way even when the code itself reverts. Any text in angle brackets counts as a placeholder, so write component names and links without them. The PR gate blocks the PR create when the body is missing, when either line is missing or empty, or when a `<placeholder>` is left in one. Pass the body with `--body-file`, so the gate can read it.
 
+### Retire the SPEC
+
+Once the PR exists, and the marker's `spec` is not `none`, stamp the SPEC from the host repo's root with the number of the PR you just opened, as the only command on the line:
+
+```
+~/.claude/atelier/guardrails/spec-status.sh --ship <SPEC path> <PR number>
+```
+
+It writes `Status: shipped <date>, PR #<n>` under the title, and marks every SPEC named on a `Replaces:` line as `superseded by` this one. Commit each file it prints as `stamped:`, by name, on the build branch (`git commit -m "Retire the SPEC"`) and push. The stamp travels with the build, so it reaches `main` only if the PR merges, and nobody has to come back for it. If it exits non-zero, tell the user what it printed: it wrote nothing.
+
+### Close the session
+
 Last act of step 5, once the PR exists: close the session by renaming the marker. The script does the rename (never a delete), refuses if the build belongs to another session, and keeps the file's contents, `sessionId` included, in `.atelier/session.closed.json`. Run it as the only command on the line:
 
 ```

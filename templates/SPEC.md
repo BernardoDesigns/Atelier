@@ -1,5 +1,7 @@
 # SPEC: <feature name>
 
+<!-- Only when this SPEC changes a surface an earlier one built, one line here per SPEC it replaces, on the user's yes: "Replaces: docs/specs/edit-bar.md". The wrap adds a "Status:" line here when the build's PR opens. From the merge on this file is history, and the code and its checks are the truth. -->
+
 ## Goal
 
 <!-- One or two sentences: what this build makes possible, and for whom. Example: "People can change their notification preferences without leaving the settings page."

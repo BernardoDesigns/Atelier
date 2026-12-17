@@ -16,7 +16,7 @@ Open with the user's core tension. Read it from the SPEC heading "User and core 
 
 Read these, nothing else is needed:
 
-- The SPEC named in `.atelier/session.json`
+- The SPEC named in `.atelier/session.json`. Any other SPEC in the repo is history, so leaving one behind is never drift and never a finding
 - `.atelier/renders/<slug>/manifest.json`, `axe.json`, `cross-state.md` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text). The Trace needs it

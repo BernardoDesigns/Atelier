@@ -35,6 +35,7 @@
 #     moving up to a lane that has a SPEC
 #   - a lane lighter than the open marker's: exit 1. A build moves up a lane, never down
 #   - marker owned by another session: never touched, exit 1, says so
+#   - a SPEC that shipped or was superseded: exit 1, spec-status.sh says which
 #   - no claim at all: exit 1 (the enforce hooks aren't installed, or the command
 #     wasn't the bare script call); nothing is written
 #
@@ -73,6 +74,7 @@ if [ "$spec" = none ] && [ "$lane" != quick-fix ]; then
     echo "session-open: only the quick-fix lane opens with no SPEC." >&2; exit 2
 fi
 command -v jq >/dev/null 2>&1 || { echo "session-open: needs jq" >&2; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
 dir=$(cd "$dir" 2>/dev/null && pwd -P) || { echo "session-open: no such directory: ${3:-.}" >&2; exit 2; }
 a="$dir/.atelier"
 claim="$a/session-claim"
@@ -94,6 +96,12 @@ if [ -z "$sid" ]; then
         fi
     } >&2
     exit 1
+fi
+
+# Only a plan gets built. A SPEC that is missing or unreadable is not this check's business.
+if [ "$spec" != none ]; then
+    said=$(cd "$dir" && "$here/spec-status.sh" "$spec" 2>/dev/null)
+    if [ $? -eq 1 ]; then echo "session-open: no build was opened. $said" >&2; exit 1; fi
 fi
 
 if [ -f "$marker" ]; then

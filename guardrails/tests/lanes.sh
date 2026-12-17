@@ -226,5 +226,47 @@ expect "owner: a PR it couldn't read is named, not passed over" "$([ $code -eq 0
 rm "$GH/list.json"; opc "$r" src/Bar.tsx
 expect "owner: offline goes on and says it wasn't checked" "$([ $code -eq 0 ] && grep -q '^open-pr-check: not checked' <<<"$out"; echo $?)" "exit $code: $out"
 
+# 6. spec-status.sh (N13): a SPEC retires when its PR merges
+ss() { out=$(cd "$S" && "$G/spec-status.sh" "$@" 2>&1); code=$?; }
+save() { git -C "$S" add -A; git -C "$S" -c user.name=t -c user.email=t@t commit -qm "$1"; }
+S=$(newrepo); mkdir -p "$S/docs/specs"; today=$(date +%F)
+printf '# SPEC: old bar\n\n## Goal\n\nStatus: shipped is only a word here.\n' >"$S/docs/specs/old.md"
+printf '# SPEC: new bar\n\n<!-- a note\nStatus: shipped in a comment\n-->\nReplaces: docs/specs/old.md\n\n## Goal\n\nA bar.\n' >"$S/docs/specs/new.md"
+cp "$S/docs/specs/new.md" "$S/before.md"
+save plans; git -C "$S" branch main; git -C "$S" checkout -q -b feat/new
+ss docs/specs/new.md
+expect "retire: a SPEC with no stamp is a plan, whatever its comments and body say" "$([ $code -eq 0 ] && grep -q 'is a plan' <<<"$out"; echo $?)" "exit $code: $out"
+ss docs/specs/gone.md
+expect "retire: a SPEC that isn't there is neither a plan nor history" "$([ $code -eq 2 ]; echo $?)" "exit $code: $out"
+for bad in "docs/specs/new.md" "docs/specs/new.md twelve" "docs/specs/gone.md 12"; do
+    ss --ship $bad
+    expect "retire: no stamp without a SPEC and a PR number: $bad" "$([ $code -eq 2 ] && git -C "$S" diff --quiet; echo $?)" "exit $code: $out"
+done
+sed 's/old\.md/gone.md/' "$S/before.md" >"$S/docs/specs/new.md"; ss --ship docs/specs/new.md 12
+expect "retire: a Replaces line that names no file stamps nothing, and is named" "$([ $code -eq 2 ] && grep -q "replaces docs/specs/gone.md, which isn't there" <<<"$out" && ! grep -q '^Status: shipped 2' "$S/docs/specs/new.md"; echo $?)" "exit $code: $out"
+sed 's/old\.md/new.md/' "$S/before.md" >"$S/docs/specs/new.md"; ss --ship docs/specs/new.md 12
+expect "retire: a SPEC can't replace itself" "$([ $code -eq 2 ] && ! grep -q '^Status: shipped 2' "$S/docs/specs/new.md"; echo $?)" "exit $code: $out"
+cp "$S/before.md" "$S/docs/specs/new.md"; ss --ship docs/specs/new.md 12
+expect "retire: --ship stamps the SPEC under its title and the one it replaces, and changes nothing else" \
+    "$([ $code -eq 0 ] && [ "$(sed -n 3p "$S/docs/specs/new.md")" = "Status: shipped $today, PR #12" ] && [ "$(sed -n 3p "$S/docs/specs/old.md")" = "Status: superseded by docs/specs/new.md, $today, PR #12" ] \
+        && [ "$(sed 2,3d "$S/docs/specs/new.md")" = "$(cat "$S/before.md")" ] && [ "$(grep -c '^stamped: ' <<<"$out")" -eq 2 ]; echo $?)" "exit $code: $out"
+ss --ship docs/specs/new.md 13
+expect "retire: a second --ship rewrites the line in place" "$([ $code -eq 0 ] && [ "$(sed -n 3p "$S/docs/specs/new.md")" = "Status: shipped $today, PR #13" ] && [ "$(sed 2,3d "$S/docs/specs/new.md")" = "$(cat "$S/before.md")" ]; echo $?)" "exit $code: $out"
+save stamp; ss docs/specs/new.md
+expect "retire: on the PR's own branch, before the merge, it is still the plan" "$([ $code -eq 0 ] && grep -q "isn't merged here yet" <<<"$out"; echo $?)" "exit $code: $out"
+open "$S" docs/specs/new.md feat/new --lane logic
+expect "retire: so a session can open on it, as /tend does" "$([ $code -eq 0 ] && [ "$(mark "$S" .spec)" = docs/specs/new.md ]; echo $?)" "exit $code: $err"
+rm -rf "$S/.atelier"; ss docs/specs/old.md
+expect "retire: a superseded SPEC is history at once, and it names its replacement" "$([ $code -eq 1 ] && grep -q 'superseded by docs/specs/new.md' <<<"$out"; echo $?)" "exit $code: $out"
+ss --ship docs/specs/old.md 14
+expect "retire: a superseded SPEC can't ship" "$([ $code -eq 2 ] && grep -q '^Status: superseded by' "$S/docs/specs/old.md"; echo $?)" "exit $code: $out"
+git -C "$S" branch -f main feat/new; git -C "$S" checkout -q -b feat/later main
+ss docs/specs/new.md
+expect "retire: once merged, a shipped SPEC is history" "$([ $code -eq 1 ] && grep -q "shipped $today, PR #13. It is history" <<<"$out"; echo $?)" "exit $code: $out"
+for f in new old; do
+    open "$S" "docs/specs/$f.md" feat/later --lane logic
+    expect "retire: no build opens on history ($f.md), and the refusal says why" "$([ $code -eq 1 ] && [ ! -e "$S/.atelier/session.json" ] && grep -q 'It is history' <<<"$err"; echo $?)" "exit $code: $err"
+done
+
 echo "lanes: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
