@@ -9,6 +9,8 @@ import { probe, scrollStep } from './walk.mjs';
 export const HEADER = 'Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk.';
 export const OUT = path.join('e2e', 'frozen');
 export class FreezeError extends Error {}
+// What a check really touches, the same three words as under a SPEC's promises (disciplines/spec-writing.md).
+export const AGAINST = ['real', 'preview', 'fake'];
 
 const WALK_AGAIN = 'This log was written before walks recorded their done-when condition and viewport. Walk again, then freeze.';
 const J = (v) => JSON.stringify(v);
@@ -70,12 +72,13 @@ function stepCode(s, baseUrl) {
   return `  // why: ${s.why.replace(/\s+/g, ' ')}\n  await test.step(${J(head)}, async () => {\n${lines.map((l) => '    ' + l).join('\n')}\n  });`;
 }
 
-export function specSource(log, { steps, skipped }, { serve, hostRoot, source }) {
+export function specSource(log, { steps, skipped }, { serve, hostRoot, source, against }) {
   const cond = log.doneWhenCondition;
   const skippedLines = skipped.map((s) => `  // Step ${s.n} is not repeated: it errored in the walk (${s.error.replace(/\s+/g, ' ')}), so it changed nothing.`);
   return `// ${HEADER}
 // Walk "${log.slug}": ${log.task.replace(/\s+/g, ' ')}
 // From ${source.path}, walked ${log.endedAt}, sha256 ${source.sha256}.
+// against: ${against}
 /* eslint-disable */
 import { test, expect } from '@playwright/test';
 import { open, isDone, dragBy, pointTo, scrollPage, typeInto } from './frozen';
@@ -235,7 +238,10 @@ function frozenFrom(text) {
 }
 
 // Freeze one log into <root>/<out>. Returns what was written and what was left out.
-export async function freeze({ root = '.', slug, log: logPath, serve, url, refreeze = false, out = OUT }) {
+export async function freeze({ root = '.', slug, log: logPath, serve, url, against, refreeze = false, out = OUT }) {
+  if (!AGAINST.includes(against)) {
+    throw new FreezeError(`Say what the replay runs against: --against real, preview or fake. Data or services that are mocked or come from files make it fake.${against ? ` "${against}" is none of them.` : ''}`);
+  }
   logPath = logPath || path.join('.atelier', 'walk', slug || '', 'log.json');
   let raw;
   try {
@@ -283,7 +289,7 @@ export async function freeze({ root = '.', slug, log: logPath, serve, url, refre
   const source = { path: logPath, sha256: createHash('sha256').update(raw).digest('hex').slice(0, 16) };
   const base = server ? server.url : log.baseUrl;
   await mkdir(dir, { recursive: true });
-  await writeFile(spec, specSource({ ...log, baseUrl: base }, plan, { serve: server ? null : serve, hostRoot, source }));
+  await writeFile(spec, specSource({ ...log, baseUrl: base }, plan, { serve: server ? null : serve, hostRoot, source, against }));
   await writeFile(path.join(dir, 'frozen.ts'), helperSource());
   // One config serves every replay, so a static freeze never drops another replay's server.
   const config = path.join(dir, 'playwright.config.ts');

@@ -112,6 +112,7 @@ pr() {
         mkdir -p "$r/docs"; printf '# Atelier findings\n\n%s\n' "$KEPT" >"$r/docs/atelier-findings.md"
         [ -n "${KEPT_ONLY_ON_DISK:-}" ] || { git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Findings"; }
     fi
+    [ -z "${PREP:-}" ] || "$PREP" "$r" # what a section below adds to the repo
     hook "$r" "gh pr create --title x --body-file .atelier/pr-body.md"; code=$?
     err=$(cat "$ROOT/hook.err")
 }
@@ -202,6 +203,62 @@ FLOOR=""
 pr quick-fix "Lane: quick fix"
 expect "floor: a quick fix with no Floor section is blocked, one reason per line of it" "$([ $code -eq 2 ] && [ "$(grep -c '^- floor: ' <<<"$err")" -eq 6 ]; echo $?)" "exit $code: $err"
 FLOOR=$GOOD_FLOOR
+
+# 4a-4. a promise holds on what ships, and one checked only on a fake leaves a hand check (U26)
+at() { GIT_COMMITTER_DATE="2026-12-16T$1:00:00Z" git -C "$2" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$1"; }
+LOST="a return can never be lost"
+CHECKS="  Check: \`test ! -e broken\` | against: fake"
+BREAK="" SKIP="" LATE=""
+promised() { # the SPEC's promise, then the real promise-check.sh on the committed files
+    printf '## User and core tension\n\nSpeed wins.\n\nPromises:\n\n- %s\n%s\n' "$LOST" "$CHECKS" >>"$1/SPEC.md"
+    [ -z "$BREAK" ] || touch "$1/broken"
+    git -C "$1" add SPEC.md; at 09 "$1"
+    [ -n "$SKIP" ] || (cd "$1" && "$G/promise-check.sh" SPEC.md) >/dev/null 2>&1
+    [ -z "$LATE" ] || { echo x >"$1/later"; git -C "$1" add later; GIT_COMMITTER_DATE="2099-01-01T00:00:00Z" git -C "$1" -c user.name=t -c user.email=t@t commit -qm later
+        jq '.ranAt = "2099-01-02T00:00:00Z"' "$1/.atelier/tests.json" >"$ROOT/t" && cp "$ROOT/t" "$1/.atelier/tests.json"
+        for n in e2e build; do jq '.ranAt = "2099-01-02T00:00:00Z"' "$1/.atelier/floor/$n.json" >"$ROOT/t" && cp "$ROOT/t" "$1/.atelier/floor/$n.json"; done; }
+}
+keeps() { PREP=promised; pr logic "Lane: logic" "## Done when, proven" "$PROOF" "$@"; PREP=""; }
+HAND="- \"$LOST\": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane."
+keeps "## Owed" "$HAND"
+expect "promise: one that holds, with its hand check owed, goes through" "$code" "$err"
+keeps
+expect "promise: checked only on a fake, with nothing owed, is blocked and the line to add is given" "$(says "Add: - \"$LOST\": only checked against a fake"; echo $?)" "exit $code: $err"
+keeps "- \"$LOST\": \`npm test\` printed \`1 passed\`"
+expect "promise: a green run on a fake doesn't stand in for the hand check" "$(says "has no hand check for it"; echo $?)" "exit $code: $err"
+CHECKS="$CHECKS"$'\n'"  Check: \`true\` | against: real"
+keeps
+expect "promise: one real check is enough, and nothing is owed" "$code" "$err"
+BREAK=1; keeps; BREAK=""
+expect "promise: a broken one blocks the PR" "$(says "\"$LOST\" is broken, \`test ! -e broken\` exited 1"; echo $?)" "exit $code: $err"
+SKIP=1; keeps; SKIP=""
+expect "promise: checks nobody ran block the PR" "$(says "nothing recorded the SPEC's checks"; echo $?)" "exit $code: $err"
+LATE=1; keeps; LATE=""
+expect "promise: checks run before the last commit block the PR" "$(says "promises: the checks were recorded before the last commit"; echo $?)" "exit $code: $err"
+CHECKS="  Check: read, not checked"; keeps
+expect "promise: one that is only read asks nothing of the gate" "$code" "$err"
+
+# 4a-5. touch work owes a real phone, and an emulator isn't one (T4)
+TOUCHED="src/bar.tsx" SAYS="el.addEventListener('touchstart', open)"
+touched() { # main without the line, then the branch with it
+    at 08 "$1"; git -C "$1" branch main
+    mkdir -p "$1/$(dirname "$TOUCHED")"; echo "$SAYS" >"$1/$TOUCHED"; git -C "$1" add "$TOUCHED"; at 09 "$1"
+}
+phone() { PREP=touched; pr quick-fix "Lane: quick fix" "$@"; PREP=""; }
+phone
+expect "touch: a quick fix that changes touch, with no phone line, is blocked and names the file" "$(says "changes how touch works (src/bar.tsx)"; echo $?)" "exit $code: $err"
+phone "## Owed" "- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane."
+expect "touch: with the phone owed it goes through" "$code" "$err"
+phone "## Owed" "- Touch on a real phone: open the bar with a thumb. Owner: Bernardo, this lane."
+expect "touch: the owed line says it only ran against a preview" "$(says "no line says a real phone has tried it"; echo $?)" "exit $code: $err"
+phone "## Done when, proven" "- Touch on a real phone: Bernardo opened the bar on an iPhone 17. against: real"
+expect "touch: a person who tried it on a phone settles it" "$code" "$err"
+phone "## Done when, proven" "- Touch on a real phone: green in the Pixel emulator. against: real"
+expect "touch: an emulator is never a phone" "$(says "an emulator is a preview, never a phone"; echo $?)" "exit $code: $err"
+SAYS="export const label = 'Keep in touch'"; phone
+expect "touch: the word alone is not touch work" "$code" "$err"
+SAYS="el.addEventListener('touchstart', open)"; TOUCHED="e2e/bar.spec.ts"; phone
+expect "touch: a test that taps is not touch work" "$code" "$err"
 
 # 4b. the floor itself, through floor-check.sh
 F=$(newrepo); echo x >"$F/a"; git -C "$F" add a

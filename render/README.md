@@ -300,10 +300,11 @@ The script is a JSON list of `{ "tool": ..., ...arguments }`. For `click`, `type
 ## Frozen walks
 Once a walk has passed, it can be frozen into a plain Playwright replay the host commits and runs in CI: no model, no tokens. From the host repo's root:
 ```
-node ~/.claude/atelier/render/freeze.mjs <slug> [--log <file>] [--serve <built folder> | --serve start|preview [--url <origin>]] [--refreeze]
+node ~/.claude/atelier/render/freeze.mjs <slug> --against real|preview|fake [--log <file>] [--serve <built folder> | --serve start|preview [--url <origin>]] [--refreeze]
 ```
 It reads `.atelier/walk/<slug>/log.json` and writes `e2e/frozen/<slug>.replay.ts`, plus `frozen.ts` (the shared runtime) and `playwright.config.ts`. The name is not `.spec.ts` on purpose: Vitest's and Jest's default patterns would run a replay as a unit test and fail. Each file starts with "Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk." Exit 0 when written, 1 when the log can't be frozen (the message says why), 2 for bad usage.
 
+- **What it ran against.** `--against` is required and goes in the replay's header as `// against: fake`. It means what it means under a SPEC's promises: `real` is the real service, data or device, `preview` a deployed preview or an emulator, `fake` anything mocked or read from files in its place. Name the weakest part. A replay never leaves its own origin, so a page that calls another service is never `real` here. A green replay on a fake says the page agrees with the fake. Replays frozen before this have no such line and still run.
 - **Only a passed walk.** `outcome` is `done` and `doneWhen.met` is true. A log written before walks recorded `doneWhenCondition` and `viewport` is refused with "Walk again, then freeze."
 - **Pointer steps.** A pointer move to a control is repeated as a hover on that control, found the same way as a click. A move to a point is repeated at the same percent of the walk's viewport, in the same 8 steps.
 - **Drag and key steps.** A drag is repeated from its control's middle, found by role and visible label, or from its point, by the same `[dx, dy]` in the same 8 moves. A key is pressed again. The replay does not wait for rest between steps: each step's own checks and the done-when at the end are retried until they hold or time out.

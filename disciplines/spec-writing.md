@@ -116,7 +116,7 @@ A promise the Critic only reads rests on one opinion. So under each promise goes
 ```
 
 - **The command** exits 0 while the promise holds and fails when it breaks. It can be a test the build will write, an assertion on a render, or a frozen walk that ends where the promise would show. Use the host's own test runner, found in the homework. Say in plain words what it would catch, and put that beside the `Recommended:` line, since the user decides what counts as correct.
-- **`against:`** is what the command really touches. `real`: the real service, the real data or the real device. `preview`: a deployed preview, or an emulator standing in for a device. `fake`: mocks, fixtures, a stub, a file standing in for a service. When parts differ, name the weakest. A green check against a fake says the code agrees with the fake and nothing more, so say that to the user when it is all a promise has.
+- **`against:`** is what the command really touches. `real`: the real service, the real data or the real device. `preview`: a deployed preview, or an emulator standing in for a device. `fake`: mocks, fixtures, a stub, a file standing in for a service. When parts differ, name the weakest. A green check against a fake says the code agrees with the fake and nothing more, so say that to the user when it is all a promise has. Its PR will owe a hand check on the real thing.
 - A promise may have more than one check, one line each.
 - **`Check: read, not checked`** is for a promise no command can test ("it never feels like a scolding"). Say why out loud. Don't use it because a test would be work.
 

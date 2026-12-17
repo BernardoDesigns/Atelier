@@ -7,7 +7,7 @@ import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkTmp, cleanupTmp } from './helpers.mjs';
-import { checkLog, freeze, FreezeError, HEADER, specSource } from '../src/freeze.mjs';
+import { checkLog, freeze as freezeWalk, FreezeError, HEADER, specSource } from '../src/freeze.mjs';
 import { startWalk } from '../src/walk.mjs';
 
 test.afterAll(cleanupTmp);
@@ -18,6 +18,7 @@ const root = path.resolve(here, '..');
 const LOG = path.join(here, 'fixtures', 'frozen', 'gear-desk-clean', 'log.json');
 const SITE = path.join(here, 'fixtures', 'walk', 'clean');
 const SLUG_DIR = path.join('.atelier', 'walk', 'gear-desk-clean');
+const freeze = (o) => freezeWalk({ against: 'fake', ...o }); // every walk here runs on fixtures
 const passed = async () => JSON.parse(await readFile(LOG, 'utf8'));
 
 // A throwaway host: the walk log where /build leaves it, the walked site as its built folder, and render's
@@ -118,10 +119,20 @@ test.describe('freeze, then replay', () => {
       child.stderr.on('data', (d) => (out += d));
       child.on('close', (code) => resolve({ code, out }));
     });
-    const ok = await run(await host(), ['gear-desk-clean', '--serve', 'site']);
+    const dir = await host();
+    const replayFile = path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts');
+    // What it ran against has to be said, in one of three words, before anything is written (U26).
+    for (const against of [[], ['--against', 'staging']]) {
+      const unsaid = await run(dir, ['gear-desk-clean', '--serve', 'site', ...against]);
+      expect(unsaid.code, unsaid.out).toBe(1);
+      expect(unsaid.out).toContain('Not frozen: Say what the replay runs against: --against real, preview or fake.');
+      await expect(readFile(replayFile, 'utf8')).rejects.toThrow('ENOENT');
+    }
+    const ok = await run(dir, ['gear-desk-clean', '--serve', 'site', '--against', 'fake']);
     expect(ok.code, ok.out).toBe(0);
-    expect(ok.out).toContain('Froze "gear-desk-clean": 4 steps, done-when met at step 4.');
-    const no = await run(await host((l) => { l.outcome = 'stuck'; }), ['gear-desk-clean', '--serve', 'site']);
+    expect(ok.out).toContain('Froze "gear-desk-clean": 4 steps, done-when met at step 4, against: fake.');
+    expect(await readFile(replayFile, 'utf8')).toMatch(/^\/\/ against: fake$/m);
+    const no = await run(await host((l) => { l.outcome = 'stuck'; }), ['gear-desk-clean', '--serve', 'site', '--against', 'fake']);
     expect(no.code).toBe(1);
     expect(no.out).toContain('Not frozen: The walk did not pass: its outcome is "stuck".');
   });
