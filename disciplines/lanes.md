@@ -33,7 +33,7 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 
 **Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Reproduce a bug before you fix it. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
 
-**Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the diff and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
+**Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the saved diff (`.atelier/branch.diff`, without it the Critic refuses) and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
 
 **Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. A difference the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body.
 

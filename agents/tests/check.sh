@@ -78,6 +78,8 @@ validate_critique() {
     function cell(s,   a) { split(s, a, "|"); return trim(a[3]) }
     function base(p) { sub(/^.*\//, "", p); return p }
     BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = ""; MCHECK[3] = "tokens"; MCHECK[4] = "reduced-motion"; MCHECK[5] = "layout-shift"; MCHECK[6] = "load-budget" }
+    # A refusal is not a critique (P37). One reason, not a list of every section it lacks.
+    NR == 1 && /^Refused: no diff/ { refused = 1; fail("the Critic refused to run with no diff, so this is not a critique: save the diff and run it again"); exit }
     /^## / {
       if (open) noev(lastf)
       open = 0
@@ -310,6 +312,7 @@ validate_critique() {
       verdict = $2
     }
     END {
+      if (refused) exit 1
       if (open) noev(lastf)
       if (h != n) fail("expected " n " headings, found " h)
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
@@ -320,12 +323,12 @@ validate_critique() {
       else if (nf < 1 && !fnone) fail("no numbered findings. A pass with nothing wrong writes the one line Findings: none under ## Findings")
       if (need_both && (shots < 1 || diffs < 1)) fail("expected at least one Screenshot and one Diff finding")
       if (code && (shots || frames || nwalkev)) fail("a code-only critique cites Diff lines only")
-      if (code && (!trace || tnodiff)) fail("a code-only critique rests on the diff, so it needs a Trace section that traces it")
+      if (code && !trace) fail("a code-only critique rests on the diff, so it needs a Trace section that traces it")
       if (g != 10 && g != 11) fail("expected 10 or 11 gate rows, found " g + 0)
       if (trace > 1) fail("more than one Trace section")
       if (trace) {
         if (tnodiff) {
-          if (trows > 0) fail("the Trace section says no diff was given but has table rows")
+          fail("the Trace section says no diff was given, so this critique does not count: save the diff and run the Critic again")
         } else {
           if (!tcrit) fail("the Trace section has no Criteria with no change line")
           if (!tnot) fail("the Trace section has no Not traced line")
@@ -1265,8 +1268,21 @@ check "fixture: the old two-evidence fixture is still rejected" \
 # The Trace section: optional for an older critique, strict when present. Each bad fixture fails for one reason.
 check "fixture: critique-good-trace.md validates, with a scope creep row, a spec gap row and AC rows" \
   bash -c 'bash "$0" --validate-critique "$1" both && grep -Fq "| scope creep |" "$1" && grep -Fq "| spec gap |" "$1" && grep -Fq "| AC1 |" "$1" && ! grep -Fq "## Motion" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace.md"
-check "fixture: critique-good-trace-no-diff.md validates with the literal body and no rows" \
-  bash -c 'bash "$0" --validate-critique "$1" && grep -Fxq "No diff given, nothing traced" "$1" && ! grep -Fq "| Change |" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-no-diff.md"
+check "fixture: a critique that traced nothing because it had no diff is rejected, also with a pass verdict" \
+  rejects_with critique-bad-trace-no-diff.md "says no diff was given, so this critique does not count"
+check "fixture: a refusal is not a critique, and gives that one reason" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s" "$out" | grep -Fq "the Critic refused to run with no diff"' "$HERE/check.sh" "$FIX/critique-bad-refused-no-diff.md"
+critic_refuses_without_diff() {
+  has "$CRITIC" '## No diff, no review' && has "$CRITIC" 'Look for the diff before you read anything else' \
+    && has "$CRITIC" 'If it was not given, the file is missing or empty, or it is cut off, refuse' \
+    && has "$CRITIC" '`Refused: no diff. <what is missing, with the path you looked at>`' \
+    && has "$CRITIC" 'one option without its diff is enough to refuse' && ! has "$CRITIC" 'No diff given, nothing traced' \
+    && has "$BUILD" '`git diff main...HEAD --output=.atelier/branch.diff`' && has "$WRAP" '`git diff main...HEAD --output=.atelier/branch.diff`' \
+    && has "$BUILD" 'A reply that starts `Refused: no diff` is not a critique and not a pass' \
+    && has "$BUILD" 'If it refuses twice, stop and tell the user' && has "$WRAP" 'If it refuses twice, stop and tell the user' \
+    && has "$WRAP" 'A critique that says `No diff given, nothing traced` is never reused'
+}
+check "critic, build, wrap: no diff, no review. The diff is saved first, a refusal is never a pass and never reused" critic_refuses_without_diff
 check "fixture: a scope creep row matches a finding whose reason names its file, and Trace sits before Motion" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "app/orders/table.css" "$1" && grep -Fq "Diff: app/orders/table.tsx:31" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-motion-reason-match.md"
 check "fixture: a scope creep finding and a spec gap line that name the file without its folder, at another line, validate" \
@@ -1354,7 +1370,7 @@ rm -rf "$NT_DIR"
 check "fixture: two Trace sections are rejected" \
   rejects_with critique-bad-trace-two-sections.md "more than one Trace section"
 check "fixture: the no-diff literal followed by table rows is rejected" \
-  rejects_with critique-bad-trace-no-diff-with-rows.md "says no diff was given but has table rows"
+  rejects_with critique-bad-trace-no-diff-with-rows.md "says no diff was given, so this critique does not count"
 check "fixture: a Trace section after the Verdict line is rejected" \
   rejects_with critique-bad-trace-after-verdict.md "must come before the Verdict line"
 check "fixture: a line range in Where, an escaped pipe in a note and parentheses in a path validate" \
@@ -1366,7 +1382,7 @@ critic_trace_duties() {
     && has "$CRITIC" 'Go through the diff by change, not by line' \
     && has "$CRITIC" '`scope creep`' && has "$CRITIC" '`spec gap`' \
     && has "$CRITIC" 'A spec gap is not a finding' && has "$CRITIC" 'never forces `revise` on its own' \
-    && has "$CRITIC" 'Do not trace what you cannot see' && has "$CRITIC" '`No diff given, nothing traced`' \
+    && has "$CRITIC" 'Do not trace what you cannot see' \
     && has "$CRITIC" 'There is no gate of its own for the Trace' \
     && [ "$(grep -n '^## AI output' "$CRITIC" | cut -d: -f1)" -lt "$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1)" ] \
     && [ "$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1)" -lt "$(grep -n '^## Motion' "$CRITIC" | cut -d: -f1)" ]
@@ -1378,7 +1394,7 @@ template_trace_section() {
     && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
-    && grep -Fq '`No diff given, nothing traced`' "$CRITIQUE_TEMPLATE" \
+    && grep -Fq '`Refused: no diff. <what is missing>`' "$CRITIQUE_TEMPLATE" \
     && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '| scope creep |' \
     && awk 'f; /^# Example/{f=1}' "$CRITIQUE_TEMPLATE" | grep -Fq '| spec gap |'
 }
@@ -1404,7 +1420,6 @@ builder_diverge_structure() {
 }
 critic_diverge_repaint() {
   has "$CRITIC" "Trace each option from its own \`<worktree>/.atelier/branch.diff\`" \
-    && has "$CRITIC" 'Only an option with no diff file gets the literal no-diff body' \
     && has "$CRITIC" 'from their shots at the same state and breakpoint, not from the Builder'"'"'s `Structure:` lines alone' \
     && has "$CRITIC" 'with a different skin, is a repaint' && has "$CRITIC" 'cite one shot of each' \
     && has "$CRITIC" 'cannot be a top pick, and ranks below the option it repaints' \
@@ -1901,8 +1916,8 @@ pr_template_lines() {
 check "template: pr.md has both required lines at the left edge, both door words and a filled example" pr_template_lines
 
 # The validator, on the Walk section. Each bad fixture fails for exactly one reason.
-check "fixture: critique-good-walk.md validates, with a Walk finding whose step has a row, after a no-diff Trace" \
-  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Walk: .atelier/walk/gear-desk-flawed/step-02.png" "$1" && grep -Fq "| 2 |" "$1" && grep -Fxq "No diff given, nothing traced" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk.md"
+check "fixture: critique-good-walk.md validates, with a Walk finding whose step has a row, after the Trace" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "Walk: .atelier/walk/gear-desk-flawed/step-02.png" "$1" && grep -Fq "| 2 |" "$1" && grep -Fq "| AC1 |" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk.md"
 check "fixture: a clean walk validates with the facts line and one sentence, no table and no Walk finding, right after Spec drift" \
   bash -c 'bash "$0" --validate-critique "$1" && ! grep -Fq "| Step |" "$1" && ! grep -Fq "Walk: " "$1" && ! grep -Fq "## Trace" "$1"' "$HERE/check.sh" "$FIX/critique-good-walk-clean.md"
 check "fixture: a not-walked critique validates with the one-line body" \

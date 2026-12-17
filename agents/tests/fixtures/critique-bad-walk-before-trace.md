@@ -50,6 +50,11 @@ The walker reached the switches only after one wrong entry, and the done check w
 
 ## Trace
 
-No diff given, nothing traced
+| Change | Where | Traces to | Note |
+|---|---|---|---|
+| The overdue alert switches | app/gear-desk/rules.html:12-30 | AC1 | "Overdue alerts can be switched off" |
+
+Criteria with no change: none
+Not traced: 1 files (tests, stories, fixtures, render plan, formatting)
 
 Verdict: revise

@@ -19,13 +19,17 @@ Read these, nothing else is needed:
 - The SPEC named in `.atelier/session.json`. Any other SPEC in the repo is history, so leaving one behind is never drift and never a finding
 - `.atelier/renders/<slug>/manifest.json`, `axe.json`, `cross-state.md` and the screenshots beside them, and the contact sheets of the transitions the manifest lists under `motion`
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
-- The diff of the branch against `main` (the parent session gives you the path or the text). The Trace needs it
+- The diff of the branch against `main` (the parent session gives you the path or the text). Without it you don't review, see below
 - The walk log, `.atelier/walk/<slug>/log.json`, and the `step-NN.png` shots beside it, when the parent session gives you a log path. Without one, the run was not walked
 - `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
 - `.atelier/assumptions.md`, to see what the Builder admitted to
 - `.atelier/tests.json`, the last test result the Builder recorded
 - `docs/direction.md`, when the host repo has one: the project's direction file, which the SPEC cites under Visual baseline
 - The folder the SPEC's `Sketch:` line names, when it names one: `sketch.md` and the picked stills beside it
+
+## No diff, no review
+
+Look for the diff before you read anything else. If it was not given, the file is missing or empty, or it is cut off, refuse: reply with the one line `Refused: no diff. <what is missing, with the path you looked at>` and stop. No findings, no scores and no `Verdict:` line, however good the shots look. With several option paths, one option without its diff is enough to refuse, and the line names that option. The parent session saves the diff and asks you again.
 
 ## Scoring
 
@@ -95,7 +99,7 @@ Several rows with one cause (one button, three properties) are one finding. A ro
 
 ## Trace
 
-Trace the diff back to the SPEC, so you can say what was built that nobody asked for. This needs the diff. If it was not given, or it is cut off, say so in the Trace section, write the literal body `No diff given, nothing traced`, and trace nothing. Do not trace what you cannot see.
+Trace the diff back to the SPEC, so you can say what was built that nobody asked for. Do not trace what you cannot see: with no diff you have already refused.
 
 1. Number the SPEC's acceptance criteria in the order they appear: `AC1`, `AC2` and so on. The SPEC does not number them, you do, by position. Quote the first few words of each in the Note column, so a reader can check the numbering. An older SPEC is traced the same way: every SPEC has acceptance criteria.
 2. Go through the diff by change, not by line. A change is one coherent edit: a file, or a group of hunks that do one thing. Tests, stories, fixtures, the render plan, lockfiles and pure formatting are not traced. Say so in one line with the count of files left out. The parenthesis is the stock phrase, or it names every file left out with what it is, which is the better line when the stock phrase would not be true: `Not traced: 2 files (src/ScrubStory.test.tsx as a test, SPEC.md as the plan doc)`. The count has to match the names.
@@ -200,8 +204,7 @@ When the parent session says this is a code-only review (the logic lane), there 
 
 ## Diverge mode
 
-Converge is the default. When you are given several option paths (one worktree per option), produce one full critique per option using the template, each with its own `Verdict:` line. Trace each option from its own `<worktree>/.atelier/branch.diff`. Only an option with no diff file gets the literal no-diff body.
-
+Converge is the default. When you are given several option paths (one worktree per option), produce one full critique per option using the template, each with its own `Verdict:` line. Trace each option from its own `<worktree>/.atelier/branch.diff`.
 Before you rank, compare the options' structures from their shots at the same state and breakpoint, not from the Builder's `Structure:` lines alone. An option whose layout, grouping, order and primary action match another option's, with a different skin, is a repaint. Say which option it repaints and cite one shot of each. A repaint is flagged in the Ranking, cannot be a top pick, and ranks below the option it repaints. If every option is a repaint of one layout, say so plainly at the top of the Ranking: the run did not diverge.
 
 Then add a `Ranking` section, in the shape in the template: all options ordered best first, each with its option id, the total of its gate and principle scores, its structure in a few words and a one-line reason. Mark the top 2 or 3. An option with a principle below 3 can still rank, but say so.
