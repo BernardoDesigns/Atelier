@@ -746,3 +746,11 @@ Shows up as: Small type in that state falls under 4.5:1, and axe does not see it
 Instead: Give the dimmed state as the lowest strength the direction allows for text, and compute the contrast from the tokens before the build.
 Source: wrap:2026-12-16 (my generalisation)
 Status: draft
+
+### F93
+Name: A focus ring nobody asked for
+Trap: Code moves focus when a layer opens or a page loads, and trusts `:focus-visible` to hide the ring from a person who never touched the keyboard.
+Shows up as: A ring or underline on the first button after a mouse click, or on page load, because the browser can report a control focused by script as `:focus-visible`.
+Instead: Show the focus look only after keyboard use. When a pointer opened the layer, put focus on the layer itself (`tabindex="-1"`, no ring) and not on its first control. When the keyboard opened it, focus the first control and show the ring. Don't move focus on page load. Test both ways in, and the page as it loads.
+Source: wrap:2026-12-17 (my generalisation)
+Status: draft
