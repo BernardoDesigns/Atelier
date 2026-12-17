@@ -43,6 +43,9 @@ Promises:
 - overridden
 - out of scope
 - answers with actions
+- least room
+- selected
+- shortest content
 
 ## Data to cover
 

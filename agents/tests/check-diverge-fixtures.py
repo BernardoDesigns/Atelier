@@ -28,8 +28,8 @@ missing = gate.spec_gate(text)
 if missing:
     problems.append("SPEC.md fails the reference gate: " + str(missing))
 _, body = gate.sections(text)
-if gate.state_names(body) != ["default"]:
-    problems.append("SPEC.md states are not exactly: default")
+if gate.active_states(body) != ["default"]:
+    problems.append("SPEC.md states that get a render are not exactly: default")
 
 for n in (1, 2, 3, 4):
     try:

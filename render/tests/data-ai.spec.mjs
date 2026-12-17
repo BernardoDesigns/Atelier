@@ -52,7 +52,7 @@ test('the plan from the AI and data SPEC has a target for every ugly case and AI
 });
 
 test('rendering the fixture gives a shot for each ugly case and AI state, with the planted overflow at 375', async () => {
-  test.setTimeout(210000); // 14 states x 6 shots
+  test.setTimeout(255000); // 17 states x 6 shots
   const states = statesFromSpec(await readFile(specFile, 'utf8'));
   const dir = await mkTmp();
   const planFile = path.join(dir, 'plan.json');
