@@ -2339,6 +2339,14 @@ check "owed: lanes.md, wrap and both templates ask for the owner and the lane, a
   bash -c 'grep -q "^## What is owed$" "$1" && grep -Fq "goes in that lane'"'"'s status file instead, word for word" "$2" && grep -Fq "Owner: <who>, this lane." "$2" \
     && grep -Fq "Owner: Bernardo, this lane." "$3" && grep -Fq "Owner: Bernardo, this lane." "$4"' _ "$ROOT/disciplines/lanes.md" "$WRAP" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-status.md"
 check "owed: build reads the status file of the lane the work is in" has "$BUILD" 'read the one whose title names the lane this work is in'
+# N13: a shipped SPEC is history. The stamp itself is proven in guardrails/tests/lanes.sh.
+check "retire: wrap stamps after the PR exists and before the marker closes, on the build's branch" \
+  bash -c 'c=$(grep -n "^gh pr create .*pr-body.md$" "$0" | tail -n 1 | cut -d: -f1); s=$(grep -n "spec-status.sh --ship <SPEC path> <PR number>$" "$0" | cut -d: -f1); e=$(grep -n "session-close.sh$" "$0" | tail -n 1 | cut -d: -f1)
+    [ "$c" -lt "$s" ] && [ "$s" -lt "$e" ] && grep -Fq "by name, on the build branch" "$0"' "$WRAP"
+check "retire: build checks the SPEC before it opens anything, and stops on history" \
+  bash -c 's=$(grep -n "spec-status.sh <SPEC path>" "$0" | cut -d: -f1); o=$(grep -n "session-open.sh <SPEC path>" "$0" | head -n 1 | cut -d: -f1); [ "$s" -lt "$o" ] && grep -Fq "Anything but exit 0 means stop" "$0"' "$BUILD"
+check "retire: the Builder, the Critic and every session are told a shipped SPEC is history" \
+  bash -c 'grep -Fq "says \`superseded by\`, stop and hand back" "$0" && grep -Fq "Any other SPEC in the repo is history" "$1" && grep -Fq "the code and its checks are the truth" "$2"' "$BUILDER" "$CRITIC" "$ROOT/global/CLAUDE.md"
 st twonext $'S4b-2b.\nThen S5.' ''
 check "status: a two-line Next fails" st_says "$STMP/twonext.md" fail '## Next has 2 lines'
 printf '# Atelier status\n\n## Next\n\nS4b-2b.\n\n## Decisions\n\n- 2026-12-06: a call.\n\n## Owed\n\n- x: owed to S5.\n' > "$STMP/order.md"

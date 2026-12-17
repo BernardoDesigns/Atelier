@@ -542,6 +542,12 @@ def main(argv):
     folder = sketch_gate(sections(text)[1])[1]
     if folder and not os.path.isfile(os.path.join(folder, "sketch.md")):
         problems.append(f"Visual baseline: no sketch.md in {folder}/ (read from the host repo's root, where this runs)")
+    head = re.sub(r"<!--.*?-->", "", re.split(r"^## ", text, maxsplit=1, flags=re.M)[0], flags=re.S)
+    for old in re.findall(r"^Replaces: (.+?)\s*$", head, flags=re.M):
+        if not os.path.isfile(old):
+            problems.append(f"Replaces: no SPEC at {old} (read from the host repo's root, where this runs)")
+        elif os.path.samefile(old, argv[1]):
+            problems.append("Replaces: a SPEC can't replace itself")
     for p in problems:
         print("SPEC gate: " + p)
     if problems:

@@ -29,6 +29,10 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 - The Design Director is the one exception, because routing to `/eames` or `/rand` is its whole job.
 - Telling the user which command to type next, for example `/wrap` to close the session, is not invoking it.
 
+## A shipped SPEC is history
+
+- When a SPEC's `Status:` line says `shipped` or `superseded by`, the code and its checks are the truth. If you are pointed at one to work from, say so first and name the SPEC that replaced it, if one did. Never build from it.
+
 ## Contracts
 
 Atelier keeps its shared standards in four files at the root of the Atelier checkout, reachable at `~/.claude/atelier/`. Read the ones your task needs.

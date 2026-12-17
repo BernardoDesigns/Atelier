@@ -753,6 +753,16 @@ with tempfile.TemporaryDirectory() as host:
     open(os.path.join(host, "docs", "sketches", "edit-bar", "sketch.md"), "w").close()
     r = in_host()
     check("the gate command accepts it once the record is there", r.returncode == 0 and r.stdout == "Exceptions: none\n", r.stdout)
+    # N13: a Replaces line under the title names a SPEC that is really there, and not this one.
+    open(os.path.join(host, "old.md"), "w").close()
+    for old, want in [("old.md", "Exceptions: none\n"), ("gone.md", "SPEC gate: Replaces: no SPEC at gone.md"), ("SPEC.md", "SPEC gate: Replaces: a SPEC can't replace itself")]:
+        with open(os.path.join(host, "SPEC.md"), "w", encoding="utf-8") as f:
+            f.write(fix.replace("\n## Goal", f"\nReplaces: {old}\n\n## Goal", 1))
+        r = in_host()
+        check(f"the gate command on Replaces: {old}", r.stdout.startswith(want) and r.returncode == (0 if old == "old.md" else 1), r.stdout)
+check("spec-writing.md looks for an earlier SPEC of the surface, asks before Replaces, and never overwrites a shipped one",
+      "search the repo for files that start `# SPEC:`" in skill and "Ask whether this SPEC replaces it. On a yes" in skill
+      and "One that shipped is never overwritten" in skill and "Replaces: docs/specs/edit-bar.md" in read(tpl_p).split("## Goal")[0])
 
 # U12: the walk plan is stamped with a hash of the SPEC's Core task line, and /build compares hashes.
 # Done when: a one-word change to the core task line makes the next build say not walked.
