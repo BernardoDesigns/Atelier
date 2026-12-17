@@ -359,8 +359,18 @@ const PAGE_INIT = String.raw`(() => {
       }
     } catch {}
     if (!easings.size) easings.add('linear');
+    // Coming in or going out, read from opacity: from nothing to something, or back. A run played backwards swaps.
+    let fades = null;
+    try {
+      const ks = eff.getKeyframes();
+      const ends = [ks[0].opacity, ks[ks.length - 1].opacity].map(Number);
+      const backwards = /^(alternate-)?reverse$/.test(timing.direction || '') !== (a.playbackRate < 0);
+      if (backwards) ends.reverse();
+      if (ends[0] < 0.01 && ends[1] > 0.01) fades = 'in';
+      else if (ends[0] > 0.01 && ends[1] < 0.01) fades = 'out';
+    } catch {}
     const rec = {
-      type, property, scrollLinked: scrollLinked(a),
+      type, property, fades, scrollLinked: scrollLinked(a),
       element: target ? descOf(target) + pseudo : '(no target)',
       path: target ? M.paths[String(idOf(target))] + pseudo : '(no target)',
       // A scroll-linked animation's duration is not time (null: not token-checked, its easing still is).
@@ -922,8 +932,37 @@ const withUnchecked = (result, cap, keys) => {
   return { ...result, details: { ...(result.details || {}), unchecked: { ...((result.details || {}).unchecked || {}), ...picked } } };
 };
 
+// A curve eases in when it is clearly behind at half time: ease-in is at 0.32 there, linear and ease-in-out at 0.5.
+export function easesIn(easing) {
+  const m = /^cubic-bezier\((.+)\)$/.exec(normalizeEasing(easing) || '');
+  if (!m) return false;
+  const [x1, y1, x2, y2] = m[1].split(',').map(Number);
+  const at = (p1, p2, t) => 3 * p1 * t * (1 - t) ** 2 + 3 * p2 * t * t * (1 - t) + t ** 3;
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (at(x1, x2, mid) < 0.5) lo = mid; else hi = mid; }
+  return at(y1, y2, lo) < 0.45;
+}
+// Taste T45: what enters eases out. An element enters when it fades in from nothing, and its other animations
+// (the slide beside the fade) count too, unless it also leaves in the same film. Loops and scrubs are not entries.
+export function enteringEaseIn(observed) {
+  const at = (o) => o.path || o.element;
+  const paths = (way) => new Set(observed.filter((o) => o.fades === way).map(at));
+  const ins = paths('in');
+  const outs = paths('out');
+  return observed
+    .filter((o) => !o.infinite && !o.scrollLinked && (o.fades === 'in' || (!o.fades && ins.has(at(o)) && !outs.has(at(o)))))
+    .flatMap((o) => o.easings.filter(easesIn).map((value) => (
+      { key: stableKey(at(o), o.property, `entering ${value}`), kind: 'entering', element: o.element, path: at(o), property: o.property, value })));
+}
+
 export function checkTokens(tokens, cap) {
-  if (!tokens) return { status: 'not-checked', reason: 'no motion tokens file given (pass --motion-tokens <file>)' };
+  const entering = enteringEaseIn(cap.observed);
+  const said = `${entering.length} animation(s) ease in on an element that is entering (T45)`;
+  if (!tokens) {
+    const reason = 'no motion tokens file given (pass --motion-tokens <file>)';
+    return entering.length ? { status: 'not-checked', reason: `${reason}; ${said}`, details: { violations: entering } } : { status: 'not-checked', reason };
+  }
   const observed = cap.observed;
   const js = cap.jsDriven;
   // Canvas, video and closed shadow roots can hold motion no Animation object describes, so tokens says so too.
@@ -958,6 +997,9 @@ export function checkTokens(tokens, cap) {
       }
     }
   }
+  // An ease-in the tokens file allows (for exits, say) is still wrong on an entry. One that is off token is listed already.
+  const offToken = violations.length;
+  for (const v of entering) if (allowedEasings.has(normalizeEasing(v.value))) push(v);
   // pass means every animation was compared in full, duration and easing, and is on token. A scroll-linked one
   // has no duration to compare and a JS-driven element has nothing to compare at all, so with either in the
   // window the status is not-checked and the reason counts what was and was not compared (finding 13).
@@ -965,7 +1007,12 @@ export function checkTokens(tokens, cap) {
   const full = observed.length - partial;
   const details = { animations: observed.length, checkedInFull: full, easingOnly: partial, violations };
   let result;
-  if (violations.length) result = { status: 'fail', reason: `${violations.length} off-token value(s) in ${observed.length} animation(s)`, details };
+  if (violations.length) {
+    const why = [];
+    if (offToken) why.push(`${offToken} off-token value(s) in ${observed.length} animation(s)`);
+    if (entering.length) why.push(said);
+    result = { status: 'fail', reason: why.join('; '), details };
+  }
   else if (!partial && !js.length) result = { status: 'pass', reason: `${observed.length} animation(s), all durations and easings on token`, details };
   else {
     const parts = [`${full} of ${observed.length} animation(s) checked in full (duration and easing) and on token`];
