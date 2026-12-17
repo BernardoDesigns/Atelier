@@ -471,3 +471,93 @@ Draggable surfaces show grab at rest and grabbing while held, and grabbing holds
 Source: wrap:2026-12-09 finding 1
 Check: Does every draggable surface show grab at rest and grabbing while held, until release, also when the pointer leaves it?
 Status: draft
+
+### C78
+A transition the SPEC marks not filmable gets an Owed line in the status file naming where it will first be filmed.
+Source: wrap:2026-12-10
+Check: Does every not filmable transition in the SPEC have an Owed line in the status file that names a page or ticket?
+Status: draft
+
+### C79
+On a surface that already trades the foreground and ground colors, selected text trades them back, so a selection is never the same color as the surface under it.
+Source: wrap:2026-12-10 finding 7
+Check: Does every filled surface that holds selectable text have a selection style that differs from the surface?
+Status: draft
+
+### C80
+Anything that floats over the page carries a 1px line in the opposite token around it, so it reads on both grounds.
+Source: wrap:2026-12-11 (my generalisation)
+Check: Does every floating element (a bar, a frame, a handle) have a 1px line in the opposite token around it?
+Status: draft
+
+### C81
+A scrolling strip of controls shows each control whole or not at all: no control is cut at the strip's edge or beside a pinned control.
+Source: wrap:2026-12-11 finding 3
+Check: At rest, is every control in a scrolling strip either fully visible or fully out of view?
+Status: draft
+
+### C82
+A hover or focus line around an element is drawn with outline, never a border, so the element's box cannot shift.
+Source: wrap:2026-12-12 (my generalisation)
+Check: Is every hover or focus line around an element drawn with outline and not a border?
+Status: draft
+
+### C83
+When an element is hovered and focused at once, it shows its focus ring alone.
+Source: wrap:2026-12-12 (my generalisation)
+Check: Does an element that is hovered and focused at once show only its focus ring?
+Status: draft
+
+### C84
+A criterion names a color by its token, never by the color's literal name, so it trades in dark.
+Source: wrap:2026-12-12 (my generalisation)
+Check: Does every criterion that names a color name its token and not the color's literal name?
+Status: draft
+
+### C85
+A state that looks the same as default is proven by a play and is not listed under States to cover, unless the spec gate asks for it by name.
+Source: wrap:2026-12-12 (my generalisation)
+Check: Apart from the names the spec gate asks for, is every state under States to cover one that looks different from default?
+Status: draft
+
+### C86
+Any anchored layer's SPEC lists a "least room" state, its anchor at the page floor in a short viewport with its tallest content, and one gate test opens it there.
+Source: wrap:2026-12-12 (my generalisation)
+Check: Does every SPEC with an anchored layer list a least-room state, and does a gate test open the layer there?
+Status: draft
+
+### C87
+A style that must win over a third-party stylesheet is proven inside the real host, or the proof is listed as owed.
+Source: wrap:2026-12-16
+Check: Is every style that has to beat a third-party stylesheet proven in the real host, or on an Owed line?
+Status: draft
+
+### C88
+A look that two things share means only one of them at a time: while one is on the screen, the other is not drawn.
+Source: wrap:2026-12-16
+Check: For every look that two things share, is only one of them ever drawn at a time?
+Status: draft
+
+### C89
+A kit story shows an element at fixed values and never re-implements the rules of the lane that will place it.
+Source: wrap:2026-12-16
+Check: Is every kit story free of placing rules that belong to the lane that mounts the element?
+Status: draft
+
+### C90
+An edit state of a public component wraps the public component and never edits it.
+Source: wrap:2026-12-16
+Check: Is every public component unchanged by the edit state built around it?
+Status: draft
+
+### C91
+A sketch that shows UI which already exists is built from the real components (Storybook or the real build), state by state, and is never redrawn by hand. Hand drawing is only for the parts that are new.
+Source: wrap:2026-12-16
+Check: Is every existing component in the sketch rendered from the shipped code, with only the new parts drawn by hand?
+Status: draft
+
+### C92
+A status signal (its shape, color, words and behavior) means the same thing on every page that shows it, and changes only when the owner approves that change by name.
+Source: wrap:2026-12-16 (my generalisation)
+Check: For every state, does each page show the same signal as the reference page, with any changed signal approved by name?
+Status: draft
