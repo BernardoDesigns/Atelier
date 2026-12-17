@@ -184,6 +184,18 @@ found "Finding: $WORDS"
 expect "found: committed word for word it goes through, and that commit makes nothing stale" "$code" "$err"
 found "Finding: $WORDS"$'\n'"Finding: and a second one that was never kept"
 expect "found: each of two findings is checked" "$(says "a second one that was never kept': it isn't in"; echo $?)" "exit $code: $err"
+# 4a-3. a reversal is logged in the body and the file (U32)
+ROW='| 2026-12-16 10:48 | Photo layout: built B, the owner picked A [centred] | preview, before merge | 2 minutes of CSS |'
+flip() { pr quick-fix "Lane: quick fix" "## Reversals" "" "| When | What flipped | Caught at | Cost |" "|---|---|---|---|" "$1"; }
+KEPT=""
+flip "$ROW"
+expect "flip: a row that isn't in the findings file is blocked" "$(says "isn't in docs/atelier-findings.md. Add the row"; echo $?)" "exit $code: $err"
+KEPT=$ROW
+flip "$ROW"
+expect "flip: with the same row committed it goes through" "$code" "$err"
+KEPT='| 2026-12-16 10:48 | Photo layout |  | 2 minutes |'
+flip "$KEPT"
+expect "flip: a row with an empty cell is blocked" "$(says "needs four filled cells"; echo $?)" "exit $code: $err"
 KEPT=""
 
 FLOOR=""

@@ -88,6 +88,24 @@ Every lane leaves what it learned, quick fixes included, because the cause of on
 - Delete a line when the code makes its trap impossible, in the PR that does it.
 - Every PR adds to this file, so the one owner rule below doesn't cover it. On a conflict, keep both sides.
 
+## What flipped
+
+A build also teaches the direction something. When a call that was made gets reversed (a pick, a layout, a rule, a scope), log it as one row:
+
+```
+## Reversals
+
+| When | What flipped | Caught at | Cost |
+|---|---|---|---|
+| 2026-12-16 10:48 | Photo layout: built B, the owner picked A, centred | preview, before merge | 2 minutes of CSS |
+```
+
+- **What flipped** names both sides, so the next build knows which one lost. **Caught at** says where (sketch, build, preview, review) and whether that was before or after the merge. **Cost** is time or rework, as near as you can tell, and `none` is an answer.
+- A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet.
+- It's a log, not blame. Write your own flipped recommendations down too.
+- The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match. With nothing flipped, leave the section out of the PR body.
+- **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or the line `Nothing flipped today.`
+
 ## What is owed
 
 A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body and in a status file, holds one debt and ends with who owes it and where:

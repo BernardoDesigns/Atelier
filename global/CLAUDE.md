@@ -33,6 +33,10 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 
 - When a SPEC's `Status:` line says `shipped` or `superseded by`, the code and its checks are the truth. If you are pointed at one to work from, say so first and name the SPEC that replaced it, if one did. Never build from it.
 
+## End of a working day
+
+- When the user closes the day, the last message of a session that built something carries a table of the calls that flipped that day: when, what flipped, caught at, cost. With none, say `Nothing flipped today.` The form is under "What flipped" in `~/.claude/atelier/disciplines/lanes.md`.
+
 ## Contracts
 
 Atelier keeps its shared standards in four files at the root of the Atelier checkout, reachable at `~/.claude/atelier/`. Read the ones your task needs.

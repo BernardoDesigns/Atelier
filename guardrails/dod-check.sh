@@ -802,6 +802,24 @@ _dod_finding() { # <cwd> <body>
 - pr body: no line starting 'Finding:'. Add what this build ran into and what to do instead, or: Finding: none, <reason>"
 }
 
+# A call that flipped is logged (disciplines/lanes.md, "What flipped"): each table row under
+# "## Reversals" in the PR body fills its four cells and is in the committed findings file, word for
+# word. No section means nothing flipped, which only the session can know.
+_dod_reversals() { # <cwd> <body>
+    local row why file
+    file=$(git -C "$1" show "HEAD:./docs/atelier-findings.md" 2>/dev/null | tr -d '\r')
+    while IFS= read -r row; do
+        why=""
+        if ! [[ $row =~ ^\|([^|]*[^|[:space:]][^|]*\|){4}[[:space:]]*$ ]]; then
+            why="needs four filled cells: when, what flipped, where it was caught, what it cost"
+        elif ! grep -Fqx -- "$row" <<<"$file"; then
+            why="isn't in docs/atelier-findings.md. Add the row there under ## Reversals, word for word, and commit it"
+        fi
+        [ -z "$why" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: the Reversals row '$row' $why."
+    done < <(awk '/^## /{ on = ($0 ~ /^## Reversals[ \t]*$/); next } on && /^\|/ && !/^\| *When *\|/ && !/^[|: -]+$/' <<<"$2")
+}
+
 # The SPEC's Goal line "Core task done when:" (item 10). Each quoted string in it, or the whole
 # text when it quotes nothing, is proven in the PR body or owed. A proof is trusted only against
 # the walk log at .atelier/walk/<walk plan slug>/log.json, and only when that log ended after the
@@ -936,6 +954,7 @@ _dod_lane_line() { # <cwd> <body>
     printf '%s\n' "$2" | grep -Eq "^Lane: $say(\. .*)?[[:space:]]*$" || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: no line that names this build's lane. Add: Lane: $say"
     _dod_finding "$1" "$2"
+    _dod_reversals "$1" "$2"
     dod_floor "$1" "$2"
     PR_BODY_MISSING="$PR_BODY_MISSING
 $FLOOR_MISSING"

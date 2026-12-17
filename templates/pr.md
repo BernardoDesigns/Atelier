@@ -42,6 +42,10 @@ Finding: <what bit. Instead: what to do>
 
 <The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>
 
+## Reversals
+
+<One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in docs/atelier-findings.md. The form is in disciplines/lanes.md. Delete this section when nothing flipped.>
+
 ## Critique
 
 <The Critic's verdict line and the ranked findings, one line each.>
