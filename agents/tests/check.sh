@@ -4,7 +4,7 @@
 #   bash agents/tests/check.sh                          run every check
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
 #   bash agents/tests/check.sh --validate-critique F --direction D    the same, and the Direction section is required
-#   bash agents/tests/check.sh --validate-critique F --spec S         the same, reading S for gate exceptions
+#   bash agents/tests/check.sh --validate-critique F --spec S         the same, reading S for gate exceptions and its Sketch: line
 #   bash agents/tests/check.sh --validate-critique F --code-only      a logic lane critique: no render, the screen rows are n/a
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
@@ -57,18 +57,20 @@ sorted_list() {
 # section) from before G11 existed must still validate, and so must one from before the
 # Trace or the Walk existed. Trace and Walk are strict when present.
 template_headings() {
-  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk' -e 'Proof' -e 'Direction'
+  awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | grep -vx -e 'Ranking' -e 'Motion' -e 'Trace' -e 'Walk' -e 'Proof' -e 'Direction' -e 'Sketch'
 }
 
 # Validate a critique file against the template. Prints reasons, returns 1 on failure.
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local req both=${2-} dir=${3-} spec=${4-} code=${5-} exc=""
+  local req both=${2-} dir=${3-} spec=${4-} code=${5-} exc="" sketch=""
+  # N12: the folder the SPEC's Sketch: line names. None, a missing line or a missing SPEC leaves it empty.
+  [ -z "$spec" ] || sketch=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$spec" 2>/dev/null | head -1)
   req=$(template_headings | paste -sd'|' -)
   # The motion checks the SPEC's G11 line excepts, from the reader the stop hook and the harness use.
   [ -z "$spec" ] || exc=$(bash "$ROOT/guardrails/spec-exceptions.sh" "$spec" --motion | cut -f1 | paste -sd'|' -)
-  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v exc="$exc" -v code="$code" '
+  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v need_sketch="$sketch" -v exc="$exc" -v code="$code" '
     function fail(m) { print "  " m; bad = 1 }
     # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
     function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
@@ -115,6 +117,13 @@ validate_critique() {
         prev = "Direction"
         next
       }
+      if (name == "Sketch") {
+        sksec++; sec = "Sketch"
+        if (prev != "Motion" && prev != "Direction") fail("the Sketch section must come after Motion, or after Direction when there is one")
+        if (v > 0) fail("the Sketch section must come before the Verdict line")
+        prev = "Sketch"
+        next
+      }
       h++; H[h] = name; sec = name; prev = name; next
     }
     sec == "Spec drift" { drift = drift "\n" $0 }
@@ -123,6 +132,7 @@ validate_critique() {
       nf++; lastf = nf; open = 1; freason[nf] = $0
       if ($0 ~ /scope creep/) fscope[nf] = 1
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
+      fheavy[nf] = curheavy
       if (curheavy) heavy = 1
       # U14: a broken promise is at least major and tagged Spec gap, whatever the SPEC allowed.
       if ($0 ~ /breaks the promise/ && $0 !~ /^[0-9]+\. Severity: (blocker|major)\. Spec gap: breaks the promise "[^"]+"/)
@@ -218,6 +228,14 @@ validate_critique() {
         dk = $0; sub(/:.*$/, "", dk); dline[dk]++
         if ($0 ~ /: broken, finding /) { db = $0; sub(/^[^:]*: broken, finding /, "", db); sub(/\..*$/, "", db); dbroken[++ndb] = db + 0 }
       } else fail("a Direction line names a section of the direction file (Type, Motion stack, References, Palette, Motifs or Never), then holds. <what you compared>, broken, finding <n>. <what>, or not checked. <why>: " $0)
+      next
+    }
+    # N12 part 3: the build against the sketch the owner picked. A departure is a finding, or the SPEC asked for it.
+    sec == "Sketch" && NF && $0 !~ /^Verdict:/ {
+      if ($0 ~ /^(Structure|Settings): (matches\. [^ ]|departs, finding [0-9]+\. [^ ]|departs, the SPEC asks for it\. [^ ]|not checked\. [^ ])/) {
+        sk = $0; sub(/:.*$/, "", sk); skline[sk]++
+        if ($0 ~ /^[A-Za-z]+: departs, finding /) { sb = $0; sub(/^[^:]*: departs, finding /, "", sb); sub(/\..*$/, "", sb); skfind[++nsk] = sb + 0; skname[nsk] = sk }
+      } else fail("a Sketch line starts Structure: or Settings:, then matches. <what you compared>, departs, finding <n>. <what>, departs, the SPEC asks for it. <what>, or not checked. <why>: " $0)
       next
     }
     sec == "Walk" && /^Outcome:/ {
@@ -361,6 +379,14 @@ validate_critique() {
       } else {
         for (j in fdir) if (fdir[j]) { fail("a finding cites the direction file, so the critique needs a ## Direction section after Motion: one line each for Type, Motion stack and References"); break }
       }
+      if (sksec > 1) fail("more than one Sketch section")
+      if (sksec) {
+        if (skline["Structure"] != 1 || skline["Settings"] != 1) fail("the Sketch section needs exactly one Structure: line and one Settings: line")
+        for (i = 1; i <= nsk; i++) {
+          if (skfind[i] < 1 || skfind[i] > nf) fail("the Sketch section points at finding " skfind[i] ", which is not in Findings")
+          else if (skname[i] == "Structure" && !fheavy[skfind[i]]) fail("finding " skfind[i] " is a structure departure from the picked sketch: it is at least major")
+        }
+      } else if (need_sketch != "") fail("the SPEC builds from the sketch in " need_sketch ", so the critique needs a ## Sketch section before the Verdict: one line each for Structure and Settings")
       if (motion > 1) fail("more than one Motion section")
       if (g == 11 && !motion) fail("the G11 row needs a Motion section")
       if (motion && g != 11) fail("a Motion section needs the G11 row")
@@ -904,7 +930,7 @@ check "critic: asks the three AI output questions across the six AI states, a re
 check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
-  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), then a last line'
+  has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), Sketch (only with a picked sketch), then a last line'
 check_not "self-test: a critic with a fifth evidence kind fails" \
   critic_four_evidence_kinds <(printf '%s\n' '- Every finding cites evidence, exactly one of: `Screenshot: x`, `Diff: <file>:<line>`, `Frames: .atelier/renders/<slug>/<state>.<theme>.<bp>.motion-<name>.sheet.png`, `Walk: .atelier/walk/<slug>/step-NN.png`' 'Video: x.mp4')
 check_not "self-test: a critic with only three evidence kinds fails" \
@@ -1162,7 +1188,7 @@ check "template: Ranking is optional and last"   ranking_last_optional
 template_motion_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)} /^Verdict:/{print "Verdict"}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Verdict|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Sketch|Verdict|Ranking" ] \
     && grep -Fq '"No motion in the SPEC" is a valid one-line body' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '| Transition | tokens | reduced-motion | layout-shift | load-budget | Deterministic | Not inspected |' "$CRITIQUE_TEMPLATE"
 }
@@ -1348,7 +1374,7 @@ critic_trace_duties() {
 template_trace_section() {
   local order
   order=$(awk '/^# Example/{exit} /^## /{print substr($0,4)}' "$CRITIQUE_TEMPLATE" | paste -sd'|' -)
-  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Ranking" ] \
+  [ "$order" = "Core tension|Findings|Rubric scores|Principle scores|Spec drift|Trace|Walk|Proof|Motion|Direction|Sketch|Ranking" ] \
     && grep -Fq '| Change | Where | Traces to | Note |' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Criteria with no change: <AC<n>, ... or none>' "$CRITIQUE_TEMPLATE" \
     && grep -Fq 'Not traced: <n> files (tests, stories, fixtures, render plan, formatting)' "$CRITIQUE_TEMPLATE" \
@@ -1949,6 +1975,29 @@ check "validator: --direction requires the section on a critique with no directi
   bash -c 'out=$(bash "$0" --validate-critique "$1" --direction docs/direction.md); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "the SPEC builds under docs/direction.md, so the critique needs a ## Direction section"' "$HERE/check.sh" "$FIX/critique-good.md"
 check "validator: --direction passes a critique that has the section, and checks its lines" \
   bash -c 'bash "$0" --validate-critique "$1" --direction docs/direction.md && sed "/^References:/d" "$1" > "$2/n.md" && bash "$0" --validate-critique "$2/n.md" --direction docs/direction.md | grep -Fq "needs exactly one References: line"' "$HERE/check.sh" "$FIX/critique-good-direction.md" "$DIR_DIR"
+# N12 part 3: the critique compares the build with the picked sketch. The plant is a build that moved the exit link.
+sk_case() { sed "$1" "$FIX/critique-good-sketch.md" > "$DIR_DIR/s.md"; bash "$HERE/check.sh" --validate-critique "$DIR_DIR/s.md" --spec "${2-$FIX/spec-sketch.md}"; }
+sk_only() { local o; o=$(sk_case "$1"); [ "$(printf '%s\n' "$o" | grep -c .)" -eq 1 ] && printf '%s' "$o" | grep -Fq -- "$2"; }
+check "critic, template and build: a picked sketch is compared, every departure named, and a playable one settles feel only" \
+  bash -c 'grep -Fq "Compare the build with it and name every departure, in a \`## Sketch\` section" "$0" && grep -Fq "A playable sketch settles feel and nothing else" "$0" \
+    && grep -Fq "only the SPEC does" "$0" && grep -Fq "required then. The build against the sketch the owner picked" "$1" \
+    && grep -Fq "requires the critique'"'"'s \`## Sketch\` section" "$2" && grep -Fq "A playable sketch never replaces the Critic" "$2" && grep -Fq "every departure from it" "$2"' "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILD"
+check "fixture: the planted departure is named, as a major finding that cites the picked still, and validates" \
+  bash -c 'grep -q "^1\. Severity: major\. .*docs/sketches/edit-bar/pick-draft\.png" "$0" && grep -q "^Structure: departs, finding 1\. " "$0"' "$FIX/critique-good-sketch.md"
+check "validator: the expected sketch critique passes with its SPEC" sk_case ''
+check "validator: a SPEC that names a sketch refuses a critique with no Sketch section, and only for that" \
+  sk_only '/^## Sketch$/,/^Settings:/d' "the SPEC builds from the sketch in docs/sketches/edit-bar, so the critique needs a ## Sketch section"
+check "validator: Sketch: none, and a SPEC with no Sketch line, ask for no section" \
+  bash -c 'bash "$0" --validate-critique "$1" --spec "$2" && bash "$0" --validate-critique "$1" --spec "$3"' "$HERE/check.sh" "$FIX/critique-good.md" "$FIX/promise/SPEC.md" "$FIX/spec-exceptions.md"
+check "validator: a Sketch section with no Settings line is rejected" sk_only '/^Settings:/d' "needs exactly one Structure: line and one Settings: line"
+check "validator: matches with nothing said after it is rejected" \
+  bash -c 'printf "%s" "$1" | grep -Fq "a Sketch line starts Structure: or Settings:"' _ "$(sk_case 's/^Settings: matches\..*/Settings: matches./')"
+check "validator: a Sketch line that points at a finding that is not there is rejected" \
+  sk_only 's/^Structure: departs, finding 1\./Structure: departs, finding 9./' "points at finding 9, which is not in Findings"
+check "validator: a structure departure graded minor is rejected" \
+  sk_only 's/^1\. Severity: major\./1. Severity: minor./' "is a structure departure from the picked sketch: it is at least major"
+check "validator: a departure the SPEC asks for needs no finding" \
+  sk_case 's/^Structure: departs, finding 1\..*/Structure: departs, the SPEC asks for it. The exit link is on the right, "exit sits beside publish"./'
 # Motion-lab findings 21, 22 and 24: one reader for SPEC gate exceptions, and the critique check uses it.
 EXR="$ROOT/guardrails/spec-exceptions.sh"
 exc_case() { sed "$1" "$FIX/critique-good-motion-excepted.md" > "$DIR_DIR/e.md"; bash "$HERE/check.sh" --validate-critique "$DIR_DIR/e.md" --spec "${2-$FIX/spec-exceptions.md}"; }
