@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { createServer as createNetServer } from 'node:net';
-import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkTmp, cleanupTmp } from './helpers.mjs';
@@ -18,7 +18,9 @@ const root = path.resolve(here, '..');
 const LOG = path.join(here, 'fixtures', 'frozen', 'gear-desk-clean', 'log.json');
 const SITE = path.join(here, 'fixtures', 'walk', 'clean');
 const SLUG_DIR = path.join('.atelier', 'walk', 'gear-desk-clean');
-const freeze = (o) => freezeWalk({ against: 'fake', ...o }); // every walk here runs on fixtures
+// Every walk here runs on fixtures. The planted break costs 15 seconds a run, so only the tests about it plant it.
+const freeze = (o) => freezeWalk({ against: 'fake', check: async () => null, ...o });
+const planted = (o) => freezeWalk({ against: 'fake', ...o });
 const passed = async () => JSON.parse(await readFile(LOG, 'utf8'));
 
 // A throwaway host: the walk log where /build leaves it, the walked site as its built folder, and render's
@@ -35,11 +37,11 @@ async function host(edit, { server = false } = {}) {
 }
 
 // Runs the frozen replays the way a host's CI does: plain Playwright, its own config, no model anywhere.
-function replay(dir) {
+function replay(dir, extra = {}) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(TEST_|PW_|PLAYWRIGHT_(?!BROWSERS_PATH))/.test(k)));
   const cli = path.join(root, 'node_modules', '@playwright', 'test', 'cli.js');
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [cli, 'test', '--config', 'e2e/frozen/playwright.config.ts'], { cwd: dir, env });
+    const child = spawn(process.execPath, [cli, 'test', '--config', 'e2e/frozen/playwright.config.ts'], { cwd: dir, env: { ...env, ...extra } });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -131,6 +133,7 @@ test.describe('freeze, then replay', () => {
     const ok = await run(dir, ['gear-desk-clean', '--serve', 'site', '--against', 'fake']);
     expect(ok.code, ok.out).toBe(0);
     expect(ok.out).toContain('Froze "gear-desk-clean": 4 steps, done-when met at step 4, against: fake.');
+    expect(ok.out).toContain('It can fail: with what done-when looks for hidden, the replay went red.');
     expect(await readFile(replayFile, 'utf8')).toMatch(/^\/\/ against: fake$/m);
     const no = await run(await host((l) => { l.outcome = 'stuck'; }), ['gear-desk-clean', '--serve', 'site', '--against', 'fake']);
     expect(no.code).toBe(1);
@@ -141,6 +144,54 @@ test.describe('freeze, then replay', () => {
     const dir = await host();
     await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
     await expect(freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' })).rejects.toThrow(/only replaced by --refreeze from a newer passed walk/);
+  });
+});
+
+test.describe('a replay has to be able to fail (U22)', () => {
+  const left = (dir) => readdir(path.join(dir, 'e2e')).catch(() => []);
+
+  test('the gear desk walk goes red on a planted break, at its done check and nowhere before', async () => {
+    const dir = await host();
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+    const red = await replay(dir, { ATELIER_PLANTED_BREAK: '1' });
+    console.log(`--- the frozen gear desk walk on a planted break (exit ${red.code}) ---\n${red.out}`);
+    expect(red.code).toBe(1);
+    expect(red.out).toContain('Error: done when {"text":"Saved. Overdue alerts: email only."}');
+    expect(red.out).not.toContain('Error: step');
+    const green = await replay(dir);
+    expect(green.code, green.out).toBe(0);
+  });
+
+  test('a done-when that is only an address is refused, and nothing is left behind', async () => {
+    const dir = await host((l) => {
+      l.steps = l.steps.slice(0, 1);
+      l.doneWhenCondition = { urlPath: new URL(l.steps[0].urlAfter, l.baseUrl).pathname };
+      l.doneWhen.metAtStep = 1;
+    });
+    await expect(planted({ root: dir, slug: 'gear-desk-clean', serve: 'site' })).rejects.toThrow('so it checks nothing. Its done-when is only an address');
+    expect(await left(dir)).toEqual([]);
+  });
+
+  test('several strings and a selector can fail too', async () => {
+    for (const cond of [{ all: ['Saved.', 'email only'] }, { selector: '[role=status]' }]) {
+      const dir = await host((l) => { l.doneWhenCondition = cond; });
+      await planted({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+      expect(await left(dir)).toEqual(['frozen']);
+    }
+  });
+
+  test('a replay that stops before its done check is refused with the step, and the one it would replace stays', async () => {
+    const dir = await host();
+    await freeze({ root: dir, slug: 'gear-desk-clean', serve: 'site' });
+    const file = path.join(dir, 'e2e', 'frozen', 'gear-desk-clean.replay.ts');
+    const before = await readFile(file, 'utf8');
+    const log = await passed();
+    log.endedAt = new Date(Date.parse(log.endedAt) + 60000).toISOString();
+    log.steps[3].target.name = 'Save changes';
+    await writeFile(path.join(dir, SLUG_DIR, 'log.json'), JSON.stringify(log));
+    await expect(planted({ root: dir, slug: 'gear-desk-clean', serve: 'site', refreeze: true })).rejects.toThrow(/never got to its done check.*step 4: button "Save changes" should be on the page/);
+    expect(await readFile(file, 'utf8')).toBe(before);
+    expect(await left(dir)).toEqual(['frozen']);
   });
 });
 
@@ -219,6 +270,20 @@ test.describe('server mode', () => {
     const red = await replay(dir);
     expect(red.code).toBe(1);
     expect(red.out).toContain('step 4: button "Save" should be on the page');
+  });
+
+  test('freezing never starts the host\'s server: it asks for one, and uses the one that is running', async () => {
+    const port = await freePort();
+    const dir = await host((l) => { l.baseUrl = `http://127.0.0.1:${port}`; l.fixturesDir = null; }, { server: true });
+    await expect(planted({ root: dir, slug: 'gear-desk-clean', serve: 'start' })).rejects.toThrow(`Nothing answers at http://127.0.0.1:${port}.`);
+    const server = spawn(process.execPath, ['server.mjs'], { cwd: dir, env: { ...process.env, PORT: String(port) } });
+    try {
+      await expect.poll(() => fetch(`http://127.0.0.1:${port}`).then(() => true, () => false), { timeout: 15000 }).toBe(true);
+      await planted({ root: dir, slug: 'gear-desk-clean', serve: 'start' });
+    } finally {
+      server.kill();
+    }
+    expect(await readFile(path.join(dir, 'e2e', 'frozen', 'playwright.config.ts'), 'utf8')).toContain('webServer');
   });
 
   test('a build script runs before start, and a static freeze keeps the server in the shared config', async () => {
