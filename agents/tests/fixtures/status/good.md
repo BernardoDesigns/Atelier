@@ -6,8 +6,8 @@ S4b-2b, the follow-up answer card; the owner picks the copy, then /spec.
 
 ## Owed
 
-- The past-date fixture for "Answering as of": owed to S4b-2b.
-- Filming Storybook transitions: owed to the harness ticket (PLAN, Later).
+- The past-date fixture for "Answering as of": owed to S4b-2b. Owner: S4b-2b, this lane.
+- Filming Storybook transitions: owed to the harness ticket (PLAN, Later). Owner: Bernardo, this lane.
 
 ## Decisions
 

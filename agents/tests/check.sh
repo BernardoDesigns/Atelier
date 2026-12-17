@@ -632,7 +632,7 @@ build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
     && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'Size section of' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-status.md' ':(exclude,glob).atelier/**'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-status*.md' ':(exclude,glob).atelier/**'"
 builder_source_only() {
   has "$SPECW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SPECW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -668,7 +668,7 @@ source_pathspec_counts_source_only() {
     done
     # Motion-lab finding 8: the SPEC and Atelier's own files in the host never count. The host's other docs do.
     mkdir -p docs/sketches/edit-bar apps/web .atelier
-    for f in SPEC.md apps/web/SPEC.md docs/sketches/edit-bar/sketch.md docs/sketches/edit-bar/sheet.html docs/direction.md docs/atelier-status.md .atelier/assumptions.md docs/notes.md; do
+    for f in SPEC.md apps/web/SPEC.md docs/sketches/edit-bar/sketch.md docs/sketches/edit-bar/sheet.html docs/direction.md docs/atelier-status.md docs/atelier-status-cms.md .atelier/assumptions.md docs/notes.md; do
       printf 'a\nb\nc\n' > "$f"
     done
     git add -A && git commit -q -m feat
@@ -2302,7 +2302,7 @@ STMP=$(mktemp -d)
 # st <name> <next line> <extra Decisions line> [<extra lines at the end>]: a status file built
 # like fixtures/status/good.md, with one thing changed.
 st() {
-  printf '# Atelier status\n\n## Next\n\n%s\n\n## Owed\n\n- The past-date fixture: owed to S4b-2b.\n\n## Decisions\n\n- 2026-12-06: merged the two tickets into one.\n%s\n\n## Splits\n\n- S4b-2 into 2a and 2b.\n%s' \
+  printf '# Atelier status\n\n## Next\n\n%s\n\n## Owed\n\n- The past-date fixture: owed to S4b-2b. Owner: Bernardo, this lane.\n\n## Decisions\n\n- 2026-12-06: merged the two tickets into one.\n%s\n\n## Splits\n\n- S4b-2 into 2a and 2b.\n%s' \
     "$2" "$3" "${4:-}" > "$STMP/$1.md"
 }
 # st_says <file> ok | st_says <file> fail <text the output must hold>
@@ -2325,6 +2325,20 @@ st head 'S4b-2b.' '- 2026-12-06: the main head is the 2a merge.'
 check "status: \"head is\" fails as a branch head" st_says "$STMP/head.md" fail 'states a PR or a branch head'
 st long 'S4b-2b.' '' "$(printf -- '- line\n%.0s' $(seq 1 30))"
 check "status: 41 lines or more fails" st_says "$STMP/long.md" fail 'keep it to 40 or fewer'
+# U33: every debt has an owner and a lane, and sits in its own lane's file.
+owed_st() { awk -v add="$2" -v t="$3" 'NR == 1 && t != "" { print t; next } { print } /^## Owed$/ { print ""; n = split(add, a, "\\|"); for (i = 1; i <= n; i++) print a[i] }' "$STMP/plain.md" > "$STMP/$1.md"; }
+owed_st noowner '- Look at the quote field.' ''
+check "status: an Owed line with no owner fails, and the message says how to end it" st_says "$STMP/noowner.md" fail 'the Owed line "- Look at the quote field." doesn'"'"'t say who owes it'
+owed_st cmsline '- Look at the quote field. Owner: Bernardo, cms lane.' ''
+check "status: a line addressed to another lane fails here, and names that lane's file" st_says "$STMP/cmsline.md" fail "Move it to that lane's file, docs/atelier-status-cms.md"
+owed_st cmsfile '- Look at the quote field. Owner: Bernardo, cms lane.' '# Atelier status, cms lane'
+check "status: the same line passes in the file titled for that lane" st_says "$STMP/cmsfile.md" ok
+owed_st many "$(printf -- '- A debt. Owner: Bernardo, this lane.|%.0s' $(seq 1 45))" ''
+check "status: 45 debts on 45 lines don't count against the 40" st_says "$STMP/many.md" ok
+check "owed: lanes.md, wrap and both templates ask for the owner and the lane, and wrap moves another lane's line to its file" \
+  bash -c 'grep -q "^## What is owed$" "$1" && grep -Fq "goes in that lane'"'"'s status file instead, word for word" "$2" && grep -Fq "Owner: <who>, this lane." "$2" \
+    && grep -Fq "Owner: Bernardo, this lane." "$3" && grep -Fq "Owner: Bernardo, this lane." "$4"' _ "$ROOT/disciplines/lanes.md" "$WRAP" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-status.md"
+check "owed: build reads the status file of the lane the work is in" has "$BUILD" 'read the one whose title names the lane this work is in'
 st twonext $'S4b-2b.\nThen S5.' ''
 check "status: a two-line Next fails" st_says "$STMP/twonext.md" fail '## Next has 2 lines'
 printf '# Atelier status\n\n## Next\n\nS4b-2b.\n\n## Decisions\n\n- 2026-12-06: a call.\n\n## Owed\n\n- x: owed to S5.\n' > "$STMP/order.md"
