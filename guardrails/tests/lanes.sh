@@ -103,6 +103,10 @@ pr() {
     echo "A1 nothing to log" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
     printf '## Goal\n\nCore task: Export the list.\nCore task done when: "42 rows"\n' >"$r/SPEC.md"
     printf '%s\n' "$@" "Merge danger: two-way door. A revert restores it." "How to undo: revert the merge commit." >"$r/.atelier/pr-body.md"
+    if [ -n "${CMS:-}" ]; then # the cms lane's status file, committed with $CMS under Owed
+        mkdir -p "$r/docs"; printf '# Atelier status, cms lane\n\n## Next\n\nx\n\n## Owed\n\n%s\n\n## Decisions\n' "$CMS" >"$r/docs/atelier-status-cms.md"
+        git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Project status"
+    fi
     hook "$r" "gh pr create --title x --body-file .atelier/pr-body.md"; code=$?
     err=$(cat "$ROOT/hook.err")
 }
@@ -119,6 +123,34 @@ pr logic "Lane: logic" "## Done when, proven" "It works."
 expect "pr: in the logic lane an unproven done-when is still blocked" "$([ $code -eq 2 ] && grep -q 'neither proven' <<<"$err"; echo $?)" "exit $code: $err"
 pr sketch-first-heavy "Lane: sketch first" "## Done when, proven" "$PROOF"
 expect "pr: heavy isn't named as the light one, and still needs its walk" "$([ $code -eq 2 ] && grep -q 'Add: Lane: sketch first, heavy$' <<<"$err" && grep -q 'no walk log' <<<"$err"; echo $?)" "exit $code: $err"
+
+# 4a. every Owed line names its owner and lane (U33)
+owed() { pr quick-fix "Lane: quick fix" "## Owed" "" "$@"; }
+says() { [ $code -eq 2 ] && [ "$(grep -c '^- ' <<<"$err")" -eq 1 ] && grep -Fq -- "$1" <<<"$err"; } # exactly this reason
+owed "- A look at the bar on a phone. Owner: Bernardo, this lane." "- The grain tile (Owner: S5, this lane)"
+expect "owed: lines that name an owner and this lane go through" "$code" "$err"
+owed "- A look at the bar on a phone."
+expect "owed: a line with no owner is blocked" "$(says "doesn't say who owes it: - A look at the bar on a phone."; echo $?)" "exit $code: $err"
+owed "- A look at the bar on a phone. Owner: Bernardo."
+expect "owed: an owner with no lane is blocked" "$(says "doesn't say who owes it"; echo $?)" "exit $code: $err"
+owed "- A look at the bar on a phone. Owner: someone, this lane."
+expect "owed: someone is nobody" "$(says "doesn't say who owes it"; echo $?)" "exit $code: $err"
+owed "The bar still needs a look."
+expect "owed: a line that isn't a bullet needs its owner too" "$(says "doesn't say who owes it"; echo $?)" "exit $code: $err"
+owed "Nothing."
+expect "owed: nothing owed is fine" "$code" "$err"
+LINE="- The quote's attribution [1.5] becomes a field. Owner: the next cms build, cms lane."
+owed "$LINE"
+expect "owed: a line for a lane with no status file is blocked, and names the file to write" "$(says "Write docs/atelier-status-cms.md"; echo $?)" "exit $code: $err"
+CMS="- Something else. Owner: Bernardo, this lane."
+owed "$LINE"
+expect "owed: a line that isn't in the other lane's status file is blocked" "$(says "isn't in docs/atelier-status-cms.md"; echo $?)" "exit $code: $err"
+CMS=$LINE
+owed "$LINE"
+expect "owed: with the line in that file it goes through, and the status commit makes nothing stale" "$code" "$err"
+CMS=""
+pr logic "Lane: logic" "## Done when, proven" "" "## Owed" '- "42 rows": later. Owner: Bernardo, this lane.'
+expect "owed: the owner doesn't stand in for the reason" "$([ $code -eq 2 ] && grep -q 'a reason under three words' <<<"$err"; echo $?)" "exit $code: $err"
 
 FLOOR=""
 pr quick-fix "Lane: quick fix"

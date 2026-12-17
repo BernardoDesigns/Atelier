@@ -75,6 +75,18 @@ Some work has two halves in two lanes, such as a site page and the cms field tha
 
 Say it before you start: which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
+## What is owed
+
+A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body and in a status file, holds one debt and ends with who owes it and where:
+
+`- "42 rows": the seeded table lands with the next ticket. Owner: Bernardo, this lane.`
+`- The quote's attribution becomes an inline field. Owner: the next cms build, cms lane.`
+
+- **The owner** is a person, a ticket or a named build. "Someone" and "TBD" are refused. If you don't know, ask.
+- **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, and always in a project that has no such parts.
+- **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight, so nobody has to remember to pass it on.
+- Two PRs that add lines to the same file will conflict. Keep both sides.
+
 ## One owner per file
 
 Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, as the only command on the line:

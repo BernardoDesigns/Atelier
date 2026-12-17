@@ -32,7 +32,7 @@ Lane: <quick fix, logic, sketch first, or sketch first, heavy>
 
 ## Owed
 
-<What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Delete this section when nothing is owed.>
+<What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Every line ends with who owes it and in which lane of the project, as Owner: Bernardo, this lane. The gate refuses a line with no owner, and one addressed to another lane has to be in that lane's status file too, word for word. Delete this section when nothing is owed.>
 
 ## Floor
 

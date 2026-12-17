@@ -694,10 +694,11 @@ _dod_trim() { # <text>; prints it without leading or trailing whitespace
     printf '%s' "$s"
 }
 
-# The committer time of the last commit that touches anything but docs/atelier-status.md, which
-# /wrap commits after the tests and the walk (docs/PLAN.md, P1). Empty with no such commit.
+# The committer time of the last commit that touches anything but docs/atelier-status.md and the
+# other lanes' docs/atelier-status-<lane>.md, which /wrap commits after the tests and the walk
+# (docs/PLAN.md, P1). Empty with no such commit.
 dod_last_code_commit() { # <dir in the repo>
-    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude)docs/atelier-status.md' 2>/dev/null
+    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-status*.md' 2>/dev/null
 }
 
 # HEAD's tree less Atelier's own files, built in a throwaway index: the same tree run-tests.sh
@@ -707,7 +708,7 @@ dod_head_tree() { # <dir in the repo>
     idx=$(mktemp) || return 0
     rm -f "$idx"
     tree=$(GIT_INDEX_FILE="$idx" git -C "$1" read-tree HEAD 2>/dev/null \
-        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status.md' >/dev/null 2>&1 \
+        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status*.md' >/dev/null 2>&1 \
         && GIT_INDEX_FILE="$idx" git -C "$1" write-tree 2>/dev/null)
     rm -f "$idx"
     printf '%s' "$tree"
@@ -726,11 +727,55 @@ BEGIN { US = sprintf("%c", 31); n = split(ENVIRON["DOD_DW"], want, "\n") }
     p = "- \"" want[i] "\": "
     if (want[i] == "" || index($0, p) != 1) continue
     rest = substr($0, length(p) + 1)
+    if (sec == "Owed") sub(/[ \t(]*Owner: .*$/, "", rest)
     if (sec == "Done when, proven" && rest ~ /`[^`]+`.*`[^`]+`/) got[i] = "P"
     else if (sec == "Owed" && got[i] != "P" && got[i] != "O") got[i] = (words(rest) >= 3 ? "O" : "Q")
   }
 }
 END { for (i = 1; i <= n; i++) if (want[i] != "") print (i in got ? got[i] : "N") US want[i] }'
+
+# Every line under "## Owed" ends with who owes it and in which of the project's lanes:
+# "Owner: <who>, <lane> lane." (disciplines/lanes.md, "What is owed"). Prints one row per line,
+# <lane> US <line>, with BAD for the lane when the ending isn't there or names nobody. Read by
+# _dod_owed and status-check.sh.
+dod_owed_rows() { # <text>
+    printf '%s\n' "$1" | tr -d '\r' | awk '
+    /^## / { on = ($0 ~ /^## Owed[ \t]*$/); next }
+    !on || /^[ \t]*$/ { next }
+    {
+      line = $0; sub(/[ \t]+$/, "", line); lane = "BAD"
+      if (tolower(line) ~ /^(- )?(none|nothing)( is owed)?\.?$/) next
+      if (match(line, /Owner: [^,<>:]+, [a-z0-9-]+ lane[.)]*$/)) {
+        who = substr(line, RSTART + 7); l = who
+        sub(/,.*/, "", who); sub(/^[^,]*, /, "", l); sub(/ lane.*/, "", l)
+        if (tolower(who) !~ /^(tbd|someone|somebody|nobody|no one|none|unknown|whoever.*)$/) lane = l
+      }
+      printf "%s%c%s\n", lane, 31, line
+    }'
+}
+
+# An Owed line with no owner is refused. One addressed to a named lane has to be, word for word, in
+# that lane's status file as committed, the one whose title is "# Atelier status, <lane> lane".
+_dod_owed() { # <cwd> <body>
+    local lane line file
+    while IFS="$(printf '\037')" read -r lane line; do
+        case "$lane" in
+            ""|this) ;;
+            BAD) PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: this line under '## Owed' doesn't say who owes it: $line. End it with: Owner: <who>, this lane.   (or the other lane's name, for example: Owner: Bernardo, cms lane.)" ;;
+            *)
+                file=$(git -C "$1" grep -lE "^# Atelier status, $lane lane[[:space:]]*$" HEAD -- ':(glob)docs/atelier-status*.md' 2>/dev/null | head -n 1)
+                if [ -z "$file" ]; then
+                    PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: an Owed line is addressed to the $lane lane, and no committed status file is titled '# Atelier status, $lane lane'. Write docs/atelier-status-$lane.md from templates/atelier-status.md with the line under its ## Owed, and commit it."
+                elif ! dod_owed_rows "$(git -C "$1" show "$file" 2>/dev/null)" | cut -d "$(printf '\037')" -f 2- | grep -Fqx -- "$line"; then
+                    PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: this Owed line is addressed to the $lane lane and isn't in ${file#HEAD:}: $line. Copy it there word for word, under ## Owed, and commit it."
+                fi
+                ;;
+        esac
+    done < <(dod_owed_rows "$2")
+}
 
 # The SPEC's Goal line "Core task done when:" (item 10). Each quoted string in it, or the whole
 # text when it quotes nothing, is proven in the PR body or owed. A proof is trusted only against
@@ -974,6 +1019,7 @@ dod_pr_body() { # <cwd> <info-json>
         specp=""
     else
         _dod_lane_line "$cwd" "$body"
+        _dod_owed "$cwd" "$body"
     fi
     if [ -n "$specp" ] && [ -r "$specp" ]; then
         while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do

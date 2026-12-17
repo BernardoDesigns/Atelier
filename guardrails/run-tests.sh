@@ -51,7 +51,7 @@ tree=$(
     cp "$(git rev-parse --git-path index)" "$idx" 2>/dev/null || rm -f "$idx"
     export GIT_INDEX_FILE="$idx"
     git -C "$top" add -A . >/dev/null 2>&1 \
-        && git -C "$top" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status.md' >/dev/null 2>&1 \
+        && git -C "$top" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-status*.md' >/dev/null 2>&1 \
         && git -C "$top" write-tree 2>/dev/null
     rm -f "$idx"
 )
