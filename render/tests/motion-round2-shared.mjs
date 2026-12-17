@@ -14,7 +14,7 @@ export const motion = (m, state) => m.shots.find((s) => s.state === state && s.t
 export const same = async (r1, f1, r2, f2) => {
   const [a, b] = [await r1.file(f1), await r2.file(f2)];
   if (a.equals(b)) return true;
-  for (const [f, buf] of [[f1, a], [f2, b]]) await writeFile(test.info().outputPath(f.replace(/[\\/]/g, '_')), buf);
+  for (const [side, f, buf] of [['a', f1, a], ['b', f2, b]]) await writeFile(test.info().outputPath(`${side}-${f.replace(/[\\/]/g, '_')}`), buf);
   return false;
 };
 

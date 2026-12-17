@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sketch round, the Critic side (N12 part 3): when the SPEC names a picked sketch, the Critic compares the build with it and names every departure in a `## Sketch` section. One that nothing explains is a finding, at least major when the structure moved. One the SPEC asked for is named and isn't a finding. The critique check refuses a critique that leaves the section out. A playable sketch settles feel only, so the Critic still runs after it. (#158)
 - One parity test per shared control (U34): a control that lives on several pages gets one test that holds every page to the same states. `templates/parity.mjs` is the pattern, a function with no library behind it that the host copies into its own test. One run names every page and state that is missing. The spec interview looks for every page the control lives on and writes the test into the acceptance criteria.
 
+### Fixed
+
+- Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row.
+- Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit.
+
 ### Changed
 
 - Aurora `fable-run` profile: both pause points move to 95% (5h was 85%, 7d was 90%). The heads-up lines stay at 5h 70% and 7d 45%. If `fable-run` is active, run `aurora profile fable-run` again to pick it up.

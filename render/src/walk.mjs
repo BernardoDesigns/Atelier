@@ -26,6 +26,21 @@ const CLICK_TIMEOUT = 2000;
 const NAV_WAIT = 8000; // a slow page load is waited for this long before the walk looks at what is there
 const HANG_MS = 4000; // any single page call that takes longer than this means the page stopped responding
 const REST_MS = 3000; // after a drag or a key, movement that has not come to rest by then is looked at as it is
+// Rest is three pictures in a row, 100ms apart, that are the same. Two are not enough: a pulse looks the same just
+// before and just after its peak. When time runs out on two alike, one more picture decides.
+export async function comesToRest(shot, { ms = REST_MS, gap = 100 } = {}) {
+  const until = Date.now() + ms;
+  let last = await shot();
+  let alike = 1;
+  while (Date.now() < until || alike > 1) {
+    await sleep(gap);
+    const now = await shot();
+    alike = now.equals(last) ? alike + 1 : 1;
+    if (alike === 3) return true;
+    last = now;
+  }
+  return false;
+}
 const CLOSE_WAIT = 3000; // shutdown waits this long for an action in flight
 const TYPED_MAX = 500;
 const WHY_MAX = 300;
@@ -1076,19 +1091,11 @@ export class Walk {
 
   // After a drag's release or a key: wait for what it started to come to rest, so the next look is not taken
   // mid-glide. The screenshot itself finishes CSS transitions and animations, so this is for a glide a script runs
-  // (a fling, a spring), which changes no text and which nothing else waits for. Rest is two screenshots 100ms
-  // apart that are the same. A page that never stops redrawing is looked at as it is after REST_MS, and the step
-  // says so in its notes, so a page that never settles cannot pass quietly. Returns whether it came to rest.
-  async #rest() {
-    const until = Date.now() + REST_MS;
-    let last = await this.#shot();
-    while (Date.now() < until) {
-      await sleep(100);
-      const now = await this.#shot();
-      if (now.equals(last)) return true;
-      last = now;
-    }
-    return false;
+  // (a fling, a spring), which changes no text and which nothing else waits for. A page that never stops redrawing
+  // is looked at as it is after REST_MS, and the step says so in its notes, so a page that never settles cannot
+  // pass quietly. Returns whether it came to rest.
+  #rest() {
+    return comesToRest(() => this.#shot());
   }
 
   async #evalRetry(fn, arg) {
