@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cannotFail, plantBreak } from './planted-break.mjs';
 import { probe, scrollStep } from './walk.mjs';
 
 export const HEADER = 'Generated from a passed walk. Never edit to make it pass. Re-freeze from a new passed walk.';
@@ -88,7 +89,7 @@ const DONE_WHEN = ${J(cond)};
 test.use({ viewport: ${J(log.viewport)} });
 
 test(${J(log.task)}, async ({ page }, testInfo) => {
-  await open(page, testInfo, { baseUrl: ${J(log.baseUrl)}, start: ${J(log.start)}, serve: ${J(serve)}, hostRoot: ${J(hostRoot)} });
+  await open(page, testInfo, { baseUrl: ${J(log.baseUrl)}, start: ${J(log.start)}, serve: ${J(serve)}, hostRoot: ${J(hostRoot)}, done: DONE_WHEN });
   expect(await isDone(page, DONE_WHEN), 'done-when must not hold before the first step').toBe(false);
 ${[...skippedLines, ...steps.map((s) => stepCode(s, log.baseUrl))].join('\n')}
   await expect.poll(() => isDone(page, DONE_WHEN), { message: ${J(`done when ${J(cond)}`)} }).toBe(true);
@@ -108,9 +109,13 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
   '.woff': 'font/woff', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain' };
 
+// Only ever planted while freezing, to see that the replay can fail. Copied from render/src/planted-break.mjs.
+const plantBreak = ${plantBreak.toString()};
+
 // Serve the built folder at the walk's origin by route interception, as the walk did, or, with no folder
 // (server mode), let the host's own server answer. Either way nothing leaves the origin.
-export async function open(page, testInfo, { baseUrl, start, serve, hostRoot }) {
+export async function open(page, testInfo, { baseUrl, start, serve, hostRoot, done }) {
+  if (process.env.ATELIER_PLANTED_BREAK && done) await page.addInitScript(plantBreak, done);
   const origin = new URL(baseUrl).origin;
   const root = serve && path.resolve(testInfo.project.testDir, hostRoot, serve);
   await page.context().route('**/*', async (route) => {
@@ -237,8 +242,9 @@ function frozenFrom(text) {
   return m ? m[1] : null;
 }
 
-// Freeze one log into <root>/<out>. Returns what was written and what was left out.
-export async function freeze({ root = '.', slug, log: logPath, serve, url, against, refreeze = false, out = OUT }) {
+// Freeze one log into <root>/<out>. Returns what was written and what was left out. check: runs the replay
+// against the planted break, and only the tests pass their own.
+export async function freeze({ root = '.', slug, log: logPath, serve, url, against, refreeze = false, out = OUT, check = cannotFail }) {
   if (!AGAINST.includes(against)) {
     throw new FreezeError(`Say what the replay runs against: --against real, preview or fake. Data or services that are mocked or come from files make it fake.${against ? ` "${against}" is none of them.` : ''}`);
   }
@@ -288,9 +294,14 @@ export async function freeze({ root = '.', slug, log: logPath, serve, url, again
   }
   const source = { path: logPath, sha256: createHash('sha256').update(raw).digest('hex').slice(0, 16) };
   const base = server ? server.url : log.baseUrl;
+  const replay = specSource({ ...log, baseUrl: base }, plan, { serve: server ? null : serve, hostRoot, source, against });
+  // The trial's own config has no server in it, so this never starts one.
+  const files = { [`${log.slug}.replay.ts`]: replay, 'frozen.ts': helperSource(), 'playwright.config.ts': configSource() };
+  const why = await check({ root, dir, files, cond: log.doneWhenCondition, url: server && server.url });
+  if (why) throw new FreezeError(why);
   await mkdir(dir, { recursive: true });
-  await writeFile(spec, specSource({ ...log, baseUrl: base }, plan, { serve: server ? null : serve, hostRoot, source, against }));
-  await writeFile(path.join(dir, 'frozen.ts'), helperSource());
+  await writeFile(spec, replay);
+  await writeFile(path.join(dir, 'frozen.ts'), files['frozen.ts']);
   // One config serves every replay, so a static freeze never drops another replay's server.
   const config = path.join(dir, 'playwright.config.ts');
   if (server || !(await exists(config)) || !(await readFile(config, 'utf8')).includes('webServer')) {

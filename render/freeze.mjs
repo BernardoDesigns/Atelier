@@ -26,6 +26,7 @@ if (!slug && !args.values.log) {
 try {
   const r = await freeze({ slug, ...args.values });
   process.stdout.write(`${args.values.refreeze ? 'Re-froze' : 'Froze'} "${r.slug}": ${r.steps} steps, done-when met at step ${r.metAtStep}, against: ${args.values.against}.\n`);
+  process.stdout.write('It can fail: with what done-when looks for hidden, the replay went red.\n');
   if (r.server) process.stdout.write(`Server mode: the replay runs "${r.server}" first.\n`);
   if (r.skipped.length) process.stdout.write(`Not repeated, they errored in the walk: steps ${r.skipped.join(', ')}.\n`);
   process.stdout.write(`Wrote ${r.spec}. Commit e2e/frozen/.\n`);

@@ -74,7 +74,9 @@ test('harness source never creates a server', async () => {
     const text = await readFile(f, 'utf8');
     expect(text, f).not.toMatch(/createServer|\.listen\(/);
     // freeze.mjs writes webServer into a host's own replay config, as text it never runs. So it may name it,
-    // but it can't start anything: no process or network module at all.
+    // but it can't start anything: no process or network module at all. planted-break.mjs does start a process,
+    // Playwright on one replay, so it may not name webServer, and freeze.mjs hands it a config without one
+    // (freeze.spec.mjs: "freezing never starts the host's server").
     if (path.basename(f) === 'freeze.mjs') expect(text, f).not.toMatch(/child_process|node:net|node:http/);
     else expect(text, f).not.toMatch(/webServer/);
   }
