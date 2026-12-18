@@ -26,9 +26,20 @@
 #   keep opt-<n>                a trailing full stop is fine
 #   kill opt-<n>: <reason>      the colon is required; the reason is the owner's own
 #   kill all: <reason>          kills every option with that one reason; it must be the only token
+#   my choice is opt-<n> because <reason>     a pick, said in a sentence. Also "my pick is", "choice is",
+#                               "pick is", "I pick opt-<n> because" and "going with opt-<n> because".
+#                               It keeps opt-<n> and kills every option with no line of its own, each
+#                               with that reason, copied as written. One pick a reply. It needs its reason.
 # A reason is at least three words, each holding a letter (or any non-ASCII character), and no pipe,
 # because the file uses pipes between its fields.
-# Every option gets exactly one token. Killing every option one by one is fine.
+# Every option gets exactly one token, or is covered by the pick. Killing every option one by one is fine.
+#
+# Other talk in the same reply. A line that names no opt-<n> and is not a token is left out as talk,
+# when at least one line of the reply parsed. Each one is named on stderr, 40 characters of it, so
+# whoever runs the round can show what was left out. Two limits:
+#   - a line that names an opt-<n> and does not parse is never talk. It is refused, never guessed at.
+#   - a line straight under a kill or a pick, with no blank line between, may be the rest of its
+#     reason, so it is refused as before. Half a reason is not the owner's.
 #
 # Strict mode (default): any problem exits 1 with one message on stderr, and prints nothing to
 # stdout. The message for a missing option lists which options are missing. The message for a token
@@ -92,6 +103,7 @@ fi
 lines=""
 add() { lines="$lines$1"$'\n'; }
 finish() {
+  say_talk
   printf '%s' "$lines"
   if [ -n "$out" ]; then
     if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
@@ -127,6 +139,8 @@ tokens=$(printf '%s\n' "$reply" | awk '
     if (match(lt, /^(keep|kill)[ \t]+(opt-[0-9]+|all)/)) t = substr(lt, 1, RLENGTH) substr(t, RLENGTH + 1)
     if (t != "") print t
   }
+  # A blank line is kept as an empty token: it ends what a kill or a pick above it could still claim.
+  /^[ \t\r]*$/ { print ""; next }
   {
     s = $0
     while (1) {
@@ -149,53 +163,156 @@ ntok=0
 # a kill may be the rest of its reason (a wrapped line, or a comma split), so that reason may be cut
 # short: the option is marked and --partial leaves it undecided instead of recording half a reason.
 last_kill=-1
+# A pick said in a sentence: the option, its reason as written, and how many were written.
+pick_id=""; pick_why=""; npick=0
+# last_pick: the token just before was the pick. pick_cut: text that is not a token came straight
+# under it, so its reason may be cut short and --partial records nothing from it.
+last_pick=0; pick_cut=0
+# 1 while the token before this one was a kill or a pick with no blank line since: what follows may
+# be the rest of its reason.
+open_reason=0
+# Lines that parsed, and the lines left out as talk (their first 40 characters, one a line).
+nvalid=0; talk=""; first_talk=""
+PICK='^((my[[:space:]]+)?(choice|pick)[[:space:]]+is|i[[:space:]]+pick|going[[:space:]]+with)[[:space:]]+(opt-[0-9]+)'
+# Mark every option a line names, so a pick never fills in for a line that tried to say something else.
+touched=()
+for i in "${!ids[@]}"; do touched[$i]=0; done
+touch_named() {
+  local lt i
+  lt=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  for i in "${!ids[@]}"; do
+    if [[ $lt =~ (^|[^a-z0-9-])${ids[$i]}([^0-9]|$) ]]; then touched[$i]=1; fi
+  done
+}
 
 while IFS= read -r tok; do
-  [ -z "$tok" ] && continue
+  if [ -z "$tok" ]; then last_kill=-1; open_reason=0; last_pick=0; continue; fi
   ntok=$((ntok + 1))
   prev_kill=$last_kill
+  prev_open=$open_reason
+  prev_pick=$last_pick
   last_kill=-1
+  open_reason=0
+  last_pick=0
   verb=""; id=""; why=""
-  if [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)\.?$ ]]; then
+  shopt -s nocasematch
+  if [[ $tok =~ $PICK[[:space:]]+because[[:space:]]+(.*)$ ]]; then
+    id=$(printf '%s' "${BASH_REMATCH[4]}" | tr '[:upper:]' '[:lower:]'); verb=pick; why=$(trim "${BASH_REMATCH[5]}")
+  elif [[ $tok =~ $PICK ]]; then
+    id=$(printf '%s' "${BASH_REMATCH[4]}" | tr '[:upper:]' '[:lower:]')
+    shopt -u nocasematch
+    touch_named "$tok"
+    note "the pick of $id has no reason: my choice is opt-<n> because <reason>"; continue
+  fi
+  shopt -u nocasematch
+  if [ "$verb" = pick ]; then
+    :
+  elif [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)\.?$ ]]; then
     id=${BASH_REMATCH[1]}; verb=keep
   elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+):(.*)$ ]]; then
     id=${BASH_REMATCH[1]}; verb=kill; why=$(trim "${BASH_REMATCH[2]}")
   elif [[ $tok =~ ^kill[[:space:]]+all:(.*)$ ]]; then
     id=all; verb=killall; why=$(trim "${BASH_REMATCH[1]}")
   elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+)[[:space:]]*\.?$ ]]; then
-    note "kill ${BASH_REMATCH[1]} has no reason"; continue
+    m=${BASH_REMATCH[1]}; touch_named "$tok"
+    note "kill $m has no reason"; continue
   elif [[ $tok =~ ^kill[[:space:]]+(opt-[0-9]+|all) ]]; then
-    note "after '${BASH_REMATCH[0]}' a colon and the reason are expected: kill opt-<n>: <reason>"; continue
+    m=${BASH_REMATCH[0]}; touch_named "$tok"
+    note "after '$m' a colon and the reason are expected: kill opt-<n>: <reason>"; continue
   else
-    if [ "$prev_kill" -ge 0 ]; then cut[$prev_kill]=1; last_kill=$prev_kill; fi
     short=${tok:0:40}
     [ "${#tok}" -gt 40 ] && short="$short..."
-    note "unparseable token: '$short' (expected keep opt-<n>, kill opt-<n>: <reason>, or kill all: <reason>)"; continue
+    shopt -s nocasematch
+    if [[ $tok =~ (^|[^a-z0-9-])opt-[0-9]+ ]]; then names_opt=1; else names_opt=0; fi
+    shopt -u nocasematch
+    if [ "$names_opt" -eq 0 ] && [ "$prev_open" -eq 0 ]; then
+      # Talk: no option named, and nothing above it that it could be the rest of.
+      ntok=$((ntok - 1))
+      talk="$talk$short"$'\n'
+      [ -z "$first_talk" ] && first_talk=$short
+      continue
+    fi
+    if [ "$prev_kill" -ge 0 ]; then cut[$prev_kill]=1; last_kill=$prev_kill; fi
+    if [ "$prev_pick" -eq 1 ]; then pick_cut=1; last_pick=1; fi
+    # Still straight under the same kill or pick: the next line may be more of the same reason.
+    open_reason=$prev_open
+    touch_named "$tok"
+    if [ "$names_opt" -eq 0 ]; then
+      note "unparseable token: '$short' (straight under a kill or a pick, so it may be the rest of the reason: put the reason on one line, or leave a blank line before other talk)"; continue
+    fi
+    note "unparseable token: '$short' (expected keep opt-<n>, kill opt-<n>: <reason>, kill all: <reason>, or my choice is opt-<n> because <reason>)"; continue
   fi
+  touch_named "$id"
   if [ "$verb" != keep ]; then
-    if [ -z "$why" ]; then note "kill $id has no reason"; continue; fi
+    what="kill $id"
+    [ "$verb" = pick ] && what="the pick of $id"
+    if [ -z "$why" ]; then note "$what has no reason"; continue; fi
     nwords=$(printf '%s\n' "$why" | awk '{ c = 0; for (i = 1; i <= NF; i++) if ($i ~ /[^[:punct:][:digit:]]/) c++; print c }')
-    if [ "$nwords" -lt 3 ]; then note "the reason for kill $id has fewer than three words, each with a letter: '$why'"; continue; fi
-    case "$why" in *'|'*) note "the reason for kill $id holds a pipe, which the file uses between fields"; continue ;; esac
+    if [ "$nwords" -lt 3 ]; then note "the reason for $what has fewer than three words, each with a letter: '$why'"; continue; fi
+    case "$why" in *'|'*) note "the reason for $what holds a pipe, which the file uses between fields"; continue ;; esac
   fi
   if [ "$verb" = killall ]; then
     if [ -n "$kill_all" ]; then note "kill all written twice"; continue; fi
     kill_all=$why
+    nvalid=$((nvalid + 1))
+    open_reason=1
     continue
   fi
   pos=$(idx "$id")
   if [ "$pos" -lt 0 ]; then note "unknown option $id"; continue; fi
+  if [ "$verb" = pick ]; then
+    npick=$((npick + 1))
+    if [ "$npick" -gt 1 ]; then
+      if [ "$id" = "$pick_id" ]; then note "the pick of $id is written twice"; else note "two picks, $pick_id and $id: one option is picked"; fi
+      continue
+    fi
+    pick_id=$id; pick_why=$why
+    nvalid=$((nvalid + 1))
+    open_reason=1
+    last_pick=1
+    continue
+  fi
   count[$pos]=$((count[$pos] + 1))
   if [ "${count[$pos]}" -gt 1 ]; then note "option $id appears more than once"; continue; fi
   decision[$pos]=$verb
   reason[$pos]=$why
-  if [ "$verb" = kill ]; then last_kill=$pos; fi
+  nvalid=$((nvalid + 1))
+  if [ "$verb" = kill ]; then last_kill=$pos; open_reason=1; fi
 done <<< "$tokens"
 
 if [ -n "$kill_all" ] && [ "$ntok" -ne 1 ]; then
   note "kill all must be the only token"
   kill_all=""
 fi
+
+# Talk is left out only beside a line that parsed. A reply that is all talk is refused as before.
+if [ "$nvalid" -eq 0 ] && [ -n "$first_talk" ]; then
+  note "unparseable token: '$first_talk' (expected keep opt-<n>, kill opt-<n>: <reason>, kill all: <reason>, or my choice is opt-<n> because <reason>)"
+fi
+
+# The pick keeps its option and kills every option that has no line of its own, with the pick's own
+# reason. A line that named an option and did not parse leaves that option alone.
+if [ -n "$pick_id" ] && [ "$npick" -eq 1 ] && [ "$pick_cut" -eq 0 ]; then
+  pos=$(idx "$pick_id")
+  if [ "${count[$pos]}" -gt 0 ] && [ "${decision[$pos]}" = kill ]; then
+    note "option $pick_id is picked and killed"
+    count[$pos]=2
+  else
+    count[$pos]=1; decision[$pos]=keep
+    for i in "${!ids[@]}"; do
+      [ "$i" -eq "$pos" ] && continue
+      if [ "${count[$i]}" -eq 0 ] && [ "${touched[$i]}" -eq 0 ]; then
+        count[$i]=1; decision[$i]=kill; reason[$i]=$pick_why; cut[$i]=0
+      fi
+    done
+  fi
+fi
+
+# What was left out, for whoever runs the round to show. Only when the reply is recorded.
+say_talk() {
+  [ -z "$talk" ] && return 0
+  printf '%s' "$talk" | while IFS= read -r t; do echo "left out as talk: '$t'" >&2; done
+}
 
 if [ "$partial" -eq 1 ]; then
   for i in "${!ids[@]}"; do

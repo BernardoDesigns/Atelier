@@ -123,6 +123,49 @@ for name, surface, edit, want in BAD:
     code, lines = run(surface, edit)
     report("sketch-check: " + name + " fails for that alone", code == 1 and len(lines) == 1 and want in lines[0], str(lines))
 
+# From the first real round (2026-12-18): a pick drawn in a story names that file, and a note can cover every option.
+FIGMA_SOURCE = "Source: https://www.figma.com/design/fixture/edit-bar?node-id=1-3"
+OPT_3 = "- opt-3 | structure: a side rail with exit first, then publish, then the page's settings | assumes: the screen is at least 1024 wide\n"
+OUTSIDE = os.path.join(HERE, "check-sketch.py")  # a real file, and not in the host repo the case builds
+GOOD = [
+    ("a Source that is a file elsewhere in the repo", swap(FIGMA_SOURCE, "Source: src/components/PublishBar.tsx")),
+    ("one Shared: line under Options", swap(OPT_3, OPT_3 + "Shared: the page title is the same in all three\n")),
+    ("a Shared: line written as a list item", swap(OPT_3, OPT_3 + "- Shared: the page title is the same in all three\n")),
+]
+for name, edit in GOOD:
+    code, lines = run(EDIT, edit)
+    report("sketch-check: " + name + " passes", code == 0 and lines == ["sketch: ok"], str(lines))
+BAD_2 = [
+    ("a Source outside the repo", swap(FIGMA_SOURCE, "Source: " + OUTSIDE), "Source is outside the repo"),
+    ("a Source that climbs out of the repo", swap(FIGMA_SOURCE, "Source: src/../../" + os.path.basename(HERE)), "Source is outside the repo"),
+    ("a Source in the repo that is not there", swap(FIGMA_SOURCE, "Source: stories/Gone.stories.tsx"), "Source is not an https link, a file in the folder, or a file in the repo"),
+    ("no Source at all", swap("- " + FIGMA_SOURCE + "\n", ""), "Pick needs one Source: line"),
+    ("P47: a source outside the repo", swap("from: src/components/PublishBar.tsx", "from: " + OUTSIDE), "PublishBar: " + OUTSIDE + " is outside the repo"),
+    ("P47: a source that climbs out of the repo", swap("from: src/components/PublishBar.tsx", "from: src/components/../../.."), "is outside the repo"),
+    ("two Shared: lines", swap(OPT_3, OPT_3 + "Shared: the title is the same\nShared: so is the footer\n"), 'Options takes one "Shared:" line'),
+    ("a free line beside the Shared: line", swap(OPT_3, OPT_3 + "Shared: the title is the same\nHome is the same in both\n"),
+     "write an option as"),
+]
+for name, edit, want in BAD_2:
+    code, lines = run(EDIT, edit)
+    report("sketch-check: " + name + " fails for that alone", code == 1 and len(lines) == 1 and want in lines[0], str(lines))
+
+# The owner's own reply from that round: a pick in a sentence, with other talk in the same message.
+PICK = "My choice is opt-1 because the front end additions I just described make opt-2 unecessary\n\nok back to the editor fix.. tangental to...\n"
+with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
+    folder = os.path.join(host, "docs", "sketches", HOVER)
+    shutil.copytree(os.path.join(HERE, "fixtures", "sketch", HOVER), folder)
+    with open(os.path.join(folder, "kill-reply.txt"), "w", encoding="utf-8") as f:
+        f.write(PICK)
+    made = parse(host, HOVER, ROUNDS[HOVER][0])
+    with open(os.path.join(folder, "kill-lines.md"), encoding="utf-8") as f:
+        text = f.read()
+    want = ("Sketch: card-hover\nRun: 2026-12-16\n- opt-1 | kept\n"
+            "- opt-2 | killed | the front end additions I just described make opt-2 unecessary | 2026-12-16\n")
+    report("sketch round: a pick said in a sentence is recorded in the owner's words, and the talk is named",
+           made.returncode == 0 and text == want and "left out as talk: 'ok back to the editor fix.. tangental to...'" in made.stderr,
+           text + made.stderr)
+
 code, lines = run(HOVER, reply="keep opt-1\nkeep opt-2\n")
 report("sketch-check: two options kept is not a pick", code == 1 and any("keeps 2" in l for l in lines), str(lines))
 code, lines = run(HOVER, reply="kill all: none of these feel right\n")
