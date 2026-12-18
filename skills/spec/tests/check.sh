@@ -938,7 +938,7 @@ check("homework skips a heading the repo answers in full and puts a Recommended:
       "do not ask it. Say what you will write there" in skill and "end it with a `Recommended:` line" in skill
       and "the repo (name the path), the session, a convention in `conventions.md` or `taste.md` (name the item), your own default (say so)" in skill)
 check("homework cannot fill criteria or states without a yes, never invents data, never decides the goal",
-      "It cannot fill `Acceptance criteria` or `States to cover` without the user's yes." in skill
+      "It cannot fill `Acceptance criteria` or `States to cover` without the user's yes, or their handover of a list shown in full." in skill
       and "It cannot invent data." in skill and "must be a real file you found" in skill
       and "goes to Open questions with an owner" in skill
       and "It does not decide the goal or the core tension." in skill
@@ -956,8 +956,25 @@ check("Acceptance criteria and States to cover are always asked, and a draft nee
       and "shown in full as a numbered or bulleted list" in skill
       and "only after an explicit yes to that list, or after the user's edits to it" in skill
       and "Mark everything that is not taken from the ticket or the repo as your own addition" in skill
-      and '"go with your recommendation") is not a yes for these two headings' in skill
+      and 'A reply that is not a decision ("no strong view", "not sure", an answer about something else) is not a yes for these two headings' in skill
       and "say that these two need their call, and ask again" in skill)
+check("a handover (your picks) is a yes to a list only when the full list was in the message right before it, and it is recorded",
+      'A reply that hands the pick to you ("your picks", "your call", "go with your recommendation", "whatever you think") is a yes to one of these two lists on one condition: the full list, every line of it, was in your own message right before that reply, in the same thread.' in skill
+      and "The list is then approved as shown. Write it exactly as it was shown" in skill
+      and '`Approved as shown: <heading> | "<their words, exactly as written>" | <yyyy-mm-dd hh:mm>`' in skill
+      and "Say back in one line that you took their words as a yes to the list as shown, so they can still change it." in skill
+      and 'Approved as shown: Acceptance criteria | "your picks" | 2026-12-18 13:28' in _tpl
+      and "Approved as shown" not in re.sub(r"<!--.*?-->", "", _tpl, flags=re.S))
+check("a list never seen in full is not approved by a handover, and after part of a list only the lines shown are",
+      "A list they never saw in full is not approved by a handover: a summary, a count (\"all twelve\"), a link or a file, a list from another thread or an earlier session, or a list you changed after you showed it." in skill
+      and "Say that a handover needs the list in front of them, show it in full, and ask again." in skill
+      and "After part of a list, only the lines that were shown are approved as shown. The rest is shown in full and asked, and until then it is left out and listed in Open questions." in skill)
+check("a handover settles the two lists and nothing else: no protected path, fixture source or gate exception",
+      "A handover settles these two lists and nothing else. It never opens a protected path, confirms a fixture source or writes a gate exception." in skill
+      and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill
+      and "A list they did not see in full stays unapproved, and the rule above holds." in skill)
+check("interview.md: handing the choice over settles only what was shown in full right before it",
+      'A reply that hands the choice to you ("your picks", "your call") settles only what was in front of them: it is a yes to a recommendation you showed in full in your message right before it, and to nothing they did not see. Write their words down with it.' in interview)
 check("three questions stay out loud: model output, unsaved work, does anything move",
       "Three questions stay out loud whatever you found" in skill
       and "Ask it out loud even when the ticket or the repo seems to answer it." in skill
@@ -1048,8 +1065,8 @@ rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec
 lines = out.splitlines()
 check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
-check("real run 1: check 7 fails on the states draft, turn 4, which got no decision and was written anyway",
-      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 got no decision"), lines[6] if len(lines) > 6 else out)
+check("real run 1: check 7 fails on the states draft, turn 4, which was handed over on the full list and written with no record of it",
+      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 was handed over, and the SPEC has no Approved as shown line with those words"), lines[6] if len(lines) > 6 else out)
 check("real run 1: check 3 fails for the first question inside the opening turn, a Found: line with no path and the missing tokens fact, and nothing else",
       len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
       and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
@@ -1082,8 +1099,8 @@ check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
 check("real run 4: check 4 fails on turn 6 and turn 18 only",
       len(lines) == 7 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
-check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a non-decision",
-      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 got no decision"), lines[6] if len(lines) > 6 else out)
+check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a handover with no full list in front of the user",
+      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 was handed over without the full list in front of them"), lines[6] if len(lines) > 6 else out)
 
 # A fifth real run, on the final wording. Only check 2 fails, on turn 3: a new question with no
 # Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
@@ -1131,8 +1148,101 @@ for label, jsonl, spec, num in [
     check("transcript checker fails " + label + " on check " + str(num) + " and nothing else",
           rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check " + str(num) + ":"), out)
 
-# The scripted user: the three kinds of reply, and that it logs verbatim.
+# A handover ("your picks") counts as a yes to a list only when the full list was in the message
+# right before it, and the SPEC records it (the owner's call, 2026-12-18). Each case is the good
+# sample with one thing changed, so nothing else can fail.
 import tempfile
+good_log = read(os.path.join(samples, "good.jsonl"))
+good_spec = read(os.path.join(samples, "good-SPEC.md"))
+STATES_YES = '"role": "user", "text": "Yes to that list."'
+PICKS = "ok your picks, back to the editor fix after this"
+REC = 'Approved as shown: States to cover | "your picks" | 2026-12-18 13:28\n\n## Goal'
+FULL_LIST = "- default\\n- hover\\n- focus\\n- disabled\\n- loading\\n- empty\\n- error\\n- panel open (mine)\\n- save failed (mine)\\nWhat should I cut or add?"
+check("the good sample has the one states yes and the one full states list these cases change",
+      good_log.count(STATES_YES) == 1 and good_log.count(FULL_LIST) == 1 and good_spec.count("\n## Goal") == 1)
+# The good transcript's list is older than the three visible states its SPEC carries. A plain yes
+# is not held to the list word for word, a handover is, so these cases show all twelve.
+SHOWN = FULL_LIST.replace("\\nWhat should", "\\n- least room\\n- selected\\n- shortest content\\nWhat should")
+handed_log = good_log.replace(STATES_YES, '"role": "user", "text": "' + PICKS + '"').replace(FULL_LIST, SHOWN)
+handed_spec = good_spec.replace("## Goal", REC, 1)
+with tempfile.TemporaryDirectory() as tmp0:
+    def checker7(log_text, spec_text=None):
+        lp, sp = os.path.join(tmp0, "t.jsonl"), os.path.join(tmp0, "SPEC.md")
+        with open(lp, "w", encoding="utf-8") as f:
+            f.write(log_text)
+        extra = []
+        if spec_text is not None:
+            with open(sp, "w", encoding="utf-8") as f:
+                f.write(spec_text)
+            extra = ["--spec", sp]
+        rc, failed, out = run_checker(lp, *extra)
+        return rc, failed, out
+    rc, failed, out = checker7(handed_log, handed_spec)
+    check("your picks right after the full states list is accepted, with the words recorded verbatim in the SPEC",
+          rc == 0 and not failed and out.count("PASS check") == 7, out)
+    rc, failed, out = checker7(handed_log)
+    check("with no SPEC to read, the same handover after the full list passes check 7", rc == 0 and not failed, out)
+    for label, spec_text, want in [
+        ("no Approved as shown line", good_spec, "the draft in turn 6 was handed over, and the SPEC has no Approved as shown line with those words"),
+        ("words the user did not write", handed_spec.replace('"your picks"', '"go with your picks"'), "the SPEC has no Approved as shown line with those words"),
+        ("a line for the other heading only", handed_spec.replace("States to cover |", "Acceptance criteria |"),
+         "Acceptance criteria: the SPEC says approved as shown, and the last word in turn 4 was not a handover"),
+        ("a state that was not in the list shown", handed_spec.replace("- save failed\n", "- save failed\n- returned with undo\n"),
+         "States to cover: 1 written but not in the list shown in turn 6: returned with undo"),
+    ]:
+        rc, failed, out = checker7(handed_log, spec_text)
+        check("a handover after the full list fails check 7 and nothing else when the SPEC has " + label,
+              rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check 7:") and want in failed[0], out)
+    # The list was never shown: a count stands in for it.
+    never = handed_log.replace(SHOWN, "The standard seven plus panel open, save failed and the three visible ones, twelve in all. Yes, or edits?")
+    for label, spec_text in [("no SPEC", None), ("a SPEC that records it", handed_spec)]:
+        rc, failed, out = checker7(never, spec_text)
+        check("your picks with the states list never shown is refused, with " + label,
+              never != handed_log and rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check 7:")
+              and ("was handed over without the full list in front of them" in failed[0] or "no full list was ever shown" in failed[0]), out)
+    # Part of the list was shown: the handover covers those lines and not the rest.
+    partial = handed_log.replace("- loading\\n- empty\\n- error\\n- panel open (mine)\\n- save failed (mine)\\n", "and the rest as in the template\\n")
+    rc, failed, out = checker7(partial, handed_spec)
+    rc0, failed0, out0 = checker7(handed_log.replace(SHOWN, FULL_LIST), handed_spec)
+    check("your picks after the nine-line list is refused for the three states the SPEC adds that were never shown",
+          rc0 == 1 and len(failed0) == 1 and "States to cover: 3 written but not in the list shown in turn 6: least room" in failed0[0], out0)
+    check("your picks after part of the states list is refused for the part that was not shown",
+          partial != handed_log and rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check 7:")
+          and "States to cover: 4 written but not in the list shown in turn 6: loading" in failed[0], out)
+    # A plain non-decision is still no decision, full list or not.
+    rc, failed, out = checker7(good_log.replace(STATES_YES, '"role": "user", "text": "No strong view."'), good_spec)
+    check("No strong view. after the full list is still no decision",
+          rc == 1 and len(failed) == 1 and failed[0].endswith("States to cover: the draft in turn 6 got no decision"), out)
+    rc, failed, out = checker7(good_log, handed_spec)
+    check("a SPEC that says approved as shown when the user said a plain yes fails check 7",
+          rc == 1 and len(failed) == 1 and "States to cover: the SPEC says approved as shown, and the last word in turn 6 was not a handover" in failed[0], out)
+
+# The gate reads the form of the line. Whether the list was shown is the transcript's to say.
+check("gate accepts an Approved as shown line under the title, and its pass line says so",
+      spec_gate(handed_spec) == [] and g.approvals(handed_spec)[1] == [("States to cover", "your picks", "2026-12-18 13:28")]
+      and g.exceptions(good_spec) == "Exceptions: none"
+      and g.exceptions(handed_spec) == "Exceptions: 1 approved as shown (States to cover)",
+      f"{spec_gate(handed_spec)} / {g.exceptions(handed_spec)}")
+both = handed_spec.replace(REC, 'Approved as shown: Acceptance criteria | "Your call, go" | 2026-12-18 13:27 ET\n' + REC)
+check("gate accepts one line per heading, a time zone after the time, and names both",
+      spec_gate(both) == [] and g.exceptions(both).endswith("2 approved as shown (Acceptance criteria, States to cover)"),
+      f"{spec_gate(both)} / {g.exceptions(both)}")
+for label, line, want in [
+    ("no words between the quotes", 'Approved as shown: States to cover | "" | 2026-12-18 13:28', "no words of the user's between the quotes"),
+    ("no time", 'Approved as shown: States to cover | "your picks"', "write it as Approved as shown:"),
+    ("a date with no time", 'Approved as shown: States to cover | "your picks" | 2026-12-18', "write it as Approved as shown:"),
+    ("a heading that is not one of the two", 'Approved as shown: Motion to cover | "your picks" | 2026-12-18 13:28', "write it as Approved as shown:"),
+    ("no quotes round the words", "Approved as shown: States to cover | your picks | 2026-12-18 13:28", "write it as Approved as shown:"),
+    ("two lines for one heading", 'Approved as shown: States to cover | "your picks" | 2026-12-18 13:28\nApproved as shown: States to cover | "your call" | 2026-12-18 13:40',
+     "one line per heading, States to cover has two"),
+]:
+    bad = good_spec.replace("## Goal", line + "\n\n## Goal", 1)
+    check("gate refuses an Approved as shown line with " + label, [p for p in spec_gate(bad) if want in p] != [] and len(spec_gate(bad)) == 1, str(spec_gate(bad)))
+under = good_spec.replace("- default\n", '- default\nApproved as shown: States to cover | "your picks" | 2026-12-18 13:28\n', 1)
+check("gate refuses an Approved as shown line under a heading, where it would be read as a state",
+      "Approved as shown: it goes under the title, above ## Goal" in spec_gate(under), str(spec_gate(under)))
+
+# The scripted user: the three kinds of reply, and that it logs verbatim.
 with tempfile.TemporaryDirectory() as tmp:
     log = os.path.join(tmp, "t.jsonl")
     def say(msg):

@@ -19,6 +19,11 @@ at least three words, so a gate is never passed by a shrug:
     Check: read, not checked                                 a promise no command can test (U21)
     - G4 Tests | exception: <reason>                           a gate under Definition of done,
                                                                G1 to G11 (motion-lab finding 6)
+
+One more line is said out loud with them, under the title and above ## Goal:
+    Approved as shown: <heading> | "<the user's words>" | <yyyy-mm-dd hh:mm>
+The user handed the pick of that list to the interviewer right after the full list was shown.
+The gate checks the form. Whether the list was shown is in the transcript, not in the SPEC.
 """
 
 import hashlib
@@ -461,6 +466,37 @@ def motion_gate(body):
     return problems
 
 
+APPROVED = "Approved as shown"
+APPROVED_RE = re.compile(r'Approved as shown: (?P<heading>Acceptance criteria|States to cover) \| "(?P<words>[^"]*)"'
+                         r" \| (?P<when>\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?: [A-Za-z][\w/+:-]*)?)")
+
+
+def approvals(text):
+    """(problems, [(heading, words, when)]) for the Approved as shown lines under the title.
+    A line records that the user handed the pick of a list to the interviewer right after the
+    full list was shown. The gate checks its form only: whether the list was shown is not in the SPEC."""
+    head = re.sub(r"<!--.*?-->", "", re.split(r"^## ", text, maxsplit=1, flags=re.M)[0], flags=re.S)
+    problems, found = [], []
+    for line in head.splitlines():
+        s = line.strip()
+        if not s.lower().startswith(APPROVED.lower()):
+            continue
+        m = APPROVED_RE.fullmatch(s)
+        if not m:
+            problems.append('Approved as shown: write it as Approved as shown: <Acceptance criteria or States to cover>'
+                            ' | "<their words>" | <yyyy-mm-dd hh:mm>: ' + s)
+        elif not re.search(r"[A-Za-z]", m.group("words")):
+            problems.append("Approved as shown: no words of the user's between the quotes: " + s)
+        elif m.group("heading") in [h for h, _, _ in found]:
+            problems.append("Approved as shown: one line per heading, " + m.group("heading") + " has two")
+        else:
+            found.append((m.group("heading"), m.group("words"), m.group("when")))
+    # Under a heading the line would be read as a criterion or a state, so it is refused there.
+    if any(re.match(r"(- )?" + APPROVED, l.strip(), flags=re.I) for lines in sections(text)[1].values() for l in lines):
+        problems.append("Approved as shown: it goes under the title, above ## Goal")
+    return problems, found
+
+
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
     need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
@@ -487,6 +523,7 @@ def spec_gate(text, need_promises=True):
     if need_promises:
         missing.extend(sketch_gate(body)[0])
         missing.extend(visible_gate(body))
+    missing.extend(approvals(text)[0])
     return missing
 
 
@@ -529,6 +566,9 @@ def exceptions(text):
     gates = gate_exceptions(body)[1]
     if gates:
         parts.append(f"{len(gates)} gate exception{'s' if len(gates) > 1 else ''} (" + ", ".join(gates) + ")")
+    shown = [h for h, _, _ in approvals(text)[1]]
+    if shown:
+        parts.append(f"{len(shown)} approved as shown (" + ", ".join(shown) + ")")
     return "Exceptions: " + (", ".join(parts) if parts else "none")
 
 

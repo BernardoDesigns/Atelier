@@ -1,6 +1,6 @@
 # SPEC: <feature name>
 
-<!-- Only when this SPEC changes a surface an earlier one built, one line here per SPEC it replaces, on the user's yes: "Replaces: docs/specs/edit-bar.md". The wrap adds a "Status:" line here when the build's PR opens. From the merge on this file is history, and the code and its checks are the truth. -->
+<!-- Only when this SPEC changes a surface an earlier one built, one line here per SPEC it replaces, on the user's yes: "Replaces: docs/specs/edit-bar.md". When the user handed the pick of the acceptance criteria or the states to you ("your picks") right after the full list was shown to them, one line here per heading records it, with their exact words and the time of their message: 'Approved as shown: Acceptance criteria | "your picks" | 2026-12-18 13:28'. The wrap adds a "Status:" line here when the build's PR opens. From the merge on this file is history, and the code and its checks are the truth. -->
 
 ## Goal
 
