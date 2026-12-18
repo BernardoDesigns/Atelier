@@ -585,3 +585,9 @@ An approval is answered where the work lives. When the owner approves a merge ou
 Source: wrap:2026-12-18 (my generalisation)
 Check: Was every merge approved by the owner's own answer in the thread that owns the PR?
 Status: draft
+
+### C97
+Anything a person can reach on a phone has one automated test of its main path at phone width, with real taps and no hover. Getting into a mode and back out of it counts as a main path. This is the automated half: the owner's check on a real phone after the merge still stands.
+Source: wrap:2026-12-18 (my generalisation)
+Check: For everything reachable on a phone, does one test finish its main path at phone width with taps only, the way out of each mode included?
+Status: draft
