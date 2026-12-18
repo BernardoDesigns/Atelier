@@ -956,15 +956,19 @@ check("Acceptance criteria and States to cover are always asked, and a draft nee
       and "shown in full as a numbered or bulleted list" in skill
       and "only after an explicit yes to that list, or after the user's edits to it" in skill
       and "Mark everything that is not taken from the ticket or the repo as your own addition" in skill
-      and 'A reply that is not a decision ("no strong view", "not sure", an answer about something else) is not a yes for these two headings' in skill
+      and 'A reply that is not a decision ("no strong view", "whatever you think", "your call", "go with your recommendation") is not a yes for these two headings' in skill
       and "say that these two need their call, and ask again" in skill)
 check("a handover (your picks) is a yes to a list only when the full list was in the message right before it, and it is recorded",
-      'A reply that hands the pick to you ("your picks", "your call", "go with your recommendation", "whatever you think") is a yes to one of these two lists on one condition: the full list, every line of it, was in your own message right before that reply, in the same thread.' in skill
+      'One reply hands the pick to you: the words "your picks", in any case, alone or inside a short reply ("ok your picks", "Your picks."). It is a yes to one of these two lists on one condition: the full list, every line of it, was in your own message right before that reply, in the same thread.' in skill
       and "The list is then approved as shown. Write it exactly as it was shown" in skill
       and '`Approved as shown: <heading> | "<their words, exactly as written>" | <yyyy-mm-dd hh:mm>`' in skill
       and "Say back in one line that you took their words as a yes to the list as shown, so they can still change it." in skill
       and 'Approved as shown: Acceptance criteria | "your picks" | 2026-12-18 13:28' in _tpl
       and "Approved as shown" not in re.sub(r"<!--.*?-->", "", _tpl, flags=re.S))
+check("only your picks is a handover: your call, go with your recommendation and whatever you think stay non-decisions for the two lists",
+      'No other wording is a handover. "Your call", "go with your recommendation" and "whatever you think" stay non-decisions for these two lists, even right after the full list: say that these two need their call, show the list and ask again.' in skill
+      and "your call" not in skill.split("One reply hands the pick to you:")[1].split("\n")[0].lower()
+      and "go with your recommendation" not in skill.split("One reply hands the pick to you:")[1].split("\n")[0])
 check("a list never seen in full is not approved by a handover, and after part of a list only the lines shown are",
       "A list they never saw in full is not approved by a handover: a summary, a count (\"all twelve\"), a link or a file, a list from another thread or an earlier session, or a list you changed after you showed it." in skill
       and "Say that a handover needs the list in front of them, show it in full, and ask again." in skill
@@ -974,7 +978,8 @@ check("a handover settles the two lists and nothing else: no protected path, fix
       and 'A reply that is not a decision ("no strong view", "go with your recommendation") is not a yes: the path stays protected' in skill
       and "A list they did not see in full stays unapproved, and the rule above holds." in skill)
 check("interview.md: handing the choice over settles only what was shown in full right before it",
-      'A reply that hands the choice to you ("your picks", "your call") settles only what was in front of them: it is a yes to a recommendation you showed in full in your message right before it, and to nothing they did not see. Write their words down with it.' in interview)
+      '"your call"' not in interview
+      and 'A reply that hands the choice to you with the words "your picks" settles only what was in front of them: it is a yes to a recommendation you showed in full in your message right before it, and to nothing they did not see. Write their words down with it.' in interview)
 check("three questions stay out loud: model output, unsaved work, does anything move",
       "Three questions stay out loud whatever you found" in skill
       and "Ask it out loud even when the ticket or the repo seems to answer it." in skill
@@ -1065,8 +1070,8 @@ rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec
 lines = out.splitlines()
 check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
-check("real run 1: check 7 fails on the states draft, turn 4, which was handed over on the full list and written with no record of it",
-      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 was handed over, and the SPEC has no Approved as shown line with those words"), lines[6] if len(lines) > 6 else out)
+check("real run 1: check 7 fails on the states draft, turn 4, which got no decision and was written anyway",
+      len(lines) == 7 and lines[6].endswith("States to cover: the draft in turn 4 got no decision"), lines[6] if len(lines) > 6 else out)
 check("real run 1: check 3 fails for the first question inside the opening turn, a Found: line with no path and the missing tokens fact, and nothing else",
       len(lines) == 7 and "the opening say-back also asks a question" in lines[2]
       and "no path in brackets: Found: no screenshots" in lines[2] and "not found: tokens" in lines[2]
@@ -1099,8 +1104,8 @@ check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
 check("real run 4: check 4 fails on turn 6 and turn 18 only",
       len(lines) == 7 and lines[3].endswith("turn 6 has 2; turn 18 has 2"), lines[3] if len(lines) > 3 else out)
-check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a handover with no full list in front of the user",
-      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 was handed over without the full list in front of them"), lines[6] if len(lines) > 6 else out)
+check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 and written on a non-decision",
+      len(lines) == 7 and lines[6].endswith("Acceptance criteria: a restatement that asks for a yes in turn 10 got no decision"), lines[6] if len(lines) > 6 else out)
 
 # A fifth real run, on the final wording. Only check 2 fails, on turn 3: a new question with no
 # Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
@@ -1213,6 +1218,21 @@ with tempfile.TemporaryDirectory() as tmp0:
     rc, failed, out = checker7(good_log.replace(STATES_YES, '"role": "user", "text": "No strong view."'), good_spec)
     check("No strong view. after the full list is still no decision",
           rc == 1 and len(failed) == 1 and failed[0].endswith("States to cover: the draft in turn 6 got no decision"), out)
+    # Only "your picks" hands the list over. The other wordings are non-decisions again, even
+    # right after the full list, and a SPEC that records one of them is refused too.
+    for words in ["Go with your recommendation.", "No strong view. Go with your recommendation.", "Whatever you think.", "Your call.", "ok your call"]:
+        other = handed_log.replace(PICKS, words)
+        rc, failed, out = checker7(other, good_spec)
+        check(words + " after the full states list is no decision, and the list is not approved",
+              other != handed_log and rc == 1 and len(failed) == 1 and failed[0].startswith("FAIL check 7:")
+              and "States to cover: the draft in turn 6" in failed[0] and "handed over" not in failed[0]
+              and failed[0].endswith("States to cover: the draft in turn 6 got no decision"), out)
+        rc, failed, out = checker7(other, handed_spec.replace('"your picks"', '"' + words + '"'))
+        check(words + " recorded as Approved as shown is refused",
+              rc == 1 and failed and any("only the words" in f or "was not a handover" in f for f in failed), out)
+    for words in ["Your picks.", "YOUR PICKS", "your picks", "ok, Your Picks"]:
+        rc, failed, out = checker7(handed_log.replace(PICKS, words), handed_spec.replace('"your picks"', '"' + words + '"'))
+        check(words + " after the full states list is accepted in any case", rc == 0 and not failed, out)
     rc, failed, out = checker7(good_log, handed_spec)
     check("a SPEC that says approved as shown when the user said a plain yes fails check 7",
           rc == 1 and len(failed) == 1 and "States to cover: the SPEC says approved as shown, and the last word in turn 6 was not a handover" in failed[0], out)
@@ -1223,7 +1243,7 @@ check("gate accepts an Approved as shown line under the title, and its pass line
       and g.exceptions(good_spec) == "Exceptions: none"
       and g.exceptions(handed_spec) == "Exceptions: 1 approved as shown (States to cover)",
       f"{spec_gate(handed_spec)} / {g.exceptions(handed_spec)}")
-both = handed_spec.replace(REC, 'Approved as shown: Acceptance criteria | "Your call, go" | 2026-12-18 13:27 ET\n' + REC)
+both = handed_spec.replace(REC, 'Approved as shown: Acceptance criteria | "Your picks, go" | 2026-12-18 13:27 ET\n' + REC)
 check("gate accepts one line per heading, a time zone after the time, and names both",
       spec_gate(both) == [] and g.exceptions(both).endswith("2 approved as shown (Acceptance criteria, States to cover)"),
       f"{spec_gate(both)} / {g.exceptions(both)}")
@@ -1233,8 +1253,11 @@ for label, line, want in [
     ("a date with no time", 'Approved as shown: States to cover | "your picks" | 2026-12-18', "write it as Approved as shown:"),
     ("a heading that is not one of the two", 'Approved as shown: Motion to cover | "your picks" | 2026-12-18 13:28', "write it as Approved as shown:"),
     ("no quotes round the words", "Approved as shown: States to cover | your picks | 2026-12-18 13:28", "write it as Approved as shown:"),
-    ("two lines for one heading", 'Approved as shown: States to cover | "your picks" | 2026-12-18 13:28\nApproved as shown: States to cover | "your call" | 2026-12-18 13:40',
+    ("two lines for one heading", 'Approved as shown: States to cover | "your picks" | 2026-12-18 13:28\nApproved as shown: States to cover | "Your picks." | 2026-12-18 13:40',
      "one line per heading, States to cover has two"),
+    ("your call between the quotes", 'Approved as shown: States to cover | "your call" | 2026-12-18 13:28', 'only the words "your picks" hand a list over'),
+    ("go with your recommendation between the quotes", 'Approved as shown: States to cover | "go with your recommendation" | 2026-12-18 13:28', 'only the words "your picks" hand a list over'),
+    ("whatever you think between the quotes", 'Approved as shown: States to cover | "whatever you think" | 2026-12-18 13:28', 'only the words "your picks" hand a list over'),
 ]:
     bad = good_spec.replace("## Goal", line + "\n\n## Goal", 1)
     check("gate refuses an Approved as shown line with " + label, [p for p in spec_gate(bad) if want in p] != [] and len(spec_gate(bad)) == 1, str(spec_gate(bad)))

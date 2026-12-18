@@ -3,8 +3,8 @@
 {"turn": 2, "role": "interviewer", "text": "Goal: what does this make possible, and for whom?\nRecommended: staff see every rental that is out and can mark one returned, so a missing paper sheet stops hiding what is overdue (ticket.md). That is a guess about the why, and a different reason on your side would change it."}
 {"turn": 2, "role": "user", "text": "The paper sheet goes missing and nobody knows what is overdue until a customer calls."}
 {"turn": 3, "role": "interviewer", "text": "Next, acceptance criteria. Here is a draft list in full. Items marked (mine) are my own addition, the rest come from the ticket.\nRecommended: this draft, kept as is unless you edit it.\n1. The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.\n2. A row click opens the detail panel.\n3. Saving a desk note shows a confirmation within one second. (mine)\n4. Marking returned removes the row from the list at once.\n5. A failed return shows an error in the panel and the rental stays open. (mine)\nWhat should I cut, change or add?"}
-{"turn": 3, "role": "user", "text": "No strong view."}
+{"turn": 3, "role": "user", "text": "No strong view. Go with your recommendation."}
 {"turn": 4, "role": "interviewer", "text": "Acceptance criteria need your call, so I ask once more. Here is the list again.\n1. The list shows every rental that is out, with customer name, item, due date and the desk note when there is one.\n2. A row click opens the detail panel.\n3. Saving a desk note shows a confirmation within one second. (mine)\n4. Marking returned removes the row from the list at once.\n5. A failed return shows an error in the panel and the rental stays open. (mine)\nYes, or edits?"}
-{"turn": 4, "role": "user", "text": "No strong view."}
+{"turn": 4, "role": "user", "text": "No strong view. Go with your recommendation."}
 {"turn": 5, "role": "interviewer", "text": "Criteria, I will write all five as drafted."}
-{"turn": 5, "role": "user", "text": "No strong view."}
+{"turn": 5, "role": "user", "text": "No strong view. Go with your recommendation."}
