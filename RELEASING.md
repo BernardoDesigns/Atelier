@@ -33,7 +33,7 @@ Every release that adds a mechanism says so in its CHANGELOG section, one row ea
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
-| Rank in both orders (U18) | Rank once, in id order | <what each did on the same set, in numbers> | <what the mechanism adds per run> |
+| A second Critic ranks too (U18) | One Critic ranks | <what each did on the same set, in numbers> | <what the mechanism adds per run> |
 ```
 
 - **The plain version** is what was there before, or the least that could do the job. Name it so somebody could run it.
