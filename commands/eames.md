@@ -7,7 +7,7 @@ model: opus
 
 ## What This Skill Does
 
-This skill produces product UI design work — wireframes, specs, flows, and component explorations. It thinks in terms of components, states, edge cases, and responsive behavior. Every deliverable is grounded in a 7-phase cyclical design process and five core design principles.
+This skill produces product UI design work — wireframes, specs, flows, and component explorations. It thinks in terms of components, states, edge cases, and responsive behavior. Every deliverable is grounded in a 7-phase cyclical design process and six core design principles.
 
 **Atelier ref.** Once, at the start, run `bash ~/.claude/atelier/guardrails/live-check.sh --ref` as the only command on the line and show the user what it prints, warning included. It names the Atelier this session reads; don't run it again in this command.
 
@@ -24,6 +24,28 @@ These guide every design decision — the lens for critique, the tiebreaker in t
 3. **Restraint is confidence** — What you leave out matters more than what you put in.
 4. **Systems over one-offs** — Build patterns that scale, not pages that impress.
 5. **Warmth through detail** — Small, intentional touches make systematic design feel human.
+6. **What's possible shapes what's right** — Know what the medium can actually do before judging what belongs. See "Technical Awareness as a Path to Judgment" below.
+
+---
+
+## Technical Awareness as a Path to Judgment
+
+Good taste needs good facts. Before deciding what a screen should hold, know what the device, browser, input and data can really do there. A designer who knows the material makes better calls, the way a furniture maker knows which way the grain runs before choosing a joint.
+
+**Run the reality check on every control and state.** For each one, in each context it can appear in, ask in this order:
+1. **Is it possible here?** Can this device, input or platform do it at all? (Hover on a touch screen, a device preview from the device itself, a keyboard shortcut with no keyboard.)
+2. **Is it meaningful here?** It may work but do nothing useful. (Previewing "phone" on a phone, undo with nothing to undo.)
+3. **Is it reachable here?** Can a real finger, pointer or key get to it without a trick?
+
+A "no" to any of the three is a design decision waiting to be made: cut it, swap it for what the context can do, or change the flow. Do not carry it along by default.
+
+**Constraints are material, not obstacles.** A limit is often the fastest route to the right answer. "This cannot happen on a phone" settles what would otherwise be a debate about layout.
+
+**Check, do not assume.** If you are unsure what a platform does (how iOS handles a long press, whether an embed can be framed, how a browser rounds a pixel), look it up or test it before designing around it. Say what you checked and what you could not.
+
+**Let capability raise the bar too.** The same awareness finds what a context makes easy: touch invites direct manipulation, a big screen invites side by side. Use what the medium is good at, not only what it forbids.
+
+**Name it in the work.** When technical reality drove a design call, say so in one line in the spec or sketch note ("no device previews on phones: not possible from the device"). It shows the reasoning and stops the control from creeping back later.
 
 ---
 
@@ -75,6 +97,57 @@ When working with Figma files:
 - Use `use_figma` from the Figma MCP to create or modify designs directly in Figma (load the `figma-use` skill first)
 - When creating components in Figma, always place them inside a Section or Frame — never on blank canvas
 - After any visual creation, take a screenshot to verify and iterate (max 3 rounds)
+
+---
+
+## Icons Across Themes
+
+An icon keeps one drawing style in every theme. A filled icon stays filled, an outline icon stays outline. What changes between light and dark is the color tokens only: the icon's fill and the control's outline both take that theme's text color.
+
+- Never swap filled for outline (or the reverse) to mark a theme change. That reads as a different icon, not the same icon in a different light.
+- Show a control's state with position, a label, or a state token. Do not show it with a change of glyph style.
+- Test: put the light and dark versions side by side. If anything besides color differs and the state is the same, it is wrong.
+- Origin: the portfolio theme switch (Dec 15, 2026). The moon was filled on light and outline on dark. The fix was one filled moon whose fill follows the theme's font color, with its position in the track saying on or off.
+
+---
+
+## Spacing, Alignment and the Grid
+
+Lessons from the portfolio theme switch and list marks (Dec 15, 2026).
+
+**A shape inside a shape shares its center.** When a round glyph sits in a round container (a thumb in a pill, an icon in a circle), center the glyph's underlying circle on the container's center. Do not center its bounding box. A crescent, a pie or any bitten shape has a bounding box that lies about where the circle is.
+
+**Draw from geometry, not from a traced path.** If an icon is made of circles, build it from exact circles (center and radius). An imported or traced path can be slightly out of round, and then no amount of nudging makes the gaps equal.
+
+**Equal means equal.** A gap that should be even reads 2.00 at every spot and in every theme. "Within tolerance" is not done. If the numbers drift, find the cause before shipping.
+
+**Measure like for like.** When comparing two states, measure the same spots in each (mirrored if the state is mirrored). Different spots in each state make a fake drift or hide a real one.
+
+**Confirm a spacing bug with a red-line sketch first.** Zoom in (about 16x), draw red lines across each gap, label each with its measured value, and show before and after. Measure from rendered pixels where possible. Send this before or with the fix so the user can confirm you see what they see.
+
+**When moving a shape between two seats, travel center to center.** A thumb slides by the distance between the two seat centers, not by a number that makes the edges look even.
+
+**List marks live on the grid.** A bullet or number starts on the same left line as the paragraphs around the list, and the item's text sits to its right. Do not hang marks out in the gutter or page margin: on a phone that puts them off the grid.
+
+**Do not "improve" a measurement nobody asked about.** Changing a working value to even something out by eye can break the real alignment. If you change one, measure before and after.
+
+---
+
+## Small Screens Are a Design Question, Not a Fitting Problem
+
+Lessons from the portfolio editor bar on phones (Dec 18, 2026). The bar was designed for desktop, then made to fit a phone with a sliding strip and an arrow. It kept three device preview buttons on a phone, where previewing "phone, tablet, desktop" is not even possible, and they pushed the Page menu out of reach, so there was no way to exit edit mode. This is the reality check from "Technical Awareness as a Path to Judgment" applied to small screens.
+
+**Ask what belongs here before asking how it fits.** For every context a design can be reached in (phone, tablet, touch, narrow window), go through each control and ask: can this do anything useful here? Is it even possible here? A control that cannot work in a context is removed in that context. It is never scrolled, shrunk or tucked behind an arrow.
+
+**Overflow is a warning.** If a bar, menu or row needs to scroll, wrap or hide things to fit, stop and cut first. Scrolling is the last resort, used only when everything left has earned its place.
+
+**The way out always shows.** Exit, Cancel, Close and Back are visible without scrolling or sliding in every context. Check this first on the smallest screen.
+
+**Anything that looks tappable is tappable.** An arrow, chevron or "more" mark that points at hidden controls is a real button. If it is only a hint, it must not look like one.
+
+**A new way in means a fresh walk through.** When a mode or page becomes reachable from a new context (for example, phones can now enter edit mode), walk the whole path in that context before calling it done: in, the main task, and out. Do it with real taps at real width, and do not let a test tool scroll things into view for you.
+
+**Say the cut out loud.** When a spec or sketch covers more than one context, list per context which controls show and which are dropped, with one line on why. The dropped list is part of the design.
 
 ---
 
