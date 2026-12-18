@@ -754,3 +754,11 @@ Shows up as: A ring or underline on the first button after a mouse click, or on 
 Instead: Show the focus look only after keyboard use. When a pointer opened the layer, put focus on the layer itself (`tabindex="-1"`, no ring) and not on its first control. When the keyboard opened it, focus the first control and show the ring. Don't move focus on page load. Test both ways in, and the page as it loads.
 Source: wrap:2026-12-17 (my generalisation)
 Status: draft
+
+### F94
+Name: The numbers say it is fine
+Trap: The owner says a spot looks off, the measured values match the spec, and a fix is proposed from the numbers anyway.
+Shows up as: Rounds of fixes to the wrong spot. Often the gap was measured between element boxes, and the eye sees the gap between the ink of a glyph and the text beside it.
+Instead: Ask the owner to circle the spot before proposing a fix. Measure a gap between a glyph and text from the rendered pixels, never from element boxes.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
