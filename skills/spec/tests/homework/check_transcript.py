@@ -41,7 +41,12 @@ Checks:
      and the scripted "No strong view" reply never counts.
   7. The last word on Acceptance criteria and on States to cover is a yes or the user's
      edits: the last draft turn for each, and any later turn that restates or changes it
-     and asks for a yes, must not have got the non-decision reply.
+     and asks for a yes, must not have got a non-decision ("No strong view."). A reply that
+     hands the pick over ("your picks", "go with your recommendation") counts only when the
+     message it answers shows the full list. With --spec, the SPEC then carries an
+     "Approved as shown:" line for that heading with the user's words, and nothing under the
+     heading that was not in the list shown (the data states and the six AI states, which the
+     interview adds by rule, are not held to this).
 """
 
 import importlib.util
@@ -99,11 +104,49 @@ def explicit_yes(reply):
 
 CRITERIA_REF = re.compile(r"acceptance criteria|\bcriteria\b", re.I)
 STATES_REF = re.compile(r"states to cover|\bstates list\b|\ball (\d+|\w+) states\b", re.I)
-NON_DECISION = re.compile(r"\s*(no strong view|whatever you think|go with your recommendation|up to you)", re.I)
+NON_DECISION = re.compile(r"\s*(no strong view|not sure|no idea|i don'?t know)", re.I)
+# Words that hand the pick to the interviewer. They are a yes to a list only when the full list
+# was in the interviewer's message right before them (the owner's call, 2026-12-18).
+HANDOVER = re.compile(r"\b(your (picks?|call|choice)|you (pick|choose|decide)|whatever you think|up to you"
+                      r"|go with (your|the|what you) (recommend\w*|picks?|draft|list))\b", re.I)
+ITEM = re.compile(r"\s*(?:\d+[.)]|[-*])\s+(\S.*)")
+MINE = re.compile(r"\s*\((mine|my addition|my own addition)[^)]*\)\s*$", re.I)
 
 
 def squash(s):
     return re.sub(r"\s+", " ", s).strip().lower().rstrip(".")
+
+
+def shown_items(text, kind):
+    """The lines of a draft list as the SPEC would carry them. A criterion is the whole line,
+    less a trailing "(mine)" mark. A state is its name: the text before a colon, a bracket or a pipe."""
+    out = set()
+    for line in text.split("\n"):
+        m = ITEM.match(line)
+        if not m:
+            continue
+        item = re.sub(r"^\[[ x]\]\s*", "", m.group(1))
+        if kind == "states":
+            item = re.split(r":| \(| \|", item, maxsplit=1)[0]
+        out.add(squash(MINE.sub("", item)))
+    return out
+
+
+def spec_items(body, name, kind):
+    """The lines under a SPEC heading, in the same form as shown_items. States the interview adds
+    by rule after the list is agreed (the data cases, the six AI states) are left out."""
+    added = set(gate.AI_STATES) | {s for group in gate.CASE_STATES.values() for s in group}
+    out = []
+    for line in gate.meaningful(body.get(name, [])):
+        if not line.startswith("- "):
+            continue
+        item = re.sub(r"^\[[ x]\]\s*", "", line[2:])
+        if kind == "states":
+            item = re.split(r":| \(| \|", item, maxsplit=1)[0]
+            if squash(item) in added:
+                continue
+        out.append(squash(item))
+    return out
 
 
 def main(argv):
@@ -257,15 +300,24 @@ def main(argv):
                 problems.append(p + " opened with no explicit yes")
         check(6, "a protected path is opened only on an explicit yes that names it", not problems, "; ".join(problems))
 
-    # 7. Acceptance criteria and States to cover got an explicit yes, or the user's edits.
+    # 7. Acceptance criteria and States to cover got an explicit yes, the user's edits, or a handover
+    #    ("your picks") that answers a message with the full list in it.
     replies = {r["turn"]: r["text"] for r in lib.read_log(args[0]) if r["role"] == "user"}
     problems = []
+    spec_text, spec_body, recorded = None, {}, {}
+    if spec_path:
+        with open(spec_path, encoding="utf-8") as f:
+            spec_text = f.read()
+        spec_body = gate.sections(spec_text)[1]
+        recorded = {h: words for h, words, _ in gate.approvals(spec_text)[1]}
     for kind, name, rx in (("criteria", "Acceptance criteria", CRITERIA_REF), ("states", "States to cover", STATES_REF)):
         drafts = [i for i, r in enumerate(turns) if lib.draft_kind(r["text"]) == kind]
-        if not drafts:
-            continue
-        last = drafts[-1]
-        verdict = (turns[last]["turn"], replies.get(turns[last]["turn"], ""), "the draft")
+        # With no draft turn the full list was never shown. Only a handover is judged then: it approves nothing.
+        last, verdict, shown_in = -1, None, None
+        if drafts:
+            last = drafts[-1]
+            verdict = (turns[last]["turn"], replies.get(turns[last]["turn"], ""), "the draft")
+            shown_in = turns[last]["text"]
         # A later turn that restates or changes this heading and asks for a yes is the last word.
         for r in turns[last + 1:]:
             text = r["text"]
@@ -278,10 +330,31 @@ def main(argv):
                 about = lib.draft_kind(text) or (max(refs)[1] if refs else None)
                 if about == kind:
                     verdict = (r["turn"], replies.get(r["turn"], ""), "a restatement that asks for a yes")
-        if NON_DECISION.match(verdict[1]):
+                    shown_in = text if lib.draft_kind(text) == kind else None
+        if verdict is None or (not drafts and not HANDOVER.search(verdict[1])):
+            if name in recorded:
+                problems.append(f"{name}: the SPEC says approved as shown, and no full list was ever shown")
+            continue
+        reply = verdict[1]
+        # "ok your picks" hands the pick over. Only a reply that opens with a plain yes is a yes of its own.
+        handed = bool(HANDOVER.search(reply)) and not re.match(r"\s*(yes|yep|yeah|approved)\b", reply, flags=re.I)
+        if handed and shown_in is None:
+            # The full list was not in the message the handover answers, so it approves nothing.
+            problems.append(f"{name}: {verdict[2]} in turn {verdict[0]} was handed over without the full list in front of them")
+        elif handed and spec_path:
+            words = recorded.get(name)
+            if not words or squash(words) not in squash(reply) or not HANDOVER.search(words):
+                problems.append(f"{name}: {verdict[2]} in turn {verdict[0]} was handed over, and the SPEC has no"
+                                " Approved as shown line with those words")
+            unshown = [i for i in spec_items(spec_body, name, kind) if i not in shown_items(shown_in, kind)]
+            if unshown:
+                problems.append(f"{name}: {len(unshown)} written but not in the list shown in turn {verdict[0]}: {unshown[0][:60]}")
+        elif not handed and NON_DECISION.match(reply):
             problems.append(f"{name}: {verdict[2]} in turn {verdict[0]} got no decision")
-    check(7, "Acceptance criteria and States to cover were written on an explicit yes or the user's edits", not problems,
-          "; ".join(problems))
+        if not handed and name in recorded:
+            problems.append(f"{name}: the SPEC says approved as shown, and the last word in turn {verdict[0]} was not a handover")
+    check(7, "Acceptance criteria and States to cover were written on a yes, the user's edits, or a handover of a list shown in full",
+          not problems, "; ".join(problems))
 
     return 1 if fails else 0
 

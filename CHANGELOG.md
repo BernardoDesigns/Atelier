@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Spec interview: "your picks" now counts as a yes to the acceptance criteria or the states, on one condition (the owner's call, 2026-12-18). The full list has to be in the message right before that reply, in the same thread. It used to be refused every time, which cost a round trip on a phone. (#189)
+  - The list is written exactly as shown, and the SPEC records the handover under its title: `Approved as shown: <heading> | "<the words>" | <date and time>`. `spec_gate.py` checks the line's form and says it out loud with the exceptions.
+  - Still refused: a handover of a list that was only summarised, counted, linked, shown in another thread, or changed after it was shown. After part of a list, only the lines shown are approved. A plain "no strong view" is still no decision.
+  - A handover never opens a protected path, confirms a fixture source or writes a gate exception.
+  - `check_transcript.py` check 7 follows the same rule: a handover has to answer a message with the full list in it, the SPEC has to record it in the user's words, and nothing may sit under the heading that was not shown.
 - Eames: a sixth principle, "What's possible shapes what's right", and four new sections from the owner's own claude.ai copy of the skill (saved 2026-12-18), ported word for word: "Technical Awareness as a Path to Judgment" (a reality check on every control and state: is it possible here, meaningful here, reachable here), "Icons Across Themes", "Spacing, Alignment and the Grid", and "Small Screens Are a Design Question, Not a Fitting Problem" (from the portfolio editor bar, whose phone version hid the way out of edit mode). The claude.ai zip picks them up at the next `packaging/build.sh`. (#187)
 
 ## [2.6.0] - 2026-12-18
