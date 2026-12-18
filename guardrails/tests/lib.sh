@@ -38,6 +38,7 @@ run_case() { # <hook-cmd> <case-dir>
     local cmd=$1 dir=$2 name tmp repo out err code got want input line kind f why
     name="$(basename "$(dirname "$dir")")/$(basename "$dir")"
     tmp=$(mktemp -d "$LIB_TMP_ROOT/case.XXXXXX")
+    LAST_CASE_TMP=$tmp # the caller reads $LAST_CASE_TMP/stdout and /stderr after the case
     repo="$tmp/repo"
     mkdir -p "$repo"
     [ -d "$dir/repo" ] && cp -R "$dir/repo/." "$repo/"

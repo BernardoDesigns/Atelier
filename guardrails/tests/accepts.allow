@@ -1,0 +1,29 @@
+# Gates whose refusals do not all say what they would accept yet (conventions.md C101).
+# One gate per line. The checks are guardrails/tests/run.sh (hooks) and accepts.sh (scripts).
+# This list only shrinks: convert a gate's refusals, then take its line out. A gate left here
+# after its refusals all carry an "Accepts:" line fails the check.
+
+# Hooks. outside-repo-guard and net-host-guard only ask, so they have no refusal to convert.
+conventions-injector
+fast-gate
+lane-guard
+dod-gate
+pr-gate
+
+# Scripts
+floor-check
+status-check
+fix-proof
+spec-status
+open-pr-check
+run-tests
+promise-check
+sketch-check
+direction-check
+tend-note-check
+session-open
+session-close
+parse-kill-lines
+parse-verdict
+spec_gate
+check_transcript
