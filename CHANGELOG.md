@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-18
+
+Sketch first, and paperwork that matches. Three tracks. Sketch: before a SPEC for something new, Eames or Rand offers a sketch round, the SPEC names the pick and lists five visible states, and the Critic compares the build with the pick. Lanes: `/build` asks whether the work is a quick fix, logic or sketch first, each lane owes its own proof, and every lane stands on one floor, an e2e run and a production build recorded on what ships. A PR's debts name an owner, a finding and any reversal are kept in the host repo, and a SPEC is stamped shipped when its PR merges. Proof: a promise in a SPEC says how it is checked and against what (`real`, `preview` or `fake`), a bug is shown before it is fixed, a frozen walk has to fail on a planted break before it is kept, renders and walks refuse another checkout's server, and diverged options are ranked by two Critics. From this release on a new mechanism has to beat the plain version or tie it at lower cost, and the Rivals table below is the first: 22 rows, 18 of them still `not tested`. Aurora pause points now hold tool calls until the limit resets. The portfolio builds' 50 kept findings land as draft conventions and traps. A minor release: nothing stops working after a `git pull`, and `setup.sh` needs no re-run. Older SPECs, frozen walks and status files keep working. To redo: a new SPEC needs a `Sketch:` line, the five visible states and a `Check:` line under each promise; a build opened with a lane owes `Lane:`, `## Floor`, `Finding:` and owned `## Owed` lines in its PR body; a status file's old Owed lines need an owner at the next `/wrap`; freezing a walk now needs `--against` and `@playwright/test` in the host, and takes about 20 seconds longer. PRs #153 to #182.
+
 ### Added
 
 - Aurora auto-pause: a pause point now stops the work. While a limit is at or past its pause point, the billboard mod holds every tool call in every Claude Code session and tells Claude to schedule its own wakeup for the reset plus 2 minutes, so a session nobody is watching stops spending and picks up by itself. One push on pause and one on resume. `aurora resume` lifts the hold until the paused window resets, and a new `unattended` profile pauses at 95% on both 5h and 7d. A shared file with no pause points never holds. A reading over 15 minutes old, or a guard that fails, lets the call through.
@@ -42,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Task walk: it reads its plan and writes its log in the worktree of the build that asked for it. Before, the walk always looked in the main checkout, so a build in a worktree could be walked on another build's plan. (U35, #173)
 - Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row. (#171)
 - Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit. (#171)
+- Render tests: one more that failed CI at random no longer does. Two scrub tests scrolled a plain browser and compared its picture with the render's after two frames. A scroll timeline can take longer than that to catch up on a busy runner, so they now wait up to 5 seconds for the same picture, still byte for byte. (#182)
 
 ### Changed
 
@@ -50,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Rivals
 
-Every mechanism this release adds, track C first, then A, then B, then the rest. Most rows say `not tested`. Those mechanisms have tests that show they do what they say on made-up cases, and nothing yet that sets them beside the plain version on real work. The row says what that would take. New rules in the contract files are not mechanisms and have no row. Aurora auto-pause has none yet: it is a different tool with its own lane, and that lane writes its row before the tag.
+Every mechanism this release adds, track C first, then A, then B, then the rest, Aurora last. Most rows say `not tested`. Those mechanisms have tests that show they do what they say on made-up cases, and nothing yet that sets them beside the plain version on real work. The row says what that would take. New rules in the contract files are not mechanisms and have no row.
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
@@ -75,6 +80,7 @@ Every mechanism this release adds, track C first, then A, then B, then the rest.
 | Reversals are logged (U32, #164) | A flipped call stays in the thread | not tested, no real wrap has had one. The gate can't see a flip nobody wrote down | One row per flip |
 | The Critic refuses to run without the diff (P37, #169) | The Critic judges from what it was given | not tested, no live Critic has been called without a diff to see it refuse. The critique check turns down a planted critique that traced nothing | One saved diff before each Critic call |
 | The render warns about a focus ring on page load (F93, #170) | The Critic spots the ring in a shot | not tested against a Critic. On fixtures it names the planted focused button once and stays quiet on the pages without one | One look at the focused element per shot, not timed |
+| Aurora auto-pause: a pause point holds every tool call until the limit resets (#153) | The billboard warns, and a person stops the work | not tested, no session has yet been left alone to reach a pause point, hold and pick itself up. Its own tests: 44 plugin tests pass, 15 of them on the hold, and `aurora resume` on a throwaway home at 93% lifted the hold and changed nothing else | One read of the shared usage file before each tool call, not timed. A reading over 15 minutes old lets the call through, so a long pause leaks about one call an hour |
 
 ## [2.5.0] - 2026-12-09
 
@@ -581,6 +587,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.6.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.0
 [2.5.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.5.0
 [2.4.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.4.0
 [2.3.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.3.0
