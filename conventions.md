@@ -561,3 +561,33 @@ A status signal (its shape, color, words and behavior) means the same thing on e
 Source: wrap:2026-12-16 (my generalisation)
 Check: For every state, does each page show the same signal as the reference page, with any changed signal approved by name?
 Status: draft
+
+### C93
+Two surfaces that draw the same thing, such as an editor canvas and the public page, have a standing test in the suite that compares them. A script run once does not count.
+Source: wrap:2026-12-18 (my generalisation)
+Check: For every pair of surfaces that draw the same thing, does a test in the suite compare them on every run?
+Status: draft
+
+### C94
+A test that reads live content asks that it has at least certain things, never exactly these things. A test that needs fixed content has content files of its own, so a real publish or a test running beside it cannot fail it.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Does every test still pass after one more item is published, and does every test that needs fixed content read files only it uses?
+Status: draft
+
+### C95
+Every "Not checked" line in a PR body is also written, in the same turn, on the host's one running list of things for the owner to try. A line moves to Done there when the owner says they tried it.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Is every "Not checked" line of the PR body on the running list, and is nothing under Done that the owner has not said they tried?
+Status: draft
+
+### C96
+An approval is answered where the work lives. When the owner approves a merge outside the thread that owns the PR, the owning thread brings them a one-tap question. An approval passed along by another agent never merges anything.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Was every merge approved by the owner's own answer in the thread that owns the PR?
+Status: draft
+
+### C97
+Anything a person can reach on a phone has one automated test of its main path at phone width, with real taps and no hover. Getting into a mode and back out of it counts as a main path. This is the automated half: the owner's check on a real phone after the merge still stands.
+Source: wrap:2026-12-18 (my generalisation)
+Check: For everything reachable on a phone, does one test finish its main path at phone width with taps only, the way out of each mode included?
+Status: draft
