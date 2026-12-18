@@ -78,5 +78,6 @@ dod_missing "$a"
     echo "Atelier definition of done: this build session can't end yet. Missing:"
     printf '%s\n' "$DOD_MISSING"
     echo "Finish these. If you cannot, tell the user; only the user can end a build session without them."
+    echo "Accepts: a stop with nothing left on the list above. Each line names the file, section or recorded run it is waiting for."
 } >&2
 exit 2

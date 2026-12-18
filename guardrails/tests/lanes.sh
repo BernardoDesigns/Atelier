@@ -270,7 +270,8 @@ floor() {
     sed "$1" <<<"$GOOD_FLOOR" >"$F/.atelier/floor.md"
     (cd "$F" && "$G/floor-check.sh") >"$ROOT/out" 2>&1; code=$?; out=$(cat "$ROOT/out")
 }
-only() { [ $code -eq 1 ] && [ "$(wc -l <<<"$out")" -eq 1 ] && grep -Fq -- "$1" <<<"$out"; } # exactly this reason
+# exactly this reason, then the one line that says what the check accepts
+only() { [ $code -eq 1 ] && [ "$(grep -c '^- floor: ' <<<"$out")" -eq 1 ] && [ "$(wc -l <<<"$out")" -eq 2 ] && grep -Fq -- "$1" <<<"$out" && [ "$(tail -n 1 <<<"$out" | cut -c1-9)" = "Accepts: " ]; }
 reset() { record "$F" e2e "npm run e2e"; record "$F" build "npm run build"; rm -f "$F/.atelier/floor/carry.json"; }
 reset
 floor ''; expect "floor: six filled lines and two passing records are ok" "$([ $code -eq 0 ] && [ "$out" = "floor: ok" ]; echo $?)" "exit $code: $out"

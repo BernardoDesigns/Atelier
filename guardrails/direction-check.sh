@@ -27,6 +27,7 @@
 f=${1:-}
 if [ -z "$f" ] || [ ! -r "$f" ]; then
     echo "direction: cannot read '$f'. Usage: direction-check.sh docs/direction.md"
+    echo "Accepts: the path of a direction file that is there, such as docs/direction.md."
     exit 1
 fi
 out=$(awk '
@@ -99,5 +100,10 @@ END {
   exit nbad > 0
 }' "$f")
 code=$?
-if [ "$code" -eq 0 ]; then echo "direction: ok"; else printf '%s\n' "$out"; fi
+if [ "$code" -eq 0 ]; then
+    echo "direction: ok"
+else
+    printf '%s\n' "$out"
+    echo "Accepts: the shape of templates/direction.md with nothing left as a placeholder: a '# Direction:' title, then ## Mood (one sentence), ## Palette, ## Type, ## Light and motion (with one 'Motion stack:' line), ## Motifs (three lines), ## Never (five lines) and ## References (one or more, each with by, take, not and seen)."
+fi
 exit "$code"

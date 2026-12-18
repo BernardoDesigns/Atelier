@@ -119,9 +119,14 @@ BAD = [
     ("a placeholder left in", EDIT, swap("structure only", "<the named look>"), "<placeholder>"),
     ("sections out of order", EDIT, swap("## Existing UI", "## Real UI"), "the sections must be"),
 ]
+def alone(code, lines, want):
+    """One problem line, then the one line that says what the check accepts."""
+    return code == 1 and len(lines) == 2 and want in lines[0] and lines[1].startswith("Accepts: ")
+
+
 for name, surface, edit, want in BAD:
     code, lines = run(surface, edit)
-    report("sketch-check: " + name + " fails for that alone", code == 1 and len(lines) == 1 and want in lines[0], str(lines))
+    report("sketch-check: " + name + " fails for that alone", alone(code, lines, want), str(lines))
 
 # From the first real round (2026-12-18): a pick drawn in a story names that file, and a note can cover every option.
 FIGMA_SOURCE = "Source: https://www.figma.com/design/fixture/edit-bar?node-id=1-3"
@@ -148,7 +153,7 @@ BAD_2 = [
 ]
 for name, edit, want in BAD_2:
     code, lines = run(EDIT, edit)
-    report("sketch-check: " + name + " fails for that alone", code == 1 and len(lines) == 1 and want in lines[0], str(lines))
+    report("sketch-check: " + name + " fails for that alone", alone(code, lines, want), str(lines))
 
 # The owner's own reply from that round: a pick in a sentence, with other talk in the same message.
 PICK = "My choice is opt-1 because the front end additions I just described make opt-2 unecessary\n\nok back to the editor fix.. tangental to...\n"

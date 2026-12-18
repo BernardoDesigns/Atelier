@@ -48,17 +48,32 @@ refuse floor-check no-file bash "$G/floor-check.sh" nosuch.md
 
 printf '# Atelier status\n\n## Next\n- ship abc1234 next\n' >status.md
 refuse status-check hash bash "$G/status-check.sh" status.md
+refuse status-check no-file bash "$G/status-check.sh" nosuch.md
 
 refuse fix-proof no-such-fix bash "$G/fix-proof.sh" check no-such-fix
 (cd "$tmp/bare" && refuse fix-proof no-atelier bash "$G/fix-proof.sh" check x)
+refuse fix-proof no-verb bash "$G/fix-proof.sh"
+refuse fix-proof bad-name bash "$G/fix-proof.sh" after Not_A_Name
+refuse fix-proof after-no-before bash "$G/fix-proof.sh" after never-shown
+refuse fix-proof test-passes bash "$G/fix-proof.sh" before passes-now test true
+refuse fix-proof shot-elsewhere bash "$G/fix-proof.sh" before wrong-place shot shots/a.png it looks wrong
+refuse fix-proof line-not-there bash "$G/fix-proof.sh" before no-such-text line SPEC.md "text that is not in it"
 
 printf '# SPEC: thing\nStatus: shipped 2026-12-17, PR #12\n\n## Task\n' >SPEC.md
 refuse spec-status shipped bash "$G/spec-status.sh" SPEC.md
 refuse spec-status no-file bash "$G/spec-status.sh" nosuch.md
+refuse spec-status no-arguments bash "$G/spec-status.sh"
+refuse spec-status ship-no-number bash "$G/spec-status.sh" --ship SPEC.md
+printf '# SPEC: next\nReplaces: gone.md\n\n## Task\n' >SPEC-next.md
+refuse spec-status ship-replaces-missing bash "$G/spec-status.sh" --ship SPEC-next.md 12
 
 refuse open-pr-check no-paths bash "$G/open-pr-check.sh"
+(cd "$tmp/bare" && refuse open-pr-check not-a-repo bash "$G/open-pr-check.sh" some/path)
 (cd "$tmp/bare" && refuse run-tests no-atelier bash "$G/run-tests.sh" true)
+refuse run-tests no-command bash "$G/run-tests.sh"
+refuse run-tests bad-as bash "$G/run-tests.sh" --as lint true
 refuse promise-check no-spec bash "$G/promise-check.sh"
+(cd "$tmp/bare" && : >SPEC.md && refuse promise-check no-atelier bash "$G/promise-check.sh" SPEC.md)
 
 refuse sketch-check no-record python3 -I -B "$G/sketch-check.py" empty-sketch
 refuse sketch-check no-folder python3 -I -B "$G/sketch-check.py"
@@ -66,11 +81,20 @@ refuse sketch-check no-folder python3 -I -B "$G/sketch-check.py"
 for f in "$A"/fixtures/direction/bad-*.md; do
     refuse direction-check "$(basename "$f" .md)" bash "$G/direction-check.sh" "$f"
 done
+refuse direction-check no-file bash "$G/direction-check.sh" nosuch.md
 refuse tend-note-check no-ci bash "$G/tend-note-check.sh" "$A/fixtures/tend-note/no-ci.md"
+refuse tend-note-check no-file bash "$G/tend-note-check.sh" nosuch.md
 
 refuse session-open no-caller bash "$G/session-open.sh" SPEC.md some-branch
+refuse session-open no-branch bash "$G/session-open.sh" SPEC.md
+refuse session-open bad-lane bash "$G/session-open.sh" SPEC.md some-branch --lane fast
+refuse session-open quick-fix-with-spec bash "$G/session-open.sh" SPEC.md some-branch --lane quick-fix
+refuse session-open none-without-lane bash "$G/session-open.sh" none some-branch
+refuse session-open no-folder bash "$G/session-open.sh" SPEC.md some-branch nosuch-folder
 printf '{"spec":"SPEC.md","branch":"b","sessionId":"x"}\n' >.atelier/session.json
 refuse session-close no-caller bash "$G/session-close.sh"
+refuse session-close two-folders bash "$G/session-close.sh" one two
+refuse session-close no-folder bash "$G/session-close.sh" nosuch-folder
 
 for f in "$A"/fixtures/kill-bad-*.txt; do
     refuse parse-kill-lines "$(basename "$f" .txt)" \

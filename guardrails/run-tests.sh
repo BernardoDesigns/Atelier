@@ -28,13 +28,15 @@ if [ "${1:-}" = --as ]; then
 fi
 if [ $# -eq 0 ]; then
     echo "usage: run-tests.sh [--as e2e|build|carry] <command> [args...]" >&2
+    echo "Accepts: the test command as separate words, such as run-tests.sh npm test, or run-tests.sh --as e2e npm run e2e:gate. After --as only e2e, build or carry." >&2
     exit 2
 fi
 if [ ! -d .atelier ]; then
     echo "run-tests.sh: no .atelier/ directory in $PWD, so there is nowhere to record the result. Run it from the repo root of an open build." >&2
+    echo "Accepts: the same command from a folder that has an .atelier/ directory, the repo root of an open build." >&2
     exit 2
 fi
-command -v jq >/dev/null 2>&1 || { echo "run-tests.sh: needs jq to write .atelier/tests.json." >&2; exit 2; }
+command -v jq >/dev/null 2>&1 || { printf '%s\n' "run-tests.sh: needs jq to write .atelier/tests.json." "Accepts: the same command once jq is installed." >&2; exit 2; }
 
 "$@"
 code=$?

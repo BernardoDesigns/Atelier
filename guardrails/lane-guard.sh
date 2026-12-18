@@ -21,11 +21,12 @@
 #
 # Reads only the hook JSON and the rules file. Writes nothing.
 
-deny() { echo "Lane guard: $1" >&2; exit 2; }
+# deny <what went wrong> <what it would accept>
+deny() { printf '%s\n' "Lane guard: $1" "Accepts: $2" >&2; exit 2; }
 
 # The rule matching is shared with dod-check.sh (lane-lib.sh). Fails closed.
 # shellcheck source=lane-lib.sh
-. "$(dirname "$0")/lane-lib.sh" 2>/dev/null || deny "lane-lib.sh is missing, blocking this write. Restore it or re-run guardrails/install.sh."
+. "$(dirname "$0")/lane-lib.sh" 2>/dev/null || deny "lane-lib.sh is missing, blocking this write. Restore it or re-run guardrails/install.sh." "the same write once guardrails/lane-lib.sh is back."
 
 input=$(cat)
 valid=1
@@ -40,13 +41,13 @@ root=$(cd "$root" 2>/dev/null && pwd -P) || exit 0
 rules="$root/.claude/lane-rules.json"
 [ -f "$rules" ] || exit 0
 
-[ "$valid" -eq 1 ] || deny "couldn't read the hook input, blocking this write."
+[ "$valid" -eq 1 ] || deny "couldn't read the hook input, blocking this write." "a write whose hook input is valid JSON. Try the write again; if it repeats, tell the user."
 if ! jq -e '(.protected | type) == "array" and all(.protected[]; type == "string")' "$rules" >/dev/null 2>&1; then
-    deny "$rules is malformed (expected {\"protected\": [\"path/\", ...]}), blocking this write."
+    deny "$rules is malformed (expected {\"protected\": [\"path/\", ...]}), blocking this write." "any write once that file is {\"protected\": [...]} with a list of path strings. The user fixes the file."
 fi
 
 target=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input")
-[ -n "$target" ] || deny "couldn't read the target path, blocking this write."
+[ -n "$target" ] || deny "couldn't read the target path, blocking this write." "a write that names its file in file_path or notebook_path."
 [[ "$target" = /* ]] || target="$cwd/$target"
 
 # Lexically collapse . and .. so "src/../payments/x" can't slip past.
@@ -79,7 +80,7 @@ esac
 while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     if lane_rule_matches "$rel" "$rule"; then
-        deny "$rel is protected by rule '$rule' in .claude/lane-rules.json. Ask the user before touching it."
+        deny "$rel is protected by rule '$rule' in .claude/lane-rules.json. Ask the user before touching it." "a write to a path no rule in .claude/lane-rules.json covers. For this path, the user makes the change or lifts the rule."
     fi
 done < <(jq -r '.protected[]' "$rules")
 exit 0

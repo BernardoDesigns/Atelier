@@ -13,8 +13,8 @@
 # Exit 2: usage, or not a git repo.
 # Needs gh and jq. Reads only.
 
-[ $# -gt 0 ] || { echo "usage: open-pr-check.sh <path>..." >&2; exit 2; }
-root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "open-pr-check: not a git repo" >&2; exit 2; }
+[ $# -gt 0 ] || { printf '%s\n' "usage: open-pr-check.sh <path>..." "Accepts: one path or more in the host repo, files or folders, such as components/editor app/edit/page.tsx." >&2; exit 2; }
+root=$(git rev-parse --show-toplevel 2>/dev/null) || { printf '%s\n' "open-pr-check: not a git repo" "Accepts: the same command run from inside the host repo." >&2; exit 2; }
 prefix=$(git rev-parse --show-prefix)
 want=""
 for p in "$@"; do
@@ -47,5 +47,5 @@ while IFS=$'\t' read -r n url title; do
     echo "open-pr-check: $url ($title) already touches: $both"
 done <<<"$rows"
 
-[ "$hit" -eq 0 ] || { echo "The first PR above owns those files until it merges. Take the ask there, or ask the user."; exit 1; }
+[ "$hit" -eq 0 ] || { printf '%s\n' "The first PR above owns those files until it merges. Take the ask there, or ask the user." "Accepts: paths that no open PR touches. That is these paths once the PR above has merged, or other paths now."; exit 1; }
 echo "open-pr-check: none of the $read_n open PRs read touches these paths ($# given)"

@@ -200,11 +200,16 @@ def check(folder):
 def main(argv):
     if len(argv) != 2:
         print("usage: sketch-check.py docs/sketches/<surface>")
+        print("Accepts: one folder, the sketch round's record, such as docs/sketches/edit-bar.")
         return 2
     problems = check(argv[1])
     for p in problems:
         print("sketch: " + p)
-    if not problems:
+    if problems:
+        print("Accepts: the shape of templates/sketch.md beside kill-lines.md: the inputs, two options or more "
+              "that each differ in structure, a line for every real component, one kept option, "
+              "and the pick's stills in the folder.")
+    else:
         print("sketch: ok")
     return 1 if problems else 0
 
