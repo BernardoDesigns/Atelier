@@ -48,6 +48,7 @@ Sketch first, and paperwork that matches. Three tracks. Sketch: before a SPEC fo
 - Task walk: a page that never stops moving can't pass as settled by luck. After a drag or a key the walk took two matching pictures as rest, and a pulse looks the same just before and just after its peak. It now needs three in a row. (#171)
 - Render tests: two that failed CI at random no longer do, the walk one above and the shadow root film. The film's box was solid, and Chromium draws the soft edge of a solid, square-cornered box differently from run to run when it is caught at a fraction of a pixel. The render README names that limit. (#171)
 - Render tests: one more that failed CI at random no longer does. Two scrub tests scrolled a plain browser and compared its picture with the render's after two frames. A scroll timeline can take longer than that to catch up on a busy runner, so they now wait up to 5 seconds for the same picture, still byte for byte. (#182)
+- Fix proof and the other checks that ask whether the files changed: a fix written in the same second as the last look, at the same file size, could be read as no change, so `fix-proof.sh after` said `nothing has changed` about a real fix. The checks compared against a copy of git's index that lost the index's own time, which git needs to catch that case. The copy now keeps it. Seen as a guardrails test that failed about 1 run in 100. (#185)
 
 ### Changed
 
