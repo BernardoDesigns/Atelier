@@ -1,0 +1,2 @@
+My choice is opt-1 because the list stays in view
+kill opt-1: too many clicks to see one rental

@@ -6,9 +6,12 @@
 The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
   - the five inputs, the kind and the sheet; two options or more, as many as the Options input says;
   - every option has a structure no other option repeats word for word, and at least one assumption;
-  - P47: every real component named has a line saying where it came from and which states are shown;
+    one "Shared: <text>" line may say what every option has in common;
+  - P47: every real component named has a line saying where it came from and which states are shown,
+    and that place is an https link or a path inside the repo;
   - kill-lines.md has one line per option, exactly one kept, and the pick is that one;
-  - the pick's stills are in the folder, an interactive pick has its .html page and its settings.
+  - the pick's stills are in the folder, an interactive pick has its .html page and its settings;
+    a flat pick's Source is an https link, a file in the folder, or a file elsewhere in the repo.
 It can't see whether a component was redrawn by hand, or whether two options are a repaint.
 Prints "sketch: ok", or one "sketch: <problem>" line each and exits 1.
 Tests: bash agents/tests/check.sh (the sketch-check cases).
@@ -22,6 +25,7 @@ SECTIONS = ["Inputs", "Options", "Existing UI", "Pick"]
 INPUTS = ["Options", "Finish", "Surface", "Real components", "Look", "Kind", "Sheet"]
 ALL_NEW = "none, everything is new"
 OPTION = re.compile(r"- (opt-\d+) \| structure: (\S.*?) \| assumes: (\S.*)")
+SHARED = re.compile(r"(?:- )?Shared: \S.*")
 EXISTING = re.compile(r"- (\S.*?) \| from: (\S.*?) \| states: (\S.*)")
 KILL = re.compile(r"- (opt-\d+) \| (?:(kept)|killed(?: \(all\))? \| [^|]+ \| \d{4}-\d\d-\d\d|undecided)")
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -43,6 +47,15 @@ def local(folder, name, ext=""):
     """A real file inside the folder. A path that leads out of it is not left behind by the round."""
     root, path = os.path.realpath(folder), os.path.realpath(os.path.join(folder, name))
     return path.startswith(root + os.sep) and os.path.isfile(path) and path.lower().endswith(ext)
+
+
+def in_repo(path, want_file=False):
+    """"ok" for something that exists inside the host repo, read from its root (where this runs).
+    "outside" for a path that leads out of the repo, "missing" for one with nothing at it."""
+    root, full = os.path.realpath("."), os.path.realpath(path)
+    if full != root and not full.startswith(root + os.sep):
+        return "outside"
+    return "ok" if (os.path.isfile(full) if want_file else os.path.exists(full)) else "missing"
 
 
 def is_png(path):
@@ -93,17 +106,23 @@ def check(folder):
     if not (is_link(inputs["Sheet"]) or local(folder, inputs["Sheet"])):
         bad.append("Sheet is neither an https link nor a file in the folder: " + inputs["Sheet"])
 
+    # One optional line for what every option shares. Any other free line is still refused.
+    shared = [l for l in body["Options"] if SHARED.fullmatch(l)]
+    if len(shared) > 1:
+        bad.append('Options takes one "Shared:" line, not ' + str(len(shared)))
+    option_lines = [l for l in body["Options"] if not SHARED.fullmatch(l)]
     options, structures = [], {}
-    for line in body["Options"]:
+    for line in option_lines:
         m = OPTION.fullmatch(line)
         if not m:
-            bad.append('write an option as "- opt-<n> | structure: <..> | assumes: <..>": ' + line)
+            bad.append('write an option as "- opt-<n> | structure: <..> | assumes: <..>", '
+                       'or a note for every option as "Shared: <..>": ' + line)
             continue
         options.append(m.group(1))
         same = structures.setdefault(m.group(2).lower().rstrip("."), m.group(1))
         if same != m.group(1):
             bad.append(f"{m.group(1)} has the same structure as {same}: they are one option")
-    if len(options) != len(body["Options"]):
+    if len(options) != len(option_lines):
         return bad  # a line it can't read would only repeat itself in the counts below
     if len(set(options)) != len(options):
         bad.append("an option id is used twice")
@@ -122,7 +141,10 @@ def check(folder):
         if not m:
             return bad + ['write existing UI as "- <name> | from: <path or link> | states: <..>": ' + line]
         shown.append(m.group(1))
-        if not (is_link(m.group(2)) or os.path.exists(m.group(2))):
+        where = "ok" if is_link(m.group(2)) else in_repo(m.group(2))
+        if where == "outside":
+            bad.append(f"{m.group(1)}: {m.group(2)} is outside the repo; name the component's path inside it, or an https link")
+        elif where == "missing":
             bad.append(f"{m.group(1)}: nothing at {m.group(2)} (paths are read from the repo's root)")
     bad += [f"{c} is a real component with no line under Existing UI: say where it came from (P47)"
             for c in named if c not in shown]
@@ -159,8 +181,16 @@ def check(folder):
             bad.append("an interactive pick needs one Source: line naming its .html page in the folder")
         if not pick["Setting"]:
             bad.append('an interactive pick needs its settings, one "- Setting: <name> = <value>" line each')
+    elif not source:
+        bad.append("Pick needs one Source: line: an https link, a file in the folder, or a file's path in the repo")
     elif not (is_link(source) or local(folder, source)):
-        bad.append("Pick needs one Source: line, an https link or a file in the folder")
+        # Not in the sketch folder: a file somewhere else in the repo, such as the story the pick was drawn in.
+        where = in_repo(source, want_file=True)
+        if where == "outside":
+            bad.append("Source is outside the repo: " + source)
+        elif where == "missing":
+            bad.append("Source is not an https link, a file in the folder, or a file in the repo "
+                       "(paths are read from the repo's root): " + source)
     if pick["Settings"] not in ([], ["none"]) or bool(pick["Setting"]) == bool(pick["Settings"]):
         bad.append('write the settings as "- Setting: <name> = <value>" lines, or the one line "- Settings: none"')
     bad += ["write a setting as <name> = <value>: " + s for s in pick["Setting"] if not re.fullmatch(r"\S.* = \S.*", s)]

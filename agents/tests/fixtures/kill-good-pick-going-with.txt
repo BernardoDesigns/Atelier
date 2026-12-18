@@ -1,0 +1,6 @@
+Sorry, was in a meeting.
+
+- Going with OPT-2 because the list stays in view, and I can scan it
+- kill opt-4: three columns is one too many
+
+Thanks!
