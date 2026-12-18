@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A promise in a SPEC says how it is checked (U21, U26). Under each one goes a `Check:` line with a command that fails when the promise breaks, and `against: real`, `preview` or `fake` for what that command really touches. One nothing can test says `Check: read, not checked`. The spec gate refuses a new SPEC with a promise that has no line, or a check with no `against:`. The new `guardrails/promise-check.sh` runs them with no Critic involved, and `/build` isn't ready while one is broken. An older SPEC still builds. (#176)
 - Green says what it touched (U26, T4). The PR gate blocks a build whose promise is broken, or whose promise checks didn't run on what ships. A promise checked only against a fake leaves a hand check under `## Owed`. A PR that changes how touch works owes a real phone, with `against: preview`, until a person has tried it, and the gate never takes an emulator for a phone. Neither debt holds the merge. `/wrap` sends you the preview link when a phone is owed. Freezing a walk now needs `--against real`, `preview` or `fake`, and the replay's header says which. Walks frozen before this still run. (#177)
 - A frozen walk has to be able to fail (U22). Before `render/freeze.mjs` keeps a replay, it runs it once on a broken page: the steps work, and what done-when looks for is hidden. A replay that still passes checks nothing and is refused, which now includes any walk whose done-when is only an address. One that can't get to its done check is refused with the step it stopped at, so that shows up while freezing and not in CI. A refusal leaves an existing replay as it was. Freezing takes about 20 seconds longer and needs `@playwright/test` in the host. It never starts a server, so with `--serve start` or `preview` the host's own has to be running. Walks frozen before this still run. (#178)
+- The simplest rival rule (U20). A new mechanism has to beat the plain version, or tie it at lower cost, or it gets cut or reworked. `RELEASING.md` says how: each release lists its new mechanisms in a `### Rivals` table (mechanism, plain version, result, cost), run on the same set, with the number of runs. `bash tests/release-notes/check.sh` fails a version from 2.6.0 on that has no such table, an empty cell in one, or no line saying the release added no mechanism. The first table is under Rivals below. (#179)
 
 ### Fixed
 
@@ -46,6 +47,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aurora `fable-run` profile: both pause points move to 95% (5h was 85%, 7d was 90%). The heads-up lines stay at 5h 70% and 7d 45%. If `fable-run` is active, run `aurora profile fable-run` again to pick it up.
 - Aurora `default` profile: it now has pause points, 95% on both 5h and 7d, so everyday sessions stop before credits too. The heads-up lines stay at 5h 75% and 7d 90%. The shared file keeps the numbers from the last switch, so run `aurora profile default` once to pick it up. `/billboard hide` on a paused limit now points to `aurora resume`, since switching to `default` no longer clears a pause.
+
+### Rivals
+
+Track C's rows. Tracks A and B add theirs before the tag.
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| Rank in both orders (U18, #174) | Rank once, in id order | Four diverge options in `agents/tests/fixtures/diverge`, 4 fresh Critics per order, 8 rankings. First place was opt-2 in 8 of 8, and all 8 called opt-4 a repaint, so ranking once never picked a winner the other order would have changed. Pairing every id-order ranking with every reversed one, the check marked 7 of 16 pairs `unstable`, each over who came second. One ranking in each order caused all 7, so the cause is one Critic differing from the next, not the order. Ties, at higher cost. The set is easy: one clear winner and an obvious repaint, so it says little about a close call. Keep, cut or rework is the owner's call before the tag | One more Critic call per diverge run: about 87,000 tokens and 55 seconds on these four options |
+| A frozen walk has to fail on a planted break (U22, #178) | Keep every replay that freezes | Five replays from the gear desk fixture in `render/tests/freeze.spec.mjs`, one run each. Keeping all five keeps two that are no use: one whose done-when is only an address, which passes on a blank page, and one with a label that doesn't match, which can't get to its last step. The planted break refuses those two and keeps the other three. Wins, on planted fixtures only. No real host walk has been frozen this way yet | About 16 seconds per freeze, and `@playwright/test` in the host |
+| A bug is shown before it is fixed (U19, #175) | Fix it, then show the fix | not tested, it needs a real bug on a real PR | One failing run before the fix |
+| A promise gets a `Check:` line a script runs (U21, #176, #177) | The Critic reads the build against the promise | not tested, it needs a build that breaks a promise the Critic misses | One line per promise in the SPEC, and the time its check takes |
 
 ## [2.5.0] - 2026-12-09
 
