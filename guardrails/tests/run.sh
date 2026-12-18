@@ -2,7 +2,11 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
-#                                             exec-bits, fast-gate-baseline, fast-gate-real)
+#                                             exec-bits, fast-gate-baseline, fast-gate-real, accepts)
+#
+# After the hook fixtures it prints one "accepts:" line per hook that refused something: does
+# every refusal say what it would accept (accepts-lib.sh)? accepts.sh asks the same of the gates
+# that are plain scripts.
 #
 # One-time setup: fast-gate-real runs a real TypeScript compiler. Install it with
 #   cd guardrails/tests && npm ci
@@ -15,6 +19,8 @@ T="$(cd "$(dirname "$0")" && pwd)"
 G="$(cd "$T/.." && pwd)"
 # shellcheck source=lib.sh
 . "$T/lib.sh"
+# shellcheck source=accepts-lib.sh
+. "$T/accepts-lib.sh"
 
 # <fixtures-dir>=<command run with the hook JSON on stdin>
 HOOKS_MAP="
@@ -35,7 +41,26 @@ run_hook_dir() { # <name> <cmd>
     for d in "$T/fixtures/$1"/*/; do
         [ -f "$d/input.json" ] || continue
         run_case "$2" "${d%/}"; tally $?
+        # Every refusal is kept for the Accepts: check (C101): a block speaks on stderr, a deny
+        # in its permissionDecisionReason.
+        case "$(tr -d '[:space:]' <"$d/expect")" in
+            block) accepts_note "$1" "$(basename "$d")" "$LAST_CASE_TMP/stderr" ;;
+            deny)
+                jq -r '.hookSpecificOutput.permissionDecisionReason // empty' "$LAST_CASE_TMP/stdout" \
+                    >"$LAST_CASE_TMP/reason" 2>/dev/null
+                accepts_note "$1" "$(basename "$d")" "$LAST_CASE_TMP/reason" ;;
+        esac
     done
+}
+
+# One line per hook that refused something: does every refusal say what it would accept?
+report_accepts() {
+    local out p f
+    out=$(accepts_report)
+    [ -n "$out" ] || return 0
+    printf '%s\n' "$out"
+    p=$(grep -c '^PASS' <<<"$out"); f=$(grep -c '^FAIL' <<<"$out")
+    pass=$((pass + p)); fail=$((fail + f))
 }
 
 # Run a standalone suite script that prints PASS/FAIL lines.
@@ -73,6 +98,8 @@ while IFS='=' read -r name cmd; do
         known=1; run_hook_dir "$name" "$cmd"
     fi
 done <<<"$HOOKS_MAP"
+report_accepts
+if [ -z "$only" ] || [ "$only" = accepts ]; then known=1; run_suite accepts.sh 1; fi
 if [ -z "$only" ] || [ "$only" = lane-init ]; then known=1; run_lane_init_tests; fi
 if [ -z "$only" ] || [ "$only" = session-scripts ]; then known=1; run_session_tests; fi
 if [ -z "$only" ] || [ "$only" = lanes ]; then known=1; run_suite lanes.sh 1; fi

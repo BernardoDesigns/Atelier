@@ -1,0 +1,144 @@
+#!/bin/bash
+# A gate that refuses says what it would accept (conventions.md C101), for the gates that are
+# plain scripts. run.sh asks the same of the hooks, on their own fixtures, with the same lib.
+#
+# Each case below makes a gate refuse: a bad fixture where the gate has files of them, a small
+# input written here where it does not. The refusal has to carry a line that starts "Accepts:".
+# A gate not converted yet is on accepts.allow, so this passes today and the list shrinks.
+# What this cannot see: a refusal no case here reaches. Add a case when you add a refusal.
+#
+# Run: bash guardrails/tests/accepts.sh   (prints PASS/FAIL lines; needs python3 and git)
+
+T="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$T/../.." && pwd)"
+G="$ROOT/guardrails"
+A="$ROOT/agents/tests"
+S="$ROOT/skills/spec/tests"
+# shellcheck source=accepts-lib.sh
+. "$T/accepts-lib.sh"
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
+
+# The hooks run.sh records, and the script gates recorded here. An allowlist name outside both
+# is a typo or a gate that is gone.
+HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
+SCRIPT_GATES="floor-check status-check fix-proof spec-status open-pr-check run-tests promise-check
+sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
+parse-verdict spec_gate check_transcript"
+
+# refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
+refuse() {
+    local gate=$1 label=$2 out; shift 2
+    out="$tmp/out.$RANDOM$RANDOM"
+    if "$@" >"$out" 2>&1; then
+        echo "FAIL accepts: $gate/$label was meant to be refused and was accepted"
+        return
+    fi
+    accepts_note "$gate" "$label" "$out"
+}
+
+repo="$tmp/repo"
+mkdir -p "$repo/.atelier" "$repo/empty-sketch" "$tmp/bare"
+git -C "$repo" init -q
+cd "$repo" || exit 1
+
+printf '## Floor\n' >floor.md
+refuse floor-check empty-floor bash "$G/floor-check.sh" floor.md
+refuse floor-check no-file bash "$G/floor-check.sh" nosuch.md
+
+printf '# Atelier status\n\n## Next\n- ship abc1234 next\n' >status.md
+refuse status-check hash bash "$G/status-check.sh" status.md
+
+refuse fix-proof no-such-fix bash "$G/fix-proof.sh" check no-such-fix
+(cd "$tmp/bare" && refuse fix-proof no-atelier bash "$G/fix-proof.sh" check x)
+
+printf '# SPEC: thing\nStatus: shipped 2026-12-17, PR #12\n\n## Task\n' >SPEC.md
+refuse spec-status shipped bash "$G/spec-status.sh" SPEC.md
+refuse spec-status no-file bash "$G/spec-status.sh" nosuch.md
+
+refuse open-pr-check no-paths bash "$G/open-pr-check.sh"
+(cd "$tmp/bare" && refuse run-tests no-atelier bash "$G/run-tests.sh" true)
+refuse promise-check no-spec bash "$G/promise-check.sh"
+
+refuse sketch-check no-record python3 -I -B "$G/sketch-check.py" empty-sketch
+refuse sketch-check no-folder python3 -I -B "$G/sketch-check.py"
+
+for f in "$A"/fixtures/direction/bad-*.md; do
+    refuse direction-check "$(basename "$f" .md)" bash "$G/direction-check.sh" "$f"
+done
+refuse tend-note-check no-ci bash "$G/tend-note-check.sh" "$A/fixtures/tend-note/no-ci.md"
+
+refuse session-open no-caller bash "$G/session-open.sh" SPEC.md some-branch
+printf '{"spec":"SPEC.md","branch":"b","sessionId":"x"}\n' >.atelier/session.json
+refuse session-close no-caller bash "$G/session-close.sh"
+
+for f in "$A"/fixtures/kill-bad-*.txt; do
+    refuse parse-kill-lines "$(basename "$f" .txt)" \
+        env KILL_DATE=2026-12-01 bash "$A/parse-kill-lines.sh" --file "$f" opt-1 opt-2 opt-3 opt-4
+done
+for f in "$A"/fixtures/verdict-bad-*.txt; do
+    refuse parse-verdict "$(basename "$f" .txt)" bash "$A/parse-verdict.sh" "$(cat "$f")"
+done
+
+refuse spec_gate incomplete python3 -I -B "$S/spec_gate.py" "$S/fixture-incomplete-SPEC.md"
+refuse spec_gate no-spec python3 -I -B "$S/spec_gate.py"
+
+# A bad transcript that only fails beside its SPEC passes alone, and is left out here.
+for f in "$S"/homework/samples/bad-*.jsonl; do
+    python3 -I -B "$S/homework/check_transcript.py" "$f" >/dev/null 2>&1 && continue
+    refuse check_transcript "$(basename "$f" .jsonl)" python3 -I -B "$S/homework/check_transcript.py" "$f"
+done
+refuse check_transcript no-file python3 -I -B "$S/homework/check_transcript.py"
+
+cd "$T" || exit 1
+accepts_report
+
+# Every script gate above refused at least once, or its cases prove nothing.
+for g in $SCRIPT_GATES; do
+    if [ -d "$ACCEPTS_DIR/$g" ]; then
+        echo "PASS accepts: $g has a case that makes it refuse"
+    else
+        echo "FAIL accepts: no case made $g refuse"
+    fi
+done
+
+# The allowlist names only gates this check knows.
+bad=""
+while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    case " $(echo $HOOK_GATES $SCRIPT_GATES) " in *" $name "*) ;; *) bad="$bad $name" ;; esac
+done <<<"$(accepts_names)"
+if [ -z "$bad" ]; then
+    echo "PASS accepts: every name on accepts.allow is a gate this check runs"
+else
+    echo "FAIL accepts: accepts.allow names no gate this check runs:$bad"
+fi
+
+# Negatives, on a made-up gate and a made-up allowlist: the check has to be able to fail.
+self() { # <name> <allowlisted: yes|no> <want: PASS|FAIL> <refusal text>...
+    local name=$1 allowed=$2 want=$3 got i=0; shift 3
+    got=$(
+        ACCEPTS_DIR=$(mktemp -d "$tmp/self.XXXXXX")
+        ACCEPTS_ALLOW="$tmp/self.allow"
+        : >"$ACCEPTS_ALLOW"
+        [ "$allowed" = yes ] && echo "made-up-gate # not converted" >"$ACCEPTS_ALLOW"
+        for text in "$@"; do
+            i=$((i + 1)); printf '%b\n' "$text" >"$tmp/self.txt"
+            accepts_note made-up-gate "case-$i" "$tmp/self.txt"
+        done
+        accepts_report | cut -c1-4
+    )
+    if [ "$got" = "$want" ]; then
+        echo "PASS accepts self-test: $name"
+    else
+        echo "FAIL accepts self-test: $name (wanted $want, got '$got')"
+    fi
+}
+self "a refusal with an Accepts: line passes" no PASS 'refused: no reason\nAccepts: kill opt-2: <reason>'
+self "an indented Accepts: line counts" no PASS 'refused\n  Accepts: a path inside the repo'
+self "a refusal with no Accepts: line fails" no FAIL 'refused: no reason'
+self "one bare refusal among good ones fails" no FAIL 'no\nAccepts: a' 'no, and nothing more'
+self "an empty Accepts: line does not count" no FAIL 'refused\nAccepts:'
+self "the words mid-line do not count" no FAIL 'refused. Accepts: something'
+self "a gate on the allowlist passes while it is not converted" yes PASS 'refused: no reason'
+self "a gate on the allowlist fails once it is converted" yes FAIL 'no\nAccepts: a'
