@@ -19,14 +19,15 @@ root, run python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketch
 ## Options
 
 <one line per option: - opt-1 | structure: <what is on it, in what order, what comes first> | assumes: <each assumption, split by semicolons>>
+<optional, one line at most, for what every option has in common: Shared: <the note>>
 
 ## Existing UI
 
-<one line per real component named above: - <name> | from: <its path in the repo, or an https link> | states: <the states shown>. With no existing UI, the one line: none, everything is new>
+<one line per real component named above: - <name> | from: <its path inside the repo, read from the repo's root, or an https link> | states: <the states shown>. With no existing UI, the one line: none, everything is new>
 
 ## Pick
 
 - Pick: <opt-n, the one kept>
 - Shot: <a .png still of the pick in this folder, one line per still>
-- Source: <the .html page in this folder for an interactive sketch, or the https link to the frame>
+- Source: <the .html page in this folder for an interactive sketch. For a flat one: the https link to the frame, a file in this folder, or the path inside the repo of the file it was drawn in, such as its story>
 - Setting: <name> = <value, as the owner left it; one line per setting. A flat sketch with none has the one line "- Settings: none">

@@ -1712,6 +1712,40 @@ check "kill lines: --out never overwrites an existing file" kill_out_never_overw
 check "kill lines: --out without --spec is refused" kill_out_needs_spec "$FIX/kill-good-2.txt"
 check "kill lines: a reason is recorded verbatim, commas and all" \
   bash -c 'grep -Fq "too many clicks to see one rental, and I lose the list" "$1"' _ "$FIX/kill-good-2.expected"
+# A pick said in a sentence, and other talk in the same reply (the first real sketch round, 2026-12-18).
+kill_sketch_pick() { # the owner's own reply, two options, written by --sketch --out: his words, typo and all
+  local d rc want
+  d=$(mktemp -d) || return 1
+  want=$(printf 'Sketch: edit-bar\nRun: 2026-12-01\n- opt-1 | kept\n- opt-2 | killed | the front end additions I just described make opt-2 unecessary | 2026-12-01')
+  KILL_DATE=2026-12-01 bash "$PK" --file "$1" --out "$d/kill-lines.md" --sketch edit-bar opt-1 opt-2 >/dev/null 2>&1 \
+    && [ "$(cat "$d/kill-lines.md")" = "$want" ]
+  rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+check "kill lines: 'My choice is opt-1 because ...' beside other talk keeps opt-1 and kills opt-2 in the owner's words" \
+  kill_sketch_pick "$FIX/kill-good-pick.txt"
+check "kill lines: the same pick with the talk above it reads the same" kill_sketch_pick "$FIX/kill-good-pick-talk-first.txt"
+kill_names_talk() { # what was left out is named on stderr, and stdout holds only the option lines
+  local err
+  # shellcheck disable=SC2086
+  err=$(KILL_DATE=2026-12-01 bash "$PK" --file "$1" $KILL_IDS 2>&1 >/dev/null) || return 1
+  printf '%s\n' "$err" | grep -Fxq "left out as talk: 'ok back to the editor fix.. tangental to...'"
+}
+check "kill lines: a line left out as talk is named on stderr, so the round can show it" kill_names_talk "$FIX/kill-good-pick.txt"
+check "kill lines: a pick with no reason is refused for that" kill_fails "$FIX/kill-bad-pick-no-reason.txt" "the pick of opt-1 has no reason"
+check "kill lines: a pick with a one-word reason is refused" kill_fails "$FIX/kill-bad-pick-short-reason.txt" "the reason for the pick of opt-2 has fewer than three words"
+check "kill lines: two different picks are refused" kill_fails "$FIX/kill-bad-two-picks.txt" "two picks, opt-1 and opt-3"
+check "kill lines: an option both picked and killed is refused" kill_fails "$FIX/kill-bad-pick-and-kill.txt" "opt-1 is picked and killed"
+check "kill lines: a line straight under a pick may be the rest of its reason, so it is refused" \
+  kill_fails "$FIX/kill-bad-pick-talk-under.txt" "may be the rest of the reason"
+check "kill lines: a line that names an option and does not parse is never talk" \
+  kill_fails "$FIX/kill-bad-pick-then-opt-line.txt" "unparseable token: 'opt-3 was close though"
+check "kill lines: a reply that is all talk is refused as before" kill_fails "$FIX/kill-bad-talk-only.txt" "unparseable token: 'ok back to the editor fix"
+check "kill lines: --partial records nothing from a pick whose reason may be cut short" \
+  kill_partial_matches "$FIX/kill-partial-pick-wrapped.txt" "$FIX/kill-partial-pick-wrapped.expected"
+check "kill lines: an explicit kill beside a pick keeps its own reason" \
+  bash -c 'grep -Fxq -- "- opt-4 | killed | three columns is one too many | 2026-12-01" "$1"' _ "$FIX/kill-good-pick-going-with.expected"
 
 # N12: the sketch round before a SPEC. If the first one fails, run check-sketch.py alone to see which case.
 check "sketch round: the record check, its planted mistakes and the parser's --sketch form (check-sketch.py)" \
