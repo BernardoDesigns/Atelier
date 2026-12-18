@@ -169,7 +169,7 @@ Hooks installed by `setup.sh` (`guardrails/install.sh --enforce`) keep the loop 
 | Conventions injector | Adds `conventions.md` to context before UI file edits | `--enforce`, a `/build` session |
 | Fast gate | Runs the repo's real typecheck (`tsc -b --force --noEmit` for a solution-style tsconfig, `tsc --noEmit` otherwise) and lints the edited file, and reports only the errors the Builder added, measured against a baseline taken when the build opened | `--enforce`, a `/build` session |
 | Bash write nudge | Blocks a Bash command that writes a file into the repo and points at Write and Edit | `--enforce`, a `/build` session |
-| Definition-of-done gates | The Stop gate nudges once; the PR gate blocks `gh pr create` until screenshots, assumptions, a recorded passing test run, a reviewed critique and a clean lane exist, no shot overflows sideways, no motion check fails that did not fail in the baseline, and the PR body carries a filled `Merge danger:` line and a filled `How to undo:` line (read from `--body-file` or `--body`; the gate checks they are filled, not that they are true) | `--enforce`, a `/build` session |
+| Definition-of-done gates | The Stop gate nudges once; the PR gate blocks `gh pr create` until screenshots, assumptions, a recorded passing test run, a reviewed critique and a clean lane exist, no shot overflows sideways, no motion check fails that did not fail in the baseline, and the PR body carries a filled `Merge danger:` line and a filled `How to undo:` line (read from `--body-file` or `--body`; the gate checks they are filled, not that they are true). From 2.6.0 a build opened with a lane also needs its `Lane:`, `## Floor`, `Finding:` and owned `## Owed` lines, and no broken promise | `--enforce`, a `/build` session |
 | Lane guard | Blocks edits to `auth/`, `api/`, `payments/`, `lib/shared/` and any extra `protected` paths in `.claude/lane-rules.json` | `--enforce` for the hook, `guardrails/lane-guard-init.sh` for the deny rules |
 
 When `/build` opens a build, whatever an earlier build left in `.atelier/` moves to `.atelier/archive/<timestamp>-<branch>/`, so an old build can't satisfy the gates. The archive is yours to keep or delete.
@@ -209,23 +209,24 @@ Four files at the root hold the standards the agents work to:
 | `conventions.md` | Literal standards, each answerable yes or no |
 | `failures.md` | Known traps: things models get wrong, and tool behavior that bites |
 
-**These are drafts.** Every item in `taste.md`, `conventions.md` and `failures.md` and every threshold in `quality.md` is marked draft until my review, which happens in v2.0.x. They are working rules, not settled standards.
+**These are drafts.** Every item in `taste.md`, `conventions.md` and `failures.md` and every threshold in `quality.md` is marked draft until I review it with `/taste-review`. They are working rules, not settled standards.
 
 The only way these files change is a pull request: `/wrap` proposes new items, and `/taste-review` walks the drafts.
 
 ### The failure ledger: `failures.md`
 
-Each entry has the trap, how it shows up, and what to do instead. There are 40 so far, all drafts but one. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
+Each entry has the trap, how it shows up, and what to do instead. There are 94 so far, most of them still drafts. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
 ### Disciplines
 
-A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Four so far:
+A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Five so far:
 
 | File | What it holds |
 |---|---|
 | `disciplines/interview.md` | How to run an interview: look up what you can before asking, one question at a time, every question with a recommended answer, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
 | `disciplines/sketch-round.md` | The round before a SPEC: five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
+| `disciplines/lanes.md` | The three lanes `/build` asks about (quick fix, logic, sketch first), what each one owes, and the floor all three stand on |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
 
 The rule: an Atelier command reads a discipline by its path (`~/.claude/atelier/disciplines/<name>.md`) and never invokes another Atelier command. It says nothing about shell commands or other tools' commands and skills. The Design Director is the one exception, because routing to `/eames` or `/rand` is its job. Telling you which command to type next is not invoking it. The rule is also in `global/CLAUDE.md`. The check can only see slash-command names. It cannot see a command invoking another in plain words, so that part of the rule rests on review.
@@ -387,6 +388,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
 | `templates/sketch.md` | The record of a sketch round: the inputs, the options, where existing UI came from, the pick and its settings |
+| `templates/parity.mjs`, `templates/atelier-findings.md`, `templates/atelier-status.md` | A parity test pattern for a control two surfaces share, the host's findings file, and the status file each window keeps |
 | `templates/pr.md` | The build PR body `/wrap` writes, with the required `Merge danger:` and `How to undo:` lines |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
 | `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `critique-framing.md`, `lanes.md`. Tests: `bash disciplines/tests/check.sh` |
@@ -399,14 +401,14 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `evals/metrics/` | Per-run metrics schema, sample row and append-only log |
 | `evals/calibration/` | Seeded defects, decoys and the scoring sheet for the Critic |
 | `evals/tests/check.sh` | Checks for the evals folder, run with `bash evals/tests/check.sh` |
-| `RELEASING.md` | Release checklist: CHANGELOG entry, plain-English README release note, checks, tag |
+| `RELEASING.md` | Release checklist: CHANGELOG entry with a Rivals table (from 2.6.0 every new mechanism has to beat the plain version or tie it at lower cost), plain-English README release note, checks, tag |
 | `tests/release-notes/check.sh` | Fails if a CHANGELOG version has no README release note, or the newest isn't first. Run before every tag |
 | `dev-aliases.sh` | `cc`, `devup`, `devdown` |
 | `aurora-usage/aurora-billboard/` | Usage billboard mod for Claude Code |
 | `aurora-usage/aurora-hud/` | Floating usage HUD for macOS (`main.swift` + build scripts) |
 | `aurora-usage/aurora`, `profiles.json` | `aurora profile <name>`: swap threshold profiles (`default`, `fable-run`, `unattended`). `aurora resume` lifts an auto-pause hold |
 | `tests/aurora-profiles/check.sh` | Fails if the billboard tests' copy of `profiles.json` is out of step. `--write` regenerates it |
-| `guardrails/` | Ask and allow rules, the outside-repo write hook, the curl/wget host hook, the build-session hooks (conventions injector, fast gate, Stop and PR gates, lane guard), the session scripts `/build` and `/wrap` use, `run-tests.sh`, `fix-proof.sh` (a bug's before and after), `promise-check.sh` (runs the check under each promise in the SPEC), `VETTING.md`, tests, and the installer (`--enforce`, `--relax`) |
+| `guardrails/` | Ask and allow rules, the outside-repo write hook, the curl/wget host hook, the build-session hooks (conventions injector, fast gate, Stop and PR gates, lane guard), the session scripts `/build` and `/wrap` use, `run-tests.sh`, `fix-proof.sh` (a bug's before and after), `promise-check.sh` (runs the check under each promise in the SPEC), `floor-check.sh` (the floor every lane stands on), `open-pr-check.sh` (open PRs on the same files), `spec-status.sh` (whether a SPEC is live or history), `sketch-check.py` (the sketch round record), `VETTING.md`, tests, and the installer (`--enforce`, `--relax`) |
 | `mcp/servers.json` | Pinned manifest of the MCP servers Claude Code installs locally |
 | `mcp/install.sh` | Installs and registers them at user scope (`--dry-run` to preview). Tests: `bash mcp/tests/check.sh` |
 | `mcp/awwwards/preferences.json` | Awwwards MCP preferences, copied to a new machine only if it has none |
