@@ -5,7 +5,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-changelog="$root/CHANGELOG.md"
+changelog="${CHANGELOG_FILE:-$root/CHANGELOG.md}" # CHANGELOG_FILE: try the checks on a draft before it is the real file
 readme="$root/README.md"
 
 fail=0
@@ -39,6 +39,48 @@ if [[ -n "$newest" && "$first" != "$newest" ]]; then
 else
   pass=$((pass + 1))
 fi
+
+# The simplest rival (RELEASING.md): from 2.6.0 on, a version's CHANGELOG section has a "### Rivals" part
+# with a table whose rows fill four cells, or the line that says the release added no mechanism.
+rivals_ok() { # <changelog> <version>; prints why not
+  local sec
+  sec="$(awk -v v="## [$2]" 'index($0, v) == 1 {on=1; next} on && /^## /{exit} on' "$1" | awk '/^### /{on = ($0 == "### Rivals"); next} on')"
+  if ! grep -q '[^[:space:]]' <<<"$sec"; then echo "has no '### Rivals' section"; return 1; fi
+  grep -qx 'None, no new mechanism\.' <<<"$sec" && return 0
+  local rows
+  rows="$(grep '^|' <<<"$sec" | grep -v '^| *Mechanism *|' | grep -vE '^[|: -]+$' || true)"
+  if [[ -z "$rows" ]]; then echo "has a '### Rivals' section with no row, and no 'None, no new mechanism.' line"; return 1; fi
+  if grep -qvE '^\|([^|]*[^|[:space:]][^|]*\|){4}[[:space:]]*$' <<<"$rows"; then echo "has a Rivals row that doesn't fill its four cells: mechanism, plain version, result, cost"; return 1; fi
+  if grep -q '<[^<>]*>' <<<"$rows"; then echo "has a Rivals row that still holds a <placeholder>"; return 1; fi
+}
+needs_rivals() { [[ "$(printf '%s\n2.6.0\n' "$1" | sort -V | head -1)" == "2.6.0" ]]; }
+for v in $versions; do
+  needs_rivals "$v" || continue
+  if why="$(rivals_ok "$changelog" "$v")"; then
+    pass=$((pass + 1))
+  else
+    echo "FAIL: v$v $why (RELEASING.md, The simplest rival)"
+    fail=$((fail + 1))
+  fi
+done
+
+# The rule above, tried on planted sections, so it can't pass by never looking.
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+try() { # <name> <ok|bad> <section body>
+  printf '## [9.9.9] - 2026-01-01\n\n%s\n\n## [9.9.8] - 2026-01-01\n' "$3" >"$tmp"
+  local got=ok
+  rivals_ok "$tmp" 9.9.9 >/dev/null || got=bad
+  if [[ "$got" == "$2" ]]; then pass=$((pass + 1)); else echo "FAIL: self-test, $1"; fail=$((fail + 1)); fi
+}
+head_row=$'### Rivals\n\n| Mechanism | Plain version | Result | Cost |\n|---|---|---|---|'
+try "a filled row passes" ok "$head_row"$'\n| Rank twice | Rank once | 8 of 8 agree, ties | one Critic call |'
+try "the none line passes" ok $'### Rivals\n\nNone, no new mechanism.'
+try "no section fails" bad $'### Added\n\n- A thing.'
+try "a heading with nothing under it fails" bad "$head_row"
+try "an empty cell fails" bad "$head_row"$'\n| Rank twice | Rank once |  | one Critic call |'
+try "a placeholder fails" bad "$head_row"$'\n| Rank twice | Rank once | <result> | one Critic call |'
+if needs_rivals 2.5.0 || ! needs_rivals 2.6.0 || ! needs_rivals 2.10.1; then echo "FAIL: self-test, the rule starts at 2.6.0"; fail=$((fail + 1)); else pass=$((pass + 1)); fi
 
 # House style: no em dashes in the release notes.
 if grep -q '—' <<<"$notes"; then
