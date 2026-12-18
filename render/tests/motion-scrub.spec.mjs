@@ -203,6 +203,14 @@ test('a stepped-opacity reduced override is filmed as the page shows it: the red
   expect(gap.equals(never)).toBe(false);
 });
 
+// A plain browser, scrolled to y, comes to show this picture. A scroll timeline is sampled a frame or more after
+// the scroll, and on a busy CI runner two frames were not always enough (main run 50202427734), so this waits
+// for the picture, up to 5 seconds, where it used to look once. It still has to match byte for byte.
+async function shows(page, y, want, name) {
+  await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+  await expect.poll(async () => (await page.screenshot({ animations: 'allow' })).equals(want), { message: name, timeout: 5000 }).toBe(true);
+}
+
 // The guard on the cause, not the check: the harness's reduced frames against a plain browser that has no hold,
 // no fake clock and no stepping, under reduced motion, scrolled to the same place.
 test('the reduced-motion frames of a scrub are what a fresh browser shows at the same scroll position', async ({ browser }) => {
@@ -212,13 +220,8 @@ test('the reduced-motion frames of a scrub are what a fresh browser shows at the
     await installFixtureRoutes(context, 'http://fixture.test', fixtures('motion'));
     const page = await context.newPage();
     await page.goto('http://fixture.test/scrub-reduced-gap.html');
-    const fresh = async (y) => {
-      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      return page.screenshot({ animations: 'allow' });
-    };
-    expect((await fresh(t.scrollY[0])).equals(await S.file(t.reducedFrames.first)), 'first position').toBe(true);
-    expect((await fresh(t.scrollY[t.scrollY.length - 1])).equals(await S.file(t.reducedFrames.last)), 'last position').toBe(true);
+    await shows(page, t.scrollY[0], await S.file(t.reducedFrames.first), 'first position');
+    await shows(page, t.scrollY[t.scrollY.length - 1], await S.file(t.reducedFrames.last), 'last position');
   } finally {
     await context.close();
   }
@@ -235,9 +238,7 @@ test('a scrolled still is the viewport a fresh browser shows there, with the bui
     await page.goto(`http://fixture.test${GAP}`);
     for (const state of ['still-mid', 'still-end']) {
       const shot = S.manifest.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm');
-      await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), shot.scrollY);
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      expect((await page.screenshot({ animations: 'allow' })).equals(await S.file(shot.path)), state).toBe(true);
+      await shows(page, shot.scrollY, await S.file(shot.path), state);
     }
   } finally {
     await context.close();
