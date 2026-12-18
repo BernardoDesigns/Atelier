@@ -139,7 +139,7 @@ Lessons from the portfolio editor bar on phones (Dec 18, 2026). The bar was desi
 
 **Ask what belongs here before asking how it fits.** For every context a design can be reached in (phone, tablet, touch, narrow window), go through each control and ask: can this do anything useful here? Is it even possible here? A control that cannot work in a context is removed in that context. It is never scrolled, shrunk or tucked behind an arrow.
 
-**Overflow is a warning.** If a bar, menu or row needs to scroll, wrap or hide things to fit, stop and cut first. Scrolling is the last resort, used only when everything left has earned its place.
+**Cut first, then swipe.** If a bar, menu or row does not fit, first cut what cannot work in that context (device previews stay on computers). Whatever is left and still does not fit is reached by swipe. It is never dropped, wrapped or shrunk. A swipe test proves the last tool can be reached with a real finger at phone width.
 
 **The way out always shows.** Exit, Cancel, Close and Back are visible without scrolling or sliding in every context. Check this first on the smallest screen.
 
