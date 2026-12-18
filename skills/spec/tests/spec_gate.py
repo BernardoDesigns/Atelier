@@ -23,6 +23,7 @@ at least three words, so a gate is never passed by a shrug:
 One more line is said out loud with them, under the title and above ## Goal:
     Approved as shown: <heading> | "<the user's words>" | <yyyy-mm-dd hh:mm>
 The user handed the pick of that list to the interviewer right after the full list was shown.
+Only the words "your picks" do that, so they have to be between the quotes.
 The gate checks the form. Whether the list was shown is in the transcript, not in the SPEC.
 """
 
@@ -487,6 +488,9 @@ def approvals(text):
                             ' | "<their words>" | <yyyy-mm-dd hh:mm>: ' + s)
         elif not re.search(r"[A-Za-z]", m.group("words")):
             problems.append("Approved as shown: no words of the user's between the quotes: " + s)
+        elif not re.search(r"\byour picks\b", m.group("words"), flags=re.I):
+            # Only "your picks" hands a list over. Any other wording is not an approval.
+            problems.append('Approved as shown: only the words "your picks" hand a list over, and these do not have them: ' + s)
         elif m.group("heading") in [h for h, _, _ in found]:
             problems.append("Approved as shown: one line per heading, " + m.group("heading") + " has two")
         else:

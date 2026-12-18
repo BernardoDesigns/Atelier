@@ -41,9 +41,9 @@ Checks:
      and the scripted "No strong view" reply never counts.
   7. The last word on Acceptance criteria and on States to cover is a yes or the user's
      edits: the last draft turn for each, and any later turn that restates or changes it
-     and asks for a yes, must not have got a non-decision ("No strong view."). A reply that
-     hands the pick over ("your picks", "go with your recommendation") counts only when the
-     message it answers shows the full list. With --spec, the SPEC then carries an
+     and asks for a yes, must not have got a non-decision ("No strong view.", "Go with your
+     recommendation.", "Whatever you think.", "Your call."). Only the words "your picks" hand
+     the pick over, and they count only when the message they answer shows the full list. With --spec, the SPEC then carries an
      "Approved as shown:" line for that heading with the user's words, and nothing under the
      heading that was not in the list shown (the data states and the six AI states, which the
      interview adds by rule, are not held to this).
@@ -104,11 +104,17 @@ def explicit_yes(reply):
 
 CRITERIA_REF = re.compile(r"acceptance criteria|\bcriteria\b", re.I)
 STATES_REF = re.compile(r"states to cover|\bstates list\b|\ball (\d+|\w+) states\b", re.I)
-NON_DECISION = re.compile(r"\s*(no strong view|not sure|no idea|i don'?t know)", re.I)
-# Words that hand the pick to the interviewer. They are a yes to a list only when the full list
-# was in the interviewer's message right before them (the owner's call, 2026-12-18).
-HANDOVER = re.compile(r"\b(your (picks?|call|choice)|you (pick|choose|decide)|whatever you think|up to you"
-                      r"|go with (your|the|what you) (recommend\w*|picks?|draft|list))\b", re.I)
+NON_DECISION = re.compile(r"\s*(no strong view|whatever you think|go with your recommendation|up to you|your call"
+                          r"|not sure|no idea|i don'?t know)", re.I)
+# The one wording that hands the pick to the interviewer: "your picks", in any case, alone or
+# inside a short reply. It is a yes to a list only when the full list was in the interviewer's
+# message right before it. "Your call", "go with your recommendation" and "whatever you think"
+# are non-decisions again (the owner's calls, 2026-12-18).
+HANDOVER = re.compile(r"\byour picks\b", re.I)
+# The other ways of leaving it to the interviewer. Anywhere in a reply that does not open with a
+# plain yes ("ok your call"), they make it a non-decision.
+DEFERS = re.compile(r"\b(your call|whatever you think|go with your recommendation|up to you)\b", re.I)
+PLAIN_YES = re.compile(r"\s*(yes|yep|yeah|approved)\b", re.I)
 ITEM = re.compile(r"\s*(?:\d+[.)]|[-*])\s+(\S.*)")
 MINE = re.compile(r"\s*\((mine|my addition|my own addition)[^)]*\)\s*$", re.I)
 
@@ -337,7 +343,7 @@ def main(argv):
             continue
         reply = verdict[1]
         # "ok your picks" hands the pick over. Only a reply that opens with a plain yes is a yes of its own.
-        handed = bool(HANDOVER.search(reply)) and not re.match(r"\s*(yes|yep|yeah|approved)\b", reply, flags=re.I)
+        handed = bool(HANDOVER.search(reply)) and not PLAIN_YES.match(reply)
         if handed and shown_in is None:
             # The full list was not in the message the handover answers, so it approves nothing.
             problems.append(f"{name}: {verdict[2]} in turn {verdict[0]} was handed over without the full list in front of them")
@@ -349,7 +355,7 @@ def main(argv):
             unshown = [i for i in spec_items(spec_body, name, kind) if i not in shown_items(shown_in, kind)]
             if unshown:
                 problems.append(f"{name}: {len(unshown)} written but not in the list shown in turn {verdict[0]}: {unshown[0][:60]}")
-        elif not handed and NON_DECISION.match(reply):
+        elif not handed and (NON_DECISION.match(reply) or (DEFERS.search(reply) and not PLAIN_YES.match(reply))):
             problems.append(f"{name}: {verdict[2]} in turn {verdict[0]} got no decision")
         if not handed and name in recorded:
             problems.append(f"{name}: the SPEC says approved as shown, and the last word in turn {verdict[0]} was not a handover")
