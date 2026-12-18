@@ -310,3 +310,9 @@ Nothing enters from `scale(0)`. Start near full size, about 0.9 or more, with a 
 Source: read:emilkowalski/skills@2f93ed7 skills/emil-design-eng/SKILL.md
 Status: draft
 Applied as: Flag an entrance whose first keyframe is `scale(0)` in the diff or the first frame of the strip.
+
+### T51
+A control that cannot work in a context is cut there. At each breakpoint and for each input, ask of every control: can it do anything here, and would this person want it here? Fitting everything is not the goal.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
+Applied as: Leave device preview icons off a phone and keyboard hints off a touch screen. Whatever can work there stays, and C100 says how it is reached.

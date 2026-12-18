@@ -762,3 +762,35 @@ Shows up as: Rounds of fixes to the wrong spot. Often the gap was measured betwe
 Instead: Ask the owner to circle the spot before proposing a fix. Measure a gap between a glyph and text from the rendered pixels, never from element boxes.
 Source: wrap:2026-12-18 (my generalisation)
 Status: draft
+
+### F95
+Name: The host page's window inside an editor canvas
+Trap: A component drawn inside an editor canvas iframe reads the global `window` or `document`, which belong to the host page and not to the canvas.
+Shows up as: A press that scrolls, measures or matches a media query does nothing in the canvas and works on the public page. A "Back to top" button left the canvas where it was.
+Instead: Read the window and the document from the component's own element (`element.ownerDocument.defaultView`), and test the press inside the canvas.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
+
+### F96
+Name: One platform's keys in an e2e test
+Trap: An e2e test moves the caret with keys that mean something else on another platform: Cmd+Arrow on macOS, End, Home and Control+End elsewhere.
+Shows up as: The gate passes on the CI's Linux and fails on the owner's Mac, or the other way round, with no change in the code.
+Instead: Keep one helper that picks the keys by platform, and use it in every test that moves the caret. Run the gate once on each platform the team works on.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
+
+### F97
+Name: The wrong element, fixed well
+Trap: The owner points at something on a screen, and the fix starts before anyone has said back which element that is.
+Shows up as: A clean fix lands on a neighbour, such as every body text block when the owner meant the header summary, and the spot they showed is unchanged. F94 is the same trap met through the numbers.
+Instead: Name the element back first, by what it is and where it comes from, and wait for a yes before changing it.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
+
+### F98
+Name: A desktop toolbar made to fit a phone
+Trap: Every control of a wide toolbar is carried down to the narrowest width, with nobody asking which of them can work there.
+Shows up as: A control the screen cannot use, such as a device preview on a phone, pushes one the person needs past the edge, behind a hint that is not tappable. Checks that scroll by script all pass.
+Instead: In the SPEC, list the controls for each breakpoint and say why each one stays. Cut the ones that cannot work there, make anything that looks tappable a real control, then finish each task by tap at the smallest width.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft

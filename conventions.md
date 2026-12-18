@@ -591,3 +591,45 @@ Anything a person can reach on a phone has one automated test of its main path a
 Source: wrap:2026-12-18 (my generalisation)
 Check: For everything reachable on a phone, does one test finish its main path at phone width with taps only, the way out of each mode included?
 Status: draft
+
+### C98
+Every control that is drawn does something where it is drawn. Every action stays reachable by pointer and by tap when another toolset takes over the same space. Anything a person can add, they can remove. A build is checked for dead and unreachable controls before it is called ready.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Does every drawn control do something where it is drawn, is every action reachable by pointer and by tap in every toolset, and can everything a person can add be removed?
+Status: draft
+
+### C99
+Edit mode is the real page. The editor renders the page's own shell and parts, never a copy of them. A new public part lands in the editor in the same PR. Over anything that navigates, the edit pointer becomes a normal link pointer, and a test checks it.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Does the editor render the page's own shell and every public part, and does a test show a normal link pointer over each thing that navigates in edit mode?
+Status: draft
+
+### C100
+On a phone bar, first cut what cannot work in that context: device previews, for one, stay on computers. Whatever is left and does not fit is reached by swipe. It is never dropped, wrapped or shrunk. A swipe test reaches the last tool.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Is every tool on the phone bar one that can work on a phone, and does a test swipe the bar and reach its last tool?
+Status: draft
+
+### C101
+Every ask that waits on the owner's approval ends with the exact words that will count as a yes. A gate that refuses says what it would accept.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Does every ask for approval end with the words that count, and does every refusal from a gate name an input it would accept?
+Status: draft
+
+### C102
+A no sticks. When the owner corrects a decision, the corrected version is restated once, and the old line is never offered again. The owner quoting an agent's words is not a yes to them.
+Source: wrap:2026-12-18 (my generalisation)
+Check: After each correction, was the corrected version restated once, and did the old line or a quote of an agent's words never come back as approved?
+Status: draft
+
+### C103
+The list of things owed to the owner's eyes is sorted into "before launch" and "when you pass by". Only the first kind is owed. A small fix that is easy to revert may ship first and be checked live.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Is every line on the list under one of the two headings, and is nothing held back for a look that sits under "when you pass by"?
+Status: draft
+
+### C104
+Build findings have one home. A build writes them in the host's `docs/atelier-findings.md`, the audit collects from that file, and a finding gets its number once, at release.
+Source: wrap:2026-12-18 (my generalisation)
+Check: Is every finding of the build in the host's `docs/atelier-findings.md` and nowhere else, with no number given before a release?
+Status: draft

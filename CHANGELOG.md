@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Portfolio findings, part 4: the kept findings of the second December 18 audit of the portfolio PRs, all drafts until a taste review. The wording is an agent's, and the verdicts are the owner's. (#PRNUM)
+  - Seven conventions (C98 to C104). Every drawn control does something, every action stays reachable by pointer and by tap, and anything a person can add they can remove (a text block had no Delete, and a header summary showed two dead buttons). Edit mode is the real page, with a link pointer over anything that navigates (the nav, header and footer used to vanish in edit mode). On a phone bar, cut what cannot work there, then reach the rest by swipe. An ask for approval ends with the exact words that count, and a gate that refuses says what it would accept. A no sticks, and a quote of an agent's words is not a yes. The list owed to the owner's eyes is split into "before launch" and "when you pass by". Build findings have one home, the host's `docs/atelier-findings.md`.
+  - Four traps (F95 to F98): a component inside an editor canvas iframe that reads the host page's window, e2e keys that differ by platform, a fix that lands on the wrong element because nobody named it back (linked to F94), and a desktop toolbar made to fit a phone.
+  - One taste item (T51): a control that cannot work in a context is cut there, such as device preview icons on a phone and keyboard hints on touch.
+
 ### Changed
+
+- Eames, "Small Screens Are a Design Question, Not a Fitting Problem": the paragraph "Overflow is a warning" is now "Cut first, then swipe" (the owner's wording, saved 2026-12-18). A bar, menu or row that does not fit first loses what cannot work in that context, and the rest is reached by swipe, never dropped, wrapped or shrunk, with a swipe test that reaches the last tool at phone width. It used to call scrolling a last resort, which read as a reason to drop tools. It matches C100. The claude.ai zip picks it up at the next `packaging/build.sh`. (#PRNUM)
 
 - Spec interview: "your picks" now counts as a yes to the acceptance criteria or the states, on one condition (the owner's call, 2026-12-18). The full list has to be in the message right before that reply, in the same thread. It used to be refused every time, which cost a round trip on a phone. (#189)
   - The list is written exactly as shown, and the SPEC records the handover under its title: `Approved as shown: <heading> | "<the words>" | <date and time>`. `spec_gate.py` checks the line's form and says it out loud with the exceptions.
