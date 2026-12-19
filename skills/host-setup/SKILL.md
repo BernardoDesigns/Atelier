@@ -1,6 +1,6 @@
 ---
 name: host-setup
-description: Set a repo up as an Atelier host before the first build in it. Reads the repo for its design system, breakpoints, spacing scale, protected paths and commands, drafts docs/atelier-host.md with the evidence for each line, asks only what the repo can't answer, and on a yes writes the file, an AGENTS.md block and the lane rules through a pull request. Use when a build, a SPEC or a sketch round starts in a repo with no docs/atelier-host.md, or when asked to set up or refresh a host.
+description: Set a repo up as an Atelier host before the first build in it. Reads the repo for its design system, what is approved and what is legacy, its token layer, breakpoints, spacing scale, protected paths, commands, product words and the places it contradicts itself, drafts docs/atelier-host.md with the evidence for each line, asks only what the repo can't answer, and on a yes writes the file, an AGENTS.md block and the lane rules through a pull request. Use when a build, a SPEC or a sketch round starts in a repo with no docs/atelier-host.md, or when asked to set up or refresh a host.
 ---
 
 # Host setup
@@ -14,15 +14,19 @@ It reads the repo and proposes. It writes nothing until the user says yes, and t
 From the host repo's root, read only as far as you need. Note the file and line behind every value you find, because the draft shows them.
 
 - **Design system.** `package.json` dependencies (a UI kit such as `@mantine/core`, `@mui/material`, `@chakra-ui/react`, `@radix-ui/*`), a `components.json` (shadcn), a components or `ui` folder, Storybook config (`.storybook/`). Kind is `package` when parts come from a dependency, `in-repo` when the repo owns them, `none` when there is no system yet. Wrappers is the folder of the repo's own parts. Look up parts is `storybook` when Storybook runs, else the package's docs link, else the folder.
+- **Approved and legacy.** Something existing in the repo is not a reason to repeat it. Recent commits, the folder new screens import from, deprecation comments, a `legacy` or `old` folder and the team's docs say which parts are the way forward. Each approved part gets a reason, each legacy part names what to use instead. When you can't tell, ask; never mark a part legacy on a guess.
+- **Tokens.** Which layer a build reaches for: semantic tokens (`color.text.muted`) or primitives (`gray.500`). Name the file, and what is never used directly (raw hex, the primitive palette).
 - **Breakpoints.** The theme file, Tailwind's `screens`, CSS custom properties or media queries that repeat. Turn em and rem into pixels at 16px. Map the three that matter to Atelier's `sm`, `md` and `lg` (Atelier renders at 375, 768 and 1280 by default), and write the repo's own name for each width beside it.
 - **Spacing scale.** The theme's spacing, Tailwind's `spacing`, or the gap values the CSS repeats most. Name the file it comes from. When the repo has no scale, say so and propose one from the values it already uses; never invent one it doesn't use.
 - **Protected paths.** `CODEOWNERS`, an existing `.claude/lane-rules.json`, folders such as billing, auth or migrations, generated code. Each one needs a reason in one line.
+- **Glossary.** The product's own words, from labels, routes, types and docs: what the team calls things, so a SPEC and a label use the same word.
+- **Contradictions.** While you read, note every place the repo disagrees with itself: two radii on cards, two near greys, two names for one thing, two spacing values doing one job. Write what you found and where. You never rule on one: each is the owner's call.
 - **Commands.** `package.json` scripts and the CI workflow. Prefer what CI runs: that is what has to pass.
 - **Team constraints.** The existing `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`. Only rules the code doesn't show.
 
 ## 2. Draft
 
-Copy `~/.claude/atelier/templates/atelier-host.md` to `docs/atelier-host.md` in your working tree and fill it. Show the draft in the session with the evidence beside each line (`src/theme.ts:12`), and mark every value you guessed. Then ask only what the repo couldn't answer, in one short list: usually which breakpoints matter, the reason a path is protected, and the team rules. Never ask for something a file already says.
+Copy `~/.claude/atelier/templates/atelier-host.md` to `docs/atelier-host.md` in your working tree and fill it. Show the draft in the session with the evidence beside each line (`src/theme.ts:12`), and mark every value you guessed. Then ask only what the repo couldn't answer, in one short list: usually which breakpoints matter, the reason a path is protected, and the team rules. Never ask for something a file already says. Put each contradiction to the owner as its own question with the versions side by side, and write their answer as its ruling. One they don't settle now stays `pending`: the checker counts it, and the Builder asks before touching it.
 
 Check it, and fix it until it passes:
 
@@ -42,7 +46,8 @@ Changing a fact later means changing `docs/atelier-host.md` and running `--write
 
 ## What reads it
 
-- The Builder reads it before the component manifest: a part the package has is not missing because the manifest doesn't list it, and the repo's breakpoint names are translated, never assumed.
+- The Builder reads it before the component manifest: a part the package has is not missing because the manifest doesn't list it, the repo's breakpoint names are translated, never assumed, a legacy part is never copied, and tokens come from the named layer.
+- The Critic holds a build to the approved and legacy lines and the rulings.
 - The spec interview reads it for the breakpoints and the commands, so a SPEC's checks name commands that exist.
 - The lane guard enforces the protected paths from `.claude/lane-rules.json`.
 

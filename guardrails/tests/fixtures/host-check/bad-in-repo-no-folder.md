@@ -7,6 +7,16 @@
 - Wrappers: none
 - Look up parts: storybook
 
+## Approved and legacy
+
+- approved: src/ui | why: Canon's own parts
+
+## Tokens
+
+- Use: primitive
+- Source: src/theme.ts
+- Never: none
+
 ## Breakpoints
 
 - sm = 375px | host: none
@@ -30,6 +40,14 @@
 - Test: none
 - E2E: none
 - Build: npm run build
+
+## Glossary
+
+- None.
+
+## Contradictions
+
+- None found.
 
 ## Team constraints
 

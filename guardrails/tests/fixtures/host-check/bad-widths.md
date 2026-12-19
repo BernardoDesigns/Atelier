@@ -7,6 +7,18 @@
 - Wrappers: src/ui
 - Look up parts: https://mantine.dev/core/button/
 
+## Approved and legacy
+
+- approved: src/ui | why: the wrappers every new screen uses
+- approved: Button | why: Mantine's, through our wrapper
+- legacy: src/old-forms | instead: src/ui
+
+## Tokens
+
+- Use: semantic
+- Source: src/theme.ts
+- Never: raw hex values
+
 ## Breakpoints
 
 - sm = 375px | host: xs
@@ -31,6 +43,16 @@
 - Test: npm test
 - E2E: none
 - Build: npm run build
+
+## Glossary
+
+- Ledger | means: one customer's list of payments
+- Settle | means: mark a payment as cleared
+
+## Contradictions
+
+- Card radius | found: 4px in src/ui/Card.tsx, 8px in src/old-forms/Box.tsx | ruling: 8px, the newer cards
+- Border grey | found: #E5E5E5 and #E6E6E6 in src/theme.ts | ruling: pending
 
 ## Team constraints
 
