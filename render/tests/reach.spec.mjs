@@ -5,9 +5,19 @@ import { renderMotion, cleanupTmp } from './helpers.mjs';
 test.afterAll(cleanupTmp);
 
 // renderMotion renders any target list; none of these has motion.
-const render = (slug, targets) => renderMotion(slug, targets, { fixtureDir: 'reach' });
+// The check is off unless asked for, so every case but the first passes --reach.
+const render = (slug, targets, reach = true) => renderMotion(slug, targets, { fixtureDir: 'reach', reach });
 const reach = (m) => (m.warnings || []).filter((w) => w.includes('cannot be reached'));
 const named = (shot) => (shot.unreachable || []).map((u) => `${u.element}: ${u.why}`);
+
+test('without --reach the check does not run: no unreachable key, no reach warning', async () => {
+  const { res, manifest } = await render('off', [{ state: 'default', url: '/covered.html' }], false);
+  expect(res.code, res.stdout + res.stderr).toBe(0);
+  expect(manifest.shots).toHaveLength(6);
+  for (const s of manifest.shots) expect(s).not.toHaveProperty('unreachable');
+  expect(reach(manifest)).toHaveLength(0);
+  expect(res.stdout).not.toContain('cannot be reached');
+});
 
 test('a button under a see-through sheet is named, and one with a badge on its corner is not', async () => {
   const { res, manifest } = await render('covered', [{ state: 'default', url: '/covered.html' }]);

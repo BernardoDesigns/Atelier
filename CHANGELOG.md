@@ -15,12 +15,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - It is its own workflow, so editing the description runs it again in seconds without running the build again. That makes "paperwork" a second check to require beside "checks ok". `templates/ci/README.md` says how.
   - What it cannot see, going by the words alone: whether the lane is the one the build was opened in, whether a command a Floor line names was run, and whether an Owed line for another lane reached that lane's status file. The PR gate still checks those.
   - A host gets it the next time the installer runs with `--force`. Nothing is installed anywhere by this change.
+- A render warning can't slip through (U36, the owner's pick on 2026-12-19). The render harness already warned about a focus ring on load, a control that cannot be reached, two states with one picture and a server it could not place. A warning never failed anything, and the Builder was only asked to note it.
+  - Every line in a render manifest's `warnings` now needs a line in `.atelier/assumptions.md`, or the definition-of-done gate and the PR gate refuse the build: `- Warning: "<the warning's opening words, 24 characters or more>" | reason: <the cause, three words or more>`. The quote has to be the start of the warning as the manifest has it, so one vague line can't answer every warning.
+  - A reason names a cause. "Not looked into", "unknown", "todo" and "later" are refused, because the first real build that hit this logged exactly that. A warning nobody has looked into yet names who will and by when: the same line ending `| owner: <who>, <yyyy-mm-dd>`.
+  - One line may answer every "two states, one picture" warning in a manifest: `- Warnings: same picture | reason: <the cause> | covers: <how many>`. A replay on the portfolio's Storybook gave 229 of them for 261 stories, and they start with a file name, so no quote could cover a group. The count has to match the manifest, so new ones can't ride in on an old line, and unanswered they are one refusal, not 229. A shrug is refused here too.
+  - It holds in every lane, for whatever shots were taken. Fixing the warning and rendering again clears it too.
+  - The Critic refuses a visual review with no shots, in one line, `Refused: no shots. <what is missing>`, the way it already refuses with no diff. `/build` and `/wrap` treat it as no critique and never ask for a code-only review to get past it. Shots from a static folder or a static Storybook build count as shots. A review with some shots missing still runs, and the missing ones are drift from the SPEC as before. The code-only lane is unchanged.
+  - What it cannot see: whether the cause written down is true. It checks that there is one.
+- The Builder stops instead of inventing (U38, the owner's pick on 2026-12-19). When a build needs a component or token that neither the host system has nor the SPEC names, the Builder writes no lookalike and hands back a gap note: `Gap: needed <what> | where: <file or screen> | nearest: <the closest existing thing, or none>`. `/build` checks the note with `check.sh --validate-gap`, shows it to the owner and stops.
+  - A piece the SPEC names is allowed, also when it is new to the kit. Its entry in the assumptions log carries `- Name: <the name as the SPEC writes it>`.
+  - One optional SPEC line turns the stop off for the rest: `New components: allowed, <what for, three words or more>`. Then the Builder builds and logs as before.
+  - The gates hold it: an entry logged as `invented-component` or the new `invented-token` is refused unless the SPEC names the piece or carries that line. Before, a logged lookalike went through to `/wrap`.
+  - What it cannot see: a new piece the Builder made and did not log.
 
 ### Rivals
 
+Every mechanism added since 2.6.1, and one from 2.6.1 that has now been tried on real work. The new ones say `not tested`: each has fixtures that show it does what it says on made-up cases, and nothing yet that sets it beside the plain version on real work.
+
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
+| A render warning needs a logged cause, and the Critic refuses with no shots (U36) | The Builder is asked to note a standing warning, and nothing checks it | not tested, it needs real builds counted: how many warnings reached a PR unanswered before and after. Twelve fixtures show the gates refuse a bare warning, a shrug and a short quote, pass a cause or an owner with a date, pass 200 same-picture warnings on one line with the right count and refuse it with the wrong one, and that a refusal is no critique | One line in the assumptions log per standing warning, or one for all the same-picture ones. No extra run |
+| The Builder hands back a gap note in place of a lookalike (U38) | The Builder builds a lookalike, logs it, and the owner approves it at `/wrap` | not tested, it needs real builds counted: lookalikes that reached a PR, and stops the owner called needless. Seven fixtures show the gate refuses a logged invention, passes a piece the SPEC names or allows, and that a gap note with a part missing is sent back | One stopped build and one SPEC line per gap the owner allows |
+| The render names controls that are drawn and cannot be reached (C98, from 2.6.1, was `not tested`) | Read the screenshots | lost: caught 0 of 4 replayed bugs, the stills showed one; off by default until reworked or cut. Five portfolio commits before their fixes, 2026-12-19, one run each, one bug out of scope. What the set can't show: bugs of the kind it was built for, a control under a cover | A scroll through every shot, and under the rule above one logged line per warning |
 | The host's CI reads every PR description for Lane, Owed and Floor (U40) | The PR gate asks on the machine that opens the PR, and a PR opened any other way is not asked | not tested, it needs real PRs counted: how many reached review without the three before and after. Eight made-up descriptions show it refuses each missing piece (six) and passes a full one (two) | One short CI job per PR and per description edit, a second required check, and two copied scripts in the host to refresh after an Atelier update |
+
+### Changed
+
+- An assumptions log that records an invented component with no word from the SPEC is now refused at the gates. A build that relies on one adds `New components: allowed, <what for>` to its SPEC, or a `Name:` line when the SPEC already names the piece.
+- The render's check for controls that are drawn and cannot be reached (2.6.1) is off by default. It runs only with `--reach` on the render command. Without it a manifest has no `unreachable` key and no reach warning, so the warning rule above asks nothing for it.
+  - Why: on 2026-12-19 it was replayed on five portfolio commits, each taken just before a fix. One bug was out of its scope. Of the four it could have seen, it caught none. A control in a strip that scrolls counts as reachable, and a dead button is reachable and does nothing, which needs the walk half that is not built.
+  - Where it did speak, its lines were the same before and after each fix. The plain screenshots showed the first bug clearly.
+  - Still owed: rework it or cut it. `RELEASING.md` keeps that line in every release note until one of the two is done, and the release notes check fails a version whose CHANGELOG section leaves it out. The ask for the tag lists what is still owed above the question, and the global instructions say to show it in whichever thread is running the work.
 
 ## [2.6.1] - 2026-12-18
 

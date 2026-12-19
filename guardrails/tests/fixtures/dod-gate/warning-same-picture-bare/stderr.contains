@@ -1,0 +1,3 @@
+warning: demo has 200 'two states, one picture' warnings with no line in .atelier/assumptions.md
+- Warnings: same picture | reason: <the cause, three words or more> | covers: 200
+Accepts:

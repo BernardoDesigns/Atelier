@@ -82,6 +82,23 @@ try "an empty cell fails" bad "$head_row"$'\n| Rank twice | Rank once |  | one C
 try "a placeholder fails" bad "$head_row"$'\n| Rank twice | Rank once | <result> | one Critic call |'
 if needs_rivals 2.5.0 || ! needs_rivals 2.6.0 || ! needs_rivals 2.10.1; then echo "FAIL: self-test, the rule starts at 2.6.0"; fail=$((fail + 1)); else pass=$((pass + 1)); fi
 
+# Still owed (RELEASING.md): while the render's unreachable-control check is off by default, every
+# version after 2.6.1 says so in its CHANGELOG section, so an off switch can't be forgotten.
+OWED_LINE='The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.'
+reach_off() { [[ -f "$root/render/src/reach.mjs" ]] && grep -q "reach: { type: 'boolean', default: false }" "$root/render/cli.mjs"; }
+owed_ok() { awk -v v="## [$2]" 'index($0, v) == 1 {on=1; next} on && /^## /{exit} on' "$1" | grep -qF "$OWED_LINE"; } # <changelog> <version>
+if reach_off; then
+  for v in $versions; do
+    [[ "$v" != 2.6.1 && "$(printf '%s\n2.6.1\n' "$v" | sort -V | head -1)" == 2.6.1 ]] || continue
+    if owed_ok "$changelog" "$v"; then pass=$((pass + 1)); else
+      echo "FAIL: v$v doesn't say what is still owed on the unreachable-control check (RELEASING.md). Accepts: this line in the v$v section of CHANGELOG.md, word for word: $OWED_LINE Or the PR that reworks the check and turns it on, or removes render/src/reach.mjs."
+      fail=$((fail + 1))
+    fi
+  done
+fi
+printf '## [9.9.9] - 2026-01-01\n\nA summary. %s\n\n## [9.9.8] - 2026-01-01\n\nA summary.\n' "$OWED_LINE" >"$tmp"
+if owed_ok "$tmp" 9.9.9 && ! owed_ok "$tmp" 9.9.8; then pass=$((pass + 1)); else echo "FAIL: self-test, the owed line is found in its own section only"; fail=$((fail + 1)); fi
+
 # House style: no em dashes in the release notes.
 if grep -q '—' <<<"$notes"; then
   echo "FAIL: the release notes contain an em dash"

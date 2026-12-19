@@ -512,7 +512,7 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
   }
 }
 
-export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [] } = {}) {
+export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = false } = {}) {
   const plan = validatePlan(rawPlan);
   // Before the probe: a server from another checkout is refused without asking it for anything.
   const unsureServer = fixturesDir ? null : await checkServer(plan.baseUrl);
@@ -610,7 +610,8 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               }
               // Controls that are drawn and cannot be reached (reach.mjs). Last, because it scrolls the page.
               // A warning only: a page that breaks the measurement gets no list, never a failed shot.
-              if (shot.status === 'ok') {
+              // Off unless asked for (--reach): on five real bugs it caught none (CHANGELOG, 2026-12-19).
+              if (reachOn && shot.status === 'ok') {
                 const reach = await page.evaluate(UNREACHABLE).catch(() => null);
                 if (reach && reach.list.length) {
                   shot.unreachable = reach.list;

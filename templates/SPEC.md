@@ -75,7 +75,8 @@ Sketch:
 
 ## Out of scope and protected paths
 
-<!-- What this build will not touch, then the protected paths. Remove a protected path only if this build must change it, and say why. Example: "Out of scope: email delivery settings." -->
+<!-- What this build will not touch, then the protected paths. Remove a protected path only if this build must change it, and say why. Example: "Out of scope: email delivery settings."
+Optional: when the build needs a component or token that neither the host system has nor this SPEC names, the Builder stops and hands back a gap note. A piece this SPEC names anywhere is already allowed. To let the Builder make others, one line on its own says so and what for, three words or more: "New components: allowed, a date range picker". -->
 
 Out of scope:
 
