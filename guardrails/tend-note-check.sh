@@ -14,6 +14,7 @@
 f=${1:-}
 if [ -z "$f" ] || [ ! -r "$f" ]; then
     echo "tend note: cannot read '$f'. Usage: tend-note-check.sh .atelier/tend-note.md"
+    echo "Accepts: the path of a note that is there, such as .atelier/tend-note.md."
     exit 1
 fi
 hits=$(awk '
@@ -32,4 +33,5 @@ if [ -z "$hits" ]; then
 fi
 echo "tend note: the note talks about checks before they were read. Say what changed and what it answers, and put check state in the Report after step 5:"
 printf '%s\n' "$hits"
+echo "Accepts: a note that says what changed and which comment it answers, with no word on whether checks or CI pass, fail or exist. 'Double-check the copy' and 'the size check' are fine."
 exit 1

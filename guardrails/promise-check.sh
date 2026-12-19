@@ -10,12 +10,12 @@
 # `promises: nothing to run` (exit 0) for a SPEC whose promises are all read. Exit 2 for bad usage.
 
 spec=${1:-}
-[ $# -eq 1 ] && [ -f "$spec" ] || { echo "usage: promise-check.sh <SPEC>" >&2; exit 2; }
-[ -d .atelier ] || { echo "promise-check: no .atelier/ in $PWD. Run it from the repo root of an open build." >&2; exit 2; }
-command -v jq >/dev/null 2>&1 || { echo "promise-check: needs jq" >&2; exit 2; }
+[ $# -eq 1 ] && [ -f "$spec" ] || { printf '%s\n' "usage: promise-check.sh <SPEC>" "Accepts: the path of one SPEC file that is there, and nothing else on the line." >&2; exit 2; }
+[ -d .atelier ] || { printf '%s\n' "promise-check: no .atelier/ in $PWD. Run it from the repo root of an open build." "Accepts: the same command from a folder that has an .atelier/ directory." >&2; exit 2; }
+command -v jq >/dev/null 2>&1 || { printf '%s\n' "promise-check: needs jq" "Accepts: the same command once jq is installed." >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/tree-lib.sh" || exit 2
-checks=$(python3 -I -B "$here/../skills/spec/tests/spec_gate.py" --promises "$spec") || { echo "promise-check: couldn't read $spec" >&2; exit 2; }
+checks=$(python3 -I -B "$here/../skills/spec/tests/spec_gate.py" --promises "$spec") || { printf '%s\n' "promise-check: couldn't read $spec" "Accepts: a SPEC the spec gate can read, with each promise's 'Check:' line in the shape disciplines/spec-writing.md gives." >&2; exit 2; }
 
 tree=$(atelier_tree)
 n=$(jq length <<<"$checks"); bad=0; i=0
@@ -28,6 +28,10 @@ while [ "$i" -lt "$n" ]; do
     i=$((i + 1))
 done
 jq -n --arg spec "$spec" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg tree "$tree" --argjson checks "$checks" \
-    '{spec: $spec, ranAt: $at, tree: $tree, checks: $checks}' >.atelier/promises.json || { echo "promise-check: couldn't write .atelier/promises.json" >&2; exit 2; }
-if [ "$bad" -ne 0 ]; then echo "promises: broken"; exit 1; fi
+    '{spec: $spec, ranAt: $at, tree: $tree, checks: $checks}' >.atelier/promises.json || { printf '%s\n' "promise-check: couldn't write .atelier/promises.json" "Accepts: the same command once .atelier/ can be written." >&2; exit 2; }
+if [ "$bad" -ne 0 ]; then
+    echo "Accepts: every 'Check:' command under the SPEC's promises exiting 0 on the committed files. Fix the build until each BROKEN line above holds; changing a check is the user's call."
+    echo "promises: broken"
+    exit 1
+fi
 if [ "$n" -eq 0 ]; then echo "promises: nothing to run"; else echo "promises: ok"; fi

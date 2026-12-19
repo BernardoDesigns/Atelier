@@ -229,5 +229,6 @@ fi
     echo "Atelier fast gate: fix these before moving on."
     printf '%s\n' "$errors"
     [ -z "$notes" ] || printf '%s\n' "$notes"
+    echo "Accepts: an edit that leaves this file with none of the errors listed above. Errors that were there before this build opened are not counted."
 } >&2
 exit 2

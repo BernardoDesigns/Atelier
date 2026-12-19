@@ -35,6 +35,7 @@ input=$(cat)
 # shellcheck source=session-lib.sh
 if ! . "$(dirname "$0")/session-lib.sh"; then
     echo "Atelier conventions injector: session-lib.sh is missing, so this is blocked. Restore it, or re-run guardrails/install.sh (--relax turns enforcement off)." >&2
+    echo "Accepts: the same edit once guardrails/session-lib.sh is back." >&2
     exit 2
 fi
 
@@ -75,6 +76,7 @@ fi
 conv=${ATELIER_CONVENTIONS:-"$(dirname "$0")/../conventions.md"}
 if [ ! -r "$conv" ]; then
     echo "Atelier conventions injector: conventions.md not found at $conv. Restore it, or turn enforcement off with guardrails/install.sh --relax." >&2
+    echo "Accepts: the same edit once conventions.md is back at that path." >&2
     exit 2
 fi
 

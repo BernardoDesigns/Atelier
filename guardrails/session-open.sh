@@ -52,7 +52,13 @@
 # Needs jq. Writes <dir>/.atelier/session.json (via a temp file), moves old
 # artefacts into .atelier/archive/, and deletes the claim.
 
-usage() { echo "usage: session-open.sh <spec> <branch> [<dir>] [--lane quick-fix|logic|sketch-first|sketch-first-heavy]" >&2; exit 2; }
+usage() {
+    echo "usage: session-open.sh <spec> <branch> [<dir>] [--lane quick-fix|logic|sketch-first|sketch-first-heavy]" >&2
+    echo "Accepts: the SPEC's path (or the word none for a quick fix), the branch, at most one folder, and after --lane one of the four lane names." >&2
+    exit 2
+}
+# stop <exit code> <what went wrong> <what it would accept>
+stop() { printf '%s\n' "session-open: $2" "Accepts: $3" >&2; exit "$1"; }
 # How much a lane asks for. A marker with no lane runs everything, so it ranks with the heaviest.
 lane_rank() { case "$1" in quick-fix) echo 0 ;; logic) echo 1 ;; sketch-first) echo 2 ;; *) echo 3 ;; esac; }
 lane=""; words=()
@@ -68,14 +74,14 @@ set -- "${words[@]}"
 spec=${1:-}; branch=${2:-}; dir=${3:-.}
 if [ -z "$spec" ] || [ -z "$branch" ] || [ $# -gt 3 ]; then usage; fi
 if [ "$lane" = quick-fix ] && [ "$spec" != none ]; then
-    echo "session-open: a quick fix has no SPEC. Write the word none in its place, or name another lane." >&2; exit 2
+    stop 2 "a quick fix has no SPEC. Write the word none in its place, or name another lane." "none as the first word with --lane quick-fix, or this SPEC with --lane logic, sketch-first or sketch-first-heavy."
 fi
 if [ "$spec" = none ] && [ "$lane" != quick-fix ]; then
-    echo "session-open: only the quick-fix lane opens with no SPEC." >&2; exit 2
+    stop 2 "only the quick-fix lane opens with no SPEC." "none with --lane quick-fix, or a SPEC's path with any other lane."
 fi
-command -v jq >/dev/null 2>&1 || { echo "session-open: needs jq" >&2; exit 2; }
+command -v jq >/dev/null 2>&1 || stop 2 "needs jq" "the same command once jq is installed."
 here=$(cd "$(dirname "$0")" && pwd)
-dir=$(cd "$dir" 2>/dev/null && pwd -P) || { echo "session-open: no such directory: ${3:-.}" >&2; exit 2; }
+dir=$(cd "$dir" 2>/dev/null && pwd -P) || stop 2 "no such directory: ${3:-.}" "a folder that is there, the repo or option worktree that gets the build marker."
 a="$dir/.atelier"
 claim="$a/session-claim"
 marker="$a/session.json"
@@ -94,6 +100,7 @@ if [ -z "$sid" ]; then
         if [ -f "$marker" ]; then
             echo "A build marker already exists here: spec $(jq -r '.spec // "?"' "$marker" 2>/dev/null), branch $(jq -r '.branch // "?"' "$marker" 2>/dev/null)."
         fi
+        echo "Accepts: the script as the only command on its line, with the session-binding hook installed, so the hook can say who is calling."
     } >&2
     exit 1
 fi
@@ -101,6 +108,7 @@ fi
 # Only a plan gets built. A SPEC that is missing or unreadable is not this check's business.
 if [ "$spec" != none ]; then
     said=$(cd "$dir" && "$here/spec-status.sh" "$spec" 2>/dev/null)
+    # spec-status.sh ends its refusal with the Accepts: line, so $said carries it.
     if [ $? -eq 1 ]; then echo "session-open: no build was opened. $said" >&2; exit 1; fi
 fi
 
@@ -108,22 +116,18 @@ if [ -f "$marker" ]; then
     owner=$(jq -r 'if (.sessionId | type) == "string" then .sessionId else "" end' "$marker" 2>/dev/null)
     mspec=$(jq -r '.spec // ""' "$marker" 2>/dev/null)
     if [ -n "$owner" ] && [ "$owner" != "$sid" ]; then
-        echo "session-open: a build is already open here (spec $mspec) and it belongs to another session. Not touching it. Tell the user; they can close it from that session with /wrap, or remove $marker by hand." >&2
-        exit 1
+        stop 1 "a build is already open here (spec $mspec) and it belongs to another session. Not touching it. Tell the user; they can close it from that session with /wrap, or remove $marker by hand." "a folder with no open build, or one this session opened."
     fi
     mlane=$(jq -r '.lane // ""' "$marker" 2>/dev/null)
     # A quick fix that outgrew its lane gets a SPEC, so its marker may take one.
     if [ "$mspec" != "$spec" ] && ! { [ -n "$owner" ] && [ "$mlane" = quick-fix ] && [ -n "$lane" ]; }; then
-        echo "session-open: a build marker for a different spec ($mspec) already exists here. Stop and ask the user; do not overwrite it." >&2
-        exit 1
+        stop 1 "a build marker for a different spec ($mspec) already exists here. Stop and ask the user; do not overwrite it." "the spec the marker names, $mspec, or any spec once the user has closed that build with /wrap."
     fi
     if [ "$spec" = none ] && [ "$(jq -r '.branch // ""' "$marker" 2>/dev/null)" != "$branch" ]; then
-        echo "session-open: another quick fix is open here. Close it first, then open this one." >&2
-        exit 1
+        stop 1 "another quick fix is open here. Close it first, then open this one." "the open quick fix's own branch, or a new quick fix once that one is closed."
     fi
     if [ -n "$lane" ] && [ "$(lane_rank "$lane")" -lt "$(lane_rank "$mlane")" ]; then
-        echo "session-open: this build is open in a heavier lane (${mlane:-no lane, so every check}), and a build only moves up. Stop and ask the user." >&2
-        exit 1
+        stop 1 "this build is open in a heavier lane (${mlane:-no lane, so every check}), and a build only moves up. Stop and ask the user." "the lane the build is open in, a heavier one, or no --lane at all."
     fi
 fi
 
@@ -136,17 +140,16 @@ if [ ! -f "$marker" ] && [ -d "$a" ]; then
         cb=$(printf '%s' "$cb" | tr -c 'A-Za-z0-9._-' '-')
         [ -n "$cb" ] || cb=unknown
         base="$(date -u +%Y%m%dT%H%M%SZ)-$cb"
-        mkdir -p "$a/archive" || { echo "session-open: couldn't create $a/archive, so nothing was archived and no build was opened." >&2; exit 2; }
+        mkdir -p "$a/archive" || stop 2 "couldn't create $a/archive, so nothing was archived and no build was opened." "the same command once $a can be written."
         name=$base; n=1
         until mkdir "$a/archive/$name" 2>/dev/null; do
-            [ -e "$a/archive/$name" ] || { echo "session-open: couldn't create $a/archive/$name, so nothing was archived and no build was opened." >&2; exit 2; }
+            [ -e "$a/archive/$name" ] || stop 2 "couldn't create $a/archive/$name, so nothing was archived and no build was opened." "the same command once $a/archive can be written."
             n=$((n + 1)); name="$base-$n"
         done
         while IFS= read -r entry; do
             [ -n "$entry" ] || continue
             mv "$entry" "$a/archive/$name/" || {
-                echo "session-open: couldn't move $entry into $a/archive/$name/. No build was opened. Part of the old artefacts may already be in that folder; sort it out by hand, then open again." >&2
-                exit 2
+                stop 2 "couldn't move $entry into $a/archive/$name/. No build was opened. Part of the old artefacts may already be in that folder; sort it out by hand, then open again." "the same command once nothing but archive/ is left in $a."
             }
         done < <(find "$a" -mindepth 1 -maxdepth 1 ! -name archive)
         echo "archived the previous build's artefacts to .atelier/archive/$name/"
@@ -161,13 +164,13 @@ if [ -f "$marker" ]; then
     fresh=0
     jq --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" --arg lane "$lane" \
         '. + {spec: $spec, branch: $branch, sessionId: $sid} + (if $lane != "" then {lane: $lane} else {} end)' "$marker" >"$tmp" && mv -f "$tmp" "$marker" \
-        || { rm -f "$tmp"; echo "session-open: couldn't write $marker" >&2; exit 2; }
+        || { rm -f "$tmp"; stop 2 "couldn't write $marker" "the same command once that file can be written."; }
 else
     fresh=1
     start=$(cd "$dir" && git rev-parse --verify -q HEAD 2>/dev/null) || start=""
     jq -n --arg spec "$spec" --arg branch "$branch" --arg sid "$sid" --arg start "$start" --arg lane "$lane" \
         '{spec: $spec, branch: $branch, sessionId: $sid} + (if $lane != "" then {lane: $lane} else {} end) + (if $start != "" then {startCommit: $start} else {} end)' >"$tmp" && mv -f "$tmp" "$marker" \
-        || { rm -f "$tmp"; echo "session-open: couldn't write $marker" >&2; exit 2; }
+        || { rm -f "$tmp"; stop 2 "couldn't write $marker" "the same command once that file can be written."; }
 fi
 echo "opened: $marker (spec $spec, branch $branch${lane:+, lane $lane}, bound to this session)"
 

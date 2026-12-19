@@ -23,9 +23,9 @@
 check=0
 if [ "${1:-}" = "--check" ]; then check=1; shift; fi
 dir=${1:-.}
-[ $# -le 1 ] || { echo "usage: session-close.sh [--check] [<dir>]" >&2; exit 2; }
-command -v jq >/dev/null 2>&1 || { echo "session-close: needs jq" >&2; exit 2; }
-dir=$(cd "$dir" 2>/dev/null && pwd -P) || { echo "session-close: no such directory" >&2; exit 2; }
+[ $# -le 1 ] || { printf '%s\n' "usage: session-close.sh [--check] [<dir>]" "Accepts: nothing, --check, one folder, or --check and one folder." >&2; exit 2; }
+command -v jq >/dev/null 2>&1 || { printf '%s\n' "session-close: needs jq" "Accepts: the same command once jq is installed." >&2; exit 2; }
+dir=$(cd "$dir" 2>/dev/null && pwd -P) || { printf '%s\n' "session-close: no such directory" "Accepts: a folder that is there, the repo or option worktree that holds the build marker." >&2; exit 2; }
 a="$dir/.atelier"
 claim="$a/session-claim"
 marker="$a/session.json"
@@ -54,9 +54,11 @@ case "$state" in
     none) echo "session-close: no build marker here, nothing to close."; exit 0 ;;
     other)
         echo "session-close: this build belongs to a different session, so it was NOT closed. Run /wrap in the session that opened it (or remove $marker by hand if that session is gone)." >&2
+        echo "Accepts: the same command from the session that opened this build." >&2
         exit 1 ;;
     unknown)
         echo "session-close: couldn't tell which session is calling, so nothing was closed. Re-run guardrails/install.sh --enforce, or rename $marker by hand." >&2
+        echo "Accepts: the script as the only command on its line, with the session-binding hook installed, so the hook can say who is calling." >&2
         exit 1 ;;
 esac
 mv -f "$marker" "$a/session.closed.json" || exit 2

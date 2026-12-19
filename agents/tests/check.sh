@@ -753,7 +753,8 @@ for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is no
     "reference-no-seen:for 6am\" is not a cited reference" "reference-seen-video:seen: a screen recording\" is not a cited reference" \
     "two-notes:## References holds at most one plain note line; this is the second: \"Every reference here"; do
   check "direction-check: bad-${dbad%%:*} fails for that alone" \
-    bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
+    bash -c 'out=$(bash "$0" "$1"); [ $? -eq 1 ] && [ "$(printf "%s\n" "$out" | grep -c "^direction: ")" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2" \
+      && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 2 ] && [ "$(printf "%s\n" "$out" | tail -n 1 | cut -c1-9)" = "Accepts: " ]' \
     "$DIRCHECK" "$FIX/direction/bad-${dbad%%:*}.md" "${dbad#*:}"
 done
 check "direction-check: the unfilled template fails" bash -c '! bash "$0" "$1" >/dev/null' "$DIRCHECK" "$ROOT/templates/direction.md"

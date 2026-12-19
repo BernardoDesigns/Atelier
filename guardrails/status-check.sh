@@ -18,6 +18,7 @@
 f=${1:-}
 if [ -z "$f" ] || [ ! -r "$f" ]; then
     echo "status: cannot read '$f'. Usage: status-check.sh docs/atelier-status.md"
+    echo "Accepts: the path of a status file that is there, such as docs/atelier-status.md."
     exit 1
 fi
 out=$(awk '
@@ -62,5 +63,10 @@ while IFS="$(printf '\037')" read -r lane line; do
     out="$out${out:+
 }status: the Owed line \"$line\" $say"
 done < <(dod_owed_rows "$(cat "$f")")
-if [ "$code" -eq 0 ]; then echo "status: ok"; else printf '%s\n' "$out"; fi
+if [ "$code" -eq 0 ]; then
+    echo "status: ok"
+else
+    printf '%s\n' "$out"
+    echo "Accepts: ## Next (one line), ## Owed, ## Decisions and ## Splits in that order, 40 lines or fewer outside ## Owed, no commit hash, no PR state or branch head, and every Owed line ending 'Owner: <who>, <lane> lane.' for this file's own lane."
+fi
 exit "$code"

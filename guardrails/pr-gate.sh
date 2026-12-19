@@ -148,6 +148,7 @@ input=$(cat)
 # shellcheck source=session-claim.sh
 if ! . "$(dirname "$0")/session-lib.sh" || ! . "$(dirname "$0")/session-claim.sh"; then
     echo "Atelier PR gate: session-lib.sh or session-claim.sh is missing, so Bash is blocked. Restore them or re-run guardrails/install.sh." >&2
+    echo "Accepts: any command once both files are back in guardrails/." >&2
     exit 2
 fi
 
@@ -461,6 +462,7 @@ command=$(jq -r '.tool_input.command // empty' <<<"$input")
 atelier_bash_write_nudge "$command" "$cwd"
 if [ -n "$WRITE_HIT" ]; then
     echo "Atelier write guard: this command writes a file into the repo ($WRITE_HIT). Write files with the Write or Edit tool so the conventions and the fast gate apply; redirects under .atelier/ and temp dirs are allowed. If this is a tool's own output (a formatter, an npm script, the render harness), run that tool rather than redirecting into the file." >&2
+    echo "Accepts: the same command with no redirect into a repo file, or one whose redirect lands under .atelier/ or a temp dir." >&2
     exit 2
 fi
 # Cheap prefilter: all three words must appear somewhere.
@@ -572,6 +574,7 @@ else:
 '
 is_pr=$(python3 -I -c "$DETECT" <<<"$command" 2>/dev/null) || {
     echo "Atelier PR gate: couldn't check this command (is python3 installed?), so it is blocked in a build session." >&2
+    echo "Accepts: the same command once python3 runs on this machine." >&2
     exit 2
 }
 pr_args=${is_pr#*$'\n'}
@@ -581,6 +584,7 @@ is_pr=${is_pr%%$'\n'*}
 # shellcheck source=dod-check.sh
 if ! . "$(dirname "$0")/dod-check.sh"; then
     echo "Atelier PR gate: dod-check.sh is missing, so PR creation is blocked. Restore it or re-run guardrails/install.sh." >&2
+    echo "Accepts: the same command once guardrails/dod-check.sh is back." >&2
     exit 2
 fi
 dod_missing "$a"
@@ -588,12 +592,13 @@ dod_pr_body "$cwd" "$pr_args"
 # A bug shown and never shown fixed, or fixed and never shown (fix-proof.sh).
 unproven=""
 [ ! -d "$a/fixes" ] || unproven=$(cd "$cwd" && "$(dirname "$0")/fix-proof.sh" check 2>&1) && unproven=""
-all_missing=$(printf '%s\n%s\n%s\n' "$DOD_MISSING" "$PR_BODY_MISSING" "$unproven" | sed '/^$/d')
+all_missing=$(printf '%s\n%s\n%s\n' "$DOD_MISSING" "$PR_BODY_MISSING" "$unproven" | sed -e '/^$/d' -e '/^Accepts:/d')
 [ -n "$all_missing" ] || exit 0
 
 {
     echo "Atelier PR gate: this PR can't be created yet. Missing:"
     printf '%s\n' "$all_missing"
     echo "Finish these, then create the PR. If you cannot, tell the user; only the user can open a PR without them."
+    echo "Accepts: gh pr create with nothing left on the list above. Each line names the file, PR body section or recorded run it is waiting for."
 } >&2
 exit 2

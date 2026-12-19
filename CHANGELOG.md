@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every gate in `guardrails/` now says what it would accept when it refuses (C101). Each refusal ends with one line that starts `Accepts:`, such as "Accepts: a write to a path no rule in .claude/lane-rules.json covers". (#193)
+  - 17 gates: the lane guard, fast gate, conventions injector, definition of done gate and PR gate, and the floor, status, direction, sketch, tend note, SPEC status, open PR, promise, fix proof, run-tests, session open and session close scripts.
+  - The two long list gates (definition of done and PR) keep their list as it was and add one `Accepts:` line at the end, not one per item.
+  - No rule changed. Nothing that was refused is let through now, and the old wording is still there above the new line.
+  - `guardrails/tests/accepts.allow` is down from 21 gates to 4. Left for the next PR: the kill-line and verdict parsers, the SPEC gate and the transcript check, which live outside `guardrails/`.
+  - Three tests counted output lines and now count reasons, then look for the `Accepts:` line.
+
 - Eames, "Small Screens Are a Design Question, Not a Fitting Problem": the paragraph "Overflow is a warning" is now "Cut first, then swipe" (the owner's wording, saved 2026-12-18). A bar, menu or row that does not fit first loses what cannot work in that context, and the rest is reached by swipe, never dropped, wrapped or shrunk, with a swipe test that reaches the last tool at phone width. It used to call scrolling a last resort, which read as a reason to drop tools. It matches C100. The claude.ai zip picks it up at the next `packaging/build.sh`. (#191)
 
 - Spec interview: "your picks" now counts as a yes to the acceptance criteria or the states, on one condition (the owner's call, 2026-12-18). The full list has to be in the message right before that reply, in the same thread. It used to be refused every time, which cost a round trip on a phone. (#189)
