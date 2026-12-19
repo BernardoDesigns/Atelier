@@ -425,6 +425,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `extras/planner-link/inbox.sh` | SessionStart hook that hands a planner's note to the next session |
 | `skills/setup-audit/` | `/setup-audit` skill and its read-only transcript digest |
 | `skills/article-intake/` | `/article-intake` skill |
+| `skills/figma-seam/` | `figma-seam` skill: the one route for Figma traffic, frames in as direction and built work back out on real components |
 | `skills/checkpoint/` | `/checkpoint` skill: a status report for the planner |
 | `aurora-usage/cache-clock/` | Prompt-cache countdown mod, with tests |
 | `setup.sh` | Idempotent installer |

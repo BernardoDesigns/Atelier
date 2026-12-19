@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Figma seam (Phase 5, first of four v2.7.0 PRs). A new skill, `skills/figma-seam/`, is the one way Atelier talks to Figma, so a better route in later changes one file. It writes down the route the portfolio used by hand in December, both ways.
+  - In: a frame comes in as direction, never as pixels. Its still is committed in the sketch folder, because a Figma link alone is not a source. Values in the frame lose to the host's tokens, and a value with no token is an assumption line.
+  - Out: built work goes back onto the canvas from real components only (the host's library or a capture of the build), inside a Section or Frame, with Page, Editor chrome and Annotations layers, bound to the file's variables. A node the owner touched is patched, never recreated.
+  - Code Connect only where the host has a library that matches its code one to one, with each pair confirmed by the owner.
+  - Each host that uses Figma keeps `docs/figma.md`: file, pages, library, Code Connect map and the last round trip.
+  - Four gotchas the portfolio paid for: binding a fill drops its opacity, a clone's inner layers rebind only in a second call, overlays in auto-layout need absolute positioning, and a cloud container can't download from figma.com.
+  - `setup.sh` links it beside `spec` and `taste-review`. Eames and Rand load it before their first Figma call. A new suite, `skills/figma-seam/tests/check.sh`, holds the rules in place.
+  - Not proven yet: one prototype making the whole round trip without a hand redraw. That needs a host and the owner.
+
+### Rivals
+
+None, no new mechanism.
+
 ## [2.6.2] - 2026-12-19
 
 The owner's three picks from the December 19 reading, plus what the audit of the portfolio PRs asked for that morning. A render warning can't slip through anymore: each one needs a logged cause, or an owner and a date, and the Critic refuses a visual review with no shots. The Builder stops and hands back a gap note instead of building a lookalike of a component or token that nobody named. The 96 draft traps are sorted into the ones a script could check and the ones that need someone to read the work. A host's CI kit gains a check that reads every PR description for its lane, what is owed and the floor, whoever opened the PR. The audit adds C105 and widens C98 to editor fields, both drafts. Stricter in two places: a standing render warning with no line in the assumptions log, and a logged invented component or token the SPEC never named, are now refused at the gates. The render's reach check from 2.6.1 is off by default after it caught none of four replayed bugs. A patch release: `setup.sh` needs no re-run, and a host gets the paperwork check only when its CI kit is installed again with `--force`. Four rows in the Rivals table: three `not tested`, one `lost`. PRs #197 to #201.
