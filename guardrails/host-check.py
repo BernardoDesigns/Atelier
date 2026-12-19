@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Checks a host repo's Atelier setup file, and writes what it implies (v2.8.0 host setup).
+
+    python3 -I -B host-check.py docs/atelier-host.md            check it
+    python3 -I -B host-check.py docs/atelier-host.md --json     check it, print what it says as JSON
+    python3 -I -B host-check.py docs/atelier-host.md --write    check it, then write the AGENTS.md
+                                                                block and the lane rules
+Run from the host repo's root. The shape is templates/atelier-host.md. It checks:
+  - the six sections, in order, with no placeholder or template comment left;
+  - the design system's kind, its package (name@range), its wrappers folder and where parts are
+    looked up (storybook, an https link or a path in the repo);
+  - three breakpoints sm, md and lg in pixels, widest last, each with the host's own name or none;
+  - a spacing scale in px or rem with at least three steps, smallest first, and the file it comes from;
+  - protected paths with a reason each, kept inside the repo, or "None.";
+  - the five commands, with Build never none; team constraints, or "None.".
+--write puts a block between "<!-- atelier:host start" and "<!-- atelier:host end -->" in AGENTS.md
+(made when missing, the rest of the file kept) and adds the protected paths to the "protected" list
+of .claude/lane-rules.json (other keys and rules kept, a .bak copy beside it when it changes).
+It can't see whether the scale is the one the code really uses, or whether a command passes.
+Prints "host: ok", or one "host: <problem>" line each, an "Accepts:" line, and exits 1.
+Tests: bash guardrails/tests/host-check.sh.
+"""
+
+import json
+import os
+import re
+import shutil
+import sys
+import time
+
+SECTIONS = ["Design system", "Breakpoints", "Spacing scale", "Protected paths", "Commands",
+            "Team constraints"]
+DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
+KINDS = ["package", "in-repo", "none"]
+SPACING = ["Unit", "Scale", "Source"]
+COMMANDS = ["Lint", "Typecheck", "Test", "E2E", "Build"]
+NAMES = ["sm", "md", "lg"]
+BREAKPOINT = re.compile(r"- (sm|md|lg) = (\d+)px \| host: (\S.*)")
+PROTECTED = re.compile(r"- (\S.*?) \| why: (\S.*)")
+PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@\S+")
+START, END = "<!-- atelier:host start", "<!-- atelier:host end -->"
+ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: six sections in order, every "
+           "field filled, three breakpoints in px widest last, a scale of three or more steps, and "
+           "paths that exist inside this repo.")
+
+
+def in_repo(path, want_file=False):
+    """True for something that exists inside the repo, read from its root (where this runs)."""
+    root, full = os.path.realpath("."), os.path.realpath(path)
+    if full != root and not full.startswith(root + os.sep):
+        return False
+    return os.path.isfile(full) if want_file else os.path.exists(full)
+
+
+def inside(path):
+    """A protected path stays inside the repo: relative, no .. segment."""
+    return not path.startswith(("/", "~")) and ".." not in path.split("/")
+
+
+def bare(value):
+    return value.strip().strip("`").strip()
+
+
+def sections(text):
+    """[(heading, [lines])] for the ## sections, and the problems with the frame around them."""
+    problems, out = [], []
+    if "<!--" in text:
+        problems.append("the template comment is still in it; delete it once the file is filled")
+    if re.search(r"<[^>\n]+>", text.replace("<!--", "").replace("-->", "")):
+        problems.append("a <placeholder> is still in it; replace each with this repo's value")
+    if not re.search(r"^# Atelier host: \S", text, re.M):
+        problems.append('the title has to be "# Atelier host: <project name>"')
+    for line in text.splitlines():
+        if line.startswith("## "):
+            out.append((line[3:].strip(), []))
+        elif out and line.strip():
+            out[-1][1].append(line.rstrip())
+    if [h for h, _ in out] != SECTIONS:
+        problems.append("the sections have to be, in this order: " + ", ".join(SECTIONS)
+                        + " (found: " + (", ".join(h for h, _ in out) or "none") + ")")
+    return dict(out), problems
+
+
+def fields(lines, names, where, problems):
+    got = {}
+    for line in lines:
+        m = re.fullmatch(r"- ([^:]+): (\S.*)", line)
+        if m and m.group(1) in names and m.group(1) not in got:
+            got[m.group(1)] = bare(m.group(2))
+        else:
+            problems.append("%s: a line it doesn't know: %s" % (where, line))
+    for name in names:
+        if name not in got:
+            problems.append("%s: no \"- %s:\" line" % (where, name))
+    return got
+
+
+def none_or_list(lines, pattern, where, problems):
+    if lines == ["- None."]:
+        return []
+    found = []
+    for line in lines:
+        m = pattern.fullmatch(line)
+        if m:
+            found.append(m)
+        else:
+            problems.append("%s: a line it doesn't know: %s" % (where, line))
+    if not lines:
+        problems.append('%s: empty; write the lines, or the one line "- None."' % where)
+    return found
+
+
+def check(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        return None, ["can't read %s; run from the host repo's root" % path]
+    secs, problems = sections(text)
+    if problems and not secs:
+        return None, problems
+    data = {}
+
+    d = fields(secs.get("Design system", []), DESIGN, "Design system", problems)
+    kind = d.get("Kind")
+    if kind is not None and kind not in KINDS:
+        problems.append("Design system: Kind is one of %s, not %s" % (", ".join(KINDS), kind))
+    pkg = d.get("Package")
+    if pkg is not None:
+        if kind == "package" and not PACKAGE.fullmatch(pkg):
+            problems.append("Design system: Package is name@range, for example @mantine/core@^7, not " + pkg)
+        if kind in ("in-repo", "none") and pkg != "none":
+            problems.append("Design system: Package is none unless Kind is package")
+    wrap = d.get("Wrappers")
+    if wrap is not None:
+        if wrap == "none" and kind == "in-repo":
+            problems.append("Design system: an in-repo system names its folder under Wrappers")
+        elif wrap != "none" and not in_repo(wrap):
+            problems.append("Design system: Wrappers %s is not a folder in this repo" % wrap)
+    look = d.get("Look up parts")
+    if look is not None and look != "storybook" and not re.fullmatch(r"https://\S+", look) \
+            and not in_repo(look):
+        problems.append("Design system: Look up parts is storybook, an https link or a path in "
+                        "this repo, not " + look)
+    data["designSystem"] = {"kind": kind, "package": pkg, "wrappers": wrap, "lookUp": look}
+
+    bps, notes = [], []
+    for line in secs.get("Breakpoints", []):
+        m = BREAKPOINT.fullmatch(line)
+        if not m:
+            problems.append("Breakpoints: a line it doesn't know: " + line)
+            continue
+        bps.append({"name": m.group(1), "px": int(m.group(2)), "host": bare(m.group(3))})
+    if [b["name"] for b in bps] != NAMES:
+        problems.append("Breakpoints: one line each for sm, md and lg, in that order")
+    widths = [b["px"] for b in bps]
+    if any(w < 240 or w > 3840 for w in widths):
+        problems.append("Breakpoints: a width is between 240px and 3840px")
+    if widths != sorted(set(widths)):
+        problems.append("Breakpoints: each width is wider than the one before it")
+    for b in bps:
+        if b["host"] in NAMES and b["host"] != b["name"]:
+            notes.append("host: note: Atelier's %s (%dpx) is this repo's %s; the AGENTS.md block "
+                         "says so" % (b["name"], b["px"], b["host"]))
+    data["breakpoints"] = bps
+
+    s = fields(secs.get("Spacing scale", []), SPACING, "Spacing scale", problems)
+    if s.get("Unit") is not None and s["Unit"] not in ("px", "rem"):
+        problems.append("Spacing scale: Unit is px or rem, not " + s["Unit"])
+    steps = []
+    if s.get("Scale") is not None:
+        try:
+            steps = [float(v) for v in s["Scale"].split(",")]
+        except ValueError:
+            problems.append("Spacing scale: Scale is numbers with commas between, not " + s["Scale"])
+        if steps and (len(steps) < 3 or steps != sorted(set(steps)) or steps[0] < 0):
+            problems.append("Spacing scale: three steps or more, smallest first, none repeated or below 0")
+    if s.get("Source") is not None and not in_repo(s["Source"], want_file=True):
+        problems.append("Spacing scale: Source %s is not a file in this repo" % s["Source"])
+    data["spacing"] = {"unit": s.get("Unit"), "scale": [int(v) if v.is_integer() else v for v in steps],
+                       "source": s.get("Source")}
+
+    prot = none_or_list(secs.get("Protected paths", []), PROTECTED, "Protected paths", problems)
+    for m in prot:
+        if not inside(m.group(1)):
+            problems.append("Protected paths: %s leads out of the repo; write it from the repo's root"
+                            % m.group(1))
+    data["protected"] = [{"path": m.group(1), "why": m.group(2)} for m in prot]
+
+    c = fields(secs.get("Commands", []), COMMANDS, "Commands", problems)
+    if c.get("Build") == "none":
+        problems.append("Commands: Build is never none; the floor runs a production build")
+    data["commands"] = {k.lower(): (None if v == "none" else v) for k, v in c.items()}
+
+    team = none_or_list(secs.get("Team constraints", []), re.compile(r"- (\S.*)"),
+                        "Team constraints", problems)
+    data["team"] = [m.group(1) for m in team]
+    return (None if problems else data), problems or notes
+
+
+def addendum(data, path):
+    d, sp = data["designSystem"], data["spacing"]
+    if d["kind"] == "package":
+        ds = ("package %s, this repo's wrappers in %s. A part the package has is not missing because "
+              "the component manifest doesn't list it." % (d["package"], d["wrappers"]))
+    elif d["kind"] == "in-repo":
+        ds = "in this repo, in %s." % d["wrappers"]
+    else:
+        ds = "none yet."
+    lines = [
+        "%s (written from %s by Atelier's host-check.py --write; change that file, not this block) -->"
+        % (START, path),
+        "## Atelier",
+        "",
+        "- Design system: %s Look parts up in %s." % (ds, d["lookUp"]),
+        "- Breakpoints: " + ", ".join(
+            "Atelier %s = %dpx%s" % (b["name"], b["px"], "" if b["host"] in ("none", b["name"])
+                                     else " (here: %s)" % b["host"]) for b in data["breakpoints"]) + ".",
+        "- Spacing: %s %s, from %s. A gap off this scale needs a reason in the SPEC."
+        % (", ".join(str(v) for v in sp["scale"]), sp["unit"], sp["source"]),
+    ]
+    if data["protected"]:
+        lines.append("- Protected, never edited by a build: " + "; ".join(
+            "%s (%s)" % (p["path"], p["why"]) for p in data["protected"]) + ".")
+    lines.append("- Commands: " + ", ".join(
+        "%s `%s`" % (k, v) for k, v in data["commands"].items() if v) + ".")
+    lines += ["- Team: " + t for t in data["team"]]
+    return "\n".join(lines + [END])
+
+
+def write(data, path):
+    block = addendum(data, path)
+    text = open("AGENTS.md", encoding="utf-8").read() if os.path.isfile("AGENTS.md") else ""
+    if START in text and END in text:
+        head, rest = text.split(START, 1)
+        new = head + block + rest.split(END, 1)[1]
+    else:
+        new = text.rstrip("\n") + ("\n\n" if text.strip() else "") + block + "\n"
+    if new != text:
+        with open("AGENTS.md", "w", encoding="utf-8") as f:
+            f.write(new)
+    print("host: AGENTS.md " + ("updated" if new != text else "already up to date"))
+
+    rules_path = os.path.join(".claude", "lane-rules.json")
+    rules = {}
+    if os.path.isfile(rules_path):
+        try:
+            rules = json.load(open(rules_path, encoding="utf-8"))
+        except ValueError:
+            rules = None
+        if not isinstance(rules, dict) or not isinstance(rules.get("protected", []), list):
+            print("host: %s is not a JSON object with a protected list; left it alone" % rules_path)
+            print("Accepts: a lane-rules.json shaped like {\"protected\": [\"payments/\"]}, or none.")
+            return 1
+    have = list(rules.get("protected", []))
+    add = [p["path"] for p in data["protected"] if p["path"] not in have]
+    if add:
+        if os.path.isfile(rules_path):
+            shutil.copy2(rules_path, "%s.bak.%s-host-setup" % (rules_path, time.strftime("%Y%m%d-%H%M%S")))
+        os.makedirs(".claude", exist_ok=True)
+        rules["protected"] = have + add
+        with open(rules_path, "w", encoding="utf-8") as f:
+            json.dump(rules, f, indent=2)
+            f.write("\n")
+    print("host: %s %s" % (rules_path, "gained " + ", ".join(add) if add else "already has every path"))
+    return 0
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    flags = [a for a in argv if a.startswith("--")]
+    if len(args) != 1 or any(f not in ("--json", "--write") for f in flags):
+        print("host: usage: host-check.py docs/atelier-host.md [--json | --write]")
+        print(ACCEPTS)
+        return 1
+    data, lines = check(args[0])
+    if data is None:
+        for line in lines:
+            print("host: " + line)
+        print(ACCEPTS)
+        return 1
+    if "--json" in flags:
+        print(json.dumps(data, indent=2))
+        return 0
+    print("host: ok")
+    for line in lines:
+        print(line)
+    return write(data, args[0]) if "--write" in flags else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

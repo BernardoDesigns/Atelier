@@ -1,0 +1,49 @@
+---
+name: host-setup
+description: Set a repo up as an Atelier host before the first build in it. Reads the repo for its design system, breakpoints, spacing scale, protected paths and commands, drafts docs/atelier-host.md with the evidence for each line, asks only what the repo can't answer, and on a yes writes the file, an AGENTS.md block and the lane rules through a pull request. Use when a build, a SPEC or a sketch round starts in a repo with no docs/atelier-host.md, or when asked to set up or refresh a host.
+---
+
+# Host setup
+
+Atelier's defaults were made on Bernardo's own repos. A stranger's repo has its own design system, its own breakpoint names and its own spacing scale, and when nobody says so the Builder reads the house defaults literally. The Mantine trial showed both: every Mantine part looked "missing" because the component manifest only listed the host's wrappers, and Atelier's `sm` was not Mantine's `sm`. This skill writes down what the repo is, once, in a file every Atelier step reads.
+
+It reads the repo and proposes. It writes nothing until the user says yes, and then only through a branch and a pull request in the host repo.
+
+## 1. Look before asking
+
+From the host repo's root, read only as far as you need. Note the file and line behind every value you find, because the draft shows them.
+
+- **Design system.** `package.json` dependencies (a UI kit such as `@mantine/core`, `@mui/material`, `@chakra-ui/react`, `@radix-ui/*`), a `components.json` (shadcn), a components or `ui` folder, Storybook config (`.storybook/`). Kind is `package` when parts come from a dependency, `in-repo` when the repo owns them, `none` when there is no system yet. Wrappers is the folder of the repo's own parts. Look up parts is `storybook` when Storybook runs, else the package's docs link, else the folder.
+- **Breakpoints.** The theme file, Tailwind's `screens`, CSS custom properties or media queries that repeat. Turn em and rem into pixels at 16px. Map the three that matter to Atelier's `sm`, `md` and `lg` (Atelier renders at 375, 768 and 1280 by default), and write the repo's own name for each width beside it.
+- **Spacing scale.** The theme's spacing, Tailwind's `spacing`, or the gap values the CSS repeats most. Name the file it comes from. When the repo has no scale, say so and propose one from the values it already uses; never invent one it doesn't use.
+- **Protected paths.** `CODEOWNERS`, an existing `.claude/lane-rules.json`, folders such as billing, auth or migrations, generated code. Each one needs a reason in one line.
+- **Commands.** `package.json` scripts and the CI workflow. Prefer what CI runs: that is what has to pass.
+- **Team constraints.** The existing `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`. Only rules the code doesn't show.
+
+## 2. Draft
+
+Copy `~/.claude/atelier/templates/atelier-host.md` to `docs/atelier-host.md` in your working tree and fill it. Show the draft in the session with the evidence beside each line (`src/theme.ts:12`), and mark every value you guessed. Then ask only what the repo couldn't answer, in one short list: usually which breakpoints matter, the reason a path is protected, and the team rules. Never ask for something a file already says.
+
+Check it, and fix it until it passes:
+
+```
+python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
+```
+
+## 3. Write, only on a yes
+
+Ask the user to approve the draft. On a yes:
+
+1. Make a branch in the host repo (a worktree if a build is running in the main checkout). Never commit to `main`.
+2. Run, from that tree's root: `python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md --write`. It writes the `atelier:host` block into `AGENTS.md` (made if missing, the rest of the file kept, a second run replaces the block) and adds the protected paths to `.claude/lane-rules.json` (other rules kept, a `.bak` copy beside it).
+3. Commit the three files and open a pull request. Its description carries the repo's own paperwork when it has some, and the evidence list from the draft.
+
+Changing a fact later means changing `docs/atelier-host.md` and running `--write` again, never editing the block by hand.
+
+## What reads it
+
+- The Builder reads it before the component manifest: a part the package has is not missing because the manifest doesn't list it, and the repo's breakpoint names are translated, never assumed.
+- The spec interview reads it for the breakpoints and the commands, so a SPEC's checks name commands that exist.
+- The lane guard enforces the protected paths from `.claude/lane-rules.json`.
+
+What it can't do: tell whether the scale in the file is the one the code really uses, or whether a command passes today. Run each command once before the first build and say which ones failed.

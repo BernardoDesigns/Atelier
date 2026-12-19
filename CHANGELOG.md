@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Host setup (first of four v2.8.0 PRs). A stranger's repo now says what it is once, in one file every Atelier step reads, so the Builder stops reading house defaults literally. The Mantine trial showed why: every Mantine part looked "missing" because the component manifest only listed the host's wrappers, and Atelier's `sm` was not Mantine's `sm`.
+  - A new skill, `skills/host-setup/`, reads the repo first (dependencies, theme, Tailwind config, CODEOWNERS, CI, existing `AGENTS.md`), drafts `docs/atelier-host.md` from `templates/atelier-host.md` with the evidence beside each line, and asks only what the repo can't answer. Six sections: design system (package, in-repo or none, its wrappers, where parts are looked up), breakpoints in pixels mapped to Atelier's `sm`, `md` and `lg` with the repo's own name beside each, spacing scale with the file it comes from, protected paths with a reason each, the five commands, and team rules.
+  - `guardrails/host-check.py` refuses a file with a placeholder left, a kind or package it can't read, breakpoints out of order or out of range, a scale of fewer than three steps or out of order, a source file or wrappers folder that isn't in the repo, a protected path that leads out of it or has no reason, or a Build command of none. Each refusal ends with `Accepts:`. `--json` prints what the file says for other tools.
+  - On the owner's yes, `--write` puts an `atelier:host` block in the host's `AGENTS.md` (made if missing, the rest kept, a second run replaces the block) and adds the protected paths to `.claude/lane-rules.json` (other rules kept, a `.bak` copy beside it). Through a branch and a PR in the host, never on its `main`.
+  - The Builder reads the file before the component manifest, and the spec interview says it back and suggests setup when it is missing. `setup.sh` links the skill beside the other three: re-run it once.
+  - Not yet: the render harness still shoots at 375, 768 and 1280 whatever the file says. It reads the file's breakpoints and scale in the fourth v2.8.0 PR, with the spacing checks.
+
 ### Fixed
 
 - A render test that failed at random on CI: "a scrolled still is the viewport a fresh browser shows there" (main run 50202427734, PR 208's first run). The test's own browser drew with partial raster on and the harness's with it off, so anti-aliased corner pixels could land one level apart depending on timing, and the byte-for-byte compare never matched. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now launch with the harness's flags. The five-second wait from the first attempt stays.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| A host setup file the Builder and the spec interview read, checked by a script, with an `AGENTS.md` block written from it | The host's hand-written `AGENTS.md` says what the repo is, as it did on the Mantine trial | not tested, no host has been set up with it yet. Canon is the first. Fourteen made-up files show the checker passes a package host and an in-repo host and refuses each of twelve gaps, and `--write` keeps the house rules and the other lane rules | One sitting per host, and one more file the Builder reads per build |
 
 ## [2.7.0] - 2026-12-19
 
