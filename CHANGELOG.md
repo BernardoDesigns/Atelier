@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A render warning can't slip through (U36, the owner's pick on 2026-12-19). The render harness already warned about a focus ring on load, a control that cannot be reached, two states with one picture and a server it could not place. A warning never failed anything, and the Builder was only asked to note it.
+  - Every line in a render manifest's `warnings` now needs a line in `.atelier/assumptions.md`, or the definition-of-done gate and the PR gate refuse the build: `- Warning: "<the warning's opening words, 24 characters or more>" | reason: <the cause, three words or more>`. The quote has to be the start of the warning as the manifest has it, so one vague line can't answer every warning.
+  - A reason names a cause. "Not looked into", "unknown", "todo" and "later" are refused, because the first real build that hit this logged exactly that. A warning nobody has looked into yet names who will and by when: the same line ending `| owner: <who>, <yyyy-mm-dd>`.
+  - It holds in every lane, for whatever shots were taken. Fixing the warning and rendering again clears it too.
+  - The Critic refuses a visual review with no shots, in one line, `Refused: no shots. <what is missing>`, the way it already refuses with no diff. `/build` and `/wrap` treat it as no critique and never ask for a code-only review to get past it. Shots from a static folder or a static Storybook build count as shots. A review with some shots missing still runs, and the missing ones are drift from the SPEC as before. The code-only lane is unchanged.
+  - What it cannot see: whether the cause written down is true. It checks that there is one.
+- The Builder stops instead of inventing (U38, the owner's pick on 2026-12-19). When a build needs a component or token that neither the host system has nor the SPEC names, the Builder writes no lookalike and hands back a gap note: `Gap: needed <what> | where: <file or screen> | nearest: <the closest existing thing, or none>`. `/build` checks the note with `check.sh --validate-gap`, shows it to the owner and stops.
+  - A piece the SPEC names is allowed, also when it is new to the kit. Its entry in the assumptions log carries `- Name: <the name as the SPEC writes it>`.
+  - One optional SPEC line turns the stop off for the rest: `New components: allowed, <what for, three words or more>`. Then the Builder builds and logs as before.
+  - The gates hold it: an entry logged as `invented-component` or the new `invented-token` is refused unless the SPEC names the piece or carries that line. Before, a logged lookalike went through to `/wrap`.
+  - What it cannot see: a new piece the Builder made and did not log.
+
+### Rivals
+
+Every mechanism added since 2.6.1. All say `not tested`: each has fixtures that show it does what it says on made-up cases, and nothing yet that sets it beside the plain version on real work.
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| A render warning needs a logged cause, and the Critic refuses with no shots (U36) | The Builder is asked to note a standing warning, and nothing checks it | not tested, it needs real builds counted: how many warnings reached a PR unanswered before and after. Eight fixtures show the gates refuse a bare warning, a shrug and a short quote, pass a cause or an owner with a date, and that a refusal is no critique | One line in the assumptions log per standing warning. No extra run |
+| The Builder hands back a gap note in place of a lookalike (U38) | The Builder builds a lookalike, logs it, and the owner approves it at `/wrap` | not tested, it needs real builds counted: lookalikes that reached a PR, and stops the owner called needless. Seven fixtures show the gate refuses a logged invention, passes a piece the SPEC names or allows, and that a gap note with a part missing is sent back | One stopped build and one SPEC line per gap the owner allows |
+
+### Changed
+
+- An assumptions log that records an invented component with no word from the SPEC is now refused at the gates. A build that relies on one adds `New components: allowed, <what for>` to its SPEC, or a `Name:` line when the SPEC already names the piece.
+
 ## [2.6.1] - 2026-12-18
 
 What the first day on 2.6.0 turned up, from real rounds on the portfolio. A refusal now says what would be accepted: every gate, 21 in all, ends its refusal with one `Accepts:` line, and a test keeps it that way. Replies typed on a phone are read as people write them: a pick said in a plain sentence counts in a sketch round, and the words "your picks" hand over a list that was shown in full. The render warns about a control that is drawn and cannot be reached: covered, no size, off screen, or cut off by a box that does not scroll. Eames gains a sixth principle and four sections from the owner's own copy of the skill, and its small screens rule is now "Cut first, then swipe". The second December 18 audit of the portfolio PRs lands as seven conventions (C98 to C104), four traps (F95 to F98) and one taste item (T51), all drafts. A patch release: nothing stops working after a `git pull`, and `setup.sh` needs no re-run. No rule got stricter, with two exceptions: a sketch record's `Source:` or `from:` path that leads out of the repo is now refused, and an `Approved as shown:` line in a SPEC has to quote the words "your picks". The claude.ai zips pick up the Eames changes at the next `packaging/build.sh`. Five rows in the Rivals table, all `not tested`. Not built: the walk half of C98, which is the only thing that can tell a control that is visible and does nothing. PRs #187 to #196.

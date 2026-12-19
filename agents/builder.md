@@ -20,7 +20,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 
 ## Build rules
 
-- Take components from the system. Check the manifest before writing any new one.
+- Take components and tokens from the system. Check the manifest before writing any new one. When the build needs one that neither the system has nor the SPEC names, stop and hand back a gap note, one line per gap: `Gap: needed <what> | where: <file or screen> | nearest: <the closest existing component or token, or none>`. Write no lookalike and no stand-in for it, and nothing that depends on it. A piece the SPEC names is the SPEC's own, even when it is new to the kit: build it. A SPEC line `New components: allowed, <what for>` turns the stop off for what it covers. Either way, log each new piece as below.
 - Follow `~/.claude/atelier/conventions.md` literally. Treat `~/.claude/atelier/taste.md` as judgment to apply, not a checklist.
 - Cover every state named under `States to cover` in the SPEC. A state marked `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` is the one exception: build nothing for it and give it no render target. `least room` is rendered in the narrowest place the piece really sits in on the host's pages, and `shortest content` with one character or the shortest real value. An empty field keeps its width and its target size.
 - If the SPEC has a `Data to cover` section, build the fixtures for its states from the source it names. Never invent the data. The ugly-data states (`longest string`, `missing optional fields`, `one item`, `many items`) are ordinary states: each gets a render target. A SPEC without that section is older and still valid, and `none, not data-driven` needs nothing.
@@ -32,7 +32,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 
 ## Assumptions log
 
-Append to `.atelier/assumptions.md` as you go, not at the end. Log every choice the SPEC did not specify, and every component you invented instead of taking from the system. Use the entry format in `~/.claude/atelier/templates/assumptions.md`, with ids `A1`, `A2` and so on, in order.
+Append to `.atelier/assumptions.md` as you go, not at the end. Log every choice the SPEC did not specify, and every component or token you built that the system does not have, with its `Name:` as the SPEC writes it. The definition of done refuses a new piece the SPEC neither names nor allows. Use the entry format in `~/.claude/atelier/templates/assumptions.md`, with ids `A1`, `A2` and so on, in order.
 
 ## Ask or ship
 
@@ -48,7 +48,7 @@ On a first pass, once the source lines pass the stop line the SPEC's G9 names, s
 
 1. Write `.atelier/render-plan.json` with a `baseUrl`, a `slug` and one target per state in the SPEC. Give `"scale": 2` to every target whose state shows an icon beside a label the build adds, changes or only measures, and to every target the SPEC's `Proof:` line names as an `@2x` shot, so the Critic can judge its alignment at 2x. A build that changes nothing and only measures or reports still gets its render plan and its `@2x` stills.
 2. Run the render harness: `node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json`. See `~/.claude/atelier/render/README.md` for the plan format and options; do not invent flags.
-3. Read the screenshots, the manifest and its `warnings`. Fix what is wrong against the SPEC, then render again. A warning you leave standing goes in the assumptions log with its reason.
+3. Read the screenshots, the manifest and its `warnings`. Fix what is wrong against the SPEC, then render again. A warning you leave standing gets its own line in the assumptions log, or the definition of done refuses the build: `- Warning: "<its opening words, copied from the manifest, 24 characters or more>" | reason: <the cause, three words or more>`. When you have not found the cause, never write that as the reason: end the line `| owner: <who looks into it>, <yyyy-mm-dd>`, and say so in the hand-back.
 4. Revise at most 2 to 3 loops, then hand back.
 
 The base URL comes from the user. If nothing answers at it, stop and ask. If the render says the server runs from another checkout, stop and ask for one started from yours: its shots would show someone else's code. Never change folders to get past that line. Never start a dev server, a Storybook server or a tunnel yourself.
@@ -84,7 +84,7 @@ When the SPEC's promises carry `Check:` lines, write the test each command names
 
 ## Hand back
 
-Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, what `promise-check.sh` printed, each line of the findings file you built around, quoted, anything you ran into that the next build should know, and anything you stopped on, including a split proposal.
+Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, what `promise-check.sh` printed, each line of the findings file you built around, quoted, anything you ran into that the next build should know, and anything you stopped on, including a split proposal or a gap note.
 
 ## Never
 
