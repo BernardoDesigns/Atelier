@@ -20,6 +20,10 @@ at least three words, so a gate is never passed by a shrug:
     - G4 Tests | exception: <reason>                           a gate under Definition of done,
                                                                G1 to G11 (motion-lab finding 6)
 
+A criterion that rests on a design standard carries the library line that backs it, indented under it:
+    Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>
+The gate checks it against the entry through patterns-library/cite.py. It is not an exception.
+
 One more line is said out loud with them, under the title and above ## Goal:
     Approved as shown: <heading> | "<the user's words>" | <yyyy-mm-dd hh:mm>
 The user handed the pick of that list to the interviewer right after the full list was shown.
@@ -305,6 +309,28 @@ def sketch_gate(body):
     if m.group("reason") and not real_reason(m.group("reason")):
         return ["Visual baseline: Sketch: none needs a real reason, three words or more: " + lines[0]], None
     return [], m.group("path")
+
+
+def _cite():
+    """The library's citation check, patterns-library/cite.py, loaded from this repo (one copy)."""
+    import importlib.util
+    sys.dont_write_bytecode = True  # no __pycache__ beside cite.py
+    here = os.path.dirname(os.path.realpath(__file__))
+    path = os.path.join(here, "..", "..", "..", "patterns-library", "cite.py")
+    spec = importlib.util.spec_from_file_location("atelier_cite", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def library_gate(body):
+    """Every Library: line in the SPEC names a real entry, a value it recommends, a source on that
+    value's row and the entry's verified date (v2.7.0, the library wiring). A SPEC with none passes."""
+    lines = [l.strip() for h in HEADINGS for l in body.get(h, []) if l.strip().startswith("Library:")]
+    if not lines:
+        return []
+    cite = _cite()
+    return [p for l in lines for p in cite.check_line(l)]
 
 
 def split_gate(body):
@@ -606,6 +632,7 @@ def spec_gate(text, need_promises=True):
     if need_promises:
         missing.extend(sketch_gate(body)[0])
         missing.extend(visible_gate(body))
+    missing.extend(library_gate(body))
     missing.extend(approvals(text)[0])
     return missing
 

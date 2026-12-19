@@ -86,7 +86,8 @@ FORBIDDEN_DISCIPLINE = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
 # The "## Disciplines" section as eames.md and rand.md word it today. The whole
 # section is matched as one exact string. On claude.ai the SPEC handoff is gone
 # (no repo, no build loop) and the "never invokes another command" line goes with
-# it, because it would have to name Claude Code commands. The two bundled
+# it, because it would have to name Claude Code commands. The Patterns Library line
+# goes too: the library lives in the Atelier repo and is not bundled. The two bundled
 # disciplines are pointed at by bare file name.
 DISCIPLINES_SOURCE = (
     "## Disciplines\n"
@@ -103,6 +104,12 @@ DISCIPLINES_SOURCE = (
     "in your own voice, carrying over what the session already knows.\n"
     "- **A SPEC after a direction is chosen.** When a direction is chosen and the next step is a UI build, "
     "offer the spec interview in one line, and start it only on a yes. Never start it unasked.\n"
+    "- **Standards from the library.** When the work turns on a design standard (a touch target size, say), "
+    "look it up in the Patterns Library, `~/.claude/atelier/patterns-library/`, and never answer from memory. "
+    "Read its `README.md` for how to answer, give the one value for the context with its source, dates and any "
+    "disagreement, and cite it as `Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>`. "
+    "The host's own design system wins over the library. When no entry covers it, say so and mark the answer "
+    "`not from the library`.\n"
     "- **Critique.** When you critique work, read `~/.claude/atelier/disciplines/critique-framing.md` first.\n"
     "- **Other commands.** An Atelier command reads disciplines. It never invokes another Atelier command.\n"
 )
@@ -123,6 +130,11 @@ DD_ARCH_SOURCE = (
     "at `~/.claude/atelier/`:"
 )
 DD_ARCH_BUILT = "The routing layer is one router and two specialists:"
+# The library is not bundled, so on claude.ai the router only keeps values off the card.
+DD_LIBRARY_SOURCE = (
+    "Say the specialist will look it up in the Patterns Library, `~/.claude/atelier/patterns-library/`, and cite the entry."
+)
+DD_LIBRARY_BUILT = "The specialist answers it, with its source."
 DD_THIS_COMMAND = "(this command)"
 DD_THIS_SKILL = "(this skill)"
 DD_SPECIALISTS_SOURCE = "`/eames` (product UI) and `/rand` (brand and marketing)"
@@ -340,6 +352,7 @@ def translate_design_director(body, label):
     body = replace_exact(body, DD_SPECIALISTS_SOURCE, DD_SPECIALISTS_BUILT, label, "specialists item")
     body = replace_exact(body, DD_CONTRACT_SOURCE, DD_CONTRACT_BUILT, label, "Contract files item (item 3)")
     body = replace_exact(body, DD_INVOKE_SOURCE, DD_INVOKE_BUILT, label, "step 4 handoff")
+    body = replace_exact(body, DD_LIBRARY_SOURCE, DD_LIBRARY_BUILT, label, "standards line")
     body = check_contract_paths(body, label, shipped=())
     body = translate_session_close(body, label)
     body = translate_user_request(body, label)

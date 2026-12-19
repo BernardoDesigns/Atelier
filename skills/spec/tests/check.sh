@@ -170,6 +170,20 @@ check("fixture SPEC acceptance lines are checkboxes",
       all(re.match(r"- \[ \] ", s) for s in meaningful(body["Acceptance criteria"])))
 check("reference gate accepts the fixture SPEC", spec_gate(fix) == [], str(spec_gate(fix)))
 
+# v2.7.0 library wiring: a criterion that rests on a standard carries its Library: line, and the gate
+# checks it against the entry (patterns-library/cite.py), so a value from memory can't pass as cited.
+LIB_OK = "  Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07"
+crit = "- [ ] Toggling a category saves without a page reload.\n"
+check("fixture criterion is where the library case expects it", crit in fix)
+with_lib = fix.replace(crit, crit + LIB_OK + "\n", 1)
+check("gate accepts a criterion carrying a Library: line copied from the entry", spec_gate(with_lib) == [], str(spec_gate(with_lib)))
+for label, line, why in [
+    ("a value the entry doesn't recommend", LIB_OK.replace("44 × 44 pt", "40 × 40 pt"), "is not a value the entry"),
+    ("a stale verified date", LIB_OK.replace("2026-12-07", "2026-11-01"), "was verified 2026-12-07"),
+    ("an entry that doesn't exist", LIB_OK.replace("touch-target-size", "hit-area"), "no library entry hit-area"),
+    ("a line not in the form", "  Library: touch targets are 44pt", "write it as Library:")]:
+    got = spec_gate(fix.replace(crit, crit + line + "\n", 1))
+    check("gate refuses a Library: line with " + label + ", and only for that", len(got) == 1 and why in got[0], str(got))
 # U15: an AI that acts. The block under Goal matches autonomy to reversibility, keeps a never list and
 # the unsure rule, and asks for the action log and undo window states.
 act = read(os.path.join(os.path.dirname(gate_p), "fixture-ai-actions-SPEC.md"))

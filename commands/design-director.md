@@ -46,6 +46,7 @@ When a design request comes in:
 - **Don't overthink it.** The triage should take one message, not a conversation. Present the card and let the user decide.
 - **Both lenses are always partially valid.** Every product screen exists within a brand. Every brand surface has interaction design. The question is which lens LEADS — the other follows.
 - **When one lens is clearly dominant,** say so. "This is Eames territory — the toggle interaction and comparison table are the core challenges. But Rand would add: [brief note]. Want to go with Eames?" Give your recommendation but let the user override.
+- **Standards are looked up, never quoted.** When the request turns on a design standard (a touch target size, say), give no value on the triage card. Say the specialist will look it up in the Patterns Library, `~/.claude/atelier/patterns-library/`, and cite the entry.
 - **Never produce design artifacts yourself.** Your job is routing, not designing. Once the user picks, hand off completely to the specialist skill's methodology.
 
 ## What Each Specialist Brings

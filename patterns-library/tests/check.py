@@ -123,6 +123,34 @@ def main():
     }
     for name, text in planted.items():
         check("refuses " + name, text != good and bool(problems(text, srcs)))
+    # The citation check (cite.py): what a SPEC or a critique writes when it cites an entry.
+    import importlib.util
+    sys.dont_write_bytecode = True  # no __pycache__ beside cite.py
+    spec = importlib.util.spec_from_file_location("cite", os.path.join(ROOT, "cite.py"))
+    cite = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cite)
+    ok_line = "Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07"
+    check("cite: accepts a line copied from the entry", cite.check_line(ok_line) == [])
+    check("cite: accepts the mobile web AA value from wcag-2.2",
+          cite.check_line("Library: touch-target-size | 24 × 24 CSS px | wcag-2.2, verified 2026-12-07") == [])
+    bad_lines = {
+        "a value the entry doesn't recommend": ok_line.replace("44 × 44 pt", "40 × 40 pt"),
+        "a source not on the value's row": ok_line.replace("apple-hig-a11y", "wcag-2.2"),
+        "a date that isn't the entry's verified date": ok_line.replace("2026-12-07", "2026-12-08"),
+        "an entry that doesn't exist": ok_line.replace("touch-target-size", "tap-size"),
+        "a line not in the form": "Library: touch-target-size, 44pt",
+    }
+    for name, line in bad_lines.items():
+        check("cite: refuses " + name, line != ok_line and bool(cite.check_line(line)))
+    # The wiring: who reads the library before giving a value.
+    repo = os.path.dirname(ROOT)
+    for rel, words in [("commands/eames.md", "look it up in the Patterns Library"),
+                       ("commands/rand.md", "look it up in the Patterns Library"),
+                       ("commands/design-director.md", "look it up in the Patterns Library"),
+                       ("agents/critic.md", "look it up in the Patterns Library"),
+                       ("disciplines/spec-writing.md", "The Patterns Library, `~/.claude/atelier/patterns-library/`")]:
+        path = os.path.join(repo, rel)
+        check(rel + " sends a standard to the library", os.path.isfile(path) and words in read(path))
     check("no em dashes in the library",
           all(chr(0x2014) not in read(os.path.join(dp, fn))
               for dp, _, fns in os.walk(ROOT) for fn in fns if fn.endswith(".md")))
