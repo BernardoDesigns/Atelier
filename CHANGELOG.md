@@ -38,7 +38,7 @@ Every mechanism added since 2.6.1, and one from 2.6.1 that has now been tried on
 - The render's check for controls that are drawn and cannot be reached (2.6.1) is off by default. It runs only with `--reach` on the render command. Without it a manifest has no `unreachable` key and no reach warning, so the warning rule above asks nothing for it.
   - Why: on 2026-12-19 it was replayed on five portfolio commits, each taken just before a fix. One bug was out of its scope. Of the four it could have seen, it caught none. A control in a strip that scrolls counts as reachable, and a dead button is reachable and does nothing, which needs the walk half that is not built.
   - Where it did speak, its lines were the same before and after each fix. The plain screenshots showed the first bug clearly.
-  - Still owed: rework it or cut it. `RELEASING.md` keeps that line in every release note until one of the two is done, and the release notes check fails a version whose CHANGELOG section leaves it out.
+  - Still owed: rework it or cut it. `RELEASING.md` keeps that line in every release note until one of the two is done, and the release notes check fails a version whose CHANGELOG section leaves it out. The ask for the tag lists what is still owed above the question, and the global instructions say to show it in whichever thread is running the work.
 
 ## [2.6.1] - 2026-12-18
 

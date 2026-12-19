@@ -37,6 +37,11 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 
 - When the user closes the day, the last message of a session that built something carries a table of the calls that flipped that day: when, what flipped, caught at, cost. With none, say `Nothing flipped today.` The form is under "What flipped" in `~/.claude/atelier/disciplines/lanes.md`.
 
+## What is still owed goes where the owner is
+
+- A standing debt is shown in whichever thread or session is running the work, never only in the one where it was first raised.
+- Before asking for a go on an Atelier tag, list what the release still owes, one line each, above the question. The list is under "Still owed" in the Atelier checkout's `RELEASING.md`. Where the app can show a card, use one.
+
 ## Contracts
 
 Atelier keeps its shared standards in four files at the root of the Atelier checkout, reachable at `~/.claude/atelier/`. Read the ones your task needs.
