@@ -24,10 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `patterns-library/tests/check.py` refuses an entry missing a section or front matter field, citing a source `sources.md` doesn't list, with a claim that has no quote or no date, or recommending a value from a source that is not verified. It checks the shape, not the truth. A new suite in CI.
   - One citation line for wherever an agent cites it: `Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>`. No agent cites it yet: that is the next PR.
   - The study log S-01 comes along word for word. The Loop Ledger stays in the Loop Control project.
+- An AI that acts gets an AI actions block in its SPEC (U15, last of four v2.7.0 PRs). When the model files, sends, changes or deletes something on its own, the spec interview asks first who does it by hand today and what rule they follow that isn't written down, then writes one line per action under the `Button version:` line.
+  - Each line says how far the action reaches and whether it can be undone, and its autonomy matches: narrow and reversible runs, then reports; broad and reversible shows the plan, then waits; irreversible is started by the person every time. A stricter step is fine, a looser one is refused.
+  - The block keeps a never list (`Never:` lines, from the unwritten rules) and the line `Unsure: asks with options`.
+  - Two more states to render: `action log`, and `undo window` when any action can be undone.
+  - The spec gate checks the block. The Critic holds the build to it: an action looser than its line is a `blocker`, an action no line names or a broken `Never:` line is at least `major`.
+  - Not proven yet: the first real ticket where the AI acts. Canon is the likely first.
 
 ### Rivals
 
-None, no new mechanism.
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| An AI that acts has an AI actions block: autonomy matched to reversibility, a never list, ask when unsure, an action log and an undo window (U15) | The SPEC's acceptance criteria say what the model may do, and the Critic reads them like any other | not tested, no host ticket has had a model that acts yet. Eleven made-up SPECs show the gate passes a full block, a stricter step and an all-irreversible block with no undo window, and refuses each of eight gaps | One interview question and a few SPEC lines per action. Two more states to render |
 
 ## [2.6.2] - 2026-12-19
 

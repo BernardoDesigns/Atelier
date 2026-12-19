@@ -170,6 +170,32 @@ check("fixture SPEC acceptance lines are checkboxes",
       all(re.match(r"- \[ \] ", s) for s in meaningful(body["Acceptance criteria"])))
 check("reference gate accepts the fixture SPEC", spec_gate(fix) == [], str(spec_gate(fix)))
 
+# U15: an AI that acts. The block under Goal matches autonomy to reversibility, keeps a never list and
+# the unsure rule, and asks for the action log and undo window states.
+act = read(os.path.join(os.path.dirname(gate_p), "fixture-ai-actions-SPEC.md"))
+check("gate accepts the AI actions fixture", spec_gate(act) == [], str(spec_gate(act)))
+check("a SPEC with no AI actions block is not asked for one", "AI actions:" not in fix and spec_gate(fix) == [])
+NARROW = "- tags the thread with its topic | narrow, reversible | runs, then reports"
+BROAD = "- closes every thread the summary calls resolved | broad, reversible | shows the plan, then waits"
+IRR = "- emails the customer a recap | irreversible | the person starts it"
+for label, old_l, new_l, why in [
+    ("a broad action that runs without showing its plan", BROAD, BROAD.replace("shows the plan, then waits", "runs, then reports"), "'shows the plan, then waits' at the least"),
+    ("an irreversible action the model starts", IRR, IRR.replace("the person starts it", "shows the plan, then waits"), "'the person starts it' at the least"),
+    ("an action line out of form", NARROW, "- tags the thread | narrow | runs", "write the action as"),
+    ("no Never line", "Never: touches a thread under legal hold\nNever: writes over a summary the agent edited\n", "", "at least one 'Never:"),
+    ("no Unsure line", "Unsure: asks with options\n", "", "Unsure: asks with options"),
+    ("no action log state", "- action log\n", "", "renders 'action log'"),
+    ("no undo window state with a reversible action", "- undo window\n", "", "renders 'undo window'"),
+    ("a Button version line that says build the button", "Model needed for: condensing a long thread into two plain sentences.", "Model needed for: nothing, build the button.", "an AI that acts needs the Button version line")]:
+    got = [p for p in spec_gate(act.replace(old_l, new_l, 1)) if "AI actions" in p or "AI that acts" in p or "autonomy" in p or "action" in p]
+    check("gate refuses an AI actions block with " + label, old_l in act and any(why in p for p in got), str(spec_gate(act.replace(old_l, new_l, 1))))
+stricter = act.replace(NARROW, NARROW.replace("runs, then reports", "the person starts it"), 1)
+check("a stricter step than reach and undo call for is allowed", spec_gate(stricter) == [], str(spec_gate(stricter)))
+only_irr = act.replace(NARROW + "\n", "").replace(BROAD + "\n", "").replace("- undo window\n", "")
+check("with only irreversible actions, no undo window is asked for", spec_gate(only_irr) == [], str(spec_gate(only_irr)))
+check("discipline: asks who does this by hand today and the unwritten rule, first, for an AI that acts",
+      "Who does this by hand today, and what rule do they follow that isn't written down?" in read(specw_p))
+
 # The core task lines under Goal (the task walk). A new SPEC states its Core task or says it has none
 # (Canon rehearsal finding 27); the done-when line stays optional, and an old SPEC still builds.
 goal_lines = [l for l in body["Goal"] if l.strip()]
