@@ -23,7 +23,7 @@ SUITES = {
     "agents": ("bash agents/tests/check.sh", None, [
         "agents/", "commands/", "templates/", "disciplines/", "skills/", "guardrails/",
         "packaging/", "render/", "docs/", "taste-review/", "global/", "setup.sh",
-        "README.md"] + CONTRACTS),
+        "README.md", "patterns-library/"] + CONTRACTS),
     "disciplines": ("bash disciplines/tests/check.sh", None, [
         "disciplines/", "agents/", "commands/", "skills/", "global/", "packaging/",
         "taste-review/", "templates/", "extras/", "setup.sh", "README.md"] + CONTRACTS),
@@ -47,13 +47,13 @@ SUITES = {
         "global/"] + CONTRACTS),
     "skills-spec": ("bash skills/spec/tests/check.sh", None, [
         "skills/", "disciplines/", "agents/", "commands/", "templates/", "evals/",
-        "render/", "global/", "README.md"] + CONTRACTS),
+        "render/", "global/", "README.md", "patterns-library/"] + CONTRACTS),
     "skills-taste-review": ("bash skills/taste-review/tests/check.sh", None, [
         "skills/", "taste-review/", "extras/", "guardrails/", "global/"] + CONTRACTS),
     "skills-figma-seam": ("bash skills/figma-seam/tests/check.sh", None, [
         "skills/figma-seam/", "commands/", "setup.sh", "README.md"]),
     "patterns-library": ("python3 -I patterns-library/tests/check.py", None, [
-        "patterns-library/"]),
+        "patterns-library/", "commands/", "agents/critic.md", "disciplines/spec-writing.md"]),
     "aurora-profiles": ("bash tests/aurora-profiles/check.sh", None, [
         "aurora-usage/", "tests/aurora-profiles/"]),
     "release-notes": ("bash tests/release-notes/check.sh", None, [

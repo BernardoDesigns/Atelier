@@ -64,7 +64,7 @@ template_headings() {
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local req both=${2-} dir=${3-} spec=${4-} code=${5-} exc="" sketch=""
+  local vc_rc=0 req both=${2-} dir=${3-} spec=${4-} code=${5-} exc="" sketch=""
   # N12: the folder the SPEC's Sketch: line names. None, a missing line or a missing SPEC leaves it empty.
   [ -z "$spec" ] || sketch=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$spec" 2>/dev/null | head -1)
   req=$(template_headings | paste -sd'|' -)
@@ -187,6 +187,11 @@ validate_critique() {
       if ($0 !~ /^[ ]*Direction: docs\/direction\.md:[0-9]+ ".+"[ ]*$/) { fail("finding " lastf ": write it as Direction: docs/direction.md:<line> \"<the line>\""); next }
       dq = $0; sub(/^[^"]*"/, "", dq)
       if ((dq ~ /^(- )?Never: / || dq ~ /^- #[0-9A-Fa-f]+ /) && !curheavy) fail("finding " lastf " cites a Never or palette line of the direction file: it is at least major")
+      next
+    }
+    # v2.7.0: a finding that rests on a design standard cites the Patterns Library entry, checked after this pass.
+    sec == "Findings" && /^[ ]*Library:/ {
+      if (!open) fail("finding " lastf ": the Library line goes above its evidence line")
       next
     }
     sec == "Findings" && /^[ ]*(Diff|Walk): / && fdir[lastf] { fail("finding " lastf " cites the direction file: its evidence is a Screenshot or Frames line") }
@@ -404,7 +409,16 @@ validate_critique() {
       if (heavy && verdict != "revise") fail("an open blocker or major finding requires Verdict: revise")
       exit bad
     }
-  ' "$1"
+  ' "$1" || vc_rc=1
+  # The Library lines in Findings, each held to the entry it names (patterns-library/cite.py).
+  local -a vc_lib=()
+  mapfile -t vc_lib < <(awk '/^## /{sec=substr($0,4)} sec=="Findings" && /^[ ]*Library:/{sub(/^[ ]+/,""); sub(/[ ]+$/,""); print}' "$1")
+  if [ "${#vc_lib[@]}" -gt 0 ]; then
+    local vc_cite
+    vc_cite=$(python3 -I -B "$ROOT/patterns-library/cite.py" "${vc_lib[@]}" | grep '^Library: ')
+    [ -z "$vc_cite" ] || { printf '%s\n' "$vc_cite" | sed 's/^/  /'; vc_rc=1; }
+  fi
+  return "$vc_rc"
 }
 
 # Validate the Ranking section of a diverge critique (the section runs from "## Ranking" to the
@@ -762,6 +776,19 @@ for dbad in "minor:at least major" "no-line:write it as Direction: docs/directio
   check "validator: direction finding, bad-${dbad%%:*}, is rejected for that alone" \
     bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$HERE/check.sh" "$FIX/critique-bad-direction-${dbad%%:*}.md" "${dbad#*:}"
+done
+# v2.7.0 library wiring: a finding on a design standard cites the Patterns Library entry, and the
+# validator checks the line against the entry (patterns-library/cite.py), not only its shape.
+check "critic: looks a standard up in the Patterns Library, never from memory, and cites the entry above the evidence" \
+  bash -c 'grep -Fq "look it up in the Patterns Library, \`~/.claude/atelier/patterns-library/\`, before you grade it, and never from memory" "$0" \
+    && grep -Fq "\`Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>\`" "$0" && grep -Fq "\`not from the library\`" "$0"' "$CRITIC"
+check "critique template: a standard finding carries its Library line above the evidence" \
+  grep -Fq "carries the Patterns Library entry it was checked against, \`Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>\`, above its evidence line" "$CRITIQUE_TEMPLATE"
+check "fixture: a finding citing the touch-target entry validates" bash "$HERE/check.sh" --validate-critique "$FIX/critique-good-library.md"
+for lbad in "library-value:is not a value the entry touch-target-size recommends" "library-below-evidence:the Library line goes above its evidence line"; do
+  check "validator: bad-${lbad%%:*} is rejected for that alone" \
+    bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
+    "$HERE/check.sh" "$FIX/critique-bad-${lbad%%:*}.md" "${lbad#*:}"
 done
 check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good.md"
 for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines" \

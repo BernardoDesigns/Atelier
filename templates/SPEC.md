@@ -26,7 +26,11 @@ Promises:
 
 ## Acceptance criteria
 
-<!-- A checklist. Each line is one observation that a reviewer can answer yes or no. Example: "- [ ] Turning a toggle off shows a saved confirmation within one second." If someone can leave partway through (a multi-step flow, a long form, an open dialog), one line says what happens to unsaved work when they leave mid-flow: kept, discarded with a warning, or discarded silently on purpose. -->
+<!-- A checklist. Each line is one observation that a reviewer can answer yes or no. Example: "- [ ] Turning a toggle off shows a saved confirmation within one second." If someone can leave partway through (a multi-step flow, a long form, an open dialog), one line says what happens to unsaved work when they leave mid-flow: kept, discarded with a warning, or discarded silently on purpose.
+A line that rests on a design standard carries the Patterns Library line that backs it, indented under it, for example:
+- [ ] Every control on the phone layout has a tap area of at least 44 × 44 pt.
+  Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07
+The gate checks the entry, the value, the source and the date. A value no entry covers says "not from the library" on the criterion. -->
 
 - [ ] 
 
