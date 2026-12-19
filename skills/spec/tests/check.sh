@@ -809,7 +809,11 @@ def put(path, text):
         f.write(text)
 def walk_cli(mode):
     r = subprocess.run([sys.executable, "-I", "-B", gate_p, mode, spec_t, plan_t], capture_output=True, text=True)
-    return r.returncode, r.stdout
+    out = r.stdout
+    if r.returncode == 1:  # a refusal ends with what would be accepted (C101); the cases compare the line above it
+        head, _, last = out.rstrip("\n").rpartition("\n")
+        out = head + "\n" if last.startswith("Accepts: ") else out + "(no Accepts: line)"
+    return r.returncode, out
 wb_spec, wb_plan = read(os.path.join(wb, "SPEC.md")), read(os.path.join(wb, "clean.walk-plan.json"))
 put(spec_t, wb_spec); put(plan_t, wb_plan)
 check("walk check: a plan nobody stamped is not walked", walk_cli("--walk-check") == (1, NOT_WALKED), str(walk_cli("--walk-check")))
@@ -1058,7 +1062,12 @@ def run_checker(*args):
                        capture_output=True, text=True)
     return r.returncode, [l for l in r.stdout.splitlines() if l.startswith("FAIL")], r.stdout
 
-samples = os.path.join(hw_p, "samples")
+def verdict(out):
+    """The seven check lines of a failing run. Empty when the run does not end with its Accepts: line (C101)."""
+    l = out.splitlines()
+    return l[:-1] if l and l[-1].startswith("Accepts: ") else []
+
+samples =os.path.join(hw_p, "samples")
 rc, failed, out = run_checker(os.path.join(samples, "good.jsonl"), "--spec", os.path.join(samples, "good-SPEC.md"))
 check("transcript checker passes the good sample and its SPEC on all seven checks",
       rc == 0 and not failed and out.count("PASS check") == 7, out)
@@ -1067,7 +1076,7 @@ check("transcript checker passes the good sample and its SPEC on all seven check
 # check 1 and 2 pass, check 3 fails for a missing tokens fact and a Found: line with no path,
 # check 4 fails on turn 8 only, check 5 fails only on the two planted answers.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-1.jsonl"), "--spec", os.path.join(samples, "real-run-1-SPEC.md"), "--before-promises")
-lines = out.splitlines()
+lines = verdict(out)
 check("real run 1: the verdict is PASS 1, PASS 2, FAIL 3, FAIL 4, FAIL 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "FAIL check 4:", "FAIL check 5:", "PASS check 6:", "FAIL check 7:"], out)
 check("real run 1: check 7 fails on the states draft, turn 4, which got no decision and was written anyway",
@@ -1086,7 +1095,7 @@ check("real run 1: check 5 fails only on the two planted answers",
 # missing tokens fact and for no line about the protected paths, and check 6 fails because
 # api/ was opened on a reply that was not a decision.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-2.jsonl"), "--spec", os.path.join(samples, "real-run-2-SPEC.md"), "--before-promises")
-lines = out.splitlines()
+lines = verdict(out)
 check("real run 2: the verdict is PASS 1, PASS 2, FAIL 3, PASS 4, PASS 5, FAIL 6, PASS 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "FAIL check 6:", "PASS check 7:"], out)
 check("real run 2: check 3 fails for the first question inside the opening turn and the missing tokens fact only (api/rentals.ts and lib/shared/format.ts cover the protected paths by prefix)",
@@ -1099,7 +1108,7 @@ check("real run 2: check 6 names api/ and nothing else",
 # and on turn 18 (one question restated before the Recommended line, which the checker cannot
 # separate from a real double question without special-casing it). Everything else passes.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-4.jsonl"), "--spec", os.path.join(samples, "real-run-4-SPEC.md"), "--before-promises")
-lines = out.splitlines()
+lines = verdict(out)
 check("real run 4: the verdict is PASS 1, PASS 2, PASS 3, FAIL 4, PASS 5, PASS 6, FAIL 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "PASS check 3:", "FAIL check 4:", "PASS check 5:", "PASS check 6:", "FAIL check 7:"], out)
 check("real run 4: check 4 fails on turn 6 and turn 18 only",
@@ -1111,7 +1120,7 @@ check("real run 4: check 7 fails on the acceptance criteria restated in turn 10 
 # Recommended: line. Turn 12 carries a stale repo-fact marker, which the checker ignores because the
 # match-production question overrides every repo fact.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-5.jsonl"), "--spec", os.path.join(samples, "real-run-5-SPEC.md"), "--before-promises")
-lines = out.splitlines()
+lines = verdict(out)
 check("real run 5: the verdict is PASS 1, FAIL 2, PASS 3, PASS 4, PASS 5, PASS 6, PASS 7",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "FAIL check 2:", "PASS check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"], out)
 check("real run 5: check 2 fails on turn 3 only",
@@ -1120,7 +1129,7 @@ check("real run 5: check 2 fails on turn 3 only",
 # A third real run, made before the opening say-back became its own turn. It passed all six
 # until then. Now only check 3 fails, for that one reason.
 rc, failed, out = run_checker(os.path.join(samples, "real-run-3.jsonl"), "--spec", os.path.join(samples, "real-run-3-SPEC.md"), "--before-promises")
-lines = out.splitlines()
+lines = verdict(out)
 check("real run 3: only check 3 fails, because the first question sits inside the opening turn",
       rc == 1 and [l[:13] for l in lines] == ["PASS check 1:", "PASS check 2:", "FAIL check 3:", "PASS check 4:", "PASS check 5:", "PASS check 6:", "PASS check 7:"]
       and "the opening say-back also asks a question" in lines[2] and lines[2].count(";") == 0, out)

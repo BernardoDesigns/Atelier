@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - No rule changed. Nothing that was refused is let through now, and the old wording is still there above the new line.
   - `guardrails/tests/accepts.allow` is down from 21 gates to 4. Left for the next PR: the kill-line and verdict parsers, the SPEC gate and the transcript check, which live outside `guardrails/`.
   - Three tests counted output lines and now count reasons, then look for the `Accepts:` line.
+- The last four gates say what they would accept too: the kill-line parser, the verdict parser, the SPEC gate and the transcript check. (#194)
+  - The kill-line parser names the grammar it takes, and for a missing option it names the options that still need a line. The verdict parser gives an example line. The SPEC gate and the transcript check keep their list and add one `Accepts:` line at the end.
+  - `guardrails/tests/accepts.allow` is now empty. A new gate does not start on it. It ships with its `Accepts:` lines.
+  - No rule changed. The tests that pinned these checks' exact output now expect the extra line.
 
 - Eames, "Small Screens Are a Design Question, Not a Fitting Problem": the paragraph "Overflow is a warning" is now "Cut first, then swipe" (the owner's wording, saved 2026-12-18). A bar, menu or row that does not fit first loses what cannot work in that context, and the rest is reached by swipe, never dropped, wrapped or shrunk, with a swipe test that reaches the last tool at phone width. It used to call scrolling a last resort, which read as a reason to drop tools. It matches C100. The claude.ai zip picks it up at the next `packaging/build.sh`. (#191)
 

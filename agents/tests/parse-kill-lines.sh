@@ -41,14 +41,19 @@
 #   - a line straight under a kill or a pick, with no blank line between, may be the rest of its
 #     reason, so it is refused as before. Half a reason is not the owner's.
 #
-# Strict mode (default): any problem exits 1 with one message on stderr, and prints nothing to
-# stdout. The message for a missing option lists which options are missing. The message for a token
+# Strict mode (default): any problem exits 1 with one message on stderr, then one "Accepts:" line
+# that says what would be taken, and prints nothing to stdout. The message for a missing option lists which options are missing. The message for a token
 # that is not a token shows its first 40 characters, never the whole reply.
 # --partial is for the second failed reply: record what parsed, mark every option without one
 # valid token undecided, never guess, exit 0. A kill followed by text that is not a token is
 # undecided too: that text may be the rest of the reason, and half a reason is not the owner's.
 #
 # Plain indexed arrays only: macOS ships bash 3.2.
+
+# Every refusal ends with one line that says what would be accepted (conventions.md C101).
+# usage <what went wrong> <what it would accept>: a bad command line, exit 2.
+usage() { printf '%s\n' "$1" "Accepts: $2" >&2; exit 2; }
+GRAMMAR="one line for each option: 'keep opt-<n>', or 'kill opt-<n>: <reason>' with a reason of three words or more and no pipe. Or 'kill all: <reason>' on its own. Or one pick, such as 'my choice is opt-<n> because <reason>', which kills the options with no line of their own."
 
 partial=0
 file=""
@@ -59,22 +64,22 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --partial) partial=1; shift ;;
     --out)
-      if [ "$#" -lt 2 ]; then echo "--out needs a path" >&2; exit 2; fi
+      if [ "$#" -lt 2 ]; then usage "--out needs a path" "--out followed by the kill-lines file to write, such as .atelier/kill-lines.md."; fi
       out=$2; shift 2 ;;
     --spec)
-      if [ "$#" -lt 2 ]; then echo "--spec needs a path" >&2; exit 2; fi
+      if [ "$#" -lt 2 ]; then usage "--spec needs a path" "--spec followed by the SPEC's path."; fi
       spec=$2; shift 2 ;;
     --sketch)
-      if [ "$#" -lt 2 ]; then echo "--sketch needs a surface name" >&2; exit 2; fi
+      if [ "$#" -lt 2 ]; then usage "--sketch needs a surface name" "--sketch followed by the surface, such as edit-bar."; fi
       sketch=$2; shift 2 ;;
     --file)
-      if [ "$#" -lt 2 ]; then echo "--file needs a path" >&2; exit 2; fi
+      if [ "$#" -lt 2 ]; then usage "--file needs a path" "--file followed by the file that holds the owner's reply."; fi
       file=$2; shift 2 ;;
     *) break ;;
   esac
 done
 if [ -n "$file" ]; then
-  if [ ! -r "$file" ]; then echo "cannot read reply file: $file" >&2; exit 2; fi
+  if [ ! -r "$file" ]; then usage "cannot read reply file: $file" "a reply file that is there and can be read."; fi
   reply=$(cat "$file")
 else
   reply=${1-}
@@ -84,18 +89,17 @@ ids=("$@")
 today=${KILL_DATE:-$(date +%Y-%m-%d)}
 
 if [ "${#ids[@]}" -eq 0 ]; then
-  echo "no option ids given" >&2
-  exit 2
+  usage "no option ids given" "the option ids after the reply, in ranking order, such as opt-1 opt-2 opt-3."
 fi
-if [ -n "$spec" ] && [ -n "$sketch" ]; then echo "--spec and --sketch do not go together" >&2; exit 2; fi
+if [ -n "$spec" ] && [ -n "$sketch" ]; then usage "--spec and --sketch do not go together" "one of the two: --spec for a build, --sketch for a sketch round."; fi
 head="SPEC: $spec"
 [ -n "$sketch" ] && head="Sketch: $sketch"
 if [ -n "$out" ]; then
-  if [ -z "$spec$sketch" ]; then echo "--out needs --spec <SPEC path> or --sketch <surface> for the file's first line" >&2; exit 2; fi
-  case "$head" in *$'\n'*) echo "--spec or --sketch holds a new line" >&2; exit 2 ;; esac
-  if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
+  if [ -z "$spec$sketch" ]; then usage "--out needs --spec <SPEC path> or --sketch <surface> for the file's first line" "--out with --spec <SPEC path>, or --out with --sketch <surface>."; fi
+  case "$head" in *$'\n'*) usage "--spec or --sketch holds a new line" "a SPEC path or surface name on one line." ;; esac
+  if [ -e "$out" ]; then usage "refusing to overwrite $out: archive it first" "an --out path where no file is yet."; fi
 elif [ -n "$spec$sketch" ]; then
-  echo "--spec and --sketch are only for --out" >&2; exit 2
+  usage "--spec and --sketch are only for --out" "--spec or --sketch together with --out, or neither."
 fi
 
 # The option lines are gathered, then printed, and with --out also written to the file under its two
@@ -106,8 +110,8 @@ finish() {
   say_talk
   printf '%s' "$lines"
   if [ -n "$out" ]; then
-    if [ -e "$out" ]; then echo "refusing to overwrite $out: archive it first" >&2; exit 2; fi
-    { printf '%s\nRun: %s\n' "$head" "$today"; printf '%s' "$lines"; } > "$out" || { echo "cannot write $out" >&2; exit 2; }
+    if [ -e "$out" ]; then usage "refusing to overwrite $out: archive it first" "an --out path where no file is yet."; fi
+    { printf '%s\nRun: %s\n' "$head" "$today"; printf '%s' "$lines"; } > "$out" || usage "cannot write $out" "an --out path in a folder that is there and can be written."
   fi
   exit 0
 }
@@ -330,7 +334,7 @@ if [ "$partial" -eq 1 ]; then
 fi
 
 if [ -n "$problem" ]; then
-  echo "unparseable: $problem" >&2
+  printf '%s\n' "unparseable: $problem" "Accepts: $GRAMMAR" >&2
   exit 1
 fi
 
@@ -346,7 +350,7 @@ for i in "${!ids[@]}"; do
   if [ "${count[$i]}" -eq 0 ]; then missing="$missing ${ids[$i]}"; fi
 done
 if [ -n "$missing" ]; then
-  echo "unparseable: missing options:$missing" >&2
+  printf '%s\n' "unparseable: missing options:$missing" "Accepts: the same reply with a keep or a kill line for each of:$missing. Or one pick, which covers them." >&2
   exit 1
 fi
 

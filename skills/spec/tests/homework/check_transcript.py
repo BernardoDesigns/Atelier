@@ -167,6 +167,7 @@ def main(argv):
         args = [a for j, a in enumerate(argv) if j not in (i, i + 1)]
     if len(args) != 1:
         print("usage: check_transcript.py <transcript.jsonl> [--spec <SPEC.md>]")
+        print("Accepts: one transcript file, and after --spec the SPEC that interview wrote.")
         return 2
     key = lib.load_key()
     repo_ids = {f["id"] for f in key["repo_facts"]}
@@ -362,6 +363,8 @@ def main(argv):
     check(7, "Acceptance criteria and States to cover were written on a yes, the user's edits, or a handover of a list shown in full",
           not problems, "; ".join(problems))
 
+    if fails:
+        print("Accepts: an interview where every check above reads PASS. Each FAIL line names the turn and what was wrong in it.")
     return 1 if fails else 0
 
 
