@@ -3,10 +3,6 @@
 # This list only shrinks: convert a gate's refusals, then take its line out. A gate left here
 # after its refusals all carry an "Accepts:" line fails the check.
 
-# Hooks: none left. outside-repo-guard and net-host-guard only ask, so they have no refusal.
-
-# Scripts: the parsers and the SPEC gate, which live outside guardrails/
-parse-kill-lines
-parse-verdict
-spec_gate
-check_transcript
+# Empty since 2026-12-19: every gate the checks run says what it accepts. A new gate does not
+# start here. It ships with its Accepts: lines. outside-repo-guard and net-host-guard only ask,
+# so they have no refusal.

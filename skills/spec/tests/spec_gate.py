@@ -613,6 +613,8 @@ def walk_plan(argv):
         want = got = stamped = None
     if want is None or not want == got == stamped:
         print(NOT_WALKED)
+        print("Accepts: a SPEC, a walk plan and a stamp that all hold the same Core task line and done check. "
+              "After the SPEC or the plan changes, run --walk-stamp again.")
         return 1
     print("walk plan: matches the SPEC's Core task line (" + want[:12] + ")")
     return 0
@@ -628,6 +630,7 @@ def main(argv):
         return 0
     if len(argv) != 2 or not os.path.isfile(argv[1]):
         print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
+        print("Accepts: one of those four forms, with a SPEC file that is there.")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()
@@ -644,6 +647,8 @@ def main(argv):
     for p in problems:
         print("SPEC gate: " + p)
     if problems:
+        print("Accepts: a SPEC in the shape of templates/SPEC.md with nothing on the list above. "
+              "Each line names the section and what it still needs.")
         return 1
     print(exceptions(text))
     return 0

@@ -106,6 +106,11 @@ done
 
 refuse spec_gate incomplete python3 -I -B "$S/spec_gate.py" "$S/fixture-incomplete-SPEC.md"
 refuse spec_gate no-spec python3 -I -B "$S/spec_gate.py"
+refuse spec_gate not-walked python3 -I -B "$S/spec_gate.py" --walk-check "$S/fixture-incomplete-SPEC.md" nosuch-plan.json
+refuse parse-kill-lines no-ids bash "$A/parse-kill-lines.sh" "keep opt-1"
+refuse parse-kill-lines out-no-spec bash "$A/parse-kill-lines.sh" --out kill-lines.md "keep opt-1" opt-1
+refuse parse-kill-lines missing-option env KILL_DATE=2026-12-01 bash "$A/parse-kill-lines.sh" "keep opt-1" opt-1 opt-2
+refuse parse-verdict empty bash "$A/parse-verdict.sh" " "
 
 # A bad transcript that only fails beside its SPEC passes alone, and is left out here.
 for f in "$S"/homework/samples/bad-*.jsonl; do
