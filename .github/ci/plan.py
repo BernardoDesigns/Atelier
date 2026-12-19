@@ -34,7 +34,9 @@ SUITES = {
     "guardrails": ("bash guardrails/tests/run.sh", "guardrails/tests", [
         "guardrails/", "commands/", "templates/", "agents/", "skills/", "render/",
         "aurora-usage/", "setup.sh", "dev-aliases.sh", "README.md"] + CONTRACTS),
-    "host-ci": ("bash templates/ci/tests/check.sh", None, ["templates/ci/"]),
+    "host-ci": ("bash templates/ci/tests/check.sh", None, [
+        "templates/ci/", "guardrails/pr-paperwork.sh", "guardrails/paperwork-lib.sh",
+        "guardrails/tests/fixtures/pr-paperwork/"]),
     "render-shards": ("python3 -I .github/ci/tests/test_render_shards.py", None, [
         ".github/ci/", "render/"]),
     "guardrails-backups":("bash guardrails/tests/check.sh", None, [

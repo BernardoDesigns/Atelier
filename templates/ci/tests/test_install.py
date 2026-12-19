@@ -111,7 +111,7 @@ for name in sorted(os.listdir(FIXTURES)):
 _, out = install(host("all-scripts"))
 check("all-scripts: every check, nothing left out",
       "Checks: typecheck, lint, test, build, storybook" in out and "Left out: nothing" in out, out)
-readme = re.search(r'require "checks ok" \((.+)\)\.', out)
+readme = re.search(r'require "checks ok" and "paperwork" \((.+)\)\.', out)
 check("output: the Next line names the kit README by an absolute path that exists",
       bool(readme) and os.path.isabs(readme.group(1)) and os.path.isfile(readme.group(1)), out)
 check("output: no trailing space after Left out:",
@@ -214,6 +214,68 @@ check("--branch sets the push branch", "branches: [trunk]" in written(root))
 
 code, out = install(tempfile.mkdtemp(prefix="host-ci-"))
 check("no package.json: refused", code == 1 and "no package.json" in out, out)
+
+# 4. PR paperwork (U40): the installer copies the check into the host, and the host's copy
+# reads a PR body the way the PR gate does, with nothing from the Atelier checkout beside it.
+GUARDRAILS = os.path.join(HERE, "..", "..", "..", "guardrails")
+BODIES = os.path.join(GUARDRAILS, "tests", "fixtures", "pr-paperwork")
+root = host("all-scripts")
+code, out = install(root)
+flow = os.path.join(root, ".github", "workflows", "paperwork.yml")
+script = os.path.join(root, ".github", "atelier", "pr-paperwork.sh")
+lib = os.path.join(root, ".github", "atelier", "paperwork-lib.sh")
+check("paperwork: the workflow and both scripts land in the host, and the output says so",
+      all(os.path.isfile(p) for p in (flow, script, lib)) and "PR paperwork: wrote" in out, out)
+check("paperwork: the host's scripts are the guardrails' own, byte for byte",
+      all(open(p).read() == open(os.path.join(GUARDRAILS, os.path.basename(p))).read() for p in (script, lib)))
+text = open(flow).read()
+p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                    "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
+                    "puts JSON.dump({types: on['pull_request']['types'], jobs: y['jobs'].keys, "
+                    "name: y['jobs']['paperwork']['name']})", flow], capture_output=True, text=True)
+shape = json.loads(p.stdout) if p.returncode == 0 else {}
+check("paperwork: its own workflow, one job named paperwork, re-run when the description is edited",
+      shape.get("jobs") == ["paperwork"] and shape.get("name") == "paperwork"
+      and "edited" in (shape.get("types") or []), p.stderr or json.dumps(shape))
+check("paperwork: the body reaches the script through the environment, never pasted into the run line",
+      "BODY: ${{ github.event.pull_request.body }}" in text
+      and "${{" not in text.split("run: |", 1)[1] and ".github/atelier/pr-paperwork.sh" in text)
+
+
+def paperwork(body):
+    q = subprocess.run(["bash", script, os.path.join(BODIES, body + ".md")], capture_output=True, text=True)
+    return q.returncode, q.stdout + q.stderr
+
+
+for body in ("full", "full-owed-none"):
+    code, out = paperwork(body)
+    check("paperwork: %s passes" % body, code == 0 and "paperwork: ok" in out, out)
+for body, want in [("bad-no-lane", "- lane: no line that names the lane"),
+                   ("bad-no-owed", "- owed: no '## Owed' section"),
+                   ("bad-owed-empty", "- owed: '## Owed' is empty"),
+                   ("bad-owed-no-owner", "doesn't say who owes it: - The cms field for the summary width."),
+                   ("bad-owed-no-owner", "doesn't say who owes it: - Check the dark theme. Owner: someone, this lane."),
+                   ("bad-no-floor", "- floor: no '## Floor' section"),
+                   ("bad-floor-unfilled", "- floor: Gate e2e: the line still holds a <placeholder>."),
+                   ("bad-floor-unfilled", "- floor: Throwaway content: a none needs its reason"),
+                   ("bad-floor-unfilled", "- floor: Carry: no line under '## Floor'")]:
+    code, out = paperwork(body)
+    check("paperwork: %s is refused, names it (%s) and ends with Accepts:" % (body, want[:28]),
+          code == 1 and want in out and out.rstrip().splitlines()[-1].startswith("Accepts:"), out)
+code, out = paperwork("bad-owed-no-owner")
+check("paperwork: a refusal names only what is missing", "- lane:" not in out and "- floor:" not in out
+      and "Owner: Bernardo, this lane" not in out, out)
+
+# A copy of the kit with no guardrails folder beside it: the installer has nothing to copy from.
+lone = os.path.join(tempfile.mkdtemp(prefix="host-ci-kit-"), "templates", "ci")
+os.makedirs(lone)
+for f in ("install.py", "checks.yml", "paperwork.yml"):
+    shutil.copy(os.path.join(HERE, "..", f), lone)
+root = host("all-scripts")
+p = subprocess.run([sys.executable, "-I", os.path.join(lone, "install.py"), root], capture_output=True, text=True)
+check("paperwork: a piece missing from the checkout is refused, and nothing is written",
+      p.returncode == 1 and "can't be installed" in p.stderr and written(root) is None
+      and not os.path.exists(os.path.join(root, ".github")), p.stdout + p.stderr)
 
 print("\n%d passed, %d failed" % (passes, failures))
 sys.exit(1 if failures else 0)

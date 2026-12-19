@@ -27,12 +27,13 @@ From the host repo's root, on a branch:
 
 ```sh
 python3 ~/.claude/atelier/templates/ci/install.py
-git add .github/workflows/checks.yml
+git add .github/workflows/checks.yml .github/workflows/paperwork.yml .github/atelier
 ```
 
 Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
 if the default branch isn't `main`, `--force` to overwrite an existing
-`checks.yml`. Re-run it with `--force` after adding or removing a script.
+`checks.yml`. Re-run it with `--force` after adding or removing a script, and
+after an Atelier update, to pick up the PR paperwork check as it stands.
 
 No checks on the first PR of a brand-new repo? GitHub sometimes misses a PR
 opened right after the repo was created. Close and reopen the PR.
@@ -71,6 +72,40 @@ before you start.
 After that, GitHub refuses a direct push to `main` unless "checks ok" already
 passed on that commit, so changes go through a PR.
 
+## PR paperwork
+
+A second workflow, `paperwork.yml`, reads every PR's description and fails
+when one of three things is missing:
+
+- a `Lane:` line: `quick fix`, `logic`, `sketch first` or `sketch first, heavy`
+- a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
+  that holds the one line `none`
+- a `## Floor` section with its six lines, each saying what was done, or
+  `none` and why in three words or more
+
+Atelier's PR gate already asks for these on the machine that opens a build's
+PR. This check asks on GitHub, for every PR, whoever opened it and from
+wherever, so a PR opened by hand or from another tool can't skip them. A
+refusal lists what is missing and ends with one `Accepts:` line.
+
+The installer copies two scripts into `.github/atelier/`:
+`pr-paperwork.sh` and `paperwork-lib.sh`, straight from Atelier's
+`guardrails/`. They are the same reader the PR gate uses, so the two can't
+disagree about what an Owed line or a Floor line is. Don't edit the copies.
+Re-run the installer with `--force` to refresh them.
+
+It is its own workflow so that editing the description runs it again, in a few
+seconds, without running the build again. That makes "paperwork" a second
+check to require: in the ruleset above, add `paperwork` beside `checks ok`. It
+shows in the picker after its first run.
+
+What it can't see, going by the words alone: whether the lane is the one the
+build was opened in, whether a command a Floor line names was really run, and
+whether an Owed line for another lane reached that lane's status file. The PR
+gate checks those. A PR that is not a build, such as a dependency bump, still
+needs the three: `Lane: quick fix`, `none` under Owed, and six Floor lines
+that say `none` and why.
+
 ## Vercel previews
 
 Preview deployments come from Vercel's GitHub app, not this workflow. They
@@ -97,4 +132,7 @@ missing, so frozen walks never silently stop running.
 `bash templates/ci/tests/check.sh` runs each `tests/fixtures/<name>/` host
 through the installer and compares the result with `tests/expected/<name>.yml`.
 After a deliberate change, `UPDATE=1 python3 -I templates/ci/tests/test_install.py`
-rewrites the expected files. Read the diff before you commit it.
+rewrites the expected files. Read the diff before you commit it. The same run
+installs the paperwork check into a fixture host and feeds its copy the PR
+bodies in `guardrails/tests/fixtures/pr-paperwork/`: each `bad-*.md` is
+refused for what it lacks, and the two full ones pass.
