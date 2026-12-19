@@ -43,4 +43,5 @@ Every release that adds a mechanism says so in its CHANGELOG section, one row ea
 - **Cost** is what the mechanism adds each time it runs: agent calls, tokens, seconds.
 - **A mechanism that loses, or ties at higher cost, is cut or reworked.** That is the owner's call. Bring it with the row, before the tag, and never tag past it.
 - A mechanism nobody has tested yet gets a row too, with `not tested, <reason>` as its result, and the test goes under what the release still owes.
+- **Still owed, in every release note until it is done:** `The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.` Put it in the CHANGELOG summary and the README entry of each release. Remove this line only in the PR that reworks the check or cuts it.
 - A release with no new mechanism writes `None, no new mechanism.` under the heading.

@@ -24,16 +24,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Rivals
 
-Every mechanism added since 2.6.1. All say `not tested`: each has fixtures that show it does what it says on made-up cases, and nothing yet that sets it beside the plain version on real work.
+Every mechanism added since 2.6.1, and one from 2.6.1 that has now been tried on real work. The new ones say `not tested`: each has fixtures that show it does what it says on made-up cases, and nothing yet that sets it beside the plain version on real work.
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | A render warning needs a logged cause, and the Critic refuses with no shots (U36) | The Builder is asked to note a standing warning, and nothing checks it | not tested, it needs real builds counted: how many warnings reached a PR unanswered before and after. Twelve fixtures show the gates refuse a bare warning, a shrug and a short quote, pass a cause or an owner with a date, pass 200 same-picture warnings on one line with the right count and refuse it with the wrong one, and that a refusal is no critique | One line in the assumptions log per standing warning, or one for all the same-picture ones. No extra run |
 | The Builder hands back a gap note in place of a lookalike (U38) | The Builder builds a lookalike, logs it, and the owner approves it at `/wrap` | not tested, it needs real builds counted: lookalikes that reached a PR, and stops the owner called needless. Seven fixtures show the gate refuses a logged invention, passes a piece the SPEC names or allows, and that a gap note with a part missing is sent back | One stopped build and one SPEC line per gap the owner allows |
+| The render names controls that are drawn and cannot be reached (C98, from 2.6.1, was `not tested`) | Read the screenshots | lost: caught 0 of 4 replayed bugs, the stills showed one; off by default until reworked or cut. Five portfolio commits before their fixes, 2026-12-19, one run each, one bug out of scope. What the set can't show: bugs of the kind it was built for, a control under a cover | A scroll through every shot, and under the rule above one logged line per warning |
 
 ### Changed
 
 - An assumptions log that records an invented component with no word from the SPEC is now refused at the gates. A build that relies on one adds `New components: allowed, <what for>` to its SPEC, or a `Name:` line when the SPEC already names the piece.
+- The render's check for controls that are drawn and cannot be reached (2.6.1) is off by default. It runs only with `--reach` on the render command. Without it a manifest has no `unreachable` key and no reach warning, so the warning rule above asks nothing for it.
+  - Why: on 2026-12-19 it was replayed on five portfolio commits, each taken just before a fix. One bug was out of its scope. Of the four it could have seen, it caught none. A control in a strip that scrolls counts as reachable, and a dead button is reachable and does nothing, which needs the walk half that is not built.
+  - Where it did speak, its lines were the same before and after each fix. The plain screenshots showed the first bug clearly.
+  - Still owed: rework it or cut it. `RELEASING.md` keeps that line in every release note until one of the two is done.
 
 ## [2.6.1] - 2026-12-18
 

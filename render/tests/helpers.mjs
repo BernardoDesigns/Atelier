@@ -27,7 +27,7 @@ export function runCli(args, { strictOut = false, env = {} } = {}) {
 }
 
 // Renders motion fixtures through the CLI. `targets` is the plan's target list. Returns the manifest and file helpers.
-export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion', env, spec } = {}) {
+export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion', env, spec, reach } = {}) {
   const dir = await mkTmp();
   const planFile = path.join(dir, `plan-${slug}.json`);
   await writeFile(planFile, JSON.stringify({ baseUrl: 'http://fixture.test', slug, targets }));
@@ -35,6 +35,7 @@ export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion
   const args = ['--plan', planFile, '--out', out, '--fixtures-dir', fixtures(fixtureDir)];
   if (tokens) args.push('--motion-tokens', tokens);
   if (spec) args.push('--spec', spec);
+  if (reach) args.push('--reach');
   const res = await runCli(args, { env });
   const read = async (f) => JSON.parse(await readFile(path.join(out, slug, f), 'utf8').catch(() => 'null'));
   return {
