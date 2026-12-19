@@ -1,6 +1,6 @@
 ---
 name: host-setup
-description: Set a repo up as an Atelier host before the first build in it. Reads the repo for its design system, what is approved and what is legacy, its token layer, breakpoints, spacing scale, protected paths, commands, product words and the places it contradicts itself, drafts docs/atelier-host.md with the evidence for each line, asks only what the repo can't answer, and on a yes writes the file, an AGENTS.md block and the lane rules through a pull request. Use when a build, a SPEC or a sketch round starts in a repo with no docs/atelier-host.md, or when asked to set up or refresh a host.
+description: Set a repo up as an Atelier host before the first build in it. Reads the repo for its design system, what is approved and what is legacy, its token layer, breakpoints, spacing scale, protected paths, commands, product words, the places it contradicts itself and how a critique should read it, drafts docs/atelier-host.md with the evidence for each line, asks only what the repo can't answer, and on a yes writes the file, an AGENTS.md block and the lane rules through a pull request. Use when a build, a SPEC or a sketch round starts in a repo with no docs/atelier-host.md, or when asked to set up or refresh a host.
 ---
 
 # Host setup
@@ -21,6 +21,7 @@ From the host repo's root, read only as far as you need. Note the file and line 
 - **Protected paths.** `CODEOWNERS`, an existing `.claude/lane-rules.json`, folders such as billing, auth or migrations, generated code. Each one needs a reason in one line.
 - **Glossary.** The product's own words, from labels, routes, types and docs: what the team calls things, so a SPEC and a label use the same word.
 - **Contradictions.** While you read, note every place the repo disagrees with itself: two radii on cards, two near greys, two names for one thing, two spacing values doing one job. Write what you found and where. You never rule on one: each is the owner's call.
+- **Review.** How a critique should read this product: what counts as major here beyond Atelier's own rules (a payment total that can be misread, say), paths a critique stays quiet on (generated code, vendored files) with a reason, and how many minor findings it lists, five unless the owner says otherwise. Ask the owner for the major lines; the repo rarely says them.
 - **Commands.** `package.json` scripts and the CI workflow. Prefer what CI runs: that is what has to pass.
 - **Team constraints.** The existing `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`. Only rules the code doesn't show.
 
@@ -47,7 +48,7 @@ Changing a fact later means changing `docs/atelier-host.md` and running `--write
 ## What reads it
 
 - The Builder reads it before the component manifest: a part the package has is not missing because the manifest doesn't list it, the repo's breakpoint names are translated, never assumed, a legacy part is never copied, and tokens come from the named layer.
-- The Critic holds a build to the approved and legacy lines and the rulings.
+- The Critic holds a build to the approved and legacy lines and the rulings, and its Review section sets what counts as major here, where it stays quiet and how many minor findings it lists.
 - The spec interview reads it for the breakpoints and the commands, so a SPEC's checks name commands that exist.
 - The lane guard enforces the protected paths from `.claude/lane-rules.json`.
 

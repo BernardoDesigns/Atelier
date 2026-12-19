@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A host review file (third of four v2.8.0 PRs, U16). The host file gains a `Review` section, eleven in all: `- major:` lines for what counts as major in this product, `- quiet: <path> | why:` for paths a critique never comments on short of a blocker, and one `- Minor cap: <n>`, five unless the owner says otherwise.
+  - The Critic lists at most that many `minor` findings, the ones that matter most, and ends the section with `Minor not listed: <count>`. A `major:` line only ever raises a finding, and Atelier's own severity rules still apply.
+  - The critique validator takes `--minor-cap <n>` and refuses a critique over it, or a count that isn't a number. With no cap it changes nothing, so hosts with no `Review` section read as before.
+  - `host-check.py` checks the section and writes it into the `AGENTS.md` block.
 - The host file learns what not to copy (second of four v2.8.0 PRs, U9 and U28). Four more sections in `templates/atelier-host.md`, ten in all:
   - `Approved and legacy`: what a build copies, with a reason, and what it never copies even though it exists, with what to use instead. Something in the repo is not a reason to repeat it. At least one approved line.
   - `Tokens`: the layer a build reaches for (semantic or primitive), its file, and what is never used directly.
@@ -30,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
+| A host review file: what counts as major here, quiet paths, and a cap on minor findings with the rest as a count (U16) | The Critic lists every finding it has, and the owner skims past the nits | not tested, no critique has run on a host with a review section yet. Made-up critiques show the validator passes five minors and a count under a cap of five, refuses six, and changes nothing with no cap | Nothing extra to run. A critique may hide a nit behind the count |
 | The host file names approved and legacy parts, the token layer, the product's words and where the repo contradicts itself, each contradiction waiting on the owner's ruling (U9, U28) | The Builder copies whatever the repo already has, and the owner spots a legacy pattern or a second grey in review | not tested, no host has been set up with it yet. Canon is the first. Five more made-up files show the checker refuses a file with no approved part, a legacy line with no replacement, a token layer it doesn't know, a contradiction with no ruling and a glossary line out of form | One question per contradiction in the setup sitting, and four more lines the Builder reads |
 | A host setup file the Builder and the spec interview read, checked by a script, with an `AGENTS.md` block written from it | The host's hand-written `AGENTS.md` says what the repo is, as it did on the Mantine trial | not tested, no host has been set up with it yet. Canon is the first. Fourteen made-up files show the checker passes a package host and an in-repo host and refuses each of twelve gaps, and `--write` keeps the house rules and the other lane rules | One sitting per host, and one more file the Builder reads per build |
 

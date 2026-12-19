@@ -4,7 +4,7 @@ host repo, on the user's yes. It says what Atelier can't guess about this repo: 
 system lives, the breakpoints in pixels, the spacing scale, the paths no build touches, and the
 commands that lint and test it. The Builder, the spec interview and the Critic read it. Where it
 and Atelier's defaults disagree, this file wins for this repo.
-Ten sections, in this order. One fact per line. Delete this comment first. Before the file is
+Eleven sections, in this order. One fact per line. Delete this comment first. Before the file is
 final, run from the host repo's root:
 python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 -->
@@ -56,6 +56,13 @@ python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 ## Contradictions
 
 <places the repo disagrees with itself (two radii on cards, two near greys, two names for one thing), one per line: - <topic> | found: <each version, with its file> | ruling: <the owner's call in one line, or pending>. Or the one line - None found. A pending line is a question for the owner before a build touches it.>
+
+## Review
+
+<how a critique reads this product. Lines, in any order:
+- major: <something that counts as major here, beyond Atelier's own rules>, zero or more. They only ever raise a finding, never lower one.
+- quiet: <path, folder or glob> | why: <one reason>, zero or more: paths a critique never comments on, short of a blocker.
+- Minor cap: <how many minor findings a critique lists, 5 unless the owner says otherwise; the rest become a count>, exactly once.>
 
 ## Team constraints
 

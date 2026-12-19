@@ -54,6 +54,12 @@
 - Card radius | found: 4px in src/ui/Card.tsx, 8px in src/old-forms/Box.tsx | ruling: 8px, the newer cards
 - Border grey | found: two greys
 
+## Review
+
+- major: a payment total that can be misread
+- quiet: src/generated/** | why: written by the API client generator
+- Minor cap: 5
+
 ## Team constraints
 
 - Release branches are cut on Thursdays.
