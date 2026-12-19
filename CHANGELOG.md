@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-19
+
+Four pieces that finish the plan's Figma and knowledge work before Canon resumes. The Figma seam is a skill that writes down the route the portfolio used by hand, both ways: a frame comes in as direction, built work goes back from real components only. The Patterns Library moves into Atelier, so every machine has it, with the fixes from the owner's verdicts on study S-01. The spec interview, the Critic, Eames, Rand and the Design Director now look a design standard up in the library and cite the entry, and a check holds every cited line to the entry it names. An AI that acts gets a block in its SPEC that matches its autonomy to how undoable each action is, with a never list, an ask-when-unsure rule and two more states to render. A minor release: re-run `setup.sh` once, so the new `figma-seam` skill is linked. Two rows in the Rivals table, both `not tested`. PRs #203 to #206.
+
+Still owed: The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.
+
 ### Added
 
 - The Figma seam (Phase 5, first of four v2.7.0 PRs). A new skill, `skills/figma-seam/`, is the one way Atelier talks to Figma, so a better route in later changes one file. It writes down the route the portfolio used by hand in December, both ways.
@@ -740,6 +746,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.7.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.7.0
 [2.6.2]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.2
 [2.6.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.1
 [2.6.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.0
