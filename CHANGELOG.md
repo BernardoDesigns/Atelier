@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Spacing warnings on Canon were noise: every one came from Carbon's own parts, whose spacing the build can't change, and none led to a fix. The host file's Spacing scale takes an optional `- Parts prefix:` line (`cds--` for Carbon). The render leaves out any element carrying a class with that prefix, from both checks, and counts what it left out under `partsLeftOut`. The host's own elements around the parts are still checked. The checker refuses a prefix with a dot or a space, and one on a host whose design system is in-repo, since those parts are the repo's own. The host-setup skill looks for the prefix when the design system is a package.
 - A render test that failed at random on CI: "a scrolled still is the viewport a fresh browser shows there" (main run 50202427734, PR 208's first run). The test's own browser drew with partial raster on and the harness's with it off, so anti-aliased corner pixels could land one level apart depending on timing, and the byte-for-byte compare never matched. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now launch with the harness's flags. The five-second wait from the first attempt stays.
 - The host check refused Canon's first host file because "@carbon/react components" has a slash in it. Any approved or legacy part with a slash was read as a repo path. Now a path is one word with a slash or a `backticked` span, and an npm scope such as `@carbon/react` is never a path.
 

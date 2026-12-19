@@ -36,6 +36,7 @@ python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 - Unit: <px or rem>
 - Scale: <the steps, smallest first, commas between: 0, 4, 8, 12, 16, 24, 32, 48, 64>
 - Source: <the file in this repo that defines the scale>
+- Parts prefix: <optional, only when Kind is package: the class prefix the package's own parts carry, such as cds-- for Carbon or mantine- for Mantine, so the spacing checks leave those parts out; or none, or leave the line out>
 
 ## Protected paths
 

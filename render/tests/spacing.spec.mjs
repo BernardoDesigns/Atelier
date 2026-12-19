@@ -69,6 +69,30 @@ test('the host file sets the widths, says so in the manifest, and with no host f
   expect(spacing(off.manifest)).toHaveLength(0);
 });
 
+test('with a parts prefix, the design system\'s own parts are left out and the host\'s elements are still checked', async () => {
+  const all = await render('parts-all', '/parts.html');
+  expect(all.res.code, all.res.stdout + all.res.stderr).toBe(0);
+  const named = (m) => m.shots[0].spacing.offScale.map((o) => o.element);
+  expect(named(all.manifest)).toEqual(expect.arrayContaining(['div.head', 'div.cds--tile-group', 'div#first.cds--tile']));
+  expect(all.manifest.shots[0].spacing.proximity.length).toBeGreaterThan(0);
+  expect(all.manifest.shots[0].spacing.partsLeftOut).toBe(0);
+
+  const { res, manifest } = await render('parts', '/parts.html', {
+    edit: (s) => s.replace('- Scale: 0, 4, 8, 12, 16, 24, 32', '- Scale: 0, 4, 8, 12, 16, 24, 32\n- Parts prefix: cds--'),
+  });
+  expect(res.code, res.stdout + res.stderr).toBe(0);
+  expect(manifest.host.spacing.partsPrefix).toBe('cds--');
+  for (const s of manifest.shots) {
+    expect(s.spacing.offScale).toEqual([
+      { element: 'div.head', property: 'row-gap', value: 13 },
+      { element: 'div.head', property: 'column-gap', value: 13 },
+    ]);
+    expect(s.spacing.proximity).toEqual([]);
+    expect(s.spacing.partsLeftOut).toBeGreaterThan(0);
+  }
+  expect(spacing(manifest).join('\n')).not.toContain('cds--');
+});
+
 test('a host file the checker refuses stops the render with the checker\'s words', async () => {
   const { res, manifest } = await render('refused', '/planted.html', { edit: (s) => s.replace('- Unit: px', '- Unit: em') });
   expect(res.code).not.toBe(0);

@@ -615,7 +615,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               // N6: gaps off the host's scale, and groups looser inside than outside (spacing.mjs). A warning only.
               if (spacing && shot.status === 'ok') {
                 const found = await page.evaluate(spacingScript(spacing)).catch(() => null);
-                if (found && (found.offScale.length || found.proximity.length)) shot.spacing = found;
+                if (found && (found.offScale.length || found.proximity.length || found.partsLeftOut)) shot.spacing = found;
               }
               // Controls that are drawn and cannot be reached (reach.mjs). Last, because it scrolls the page.
               // A warning only: a page that breaks the measurement gets no list, never a failed shot.
