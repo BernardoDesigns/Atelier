@@ -13,6 +13,7 @@ import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 import { applyExceptions } from './exceptions.mjs';
 import { checkServer } from './worktree.mjs';
 import { UNREACHABLE, reachWarnings } from './reach.mjs';
+import { spacingScript, spacingWarnings } from './spacing.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -512,8 +513,11 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
   }
 }
 
-export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = false } = {}) {
+export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = false, host = null } = {}) {
   const plan = validatePlan(rawPlan);
+  // N6: a host file sets the three widths and the spacing scale; with none, Atelier's widths and no spacing checks.
+  const widths = host ? host.widths : BREAKPOINTS;
+  const spacing = host ? host.spacing : null;
   // Before the probe: a server from another checkout is refused without asking it for anything.
   const unsureServer = fixturesDir ? null : await checkServer(plan.baseUrl);
   if (!fixturesDir) await probe(plan.baseUrl);
@@ -530,7 +534,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const elementShots = [];
   try {
     for (const theme of THEMES) {
-      for (const [bp, width] of Object.entries(BREAKPOINTS)) {
+      for (const [bp, width] of Object.entries(widths)) {
         const context = await browser.newContext({
           viewport: { width, height: VIEWPORT_HEIGHT },
           colorScheme: theme,
@@ -608,6 +612,11 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   shot.error = `axe failed: ${String(err.message).split('\n')[0]}`;
                 }
               }
+              // N6: gaps off the host's scale, and groups looser inside than outside (spacing.mjs). A warning only.
+              if (spacing && shot.status === 'ok') {
+                const found = await page.evaluate(spacingScript(spacing)).catch(() => null);
+                if (found && (found.offScale.length || found.proximity.length)) shot.spacing = found;
+              }
               // Controls that are drawn and cannot be reached (reach.mjs). Last, because it scrolls the page.
               // A warning only: a page that breaks the measurement gets no list, never a failed shot.
               // Off unless asked for (--reach): on five real bugs it caught none (CHANGELOG, 2026-12-19).
@@ -684,9 +693,11 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
     warnings.push(`${state} loads with a focus ring on ${el}, before anyone touched the page (${paths.length} shots, first ${paths[0]}). Don't move focus on page load, unless the SPEC asks for it (failures.md F93).`);
   }
   warnings.push(...reachWarnings(shots));
+  warnings.push(...spacingWarnings(shots, spacing));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);
   const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
+  if (host) manifest.host = { file: host.file, widths, spacing };
   const manifestPath = await writeManifest(slugDir, manifest);
-  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath, excepted };
+  return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath, excepted, widths };
 }

@@ -18,6 +18,9 @@
 #   sketch-first-heavy, no lane, or a lane this file doesn't know: everything
 #
 #   screenshots renders/<slug>/manifest.json with at least one .png beside it
+#   spacing      when the host has docs/atelier-host.md, every render manifest says it was
+#                made with --host (a "host" key), so the host's widths and spacing scale were
+#                used. Its spacing findings are warnings, answered like any other.
 #   overflow     no shot in renders/<slug>/manifest.json has overflowX above 0 (the
 #                page was wider than its viewport). Names the shot (state, theme,
 #                breakpoint) and overflowBy when the manifest has it. A manifest
@@ -756,6 +759,16 @@ dod_missing() {
 
     dod_warnings "$a"
     [ "$due_shots" -eq 0 ] || dod_motion "$a"
+    # N6: a host with a setup file is rendered at its widths and checked against its spacing scale.
+    # A render without --host there took neither, so its spacing went unchecked.
+    if [ "$due_shots" -eq 1 ] && [ -f "$a/../docs/atelier-host.md" ]; then
+        for m in "$a"/renders/*/manifest.json; do
+            [ -f "$m" ] || continue
+            jq -e 'type == "object" and (.shots | type) == "array"' "$m" >/dev/null 2>&1 || continue
+            jq -e 'has("host")' "$m" >/dev/null 2>&1 || DOD_MISSING="$DOD_MISSING
+- spacing: .atelier/renders/$(basename "$(dirname "$m")") was rendered without --host, but docs/atelier-host.md exists, so its widths and spacing scale were not used. Render again with --host docs/atelier-host.md."
+        done
+    fi
 
     [ -s "$a/assumptions.md" ] || [ "$due_log" -eq 0 ] || DOD_MISSING="$DOD_MISSING
 - assumptions: .atelier/assumptions.md is missing or empty. Log every unspecified choice and invented component."

@@ -17,7 +17,7 @@ From the host repo's root, read only as far as you need. Note the file and line 
 - **Approved and legacy.** Something existing in the repo is not a reason to repeat it. Recent commits, the folder new screens import from, deprecation comments, a `legacy` or `old` folder and the team's docs say which parts are the way forward. Each approved part gets a reason, each legacy part names what to use instead. When you can't tell, ask; never mark a part legacy on a guess.
 - **Tokens.** Which layer a build reaches for: semantic tokens (`color.text.muted`) or primitives (`gray.500`). Name the file, and what is never used directly (raw hex, the primitive palette).
 - **Breakpoints.** The theme file, Tailwind's `screens`, CSS custom properties or media queries that repeat. Turn em and rem into pixels at 16px. Map the three that matter to Atelier's `sm`, `md` and `lg` (Atelier renders at 375, 768 and 1280 by default), and write the repo's own name for each width beside it.
-- **Spacing scale.** The theme's spacing, Tailwind's `spacing`, or the gap values the CSS repeats most. Name the file it comes from. When the repo has no scale, say so and propose one from the values it already uses; never invent one it doesn't use.
+- **Spacing scale.** The theme's spacing, Tailwind's `spacing`, or the gap values the CSS repeats most. The render holds every build to it, so a scale that misses a value the repo uses on purpose makes noise in every build. Name the file it comes from. When the repo has no scale, say so and propose one from the values it already uses; never invent one it doesn't use.
 - **Protected paths.** `CODEOWNERS`, an existing `.claude/lane-rules.json`, folders such as billing, auth or migrations, generated code. Each one needs a reason in one line.
 - **Glossary.** The product's own words, from labels, routes, types and docs: what the team calls things, so a SPEC and a label use the same word.
 - **Contradictions.** While you read, note every place the repo disagrees with itself: two radii on cards, two near greys, two names for one thing, two spacing values doing one job. Write what you found and where. You never rule on one: each is the owner's call.
@@ -50,6 +50,7 @@ Changing a fact later means changing `docs/atelier-host.md` and running `--write
 - The Builder reads it before the component manifest: a part the package has is not missing because the manifest doesn't list it, the repo's breakpoint names are translated, never assumed, a legacy part is never copied, and tokens come from the named layer.
 - The Critic holds a build to the approved and legacy lines and the rulings, and its Review section sets what counts as major here, where it stays quiet and how many minor findings it lists.
 - The spec interview reads it for the breakpoints and the commands, so a SPEC's checks name commands that exist.
+- The render harness shoots at its three widths and holds the page to its spacing scale (`--host docs/atelier-host.md`): a gap off the scale, and a group that holds more space inside than between it and its neighbour, are warnings each build answers.
 - The lane guard enforces the protected paths from `.claude/lane-rules.json`.
 
 What it can't do: tell whether the scale in the file is the one the code really uses, or whether a command passes today. Run each command once before the first build and say which ones failed.
