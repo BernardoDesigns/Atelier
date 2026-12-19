@@ -55,7 +55,7 @@ BREAKPOINT = re.compile(r"- (sm|md|lg) = (\d+)px \| host: (\S.*)")
 PROTECTED = re.compile(r"- (\S.*?) \| why: (\S.*)")
 PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@\S+")
 START, END = "<!-- atelier:host start", "<!-- atelier:host end -->"
-ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: six sections in order, every "
+ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: eleven sections in order, every "
            "field filled, an approved part, a token layer, three breakpoints in px widest last, a scale of three or more steps, and "
            "paths that exist inside this repo.")
 
