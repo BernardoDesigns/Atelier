@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A render test that failed at random on CI: "a scrolled still is the viewport a fresh browser shows there" (main run 50202427734, PR 208's first run). The test's own browser drew with partial raster on and the harness's with it off, so anti-aliased corner pixels could land one level apart depending on timing, and the byte-for-byte compare never matched. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now launch with the harness's flags. The five-second wait from the first attempt stays.
+
 ## [2.7.0] - 2026-12-19
 
 Four pieces that finish the plan's Figma and knowledge work before Canon resumes. The Figma seam is a skill that writes down the route the portfolio used by hand, both ways: a frame comes in as direction, built work goes back from real components only. The Patterns Library moves into Atelier, so every machine has it, with the fixes from the owner's verdicts on study S-01. The spec interview, the Critic, Eames, Rand and the Design Director now look a design standard up in the library and cite the entry, and a check holds every cited line to the entry it names. An AI that acts gets a block in its SPEC that matches its autonomy to how undoable each action is, with a never list, an ask-when-unsure rule and two more states to render. A minor release: re-run `setup.sh` once, so the new `figma-seam` skill is linked. Two rows in the Rivals table, both `not tested`. PRs #203 to #206.
