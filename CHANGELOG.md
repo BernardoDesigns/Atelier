@@ -24,11 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `patterns-library/tests/check.py` refuses an entry missing a section or front matter field, citing a source `sources.md` doesn't list, with a claim that has no quote or no date, or recommending a value from a source that is not verified. It checks the shape, not the truth. A new suite in CI.
   - One citation line for wherever an agent cites it: `Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>`. No agent cites it yet: that is the next PR.
   - The study log S-01 comes along word for word. The Loop Ledger stays in the Loop Control project.
+<<<<<<< HEAD
 - The library is wired in (third of four v2.7.0 PRs). The spec interview, the Critic, Eames, Rand and the Design Director look a design standard up in the library and cite the entry, in place of a number from memory.
   - The spec interview has one more item on its look-for list: the entry for each standard the build has to meet. A criterion that rests on one carries the entry's line, indented under it. With no entry, it says `Not found: library entry for <topic>` and marks the value `not from the library`.
   - The Critic looks the standard up before it grades a finding on one, and the finding carries its `Library:` line above the evidence. A value no entry covers is `minor` unless a criterion or the host's own system names it.
   - Eames and Rand have a line under Disciplines, and the Design Director keeps values off the triage card. On claude.ai, where the library isn't bundled, the line is dropped.
   - A new check, `patterns-library/cite.py`, holds a `Library:` line to the entry it names: the entry exists, the value is one its Recommendation by context table gives, the source is on that value's row, and the date is the entry's own verified date. The spec gate runs it on every `Library:` line in a SPEC, and the critique validator on every one in Findings.
+=======
+>>>>>>> origin/main
 
 ### Rivals
 

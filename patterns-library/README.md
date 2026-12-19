@@ -54,10 +54,13 @@ Anywhere an agent cites the library (a SPEC, a critique, an answer), it writes o
 Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>
 ```
 
+<<<<<<< HEAD
 `python3 -I patterns-library/cite.py "<the line>"` holds that line to the entry: the entry exists, the value is a bold value in its Recommendation by context table, the source is on that value's row, and the date is the entry's own `verified` date. The spec gate runs it on every `Library:` line in a SPEC, and the critique validator on every one in a critique's findings.
 
 Who cites it: the spec interview (a criterion that rests on a standard), the Critic (a finding that rests on one), Eames and Rand. The Design Director gives no value on its triage card and leaves it to them.
 
+=======
+>>>>>>> origin/main
 ## The entry check
 
 `python3 -I patterns-library/tests/check.py` reads every entry and refuses one that:

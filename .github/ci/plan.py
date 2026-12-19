@@ -53,7 +53,11 @@ SUITES = {
     "skills-figma-seam": ("bash skills/figma-seam/tests/check.sh", None, [
         "skills/figma-seam/", "commands/", "setup.sh", "README.md"]),
     "patterns-library": ("python3 -I patterns-library/tests/check.py", None, [
+<<<<<<< HEAD
         "patterns-library/", "commands/", "agents/critic.md", "disciplines/spec-writing.md"]),
+=======
+        "patterns-library/"]),
+>>>>>>> origin/main
     "aurora-profiles": ("bash tests/aurora-profiles/check.sh", None, [
         "aurora-usage/", "tests/aurora-profiles/"]),
     "release-notes": ("bash tests/release-notes/check.sh", None, [
