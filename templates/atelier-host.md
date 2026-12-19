@@ -19,7 +19,7 @@ python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 
 ## Approved and legacy
 
-<what a build copies and what it never copies, because something existing in the repo is not a reason to repeat it. One line per part or folder: - approved: <part, or a path in this repo> | why: <one reason>, and - legacy: <part, or a path> | instead: <the approved thing to use>. At least one approved line.>
+<what a build copies and what it never copies, because something existing in the repo is not a reason to repeat it. One line per part or folder: - approved: <part, or a path in this repo> | why: <one reason>, and - legacy: <part, or a path> | instead: <the approved thing to use>. A path is one word with a slash, or put it in backticks; a package name like @scope/name is not a path. At least one approved line.>
 
 ## Tokens
 
