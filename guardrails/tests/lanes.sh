@@ -5,6 +5,7 @@
 
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d); ROOT=$(cd "$ROOT" && pwd -P)
+export ATELIER_BUILDS_DIR="$ROOT/builds"   # never the real ~/.claude
 trap 'rm -rf "$ROOT"' EXIT
 pass=0; fail=0
 ok() { echo "PASS lanes/$1"; pass=$((pass + 1)); }

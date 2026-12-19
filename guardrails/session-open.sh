@@ -174,6 +174,18 @@ else
 fi
 echo "opened: $marker (spec $spec, branch $branch${lane:+, lane $lane}, bound to this session)"
 
+# List the folder under this session, so the walk server finds the build even when it sits in another repo than
+# the session runs from (render/src/worktree.mjs, buildRoot). Best effort: a list that can't be written never
+# stops the open, and the walk then says it found no build.
+case "$sid" in
+    *[!A-Za-z0-9._-]* | "") ;;
+    *)
+        builds=${ATELIER_BUILDS_DIR:-$HOME/.claude/atelier-builds}
+        if mkdir -p "$builds" 2>/dev/null; then
+            grep -qxF -- "$dir" "$builds/$sid" 2>/dev/null || printf '%s\n' "$dir" >>"$builds/$sid" 2>/dev/null || true
+        fi ;;
+esac
+
 # Baseline: the type errors the repo already has, so the fast gate only reports
 # what the Builder causes. Taken once, on a fresh open. Never stops the open:
 # any failure prints one line and the gate falls back to reporting every error

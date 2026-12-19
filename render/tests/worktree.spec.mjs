@@ -97,8 +97,8 @@ async function openBuild(dir, sessionId, slug) {
 }
 
 // Starts the walk server in `cwd` as Claude Code does, and closes it once it has answered or given up.
-function walkServer(cwd, session) {
-  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: session };
+function walkServer(cwd, session, buildsDir) {
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: session, ATELIER_BUILDS_DIR: buildsDir || path.join(cwd, '.no-builds-list') };
   const child = spawn(process.execPath, [mcpFile], { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d; });
@@ -117,6 +117,29 @@ test('walk: started in the main checkout, it reads the plan and writes the log o
   const log = JSON.parse(await readFile(path.join(r.build, '.atelier', 'walk', 'new-task', 'log.json'), 'utf8'));
   expect(log.slug).toBe('new-task');
   expect(await exists(path.join(r.main, '.atelier', 'walk'))).toBe(false);
+});
+
+test('walk: a build in another repo is found through the session\'s list of builds, and an unlisted one is not', async () => {
+  // Canon, v2.8.0: the session ran from an Atelier worktree, the build sat in a worktree of Canon, outside it.
+  const atelier = await repo();
+  const host = await repo();
+  await openBuild(host.build, 'this-session', 'host-task');
+  const builds = path.join(atelier.top, 'builds');
+  await mkdir(builds);
+  const unlisted = await walkServer(atelier.main, 'this-session', builds);
+  expect(unlisted.code).toBe(2);
+  expect(unlisted.stderr).toContain('or in any folder session-open.sh listed for it');
+
+  await writeFile(path.join(builds, 'this-session'), `${host.build}\n`);
+  const res = await walkServer(atelier.main, 'this-session', builds);
+  expect(res).toEqual({ code: 0, stderr: '' });
+  const log = JSON.parse(await readFile(path.join(host.build, '.atelier', 'walk', 'host-task', 'log.json'), 'utf8'));
+  expect(log.slug).toBe('host-task');
+  expect(await exists(path.join(atelier.main, '.atelier', 'walk'))).toBe(false);
+
+  // A listed folder whose marker is another session's, or closed, is not this session's build.
+  await openBuild(host.build, 'someone-else', 'host-task');
+  expect((await walkServer(atelier.main, 'this-session', builds)).code).toBe(2);
 });
 
 test('walk: a session with no build open in any worktree walks nobody\'s plan', async () => {

@@ -4,6 +4,7 @@
 // Reads only. Never starts, stops or signals a process.
 import { execFile } from 'node:child_process';
 import { readFile, realpath, stat } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { PlanError } from './plan.mjs';
 
@@ -56,12 +57,28 @@ const ownerOf = async (tree) => {
   }
 };
 
+// Where session-open.sh lists the folders each session opened a build in, one file per session id. A build can
+// sit in another repo than the one the session runs from (Canon's builds, walked from an Atelier session), and
+// git worktree list only sees the server's own repo. Every folder listed is still checked against its marker.
+export const buildsDir = () => process.env.ATELIER_BUILDS_DIR || path.join(os.homedir(), '.claude', 'atelier-builds');
+
+async function listed(session) {
+  if (!/^[A-Za-z0-9._-]+$/.test(session)) return [];
+  try {
+    return (await readFile(path.join(buildsDir(), session), 'utf8')).split('\n').filter((l) => path.isAbsolute(l));
+  } catch {
+    return [];
+  }
+}
+
 // The worktree whose open build belongs to this session. Claude Code starts a tool server in the project's main
 // checkout, wherever the build is, and hands it the session's id. session-open.sh wrote the same id into the
-// build's marker, so the marker that carries it names the worktree.
+// build's marker, so the marker that carries it names the worktree. The worktrees of the server's own repo are
+// looked at, and every folder session-open.sh listed for this session, in any repo.
 export async function buildRoot({ dir = process.cwd(), session = process.env.CLAUDE_CODE_SESSION_ID, planFile } = {}) {
   if (!session) return dir;
-  const trees = [...((await ask('git', ['-C', dir, 'worktree', 'list', '--porcelain'])) || '').matchAll(/^worktree (.+)$/gm)].map((m) => m[1]);
+  const own = [...((await ask('git', ['-C', dir, 'worktree', 'list', '--porcelain'])) || '').matchAll(/^worktree (.+)$/gm)].map((m) => m[1]);
+  const trees = [...new Set([...own, ...(await listed(session))])];
   if (!trees.length) return dir;
   const owners = await Promise.all(trees.map(ownerOf));
   let mine = trees.filter((_, i) => owners[i] === session);
@@ -72,7 +89,7 @@ export async function buildRoot({ dir = process.cwd(), session = process.env.CLA
   }
   if (mine.length) return mine[0];
   if (trees.length > 1 || owners[0]) {
-    throw new PlanError('This session has no build open in any worktree of this repo, so there is no telling whose walk plan this is. Open the build with session-open.sh, or pass --plan.');
+    throw new PlanError('This session has no build open in any worktree of this repo, or in any folder session-open.sh listed for it, so there is no telling whose walk plan this is. Open the build with session-open.sh, or pass --plan.');
   }
   return dir;
 }

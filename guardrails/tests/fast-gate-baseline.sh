@@ -12,6 +12,7 @@
 
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d)
+export ATELIER_BUILDS_DIR="$ROOT/builds"   # never the real ~/.claude
 pass=0; fail=0
 ok() { echo "PASS fast-gate-baseline/$1"; pass=$((pass + 1)); }
 no() { echo "FAIL fast-gate-baseline/$1: $2"; fail=$((fail + 1)); }

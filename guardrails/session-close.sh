@@ -63,3 +63,13 @@ case "$state" in
 esac
 mv -f "$marker" "$a/session.closed.json" || exit 2
 echo "closed: $a/session.closed.json"
+# Take the folder off this session's list of builds (session-open.sh wrote it). Best effort.
+builds=${ATELIER_BUILDS_DIR:-$HOME/.claude/atelier-builds}
+case "$sid" in
+    *[!A-Za-z0-9._-]* | "") ;;
+    *)
+        if [ -f "$builds/$sid" ]; then
+            grep -vxF -- "$dir" "$builds/$sid" >"$builds/$sid.tmp" 2>/dev/null
+            if [ -s "$builds/$sid.tmp" ]; then mv -f "$builds/$sid.tmp" "$builds/$sid"; else rm -f "$builds/$sid.tmp" "$builds/$sid"; fi
+        fi ;;
+esac

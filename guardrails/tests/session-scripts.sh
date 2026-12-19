@@ -9,6 +9,7 @@
 
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d)
+export ATELIER_BUILDS_DIR="$ROOT/builds"   # session-open.sh lists each build here, never in the real ~/.claude
 pass=0; fail=0
 ok() { echo "PASS session-scripts/$1"; pass=$((pass + 1)); }
 no() { echo "FAIL session-scripts/$1: $2"; fail=$((fail + 1)); }
@@ -225,6 +226,25 @@ expect "archive: option worktree is archived like any other dir" \
 r2=$(newrepo); mkdir -p "$r2/.atelier/archive/old"; cp -R "$FIX/." "$r2/.atelier/archive/old/"
 m=$(missing_of "$r2")
 expect "archive: dod-check ignores what is under archive/" "$(grep -q '^- screenshots:' <<<"$m" && grep -q '^- critique:' <<<"$m" && grep -q '^- tests:' <<<"$m" && grep -q '^- assumptions:' <<<"$m"; echo $?)" "$m"
+
+# The list of builds per session, so the walk finds a build in another repo (render/src/worktree.mjs).
+rm -rf "$ATELIER_BUILDS_DIR"
+ra=$(newrepo); rb=$(newrepo)
+call "$ra" sess-L "$OPEN" SPEC.md feat/a; call "$ra" sess-L "$OPEN" SPEC.md feat/a2; call "$rb" sess-L "$OPEN" SPEC.md feat/b
+expect "builds list: each folder the session opened is listed once, under its id" \
+    "$([ "$(cat "$ATELIER_BUILDS_DIR/sess-L")" = "$(printf '%s\n%s' "$ra" "$rb")" ]; echo $?)" "$(cat "$ATELIER_BUILDS_DIR/sess-L" 2>&1)"
+call "$ra" sess-L "$CLOSE"
+expect "builds list: closing a build takes its folder off the list" "$([ "$(cat "$ATELIER_BUILDS_DIR/sess-L")" = "$rb" ]; echo $?)" "$(cat "$ATELIER_BUILDS_DIR/sess-L" 2>&1)"
+call "$rb" sess-L "$CLOSE"
+expect "builds list: the last close removes the session's file" "$([ ! -e "$ATELIER_BUILDS_DIR/sess-L" ]; echo $?)"
+call "$ra" sess-M "$OPEN" SPEC.md feat/m; call "$ra" sess-N "$CLOSE"
+expect "builds list: another session's close leaves the list alone" "$([ "$(cat "$ATELIER_BUILDS_DIR/sess-M")" = "$ra" ]; echo $?)"
+call "$ra" 'bad/../id' "$OPEN" SPEC.md feat/q
+expect "builds list: a session id that isn't a plain name writes nothing outside the list folder" "$([ "$(ls "$ATELIER_BUILDS_DIR" | tr '\n' ' ')" = "sess-M " ]; echo $?)" "$(ls -R "$ATELIER_BUILDS_DIR")"
+chmod 500 "$ATELIER_BUILDS_DIR"; rc=$(newrepo)
+call "$rc" sess-P "$OPEN" SPEC.md feat/p; code=$?
+expect "builds list: a list that can't be written never stops the open" "$([ $code -eq 0 ] && [ "$(sid_of "$rc")" = sess-P ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+chmod 700 "$ATELIER_BUILDS_DIR"
 
 echo "session-scripts: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

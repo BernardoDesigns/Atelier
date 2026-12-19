@@ -57,6 +57,7 @@ fi
 TSC_VERSION=$(node "$REALTSC" -v | sed "s/^Version //")
 
 ROOT=$(mktemp -d)
+export ATELIER_BUILDS_DIR="$ROOT/builds"   # never the real ~/.claude
 
 # mkproj <fixture-dir>: a git repo (one commit) from the fixture, with the real
 # tsc at node_modules/.bin/tsc. Sets R. node_modules is local to the repo, so the
