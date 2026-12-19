@@ -50,6 +50,8 @@ SUITES = {
         "render/", "global/", "README.md"] + CONTRACTS),
     "skills-taste-review": ("bash skills/taste-review/tests/check.sh", None, [
         "skills/", "taste-review/", "extras/", "guardrails/", "global/"] + CONTRACTS),
+    "skills-figma-seam": ("bash skills/figma-seam/tests/check.sh", None, [
+        "skills/figma-seam/", "commands/", "setup.sh", "README.md"]),
     "aurora-profiles": ("bash tests/aurora-profiles/check.sh", None, [
         "aurora-usage/", "tests/aurora-profiles/"]),
     "release-notes": ("bash tests/release-notes/check.sh", None, [

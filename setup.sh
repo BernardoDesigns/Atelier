@@ -131,14 +131,14 @@ link_into() {
     fi
 }
 
-# --- Skills: link spec and taste-review into ~/.claude/skills/, beside what's there ---
+# --- Skills: link spec, taste-review and figma-seam into ~/.claude/skills/, beside what's there ---
 # Same hazard as the atelier link: from a linked git worktree the links would
 # point at a folder that gets deleted, so they are not made there. A skipped
 # link warns and the script carries on.
 if [ "$IN_LINKED_WORKTREE" = 1 ]; then
-    echo "WARNING: $REPO_DIR is a linked git worktree, so the spec and taste-review skills were not linked into ~/.claude/skills. Run setup.sh from the main checkout for this step."
+    echo "WARNING: $REPO_DIR is a linked git worktree, so the spec, taste-review and figma-seam skills were not linked into ~/.claude/skills. Run setup.sh from the main checkout for this step."
 else
-    for SKILL in spec taste-review; do
+    for SKILL in spec taste-review figma-seam; do
         if link_into "$REPO_DIR/skills/$SKILL" "$CLAUDE_DIR/skills"; then
             echo "Done! ~/.claude/skills/$SKILL -> $REPO_DIR/skills/$SKILL"
         fi

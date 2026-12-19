@@ -94,6 +94,7 @@ When switching brands mid-session, re-run extraction from scratch. Don't carry o
 ## Figma Integration
 
 When working with Figma files:
+- In Claude Code, load the `figma-seam` skill before the first Figma call. It holds the route both ways, the host's `docs/figma.md` record and the known gotchas, and it wins where it is more specific than the lines below
 - Use the Figma MCP tools (`get_design_context`, `get_metadata`, `get_screenshot`) to read existing designs
 - Use `use_figma` from the Figma MCP to create or modify designs directly in Figma (load the `figma-use` skill first)
 - When creating components in Figma, always place them inside a Section or Frame — never on blank canvas
