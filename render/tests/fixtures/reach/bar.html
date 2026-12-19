@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><title>Bar</title>
+<style>
+  body { margin: 0; }
+  /* A desktop toolbar made to fit a phone by hiding what does not fit (failures.md F98). */
+  .bar { display: flex; overflow: hidden; white-space: nowrap; }
+  .bar button { flex: 0 0 120px; height: 44px; box-sizing: border-box; }
+</style></head>
+<body>
+  <div class="bar" id="tools">
+    <button id="t1">Text</button><button id="t2">Image</button><button id="t3">Link</button><button id="t4">List</button>
+    <button id="t5">Quote</button><button id="t6">Code</button><button id="t7">Undo</button><button id="t8">Publish</button>
+  </div>
+  <main><h1>Page</h1></main>
+</body></html>

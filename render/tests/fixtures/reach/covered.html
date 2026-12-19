@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><title>Covered</title>
+<style>
+  body { margin: 0; }
+  main { position: relative; padding: 24px; }
+  button { width: 120px; height: 40px; }
+  /* A see-through sheet left on top of Save: the button shows, and every click lands on the sheet. */
+  .top { position: relative; display: inline-block; }
+  .sheet { position: absolute; inset: 0; }
+  /* A badge over one corner of OK: most of the button still takes the click. */
+  .row { position: relative; margin-top: 120px; display: inline-block; }
+  .badge { position: absolute; right: -4px; top: -4px; width: 16px; height: 16px; background: #b00; }
+</style></head>
+<body><main>
+  <h1>Editor</h1>
+  <div class="top"><button id="save">Save</button><div class="sheet"></div></div>
+  <br>
+  <div class="row"><button id="ok">OK</button><span class="badge"></span></div>
+</main></body></html>

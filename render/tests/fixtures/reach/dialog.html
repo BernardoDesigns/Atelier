@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><title>Dialog</title>
+<style>
+  body { margin: 0; padding: 24px; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+</style></head>
+<body>
+  <main><h1>Dialog</h1><button id="behind">Behind</button><a id="also" href="/x">Also behind</a></main>
+  <dialog id="confirm"><p>Delete this page?</p><button id="yes">Delete</button><button id="no">Keep</button></dialog>
+  <script>document.getElementById('confirm').showModal();</script>
+</body></html>

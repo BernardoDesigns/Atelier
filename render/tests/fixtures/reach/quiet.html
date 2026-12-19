@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><title>Quiet</title>
+<style>
+  body { margin: 0; padding: 24px; }
+  header { position: sticky; top: 0; height: 56px; background: #fff; }
+  /* A checkbox hidden behind its own label, the usual custom control. */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tall { height: 3000px; }
+  .gone { display: none; }
+  .faint { visibility: hidden; }
+  .closed { position: fixed; left: -320px; top: 0; width: 300px; }
+</style></head>
+<body>
+  <header><a id="home" href="/">Home</a></header>
+  <main>
+    <h1>Quiet</h1>
+    <input id="agree" class="sr" type="checkbox"><label for="agree">I agree</label>
+    <button id="off" disabled>Off</button>
+    <button id="gone" class="gone">Gone</button>
+    <button id="faint" class="faint">Faint</button>
+    <div aria-hidden="true"><button id="copy" tabindex="-1">Copy</button></div>
+    <!-- A drawer that is closed the right way: off screen, and inert until it opens. -->
+    <nav class="closed" inert><a id="drawer-link" href="/a">A</a></nav>
+    <div class="tall"></div>
+    <button id="below">Far below the fold</button>
+  </main>
+</body></html>
