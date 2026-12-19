@@ -38,12 +38,13 @@ check "it says what it can't do" has "What it can't do"
 check "U9: legacy is never marked on a guess" has "never mark a part legacy on a guess"
 check "U28: the skill never rules on a contradiction" has "You never rule on one: each is the owner's call"
 check "U28: an unsettled one stays pending" has 'stays `pending`'
+check "U16: the review lines come from the owner" has "Ask the owner for the major lines"
 check "the Critic holds a build to legacy lines and rulings" in_file agents/critic.md 'docs/atelier-host.md'
 check "the Builder never copies a legacy part" in_file agents/builder.md 'a part it marks legacy is never copied'
 
 check "no em dashes" bash -c "! grep -q $'\u2014' '$skill' '$root/templates/atelier-host.md'"
 check "it names no slash command" bash -c "! grep -Eq '(^|[[:space:](\`\"])/[a-z]' '$skill'"
-check "the template has the ten sections in order" bash -c "grep '^## ' '$root/templates/atelier-host.md' | tr '\n' '|' | grep -qx '## Design system|## Approved and legacy|## Tokens|## Breakpoints|## Spacing scale|## Protected paths|## Commands|## Glossary|## Contradictions|## Team constraints|'"
+check "the template has the eleven sections in order" bash -c "grep '^## ' '$root/templates/atelier-host.md' | tr '\n' '|' | grep -qx '## Design system|## Approved and legacy|## Tokens|## Breakpoints|## Spacing scale|## Protected paths|## Commands|## Glossary|## Contradictions|## Review|## Team constraints|'"
 check "setup.sh links it" in_file setup.sh 'figma-seam host-setup; do'
 check "the Builder reads the host file" in_file agents/builder.md 'docs/atelier-host.md'
 check "the spec interview reads the host file" in_file disciplines/spec-writing.md 'docs/atelier-host.md'

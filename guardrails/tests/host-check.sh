@@ -33,11 +33,12 @@ if [ "$code" -eq 0 ] && jq -e '.breakpoints[1] == {name: "md", px: 768, host: "s
 else no "--json says what the file says" "$out"; fi
 if jq -e '.approved[0] == {part: "src/ui", why: "the wrappers every new screen uses"} and .legacy == [{part: "src/old-forms", instead: "src/ui"}]
     and .tokens == {use: "semantic", source: "src/theme.ts", never: "raw hex values"} and (.glossary | length) == 2
-    and .contradictions[1] == {topic: "Border grey", found: "#E5E5E5 and #E6E6E6 in src/theme.ts", ruling: "pending"}' <<<"$out" >/dev/null; then
-    ok "--json carries approved, legacy, tokens, glossary and contradictions (U9, U28)"
+    and .contradictions[1] == {topic: "Border grey", found: "#E5E5E5 and #E6E6E6 in src/theme.ts", ruling: "pending"}
+    and .review == {major: ["a payment total that can be misread"], quiet: [{path: "src/generated/**", why: "written by the API client generator"}], minorCap: 5}' <<<"$out" >/dev/null; then
+    ok "--json carries approved, legacy, tokens, glossary, contradictions and review (U9, U28, U16)"
 else no "--json carries U9 and U28" "$out"; fi
 use good-in-repo.md; hc docs/atelier-host.md --json
-if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == [] and .glossary == [] and .contradictions == [] and .tokens.never == null' <<<"$out" >/dev/null; then
+if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == [] and .glossary == [] and .contradictions == [] and .tokens.never == null and .review == {major: [], quiet: [], minorCap: 3}' <<<"$out" >/dev/null; then
     ok "--json keeps rem steps and None. as empty lists"
 else no "--json keeps rem steps" "$out"; fi
 
@@ -63,6 +64,8 @@ bad bad-legacy-no-instead "Approved and legacy: a line it doesn't know: - legacy
 bad bad-token-layer "Tokens: Use is semantic or primitive, not both"
 bad bad-contradiction-no-ruling "Contradictions: a line it doesn't know: - Border grey | found: two greys"
 bad bad-glossary "Glossary: a line it doesn't know: - Settle: mark a payment as cleared"
+bad bad-no-cap 'Review: one "- Minor cap: <n>" line'
+bad bad-quiet-outside "Review: quiet path ../shared/ leads out of the repo"
 hc docs/nosuch.md; want "a missing file is refused" 1 "can't read docs/nosuch.md"
 hc; want "no file is refused with the usage" 1 "host: usage:"
 
@@ -78,7 +81,8 @@ if grep -q '^Keep it small.$' "$R/AGENTS.md" && grep -Fq 'Atelier md = 768px (he
     && grep -Fq 'Tokens: use the semantic layer, from src/theme.ts. Never use raw hex values directly.' "$R/AGENTS.md" \
     && grep -Fq 'Settle means mark a payment as cleared' "$R/AGENTS.md" \
     && grep -Fq 'Card radius: 8px, the newer cards' "$R/AGENTS.md" \
-    && grep -Fq 'Border grey: pending, ask the owner before a build touches it' "$R/AGENTS.md"; then
+    && grep -Fq 'Border grey: pending, ask the owner before a build touches it' "$R/AGENTS.md" \
+    && grep -Fq 'Review: list at most 5 minor findings, the rest as a count. Major here also means: a payment total that can be misread. No minor or major findings on: src/generated/** (written by the API client generator).' "$R/AGENTS.md"; then
     ok "the block keeps the house rules and names the package, legacy, tokens, breakpoints, words, rulings and commands"
 else no "the block" "$(cat "$R/AGENTS.md")"; fi
 if jq -e '.protected == ["payments/", "billing/", "src/legacy/**"] and .note == "mine"' "$R/.claude/lane-rules.json" >/dev/null \

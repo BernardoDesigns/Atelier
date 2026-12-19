@@ -6,7 +6,7 @@
     python3 -I -B host-check.py docs/atelier-host.md --write    check it, then write the AGENTS.md
                                                                 block and the lane rules
 Run from the host repo's root. The shape is templates/atelier-host.md. It checks:
-  - the ten sections, in order, with no placeholder or template comment left;
+  - the eleven sections, in order, with no placeholder or template comment left;
   - the design system's kind, its package (name@range), its wrappers folder and where parts are
     looked up (storybook, an https link or a path in the repo);
   - U9: at least one approved part with a reason, legacy parts each with what to use instead, a part
@@ -18,6 +18,8 @@ Run from the host repo's root. The shape is templates/atelier-host.md. It checks
   - the five commands, with Build never none; a glossary, or "None.";
   - U28: contradictions, each with what was found and a ruling or "pending", or "None found.";
     pending ones are counted in a note, never refused;
+  - U16: review lines, each "- major: <what>", "- quiet: <path> | why: <reason>" inside the repo,
+    and one "- Minor cap: <n>" from 1 to 20;
   - team constraints, or "None.".
 --write puts a block between "<!-- atelier:host start" and "<!-- atelier:host end -->" in AGENTS.md
 (made when missing, the rest of the file kept) and adds the protected paths to the "protected" list
@@ -35,7 +37,7 @@ import sys
 import time
 
 SECTIONS = ["Design system", "Approved and legacy", "Tokens", "Breakpoints", "Spacing scale",
-            "Protected paths", "Commands", "Glossary", "Contradictions", "Team constraints"]
+            "Protected paths", "Commands", "Glossary", "Contradictions", "Review", "Team constraints"]
 DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
 KINDS = ["package", "in-repo", "none"]
 SPACING = ["Unit", "Scale", "Source"]
@@ -43,6 +45,9 @@ TOKENS = ["Use", "Source", "Never"]
 APPROVED = re.compile(r"- approved: (\S.*?) \| why: (\S.*)")
 LEGACY = re.compile(r"- legacy: (\S.*?) \| instead: (\S.*)")
 TERM = re.compile(r"- (\S.*?) \| means: (\S.*)")
+MAJOR = re.compile(r"- major: (\S.*)")
+QUIET = re.compile(r"- quiet: (\S.*?) \| why: (\S.*)")
+CAP = re.compile(r"- Minor cap: (\d+)")
 CONTRA = re.compile(r"- (\S.*?) \| found: (\S.*?) \| ruling: (\S.*)")
 COMMANDS = ["Lint", "Typecheck", "Test", "E2E", "Build"]
 NAMES = ["sm", "md", "lg"]
@@ -50,7 +55,7 @@ BREAKPOINT = re.compile(r"- (sm|md|lg) = (\d+)px \| host: (\S.*)")
 PROTECTED = re.compile(r"- (\S.*?) \| why: (\S.*)")
 PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@\S+")
 START, END = "<!-- atelier:host start", "<!-- atelier:host end -->"
-ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: six sections in order, every "
+ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: eleven sections in order, every "
            "field filled, an approved part, a token layer, three breakpoints in px widest last, a scale of three or more steps, and "
            "paths that exist inside this repo.")
 
@@ -239,6 +244,25 @@ def check(path):
         notes.append("host: note: %d contradiction%s waiting on the owner's ruling: %s"
                      % (len(pending), "" if len(pending) == 1 else "s", "; ".join(pending)))
 
+    review = {"major": [], "quiet": [], "minorCap": None}
+    for line in secs.get("Review", []):
+        m, q, c = MAJOR.fullmatch(line), QUIET.fullmatch(line), CAP.fullmatch(line)
+        if m:
+            review["major"].append(m.group(1))
+        elif q:
+            if not inside(q.group(1)):
+                problems.append("Review: quiet path %s leads out of the repo" % q.group(1))
+            review["quiet"].append({"path": q.group(1), "why": q.group(2)})
+        elif c and review["minorCap"] is None:
+            review["minorCap"] = int(c.group(1))
+        else:
+            problems.append("Review: a line it doesn't know: " + line)
+    if review["minorCap"] is None:
+        problems.append('Review: one "- Minor cap: <n>" line, 5 unless the owner says otherwise')
+    elif not 1 <= review["minorCap"] <= 20:
+        problems.append("Review: Minor cap is from 1 to 20, not %d" % review["minorCap"])
+    data["review"] = review
+
     team = none_or_list(secs.get("Team constraints", []), re.compile(r"- (\S.*)"),
                         "Team constraints", problems)
     data["team"] = [m.group(1) for m in team]
@@ -286,6 +310,12 @@ def addendum(data, path):
     for c in data["contradictions"]:
         lines.append("- %s: %s" % (c["topic"], "pending, ask the owner before a build touches it (found: %s)."
                                    % c["found"] if c["ruling"] == "pending" else c["ruling"]))
+    rv = data["review"]
+    lines.append("- Review: list at most %d minor findings, the rest as a count.%s%s" % (
+        rv["minorCap"],
+        " Major here also means: %s." % "; ".join(rv["major"]) if rv["major"] else "",
+        " No minor or major findings on: %s." % "; ".join(
+            "%s (%s)" % (q["path"], q["why"]) for q in rv["quiet"]) if rv["quiet"] else ""))
     lines += ["- Team: " + t for t in data["team"]]
     return "\n".join(lines + [END])
 

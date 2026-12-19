@@ -64,13 +64,13 @@ template_headings() {
 # Evidence kinds: Screenshot, Diff, Frames (a contact sheet, a frame file or a reduced-run frame), Walk (a walk step shot). Gate rows: G1 to G10 (old shape)
 # or G1 to G11 with a Motion section after Spec drift. A gate score is 1 to 5; G11 alone may be n/a.
 validate_critique() {
-  local vc_rc=0 req both=${2-} dir=${3-} spec=${4-} code=${5-} exc="" sketch=""
+  local vc_rc=0 req both=${2-} dir=${3-} spec=${4-} code=${5-} cap=${6-} exc="" sketch=""
   # N12: the folder the SPEC's Sketch: line names. None, a missing line or a missing SPEC leaves it empty.
   [ -z "$spec" ] || sketch=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$spec" 2>/dev/null | head -1)
   req=$(template_headings | paste -sd'|' -)
   # The motion checks the SPEC's G11 line excepts, from the reader the stop hook and the harness use.
   [ -z "$spec" ] || exc=$(bash "$ROOT/guardrails/spec-exceptions.sh" "$spec" --motion | cut -f1 | paste -sd'|' -)
-  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v need_sketch="$sketch" -v exc="$exc" -v code="$code" '
+  awk -v req="$req" -v need_both="${both:+1}" -v need_dir="$dir" -v need_sketch="$sketch" -v exc="$exc" -v code="$code" -v cap="$cap" '
     function fail(m) { print "  " m; bad = 1 }
     # A Frames line in the wrong shape is told which shapes count, not only that evidence is missing.
     function noev(f) { fail("finding " f " has no evidence line (Screenshot, Diff, Frames or Walk)" (badframes[f] ? ". A Frames line ends .sheet.png, .f<n>.png, .reduced-first.png or .reduced-last.png" : "")) }
@@ -137,6 +137,7 @@ validate_critique() {
       curheavy = ($0 ~ /^[0-9]+\. Severity: (blocker|major)\./) ? 1 : 0
       fheavy[nf] = curheavy
       if (curheavy) heavy = 1
+      if ($0 ~ /^[0-9]+\. Severity: minor\./) nminor++
       # U14: a broken promise is at least major and tagged Spec gap, whatever the SPEC allowed.
       if ($0 ~ /breaks the promise/ && $0 !~ /^[0-9]+\. Severity: (blocker|major)\. Spec gap: breaks the promise "[^"]+"/)
         fail("finding " nf " breaks a promise: write it as Severity: major. Spec gap: breaks the promise \"<promise>\". <reason>")
@@ -144,6 +145,11 @@ validate_critique() {
     }
     # Motion-lab finding 30: a clean pass says so on purpose, in one line, and has no numbered findings.
     sec == "Findings" && /^Findings: none[ ]*$/ { fnone++; next }
+    # U16: a host review file caps the minor findings listed; the rest are a count.
+    sec == "Findings" && /^Minor not listed:/ {
+      if ($0 !~ /^Minor not listed: [1-9][0-9]*[ ]*$/) fail("write the count as Minor not listed: <n>, n at least 1")
+      next
+    }
     sec == "Trace" && /^\|/ {
       trowtext = $0; gsub(/\\\|/, "\001", trowtext)
       tcells = split(trowtext, ta, "|")
@@ -324,6 +330,7 @@ validate_critique() {
       else for (i = 1; i <= n; i++) if (H[i] != R[i]) fail("heading " i " is \"" H[i] "\", expected \"" R[i] "\"")
       # A critique with nothing in Findings is an accident unless it says so. Saying so is for a pass only:
       # a revise needs the blocker, major or low principle that holds the build back, as a numbered finding.
+      if (cap != "" && nminor > cap + 0) fail(nminor " minor findings listed, and this host caps them at " cap ": list the " cap " that matter most and write the rest as Minor not listed: <count>")
       if (fnone && nf > 0) fail("the Findings section says Findings: none and also has numbered findings")
       else if (fnone && verdict != "pass") fail("Findings: none goes with Verdict: pass only: a revise names what holds the build back as a numbered finding")
       else if (nf < 1 && !fnone) fail("no numbered findings. A pass with nothing wrong writes the one line Findings: none under ## Findings")
@@ -595,17 +602,19 @@ if [ "${1-}" = "--validate-critique" ]; then
   # --direction <path>: the SPEC has a Direction: line, so the Direction section is required.
   # --spec <path>: the SPEC, so a failed motion check its G11 line excepts needs no finding.
   # --code-only: the logic lane's critique, made from the diff with no render.
-  vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""; vc_code=""
+  # --minor-cap <n>: the host review file's cap on minor findings listed (U16).
+  vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""; vc_code=""; vc_cap=""
   shift 2
   while [ $# -gt 0 ]; do
     case "$1" in
       --direction) vc_dir=${2:?direction file path required}; shift 2 ;;
       --spec) vc_spec=${2:?SPEC path required}; shift 2 ;;
       --code-only) vc_code=1; shift ;;
+      --minor-cap) vc_cap=${2:?minor cap required}; shift 2 ;;
       *) vc_both=$1; shift ;;
     esac
   done
-  validate_critique "$vc_file" "$vc_both" "$vc_dir" "$vc_spec" "$vc_code"
+  validate_critique "$vc_file" "$vc_both" "$vc_dir" "$vc_spec" "$vc_code" "$vc_cap"
   exit $?
 fi
 if [ "${1-}" = "--validate-ranking" ]; then
@@ -790,6 +799,18 @@ for lbad in "library-value:is not a value the entry touch-target-size recommends
     bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$HERE/check.sh" "$FIX/critique-bad-${lbad%%:*}.md" "${lbad#*:}"
 done
+# U16: the host review file caps the minor findings listed; the rest are a count.
+check "validator: five minor findings and a count pass under a cap of 5" \
+  bash "$HERE/check.sh" --validate-critique "$FIX/critique-good-minor-cap.md" --minor-cap 5
+check "validator: six minor findings under a cap of 5 fail for exactly that reason" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1" --minor-cap 5); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "6 minor findings listed, and this host caps them at 5"' "$HERE/check.sh" "$FIX/critique-minor-over-cap.md"
+check "validator: with no cap, six minor findings still pass" \
+  bash "$HERE/check.sh" --validate-critique "$FIX/critique-minor-over-cap.md"
+check "validator: a count that is not a number is refused" \
+  bash -c 'sed "s/Minor not listed: 3/Minor not listed: some/" "$1" > "$2"; out=$(bash "$0" --validate-critique "$2"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "write the count as Minor not listed: <n>"' "$HERE/check.sh" "$FIX/critique-good-minor-cap.md" "$(mktemp)"
+check "critic: the host review file's major lines, quiet paths and minor cap" \
+  bash -c 'grep -Fq "its \`Review\` section" "$0" && grep -Fq "only ever raise a finding to \`major\`" "$0" \
+    && grep -Fq "a \`blocker\` there still stands" "$0" && grep -Fq "Minor not listed: <count>" "$0"' "$CRITIC"
 # U9 and U28: the host file's legacy lines, token layer and rulings bind the Critic.
 check "critic: a legacy part, a token past the layer or a ruled contradiction broken is at least major, a pending one only a question" \
   bash -c 'grep -Fq "a build that copies a part its \`Approved and legacy\` section marks legacy" "$0" \
