@@ -11,7 +11,15 @@ Core task done when: Saved. Overdue alerts: email only.
 When more than one thing must be on the screen, quote each one and join them with " + ", for example: Core task done when: "Quoted from source" + "Answering as of January 10, 2026". Every quoted string has to be on the page at once. On the page means in view and not cut off: text further down the page, or waiting behind a clip edge, counts only once the walk has scrolled it into sight, so a done-when can name text that a scroll reveals.
 The gate refuses a new SPEC with no Core task line. An older SPEC without one still builds, and is simply not walked.
 A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk.
-If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state. -->
+If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state.
+If the model also does something on its own (files, sends, changes, deletes), an AI actions block follows that line, one line per action, then the never list and the unsure rule:
+AI actions:
+- tags the thread with its topic | narrow, reversible | runs, then reports
+- closes every thread the summary calls resolved | broad, reversible | shows the plan, then waits
+- emails the customer a recap | irreversible | the person starts it
+Never: touches a thread under legal hold
+Unsure: asks with options
+Autonomy matches reversibility: a looser step than the one shown for that reach and undo is refused, a stricter one is fine. States to cover then gets "action log", and "undo window" when any action can be undone. -->
 
 ## User and core tension
 

@@ -29,6 +29,16 @@ One more line is said out loud with them, under the title and above ## Goal:
 The user handed the pick of that list to the interviewer right after the full list was shown.
 Only the words "your picks" do that, so they have to be between the quotes.
 The gate checks the form. Whether the list was shown is in the transcript, not in the SPEC.
+
+An AI that acts (files, sends, changes, deletes) carries an AI actions block under Goal (U15):
+    AI actions:
+    - <action> | narrow, reversible | runs, then reports
+    - <action> | broad, reversible | shows the plan, then waits
+    - <action> | irreversible | the person starts it
+    Never: <what the model never does>
+    Unsure: asks with options
+A stricter step than the one its reach and undo call for is allowed, a looser one is not. States to cover
+then lists "action log", and "undo window" too when any action can be undone.
 """
 
 import hashlib
@@ -374,6 +384,74 @@ def button_gate(body):
     return []
 
 
+# U15: an AI that acts. Each action says how far it reaches and whether it can be undone, and its
+# autonomy matches: narrow and reversible runs then reports, broad and reversible shows its plan and
+# waits, irreversible is started by the person every time. A stricter step is always allowed.
+ACTIONS_HEAD = "AI actions:"
+ACTION_RE = re.compile(r"- (?P<act>[^|]+?) \| (?:(?P<reach>narrow|broad), reversible|(?P<irr>irreversible)) \| "
+                       r"(?P<then>runs, then reports|shows the plan, then waits|the person starts it)")
+THEN_LEVEL = {"runs, then reports": 0, "shows the plan, then waits": 1, "the person starts it": 2}
+UNSURE = "Unsure: asks with options"
+ACTION_STATES = ["action log", "undo window"]
+
+
+def actions_block(body):
+    """The lines of the AI actions block under Goal: from its heading to the first blank line, or None."""
+    goal = body.get("Goal", [])
+    heads = [i for i, l in enumerate(goal) if l.strip() == ACTIONS_HEAD]
+    if not heads:
+        return None
+    out = []
+    for l in goal[heads[0] + 1:]:
+        if not l.strip():
+            break
+        out.append(l.strip())
+    return out
+
+
+def actions_gate(body):
+    """U15: the AI actions block, when the model does something (files, sends, changes, deletes)."""
+    block = actions_block(body)
+    if block is None:
+        return []
+    problems = []
+    button = [l.strip() for l in body.get("Goal", []) if l.strip().startswith("Button version:")]
+    m = BUTTON_RE.fullmatch(button[0]) if button else None
+    if not m or m.group("model").strip().rstrip(".") == NO_MODEL:
+        problems.append("Goal: an AI that acts needs the Button version line, with what the model is needed for")
+    acts = [l for l in block if l.startswith("- ")]
+    if not acts:
+        problems.append("Goal: AI actions needs one line per action, '- <action> | narrow, reversible | runs, then reports'")
+    reversible = False
+    for line in acts:
+        a = ACTION_RE.fullmatch(line)
+        if not a:
+            problems.append("Goal: write the action as '- <action> | <narrow or broad>, reversible | <then>' or"
+                            " '- <action> | irreversible | the person starts it': " + line)
+            continue
+        if not real_reason(a.group("act")):
+            problems.append("Goal: name the action in three words or more: " + line)
+        need = 2 if a.group("irr") else (1 if a.group("reach") == "broad" else 0)
+        reversible = reversible or not a.group("irr")
+        if THEN_LEVEL[a.group("then")] < need:
+            want = [k for k, v in THEN_LEVEL.items() if v == need][0]
+            problems.append(f"Goal: autonomy has to match reversibility, this one is '{want}' at the least: " + line)
+    nevers = [l for l in block if l.startswith("Never:")]
+    if not nevers or not all(real_reason(l[len("Never:"):]) for l in nevers):
+        problems.append("Goal: AI actions needs at least one 'Never: <what the model never does>' line, three words or more")
+    if UNSURE not in block:
+        problems.append("Goal: AI actions needs the line '" + UNSURE + "'")
+    for l in block:
+        if not (l.startswith("- ") or l.startswith("Never:") or l == UNSURE):
+            problems.append("Goal: not an AI actions line (an action, a Never: line or the Unsure line): " + l)
+    names = state_names(body)
+    for st in ACTION_STATES[: 2 if reversible else 1]:
+        if st not in names:
+            problems.append(f"States to cover: an AI that acts renders '{st}'" +
+                            (", since an action can be undone" if st == "undo window" else ""))
+    return problems
+
+
 def data_gate(body):
     """Data to cover rule from SKILL.md: returns what is wrong with the block."""
     lines = meaningful(body.get("Data to cover", []))
@@ -544,6 +622,7 @@ def spec_gate(text, need_promises=True):
     missing.extend(goal_gate(body, need_task=need_promises)[0])
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
+    missing.extend(actions_gate(body))
     missing.extend(split_gate(body))
     missing.extend(gate_exceptions(body)[0])
     missing.extend(state_exceptions(body)[0])

@@ -29,12 +29,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The Critic looks the standard up before it grades a finding on one, and the finding carries its `Library:` line above the evidence. A value no entry covers is `minor` unless a criterion or the host's own system names it.
   - Eames and Rand have a line under Disciplines, and the Design Director keeps values off the triage card. On claude.ai, where the library isn't bundled, the line is dropped.
   - A new check, `patterns-library/cite.py`, holds a `Library:` line to the entry it names: the entry exists, the value is one its Recommendation by context table gives, the source is on that value's row, and the date is the entry's own verified date. The spec gate runs it on every `Library:` line in a SPEC, and the critique validator on every one in Findings.
+- An AI that acts gets an AI actions block in its SPEC (U15, last of four v2.7.0 PRs). When the model files, sends, changes or deletes something on its own, the spec interview asks first who does it by hand today and what rule they follow that isn't written down, then writes one line per action under the `Button version:` line.
+  - Each line says how far the action reaches and whether it can be undone, and its autonomy matches: narrow and reversible runs, then reports; broad and reversible shows the plan, then waits; irreversible is started by the person every time. A stricter step is fine, a looser one is refused.
+  - The block keeps a never list (`Never:` lines, from the unwritten rules) and the line `Unsure: asks with options`.
+  - Two more states to render: `action log`, and `undo window` when any action can be undone.
+  - The spec gate checks the block. The Critic holds the build to it: an action looser than its line is a `blocker`, an action no line names or a broken `Never:` line is at least `major`.
+  - Not proven yet: the first real ticket where the AI acts. Canon is the likely first.
 
 ### Rivals
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | Agents cite a Patterns Library entry for a design standard, and a check holds the line to the entry | The agent gives the number from memory, and the owner catches a wrong one if they know it | not tested, it needs real SPECs and critiques counted: standards quoted from memory before and after, and wrong values that reached a PR. Fifteen made-up lines show the check passes a line copied from the entry and refuses a value the entry doesn't give, a source not on that row, a date that isn't the entry's, an entry that doesn't exist and a line out of form, in the library suite, the spec gate and the critique validator. One entry so far, so most standards still come back `not from the library` | One read of an entry per standard, and one line in the SPEC or the finding. A missing entry costs a `Not found:` line and a value marked as memory |
+| An AI that acts has an AI actions block: autonomy matched to reversibility, a never list, ask when unsure, an action log and an undo window (U15) | The SPEC's acceptance criteria say what the model may do, and the Critic reads them like any other | not tested, no host ticket has had a model that acts yet. Eleven made-up SPECs show the gate passes a full block, a stricter step and an all-irreversible block with no undo window, and refuses each of eight gaps | One interview question and a few SPEC lines per action. Two more states to render |
 
 ## [2.6.2] - 2026-12-19
 

@@ -790,6 +790,11 @@ for lbad in "library-value:is not a value the entry touch-target-size recommends
     bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$HERE/check.sh" "$FIX/critique-bad-${lbad%%:*}.md" "${lbad#*:}"
 done
+# U15: an AI that acts. The Critic holds the build to the SPEC's AI actions block.
+check "critic: an action looser than its AI actions line is a blocker, an unnamed action or a broken Never at least major" \
+  bash -c 'grep -Fq "When the SPEC'"'"'s Goal carries an \`AI actions:\` block, hold the build to each line" "$0" \
+    && grep -Fq "is a \`blocker\`, because the person loses control of something they can'"'"'t take back" "$0" \
+    && grep -Fq "or a \`Never:\` line it breaks, is at least \`major\`" "$0"' "$CRITIC"
 check "direction-check: the good fixture passes" bash -c '[ "$(bash "$0" "$1")" = "direction: ok" ]' "$DIRCHECK" "$FIX/direction/good.md"
 for dbad in "mood-two-sentences:## Mood holds 2 sentences" "color-no-place:is not a color with its place" "four-motifs:## Motifs has 4 lines" "four-never:## Never has 4 lines" \
     "type-no-limits:is not a face with its job and limits" "no-type:they must be ## Mood, ## Palette, ## Type, ## Light and motion" \
