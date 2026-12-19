@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><title>Lost</title>
+<style>
+  body { margin: 0; padding: 24px; }
+  /* No size: an icon link whose icon never loaded, and a button squeezed to nothing. */
+  #flat { width: 0; height: 0; padding: 0; border: 0; overflow: hidden; }
+  /* Off screen: a menu parked to the left of the page, and a fixed button above the window. */
+  #parked { position: absolute; left: -9999px; }
+  #above { position: fixed; top: -200px; left: 0; }
+  /* A skip link is parked the same way, and comes back when it has focus. */
+  #skip { position: absolute; left: -9999px; }
+  #skip:focus { left: 8px; top: 8px; }
+</style></head>
+<body>
+  <a id="skip" href="#main">Skip to content</a>
+  <main id="main">
+    <h1>Lost</h1>
+    <a id="ghost" href="/settings" aria-label="Settings"></a>
+    <button id="flat">Flat</button>
+    <a id="parked" href="/menu">Menu</a>
+    <button id="above">Above</button>
+    <button id="fine">Fine</button>
+  </main>
+</body></html>

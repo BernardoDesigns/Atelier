@@ -12,6 +12,9 @@
 //       "overflowX": n,          // only on shots with a PNG: px the document is wider than the viewport, 0 when none
 //       "overflowBy": "<desc>",   // only when overflowX > 0 and an element could be named
 //       "focusOnLoad": "<desc>",  // only when the page loaded with this element showing as focused; never on a story
+//       "unreachable": [ { "element": "<desc>", "why": "covered by <desc>" | "no size" | "off screen" | "cut off by <desc>" } ],
+//                                // only when a control is drawn and cannot be reached (reach.mjs); at most 20,
+//                                // with "unreachableMore": n for the rest. A warning, never a failure.
 //       "path2x": "<state>.<theme>.<bp>@2x.png",  // only for a target with "scale": 2 whose 2x still was taken
 //       "error2x": "<reason>",   // only when that 2x still failed; status stays as the 1x shot set it
 //       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
@@ -21,6 +24,8 @@
 //   "crossState": "cross-state.md",  // the cross-state table beside this file (see elements.mjs)
 //   "warnings": ["<a>.png is pixel-identical to <b>.png: ..."],  // only when two states of one theme and bp gave the same PNG,
 //                                // or "<state> loads with a focus ring on <desc>, ...", one per state and element
+//                                // or "<state>: <desc> is drawn but cannot be reached at <bps>: <why> ...", one per
+//                                // state, control and reason, 12 at most and then a count of the rest
 //                                // a shot whose setup scrolled also carries "scrollY": n, where the page stood
 //   "motion": { "transitions": n, "checks": { "<check>": { "pass": n, "fail": n, "not-checked": n } } }
 //                                // only when the plan has a target with a `motion` key

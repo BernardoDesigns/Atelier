@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `guardrails/tests/run.sh` keeps every block and deny from the hook fixtures and prints one `accepts:` line per hook. The new `guardrails/tests/accepts.sh` makes 16 gates that are plain scripts refuse, on their bad fixtures where they have them: the floor, status, sketch, direction and SPEC gates, the kill-line and verdict parsers, the transcript check and eight more.
   - No message changes yet. Every gate is on `guardrails/tests/accepts.allow` today, so the check passes, and the list only shrinks: a gate still on it after its refusals all carry the line fails the check.
   - What it cannot see: a refusal that no fixture or case reaches.
+- The render names controls that are drawn and cannot be reached (C98, the render half; the owner's pick on 2026-12-18). It is a warning in the manifest, like `focusOnLoad`, and never fails a render. (#195)
+  - For each state, theme and width, a shot lists under `unreachable` every control that is covered by another element, has no size, sits off screen, or is cut off by a box that hides its overflow and does not scroll. `warnings` gets one line per state, control and reason, and says at which widths: a toolbar that hides its last tools on a phone reads "cannot be reached at sm".
+  - A bar that swipes stays quiet, since a swipe is a path (C100). So do hidden, disabled and inert controls, a checkbox reached through its label, a skip link that shows on focus, and the page behind an open modal dialog.
+  - What it cannot see: whether a control does anything when it is used. That is the walk half, which is not built. It also cannot see a control drawn on a canvas, anything in an iframe, or a cover that only appears on hover.
+  - It runs last on each page, after the picture and axe, so no picture changes.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The render names controls that cannot be reached (C98, #195) | The Critic and the owner look at the stills | not tested, it needs a real build with a covered or cut off control that the stills did not give away. The fixtures in `render/tests/reach.spec.mjs` only show it finds the planted ones | One page script per shot, after the picture |
+| A gate's refusal says what it would accept (C101, #192 to #194) | The refusal says what is wrong | not tested, it needs a count of second tries after a refusal, before and after | One more line per refusal |
 
 ### Changed
 

@@ -12,6 +12,7 @@ import { runMotion, motionSkipped, motionUnsupported, scrollTo, hoverStep, press
 import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 import { applyExceptions } from './exceptions.mjs';
 import { checkServer } from './worktree.mjs';
+import { UNREACHABLE, reachWarnings } from './reach.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -607,6 +608,15 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                   shot.error = `axe failed: ${String(err.message).split('\n')[0]}`;
                 }
               }
+              // Controls that are drawn and cannot be reached (reach.mjs). Last, because it scrolls the page.
+              // A warning only: a page that breaks the measurement gets no list, never a failed shot.
+              if (shot.status === 'ok') {
+                const reach = await page.evaluate(UNREACHABLE).catch(() => null);
+                if (reach && reach.list.length) {
+                  shot.unreachable = reach.list;
+                  if (reach.more) shot.unreachableMore = reach.more;
+                }
+              }
             }
           } finally {
             await page.close();
@@ -672,6 +682,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
     const [state, el] = JSON.parse(key);
     warnings.push(`${state} loads with a focus ring on ${el}, before anyone touched the page (${paths.length} shots, first ${paths[0]}). Don't move focus on page load, unless the SPEC asks for it (failures.md F93).`);
   }
+  warnings.push(...reachWarnings(shots));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);
   const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
