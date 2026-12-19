@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-18
+
+What the first day on 2.6.0 turned up, from real rounds on the portfolio. A refusal now says what would be accepted: every gate, 21 in all, ends its refusal with one `Accepts:` line, and a test keeps it that way. Replies typed on a phone are read as people write them: a pick said in a plain sentence counts in a sketch round, and the words "your picks" hand over a list that was shown in full. The render warns about a control that is drawn and cannot be reached: covered, no size, off screen, or cut off by a box that does not scroll. Eames gains a sixth principle and four sections from the owner's own copy of the skill, and its small screens rule is now "Cut first, then swipe". The second December 18 audit of the portfolio PRs lands as seven conventions (C98 to C104), four traps (F95 to F98) and one taste item (T51), all drafts. A patch release: nothing stops working after a `git pull`, and `setup.sh` needs no re-run. No rule got stricter, with two exceptions: a sketch record's `Source:` or `from:` path that leads out of the repo is now refused, and an `Approved as shown:` line in a SPEC has to quote the words "your picks". The claude.ai zips pick up the Eames changes at the next `packaging/build.sh`. Five rows in the Rivals table, all `not tested`. Not built: the walk half of C98, which is the only thing that can tell a control that is visible and does nothing. PRs #187 to #196.
+
 ### Added
 
 - Portfolio findings, part 4: the kept findings of the second December 18 audit of the portfolio PRs, all drafts until a taste review. The wording is an agent's, and the verdicts are the owner's. (#191)
@@ -22,13 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A bar that swipes stays quiet, since a swipe is a path (C100). So do hidden, disabled and inert controls, a checkbox reached through its label, a skip link that shows on focus, and the page behind an open modal dialog.
   - What it cannot see: whether a control does anything when it is used. That is the walk half, which is not built. It also cannot see a control drawn on a canvas, anything in an iframe, or a cover that only appears on hover.
   - It runs last on each page, after the picture and axe, so no picture changes.
-
-### Rivals
-
-| Mechanism | Plain version | Result | Cost |
-|---|---|---|---|
-| The render names controls that cannot be reached (C98, #195) | The Critic and the owner look at the stills | not tested, it needs a real build with a covered or cut off control that the stills did not give away. The fixtures in `render/tests/reach.spec.mjs` only show it finds the planted ones | One page script per shot, after the picture |
-| A gate's refusal says what it would accept (C101, #192 to #194) | The refusal says what is wrong | not tested, it needs a count of second tries after a refusal, before and after | One more line per refusal |
 
 ### Changed
 
@@ -50,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Still refused: a handover of a list that was only summarised, counted, linked, shown in another thread, or changed after it was shown. After part of a list, only the lines shown are approved. A plain "no strong view" is still no decision.
   - A handover never opens a protected path, confirms a fixture source or writes a gate exception.
   - `check_transcript.py` check 7 follows the same rule: a handover has to answer a message with the full list in it, the SPEC has to record it in the user's words, and nothing may sit under the heading that was not shown.
-- Spec interview: only the words "your picks" hand a list over (the owner's call, 2026-12-18, narrowing #189). Any case counts, alone or inside a short reply like "ok your picks".
+- Spec interview: only the words "your picks" hand a list over (the owner's call, 2026-12-18, narrowing #189). Any case counts, alone or inside a short reply like "ok your picks". (#190)
   - "Your call", "go with your recommendation" and "whatever you think" are non-decisions again for the acceptance criteria and the states, even right after the full list. The list is shown and you are asked again, as before #189.
   - `spec_gate.py` refuses an `Approved as shown:` line whose quoted words do not have "your picks" in them. `check_transcript.py` check 7 reads the other wordings as no decision, anywhere in a reply that does not open with a yes.
   - The hand-made sample `bad-criteria-no-yes.jsonl` is back to its reply from before #189. Everything else from #189 stays.
@@ -59,6 +56,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `agents/tests/parse-kill-lines.sh` reads a pick said in a sentence: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick` and `going with`. It keeps that option and kills every option with no line of its own, each with the reason exactly as written, typos included. Other talk in the same reply is left out when it names no option and at least one line parsed, and each line left out is named on stderr. Still refused: a pick with no reason, two picks, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between (it may be the rest of the reason). After a reply is read, whoever runs the round shows back the lines that were recorded and the lines left out.
   - `guardrails/sketch-check.py`: a flat pick's `Source:` may be a file anywhere inside the host repo, such as the story it was drawn in, and one `Shared: <note>` line under Options may say what every option has in common. A path that leads out of the repo is now refused for `Source:` and for an existing component's `from:`, which used to take any path that existed.
   - `disciplines/sketch-round.md`: a sheet that the cloud side or another thread has to see is committed and pushed in the host's `docs/sketches/<surface>/`, because a file sent from a session on the Mac does not reach a project thread.
+- README catches up with this release: the release note, the `Accepts:` line under Guardrails, the render's reach warning, and "your picks" under the spec skill. `.github/ci/render-times.json` is refreshed from the latest green run on `main`, so the new reach tests are in the shard split. (#196)
+
+### Rivals
+
+Every mechanism this release adds. All five say `not tested`: each has tests that show it does what it says on made-up cases, and nothing yet that sets it beside the plain version on real work. The render warning has not run on a real host build. The owner chose to let it ship that way (2026-12-18). New rules in the contract files are not mechanisms and have no row.
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| A gate's refusal says what it would accept, and a test holds every gate to it (C101, #192 to #194) | The refusal says what is wrong | not tested, it needs a count of second tries after a refusal, before and after. The test reaches 213 refusals across 21 gates, and all carry the line | One more line per refusal |
+| The render names controls that cannot be reached (C98, #195) | The Critic and the owner look at the stills | not tested, it needs a real build with a covered or cut off control that the stills did not give away. The fixtures in `render/tests/reach.spec.mjs` only show it finds the planted ones. On 36 other fixture pages it warned on 2, both with a layer planted over the main button | One page script per shot, after the picture, not timed |
+| A pick said in a sentence is read (#188) | Only `keep` and `kill` lines are read, and anything else refuses the whole reply | not tested, it needs real replies counted: how many parse now, and how many are read wrong. It came from one real reply that was refused whole | None per run. A reply with other talk in it gets one line back for each line left out |
+| "Your picks" hands over a list shown in full (#189, #190) | Every list needs a yes in the owner's own words | not tested, it needs handed over lists followed to see how many the owner later changes | One line in the SPEC per handover |
+| The sketch record refuses a path that leads out of the repo (#188) | Any path that exists is taken | not tested, no real sketch record has pointed outside its repo. On planted records it refuses the path for `Source:` and for `from:` | One path check per line, not timed |
 
 ## [2.6.0] - 2026-12-18
 
@@ -643,6 +653,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.6.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.1
 [2.6.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.0
 [2.5.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.5.0
 [2.4.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.4.0
