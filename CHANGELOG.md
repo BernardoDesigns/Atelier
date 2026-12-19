@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Four gotchas the portfolio paid for: binding a fill drops its opacity, a clone's inner layers rebind only in a second call, overlays in auto-layout need absolute positioning, and a cloud container can't download from figma.com.
   - `setup.sh` links it beside `spec` and `taste-review`. Eames and Rand load it before their first Figma call. A new suite, `skills/figma-seam/tests/check.sh`, holds the rules in place.
   - Not proven yet: one prototype making the whole round trip without a hand redraw. That needs a host and the owner.
+- The Patterns Library moves into Atelier (N8, second of four v2.7.0 PRs), as `patterns-library/`, so every machine with Atelier has it at `~/.claude/atelier/patterns-library/`. It was a local folder on the owner's Mac (v0.1, study S-01, one entry: touch target size). Now v0.2, with the fixes from the owner's verdicts on S-01's ten observations.
+  - Sources carry two dates (the source's own and when we verified it), a first published date kept apart from an edition date, a `Defers to` column naming the primary source when the one we read points elsewhere, and a `Read via` link. A source can be listed as `not verified`.
+  - Each claim in an entry carries its own date, because a page's date is not a claim's date.
+  - "Terms that trip people up" is a required section.
+  - `patterns-library/tests/check.py` refuses an entry missing a section or front matter field, citing a source `sources.md` doesn't list, with a claim that has no quote or no date, or recommending a value from a source that is not verified. It checks the shape, not the truth. A new suite in CI.
+  - One citation line for wherever an agent cites it: `Library: <entry id> | <value> | <source id>, verified <yyyy-mm-dd>`. No agent cites it yet: that is the next PR.
+  - The study log S-01 comes along word for word. The Loop Ledger stays in the Loop Control project.
 
 ### Rivals
 

@@ -399,6 +399,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `templates/pr.md` | The build PR body `/wrap` writes, with the required `Merge danger:` and `How to undo:` lines |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
 | `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `critique-framing.md`, `lanes.md`. Tests: `bash disciplines/tests/check.sh` |
+| `patterns-library/` | The Patterns Library: design standards the agents look up and cite instead of answering from memory, read at `~/.claude/atelier/patterns-library/`. One entry so far (touch target size) |
 | `skills/spec/` | `spec` skill: thin entry point that reads the interview and spec-writing disciplines and produces a SPEC.md |
 | `skills/taste-review/` | `taste-review` skill: one-item-at-a-time review of the contract files |
 | `taste-review/state.json` | Review state, resumable on any machine |
