@@ -2,10 +2,14 @@
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp, fixtures } from './helpers.mjs';
 import { validatePlan, scrubPositions, positionsOf, PlanError, BREAKPOINTS } from '../src/plan.mjs';
-import { installFixtureRoutes } from '../src/run.mjs';
+import { installFixtureRoutes, BROWSER_ARGS } from '../src/run.mjs';
 import path from 'node:path';
 
 test.describe.configure({ mode: 'serial' });
+// The plain browsers below are compared byte for byte with the harness's pictures, so they draw the way the
+// harness does: partial raster off (see raster-history.spec.mjs). With it on, which corner pixels come out one
+// anti-aliasing level apart depends on timing, and still-mid never matched on a busy runner (PR 208, run 50516265116).
+test.use({ launchOptions: { args: BROWSER_ARGS } });
 test.afterAll(cleanupTmp);
 
 const TOKENS = path.join(fixtures('motion-tokens'), 'atelier.motion.json');
