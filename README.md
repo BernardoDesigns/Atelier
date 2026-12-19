@@ -420,7 +420,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `aurora-usage/aurora-hud/` | Floating usage HUD for macOS (`main.swift` + build scripts) |
 | `aurora-usage/aurora`, `profiles.json` | `aurora profile <name>`: swap threshold profiles (`default`, `fable-run`, `unattended`). `aurora resume` lifts an auto-pause hold |
 | `tests/aurora-profiles/check.sh` | Fails if the billboard tests' copy of `profiles.json` is out of step. `--write` regenerates it |
-| `guardrails/` | Ask and allow rules, the outside-repo write hook, the curl/wget host hook, the build-session hooks (conventions injector, fast gate, Stop and PR gates, lane guard), the session scripts `/build` and `/wrap` use, `run-tests.sh`, `fix-proof.sh` (a bug's before and after), `promise-check.sh` (runs the check under each promise in the SPEC), `floor-check.sh` (the floor every lane stands on), `open-pr-check.sh` (open PRs on the same files), `spec-status.sh` (whether a SPEC is live or history), `sketch-check.py` (the sketch round record), `VETTING.md`, tests, and the installer (`--enforce`, `--relax`) |
+| `guardrails/` | Ask and allow rules, the outside-repo write hook, the curl/wget host hook, the build-session hooks (conventions injector, fast gate, Stop and PR gates, lane guard), the session scripts `/build` and `/wrap` use, `run-tests.sh`, `fix-proof.sh` (a bug's before and after), `promise-check.sh` (runs the check under each promise in the SPEC), `floor-check.sh` (the floor every lane stands on), `open-pr-check.sh` (open PRs on the same files), `spec-status.sh` (whether a SPEC is live or history), `sketch-check.py` (the sketch round record), `host-check.py` (a host's setup file, and `--write` for its `AGENTS.md` block and lane rules), `VETTING.md`, tests, and the installer (`--enforce`, `--relax`) |
 | `mcp/servers.json` | Pinned manifest of the MCP servers Claude Code installs locally |
 | `mcp/install.sh` | Installs and registers them at user scope (`--dry-run` to preview). Tests: `bash mcp/tests/check.sh` |
 | `mcp/awwwards/preferences.json` | Awwwards MCP preferences, copied to a new machine only if it has none |
@@ -431,6 +431,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `skills/setup-audit/` | `/setup-audit` skill and its read-only transcript digest |
 | `skills/article-intake/` | `/article-intake` skill |
 | `skills/figma-seam/` | `figma-seam` skill: the one route for Figma traffic, frames in as direction and built work back out on real components |
+| `skills/host-setup/` | `host-setup` skill: sets a repo up as a host before the first build. Drafts `docs/atelier-host.md` from `templates/atelier-host.md` (design system, breakpoints in pixels, spacing scale, protected paths, commands, team rules), and on a yes writes it with an `AGENTS.md` block and the lane rules |
 | `skills/checkpoint/` | `/checkpoint` skill: a status report for the planner |
 | `aurora-usage/cache-clock/` | Prompt-cache countdown mod, with tests |
 | `setup.sh` | Idempotent installer |

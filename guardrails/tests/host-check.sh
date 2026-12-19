@@ -1,0 +1,88 @@
+#!/bin/bash
+# Tests for host-check.py (v2.8.0 host setup): a host file that says something Atelier can't use is
+# refused with the reason, and --write lands the AGENTS.md block and the lane rules without losing
+# what was there. Prints PASS/FAIL lines for run.sh. Runs in mktemp dirs, no network.
+
+G="$(cd "$(dirname "$0")/.." && pwd)"
+F="$G/tests/fixtures/host-check"
+ROOT=$(mktemp -d); ROOT=$(cd "$ROOT" && pwd -P)
+trap 'rm -rf "$ROOT"' EXIT
+pass=0; fail=0
+ok() { echo "PASS host-check/$1"; pass=$((pass + 1)); }
+no() { echo "FAIL host-check/$1: $2"; fail=$((fail + 1)); }
+hc() { out=$(cd "$R" && python3 -I -B "$G/host-check.py" "$@" 2>&1); code=$?; }
+want() { # <name> <exit code> <text the output must hold>
+    if [ "$code" -eq "$2" ] && grep -Fq -- "$3" <<<"$out"; then ok "$1"; else no "$1" "exit $code: $out"; fi
+}
+
+R="$ROOT/host"; mkdir -p "$R/src/ui" "$R/docs"; git -C "$R" init -q
+echo 'export const space = [0, 4, 8]' >"$R/src/theme.ts"
+use() { cp "$F/$1" "$R/docs/atelier-host.md"; }
+
+use good-package.md; hc docs/atelier-host.md
+want "a package host is ok" 0 "host: ok"
+want "a host name that is another Atelier name gets a note" 0 "Atelier's md (768px) is this repo's sm"
+use good-in-repo.md; hc docs/atelier-host.md
+want "an in-repo host with no protected paths is ok" 0 "host: ok"
+
+use good-package.md; hc docs/atelier-host.md --json
+if [ "$code" -eq 0 ] && jq -e '.breakpoints[1] == {name: "md", px: 768, host: "sm"} and .spacing.scale == [0,4,8,12,16,24,32]
+    and .commands.e2e == null and .commands.lint == "npm run lint" and .protected[0].path == "billing/"' <<<"$out" >/dev/null; then
+    ok "--json says what the file says, backticks off and none as null"
+else no "--json says what the file says" "$out"; fi
+use good-in-repo.md; hc docs/atelier-host.md --json
+if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == []' <<<"$out" >/dev/null; then
+    ok "--json keeps rem steps and None. as empty lists"
+else no "--json keeps rem steps" "$out"; fi
+
+bad() { # <fixture> <text the refusal must hold>
+    use "$1.md"; hc docs/atelier-host.md
+    if [ "$code" -eq 1 ] && grep -Fq -- "$2" <<<"$out" && grep -q '^Accepts: ' <<<"$out"; then ok "refuses $1"
+    else no "refuses $1" "exit $code: $out"; fi
+}
+bad bad-template "the template comment is still in it"
+bad bad-placeholder "a <placeholder> is still in it"
+bad bad-kind "Kind is one of package, in-repo, none, not library"
+bad bad-widths "each width is wider than the one before it"
+bad bad-two-breakpoints "one line each for sm, md and lg"
+bad bad-scale "three steps or more, smallest first"
+bad bad-source "Source src/nope.ts is not a file in this repo"
+bad bad-protected-outside "../other/ leads out of the repo"
+bad bad-protected-no-why "Protected paths: a line it doesn't know: - billing/"
+bad bad-build-none "Build is never none"
+bad bad-no-commands "the sections have to be, in this order"
+bad bad-in-repo-no-folder "an in-repo system names its folder under Wrappers"
+hc docs/nosuch.md; want "a missing file is refused" 1 "can't read docs/nosuch.md"
+hc; want "no file is refused with the usage" 1 "host: usage:"
+
+# --write: a new AGENTS.md block, then a second run that changes nothing, then an edit that replaces it.
+printf '# House rules\n\nKeep it small.\n' >"$R/AGENTS.md"
+mkdir -p "$R/.claude"; printf '{"protected": ["payments/"], "note": "mine"}\n' >"$R/.claude/lane-rules.json"
+use good-package.md; hc docs/atelier-host.md --write
+want "--write updates AGENTS.md" 0 "host: AGENTS.md updated"
+want "--write adds the protected paths" 0 "gained billing/, src/legacy/**"
+if grep -q '^Keep it small.$' "$R/AGENTS.md" && grep -Fq 'Atelier md = 768px (here: sm)' "$R/AGENTS.md" \
+    && grep -Fq 'A part the package has is not missing' "$R/AGENTS.md" && grep -Fq 'build `npm run build`' "$R/AGENTS.md"; then
+    ok "the block keeps the house rules and names the breakpoints, the package and the commands"
+else no "the block" "$(cat "$R/AGENTS.md")"; fi
+if jq -e '.protected == ["payments/", "billing/", "src/legacy/**"] and .note == "mine"' "$R/.claude/lane-rules.json" >/dev/null \
+    && ls "$R/.claude/" | grep -q 'lane-rules.json.bak.*-host-setup'; then
+    ok "lane rules keep what was there, add the rest and leave a backup"
+else no "lane rules" "$(cat "$R/.claude/lane-rules.json")"; fi
+before=$(cat "$R/AGENTS.md")
+hc docs/atelier-host.md --write
+want "a second --write changes nothing" 0 "host: AGENTS.md already up to date"
+want "a second --write adds no paths" 0 "already has every path"
+sed -i.tmp 's/- Build: npm run build/- Build: pnpm build/' "$R/docs/atelier-host.md"; rm -f "$R/docs/atelier-host.md.tmp"
+hc docs/atelier-host.md --write
+if [ "$(grep -c 'atelier:host start' "$R/AGENTS.md")" -eq 1 ] && grep -Fq 'build `pnpm build`' "$R/AGENTS.md" \
+    && [ "$before" != "$(cat "$R/AGENTS.md")" ]; then ok "an edited host file replaces the block, never adds a second"
+else no "replace the block" "$(cat "$R/AGENTS.md")"; fi
+printf 'not json' >"$R/.claude/lane-rules.json"
+hc docs/atelier-host.md --write
+want "a broken lane-rules.json is left alone" 1 "left it alone"
+use bad-kind.md; rm -f "$R/AGENTS.md"; hc docs/atelier-host.md --write
+if [ "$code" -eq 1 ] && [ ! -e "$R/AGENTS.md" ]; then ok "a refused file writes nothing"; else no "a refused file writes nothing" "$out"; fi
+
+echo "host-check: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

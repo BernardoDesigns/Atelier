@@ -52,6 +52,9 @@ SUITES = {
         "skills/", "taste-review/", "extras/", "guardrails/", "global/"] + CONTRACTS),
     "skills-figma-seam": ("bash skills/figma-seam/tests/check.sh", None, [
         "skills/figma-seam/", "commands/", "setup.sh", "README.md"]),
+    "skills-host-setup": ("bash skills/host-setup/tests/check.sh", None, [
+        "skills/host-setup/", "templates/atelier-host.md", "agents/builder.md",
+        "disciplines/spec-writing.md", "setup.sh", "README.md"]),
     "patterns-library": ("python3 -I patterns-library/tests/check.py", None, [
         "patterns-library/", "commands/", "agents/critic.md", "disciplines/spec-writing.md"]),
     "aurora-profiles": ("bash tests/aurora-profiles/check.sh", None, [

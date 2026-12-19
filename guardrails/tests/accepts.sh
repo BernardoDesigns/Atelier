@@ -24,7 +24,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
 SCRIPT_GATES="floor-check status-check fix-proof spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
-parse-verdict spec_gate check_transcript pr-paperwork"
+parse-verdict spec_gate check_transcript pr-paperwork host-check"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -87,6 +87,12 @@ for f in "$A"/fixtures/direction/bad-*.md; do
     refuse direction-check "$(basename "$f" .md)" bash "$G/direction-check.sh" "$f"
 done
 refuse direction-check no-file bash "$G/direction-check.sh" nosuch.md
+
+for f in "$G"/tests/fixtures/host-check/bad-*.md; do
+    refuse host-check "$(basename "$f" .md)" python3 -I -B "$G/host-check.py" "$f"
+done
+refuse host-check no-file python3 -I -B "$G/host-check.py" nosuch.md
+refuse host-check no-arguments python3 -I -B "$G/host-check.py"
 refuse tend-note-check no-ci bash "$G/tend-note-check.sh" "$A/fixtures/tend-note/no-ci.md"
 refuse tend-note-check no-file bash "$G/tend-note-check.sh" nosuch.md
 
