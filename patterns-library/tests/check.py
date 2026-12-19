@@ -125,6 +125,7 @@ def main():
         check("refuses " + name, text != good and bool(problems(text, srcs)))
     # The citation check (cite.py): what a SPEC or a critique writes when it cites an entry.
     import importlib.util
+    sys.dont_write_bytecode = True  # no __pycache__ beside cite.py
     spec = importlib.util.spec_from_file_location("cite", os.path.join(ROOT, "cite.py"))
     cite = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cite)

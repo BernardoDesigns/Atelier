@@ -304,6 +304,7 @@ def sketch_gate(body):
 def _cite():
     """The library's citation check, patterns-library/cite.py, loaded from this repo (one copy)."""
     import importlib.util
+    sys.dont_write_bytecode = True  # no __pycache__ beside cite.py
     here = os.path.dirname(os.path.realpath(__file__))
     path = os.path.join(here, "..", "..", "..", "patterns-library", "cite.py")
     spec = importlib.util.spec_from_file_location("atelier_cite", path)
