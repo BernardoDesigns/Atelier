@@ -80,6 +80,7 @@ validate_critique() {
     BEGIN { n = split(req, R, "|"); h = 0; sec = ""; prev = ""; MCHECK[3] = "tokens"; MCHECK[4] = "reduced-motion"; MCHECK[5] = "layout-shift"; MCHECK[6] = "load-budget" }
     # A refusal is not a critique (P37). One reason, not a list of every section it lacks.
     NR == 1 && /^Refused: no diff/ { refused = 1; fail("the Critic refused to run with no diff, so this is not a critique: save the diff and run it again"); exit }
+    NR == 1 && /^Refused: no shots/ { refused = 1; fail("the Critic refused to run with no shots, so this is not a critique: render the states, give it the manifest path and run it again"); exit }
     /^## / {
       if (open) noev(lastf)
       open = 0
@@ -554,6 +555,23 @@ validate_split() {
   fi
 }
 words() { printf '%s\n' "$1" | tr ' ' '\n' | grep -c '[A-Za-z]'; }
+
+# U38: every "Gap:" line of a Builder hand-back says what was needed, where, and the nearest
+# existing thing. No output means it holds; a hand-back with no gap passes untouched.
+validate_gap() {
+  local f=$1 line bad=0
+  [ -f "$f" ] || { echo "no such file: $f"; echo "Accepts: the path of a file that holds the Builder's hand-back"; return 1; }
+  while IFS= read -r line; do
+    printf '%s\n' "$line" | grep -Eq '^Gap: needed [^|]*[A-Za-z][^|]* \| where: [^|]*[A-Za-z0-9][^|]* \| nearest: .*[A-Za-z]' && continue
+    echo "gap note is missing a part: $line"; bad=1
+  done < <(grep '^Gap:' "$f")
+  [ "$bad" -eq 0 ] || { echo "Accepts: Gap: needed <what> | where: <file or screen> | nearest: <the closest existing component or token, or none>"; return 1; }
+}
+
+if [ "${1-}" = "--validate-gap" ]; then
+  validate_gap "${2:?file required}"
+  exit $?
+fi
 
 if [ "${1-}" = "--validate-split" ]; then
   validate_split "${2:?file required}"
@@ -1289,6 +1307,41 @@ critic_refuses_without_diff() {
     && has "$WRAP" 'A critique that says `No diff given, nothing traced` is never reused'
 }
 check "critic, build, wrap: no diff, no review. The diff is saved first, a refusal is never a pass and never reused" critic_refuses_without_diff
+# U36: no shots, no visual review. A static render's shots are shots.
+check "fixture: a refusal for no shots is not a critique, and gives that one reason" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ $? -ne 0 ] && [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s" "$out" | grep -Fq "the Critic refused to run with no shots"' "$HERE/check.sh" "$FIX/critique-bad-refused-no-shots.md"
+critic_refuses_without_shots() {
+  has "$CRITIC" '## No shots, no visual review' && has "$CRITIC" 'unless the parent session said this is a code-only review' \
+    && has "$CRITIC" '`Refused: no shots. <what is missing, with the path you looked at>`' \
+    && has "$CRITIC" 'from a static folder (`--fixtures-dir`), or from a static Storybook build' \
+    && has "$CRITIC" 'never refuse when some shots are missing and others open' \
+    && has "$BUILD" 'A reply that starts `Refused: no shots` is no critique and no pass either' \
+    && has "$BUILD" 'Never ask for a code-only review to get past it' \
+    && has "$WRAP" 'A reply that starts `Refused: no shots` is not a critique either'
+}
+check "critic, build, wrap: no shots, no visual review. A static render counts, and code-only is never the way round" critic_refuses_without_shots
+builder_warning_line() {
+  has "$BUILDER" '`- Warning: "<its opening words, copied from the manifest, 24 characters or more>" | reason: <the cause, three words or more>`' \
+    && has "$BUILDER" 'never write that as the reason: end the line `| owner: <who looks into it>, <yyyy-mm-dd>`' \
+    && has "$ASSUMPTIONS_TEMPLATE" '- Warning: "<opening words>" | owner: <who>, <yyyy-mm-dd>' && has "$ASSUMPTIONS_TEMPLATE" '"Not looked into" is not a reason' \
+    && has "$BUILDER" '`- Warnings: same picture | reason: <the cause> | covers: <how many the manifest has>`' \
+    && has "$ASSUMPTIONS_TEMPLATE" '- Warnings: same picture | reason: <the cause, three words or more> | covers: <how many>'
+}
+check "builder: a standing render warning gets a line with its cause, or with who looks into it and by when" builder_warning_line
+# U38: a gap note in place of a lookalike. A piece the SPEC names is built.
+builder_gap_note() {
+  has "$BUILDER" 'neither the system has nor the SPEC names, stop and hand back a gap note' \
+    && has "$BUILDER" '`Gap: needed <what> | where: <file or screen> | nearest: <the closest existing component or token, or none>`' \
+    && has "$BUILDER" 'Write no lookalike and no stand-in' && has "$BUILDER" 'A piece the SPEC names is the SPEC'"'"'s own, even when it is new to the kit: build it' \
+    && has "$BUILDER" 'A SPEC line `New components: allowed, <what for>` turns the stop off' \
+    && has "$BUILD" 'check.sh --validate-gap <file with the hand-back>' && has "$BUILD" 'Never tell the Builder to make the piece without that line' \
+    && has "$ROOT/templates/SPEC.md" '"New components: allowed, a date range picker"' && has "$ASSUMPTIONS_TEMPLATE" 'invented-token'
+}
+check "builder, build, SPEC template: a gap note stops the build, a SPEC-named piece does not, and one SPEC line allows others" builder_gap_note
+check "validator: --validate-gap passes a gap note with all three parts" bash "$HERE/check.sh" --validate-gap "$FIX/handback-gap-good.md"
+check "validator: --validate-gap passes a hand-back with no gap" bash "$HERE/check.sh" --validate-gap "$FIX/handback-no-split.md"
+check "validator: --validate-gap catches a gap with no nearest thing, and says what it accepts" \
+  bash -c 'out=$(bash "$0" --validate-gap "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "missing a part" && printf "%s\n" "$out" | grep -q "^Accepts: Gap: needed"' "$HERE/check.sh" "$FIX/handback-gap-no-nearest.md"
 check "fixture: a scope creep row matches a finding whose reason names its file, and Trace sits before Motion" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "app/orders/table.css" "$1" && grep -Fq "Diff: app/orders/table.tsx:31" "$1"' "$HERE/check.sh" "$FIX/critique-good-trace-motion-reason-match.md"
 check "fixture: a scope creep finding and a spec gap line that name the file without its folder, at another line, validate" \

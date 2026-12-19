@@ -104,7 +104,30 @@
 #                Text taken from a manifest is cleaned (control characters and | become
 #                spaces, cut to 160 characters) before it is shown. At most 20 findings are
 #                listed. No waiver.
+#   warnings     every line in a manifest's "warnings" list (the render harness's own: a focus ring
+#                on load, a control that can't be reached, two states with one picture, a server it
+#                couldn't place) has a line in assumptions.md that names it and says why it stands:
+#                  - Warning: "<the warning's opening words>" | reason: <the cause>
+#                  - Warning: "<the warning's opening words>" | owner: <who>, <yyyy-mm-dd>
+#                The quoted words are the start of the warning as the manifest has it, 24 characters
+#                or more, or the whole warning. A reason names a cause in three words or more, and
+#                a shrug ("not looked into", "unknown", "todo", "later") is not one: a warning
+#                nobody has looked into names who will and by when. The "two states, one picture"
+#                warnings start with a file name and share no opening, and a Storybook plan makes
+#                hundreds, so one line may answer all of a manifest's:
+#                  - Warnings: same picture | reason: <the cause> | covers: <how many>
+#                The count has to be the number the manifest has, so new ones can't ride in on an
+#                old line. Unanswered, they are one refusal, not one each. Owed in every lane, for the
+#                shots that were taken. A "warnings" that is not a list of text lines fails. At
+#                most 20 lines. No waiver.
 #   assumptions  assumptions.md, non-empty
+#   new parts    an entry of assumptions.md (from one "## " heading to the next) with the line
+#                "- Kind: invented-component" or "- Kind: invented-token" blocks unless the SPEC
+#                named in session.json names the piece or allows new ones. Names it: the entry's
+#                "- Name: <name>" (three characters or more) stands in the SPEC as a word of its
+#                own. Allows: the SPEC carries "New components: allowed, <what for, three words or
+#                more>". HTML comments in the SPEC are not read. With no SPEC to read nothing is
+#                named or allowed. Owed in every lane.
 #   tests        tests.json reporting {"pass": true}, written by run-tests.sh (it
 #                carries a numeric exitCode; a hand-written file without one is
 #                treated as not recorded), and recorded no earlier than the last
@@ -549,6 +572,137 @@ Could not test|
 FLOOR
 }
 
+# The three-word rule, for the awk programs below (the words() of DOD_SPEC_AWK and spec_gate.py).
+DOD_WORDS_AWK='function words(s,   n, i, w, c) { n = split(s, w, /[ \t\f\v]+/); c = 0; for (i = 1; i <= n; i++) if (w[i] ~ /[A-Za-z]/) c++; return c }'
+
+# A render warning that nobody answered blocks (see "warnings" in the header). Appends to DOD_MISSING.
+dod_warnings() { # <atelier-dir>
+    local a=$1 m slug rows kind text n=0
+    for m in "$a"/renders/*/manifest.json; do
+        [ -f "$m" ] || continue
+        slug=$(basename "$(dirname "$m")")
+        # An unreadable manifest is the overflow requirement's line; no second one here.
+        rows=$(jq -r '
+            if type != "object" or (has("warnings") | not) then empty
+            elif (.warnings | type) != "array" then "LIST"
+            else .warnings[] | if type == "string" then "W\t" + gsub("[\\x00-\\x1f\\x7f|]"; " ") else "LIST" end
+            end' "$m" 2>/dev/null) || continue
+        rows=$(awk -F'\t' -v book="$a/assumptions.md" "$DOD_WORDS_AWK"'
+            BEGIN {
+                while ((getline l < book) > 0) {
+                    sub(/\r$/, "", l)
+                    # One line may answer every same-picture warning, when it says how many there are.
+                    if (l ~ /^- Warnings: same picture \| (reason|owner): .* \| covers: [0-9]+[ \t]*$/) {
+                        r = l; sub(/^- Warnings: same picture \| /, "", r); c = r
+                        sub(/ \| covers: [0-9]+[ \t]*$/, "", r); sub(/^.* \| covers: /, "", c)
+                        GR[++ng] = r; GC[ng] = c + 0
+                        continue
+                    }
+                    if (l !~ /^- Warning: ".*" \| (reason|owner): /) continue
+                    q = l; sub(/^- Warning: "/, "", q); r = q
+                    sub(/" \| (reason|owner): .*$/, "", q); sub(/^.*" \| /, "", r)
+                    gsub(/[|\t]/, " ", q); Q[++nq] = q; R[nq] = r
+                }
+            }
+            # A cause in three words or more, or who looks into it and by when. Not a shrug.
+            function answers(r,   t) {
+                if (r ~ /^owner: /) return r ~ /^owner: [^,]+, [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][ \t]*$/
+                t = tolower(substr(r, 9))
+                return words(t) >= 3 && t !~ /not (yet )?(looked|checked|investigated|sure|known|clear)|unknown|no idea|todo|tbd|later|will (look|check)|don.?t know/
+            }
+            $1 == "LIST" { if (!bad++) print "LIST"; next }
+            $1 == "W" {
+                got = 0
+                for (i = 1; i <= nq; i++) {
+                    if (index($2, Q[i]) != 1 || (length(Q[i]) < 24 && Q[i] != $2)) continue
+                    if (answers(R[i])) { got = 2; break }
+                    got = 1
+                }
+                same = ($2 ~ / is pixel-identical to /)
+                if (same) sp++
+                if (got == 2) next
+                if (same) { SK[++ns] = (got ? "WEAK" : "BARE"); ST[ns] = substr($2, 1, 160) }
+                else print (got ? "WEAK" : "BARE") "\t" substr($2, 1, 160)
+            }
+            END {
+                if (!ns) exit
+                ok = 0; off = ""
+                for (i = 1; i <= ng; i++) {
+                    if (GC[i] != sp) { off = GC[i]; continue }
+                    if (answers(GR[i])) ok = 2; else if (!ok) ok = 1
+                }
+                if (ok == 2) exit
+                if (ok == 1) print "GWEAK\t" sp
+                else if (off != "") print "GCOUNT\t" off " " sp
+                else if (ns == 1) print SK[1] "\t" ST[1]
+                else print "SAME\t" ns " " sp
+            }' <<<"$rows")
+        while IFS=$'\t' read -r kind text; do
+            [ -n "$kind" ] || continue
+            n=$((n + 1))
+            [ "$n" -le 20 ] || continue
+            case "$kind" in
+                LIST) DOD_MISSING="$DOD_MISSING
+- warnings: .atelier/renders/$slug/manifest.json has a \"warnings\" that is not a list of text lines, so they can't be checked. Run the render harness again." ;;
+                SAME) DOD_MISSING="$DOD_MISSING
+- warning: $slug has ${text%% *} 'two states, one picture' warnings with no line in .atelier/assumptions.md. Fix the setups and render again, log each one, or answer them together: - Warnings: same picture | reason: <the cause, three words or more> | covers: ${text##* }" ;;
+                GCOUNT) DOD_MISSING="$DOD_MISSING
+- warning: $slug has ${text##* } 'two states, one picture' warnings, and the line in .atelier/assumptions.md that answers them together says 'covers: ${text%% *}'. Look at the ones that are new, then write 'covers: ${text##* }'." ;;
+                GWEAK) DOD_MISSING="$DOD_MISSING
+- warning: $slug has $text 'two states, one picture' warnings answered together in .atelier/assumptions.md with no cause. After 'same picture', write '| reason: <the cause, three words or more>', or '| owner: <who>, <yyyy-mm-dd>', then '| covers: $text'. 'Not looked into' is not a reason." ;;
+                WEAK) DOD_MISSING="$DOD_MISSING
+- warning: $slug \"$text\" is logged in .atelier/assumptions.md with no cause. After the quote, write '| reason: <the cause, three words or more>', or '| owner: <who>, <yyyy-mm-dd>' when nobody has looked into it yet. 'Not looked into' is not a reason." ;;
+                *) DOD_MISSING="$DOD_MISSING
+- warning: $slug \"$text\" has no line in .atelier/assumptions.md. Fix what it names and render again, or log it: - Warning: \"<its opening words, 24 characters or more>\" | reason: <the cause, three words or more>, or the same line ending '| owner: <who>, <yyyy-mm-dd>'" ;;
+            esac
+        done <<<"$rows"
+    done
+    [ "$n" -le 20 ] || DOD_MISSING="$DOD_MISSING
+- warning: and $((n - 20)) more render warnings with no reason logged. Fix or log each one."
+}
+
+# An invented component or token needs the SPEC's say-so (see "new parts" in the header).
+dod_new_parts() { # <atelier-dir>
+    local a=$1 n specp
+    [ -f "$a/assumptions.md" ] || return 0
+    specp=$(_dod_spec_path "$(dirname "$a")")
+    [ -n "$specp" ] && [ -r "$specp" ] || specp=/dev/null
+    n=$(awk -v specp="$specp" "$DOD_WORDS_AWK"'
+        # The SPEC names it: the name stands in the SPEC as a word of its own.
+        function named(nm,   s, i, b, e) {
+            if (length(nm) < 3) return 0
+            s = spec
+            while ((i = index(s, nm)) > 0) {
+                b = substr(" " s, i, 1); e = substr(s, i + length(nm), 1)
+                if (b !~ /[A-Za-z0-9_-]/ && e !~ /[A-Za-z0-9_-]/) return 1
+                s = substr(s, i + 1)
+            }
+            return 0
+        }
+        function close_entry() { if (inv && !named(name)) n++; inv = 0; name = "" }
+        BEGIN {
+            # HTML comments are not SPEC text: the template describes the line inside one.
+            while ((getline line < specp) > 0) {
+                sub(/\r$/, "", line); out = ""
+                while (1) {
+                    if (inc) { e = index(line, "-->"); if (!e) { line = ""; break } line = substr(line, e + 3); inc = 0 }
+                    s = index(line, "<!--"); if (!s) { out = out line; break }
+                    out = out substr(line, 1, s - 1); line = substr(line, s + 4); inc = 1
+                }
+                spec = spec "\n" out
+                if (sub(/^New components: allowed, /, "", out) && words(out) >= 3) ok = 1
+            }
+        }
+        { sub(/[ \t\r]+$/, "") }
+        /^## / { close_entry(); next }
+        /^- Name: / { name = substr($0, 9) }
+        /^- Kind: invented-(component|token)$/ { inv = 1 }
+        END { close_entry(); print (ok ? 0 : n + 0) }' "$a/assumptions.md" 2>/dev/null)
+    [ "${n:-0}" -gt 0 ] || return 0
+    DOD_MISSING="$DOD_MISSING
+- new parts: .atelier/assumptions.md logs $n invented component or token entries the SPEC neither names nor allows. Take each one out and hand back a gap note (what was needed, where, the nearest existing thing). A piece the SPEC names gets '- Name: <the name as the SPEC writes it>' in its entry, and the owner allows others with the SPEC line 'New components: allowed, <what for, three words or more>'."
+}
+
 # The build's lane from the marker (disciplines/lanes.md). Empty for a build with no lane, which owes
 # everything, and so does a lane this file doesn't know.
 dod_lane() { jq -r '.lane // empty' "$1/session.json" 2>/dev/null; } # <atelier-dir>
@@ -610,10 +764,12 @@ dod_missing() {
     [ "$ov" -le 20 ] || DOD_MISSING="$DOD_MISSING
 - overflow: and $((ov - 20)) more overflow findings. Fix the overflow, then render again."
 
+    dod_warnings "$a"
     [ "$due_shots" -eq 0 ] || dod_motion "$a"
 
     [ -s "$a/assumptions.md" ] || [ "$due_log" -eq 0 ] || DOD_MISSING="$DOD_MISSING
 - assumptions: .atelier/assumptions.md is missing or empty. Log every unspecified choice and invented component."
+    dod_new_parts "$a"
 
     if [ ! -f "$a/tests.json" ] || ! jq -e 'type == "object"' "$a/tests.json" >/dev/null 2>&1; then
         DOD_MISSING="$DOD_MISSING
