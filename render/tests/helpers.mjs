@@ -14,10 +14,10 @@ export const fixtures = (name) => path.join(here, 'fixtures', name);
 // the CLI traps SIGTERM to close its browser, so the run failed as "exit 2" with no output at all.
 const running = new Set();
 process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
-export function runCli(args, { strictOut = false, env = {} } = {}) {
+export function runCli(args, { strictOut = false, env = {}, cwd } = {}) {
   const full = strictOut ? args : [...args, '--allow-outside'];
   return new Promise((resolve) => {
-    const child = execFile(process.execPath, [cli, ...full], { env: { ...process.env, ...env } }, (err, stdout, stderr) => {
+    const child = execFile(process.execPath, [cli, ...full], { env: { ...process.env, ...env }, cwd }, (err, stdout, stderr) => {
       running.delete(child);
       const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0;
       resolve({ code, stdout, stderr: err?.signal ? `${stderr}[killed by ${err.signal}]` : stderr });
@@ -27,7 +27,7 @@ export function runCli(args, { strictOut = false, env = {} } = {}) {
 }
 
 // Renders motion fixtures through the CLI. `targets` is the plan's target list. Returns the manifest and file helpers.
-export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion', env, spec, reach } = {}) {
+export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion', env, spec, reach, host, cwd } = {}) {
   const dir = await mkTmp();
   const planFile = path.join(dir, `plan-${slug}.json`);
   await writeFile(planFile, JSON.stringify({ baseUrl: 'http://fixture.test', slug, targets }));
@@ -36,7 +36,8 @@ export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion
   if (tokens) args.push('--motion-tokens', tokens);
   if (spec) args.push('--spec', spec);
   if (reach) args.push('--reach');
-  const res = await runCli(args, { env });
+  if (host) args.push('--host', host);
+  const res = await runCli(args, { env, cwd });
   const read = async (f) => JSON.parse(await readFile(path.join(out, slug, f), 'utf8').catch(() => 'null'));
   return {
     res, dir, out, manifest: await read('manifest.json'),

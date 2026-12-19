@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Clean</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { font: 16px/1.5 sans-serif; padding: 16px; }
+  .head { display: flex; gap: 12px; margin-bottom: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .card { padding: 12px; border: 1px solid #ccc; }
+  .card p + p { margin-top: 4px; }
+  .list { margin-top: 24px; }
+  .row { padding: 12px; border-bottom: 1px solid #eee; display: flex; gap: 8px; }
+</style></head>
+<body>
+  <div class="head"><span>Orders</span><span>12 open</span></div>
+  <div class="cards">
+    <div class="card"><p>Card one</p><p>Due today</p></div>
+    <div class="card"><p>Card two</p><p>Due Friday</p></div>
+  </div>
+  <div class="list">
+    <div class="row"><span>Row</span><span>one</span></div>
+    <div class="row"><span>Row</span><span>two</span></div>
+  </div>
+</body></html>

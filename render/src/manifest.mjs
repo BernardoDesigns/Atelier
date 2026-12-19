@@ -17,6 +17,9 @@
 //                                // with "unreachableMore": n for the rest. A warning, never a failure.
 //       "path2x": "<state>.<theme>.<bp>@2x.png",  // only for a target with "scale": 2 whose 2x still was taken
 //       "error2x": "<reason>",   // only when that 2x still failed; status stays as the 1x shot set it
+//       "spacing": { "offScale": [ { "element", "property", "value" } ], "proximity": [ { "element", "container",
+//                    "inside", "what": "padding" | "gap", "outside" } ], "offScaleMore": n, "proximityMore": n },
+//                                // only with --host, and only on a shot that found something. A warning, never a failure.
 //       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
 //   ],
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },

@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spacing you can audit (fourth of four v2.8.0 PRs, N6). `--host docs/atelier-host.md` on a render command makes the host file drive the render. The scale always comes from the host, never from Atelier.
+  - The render shoots at the file's three widths in place of 375, 768 and 1280. The manifest records them under `host`.
+  - The page is held to the file's spacing scale, read through `host-check.py --json` so the two never disagree.
+  - Two checks per shot, in `render/src/spacing.mjs`:
+    - Off scale: a padding, top or bottom margin, or flex or grid gap that no step matches.
+    - Proximity: a group that holds more space inside it (padding, or a gap between its own children) than between it and the sibling beside it. Siblings that touch are left alone.
+  - Both are warnings. The definition of done makes each one answered in the assumptions log, with its cause, or with an owner and a date.
+  - The definition of done refuses a render made without `--host` when the host has the file. The Builder adds the flag.
+  - The squint test, whether the gaps group things the way the content does, stays with the Critic and the owner.
+  - On a planted page, a 13px gap and a card padded 24px with 8px between cards are both named. A page on the scale with a joined list gives none.
 - A host review file (third of four v2.8.0 PRs, U16). The host file gains a `Review` section, eleven in all: `- major:` lines for what counts as major in this product, `- quiet: <path> | why:` for paths a critique never comments on short of a blocker, and one `- Minor cap: <n>`, five unless the owner says otherwise.
   - The Critic lists at most that many `minor` findings, the ones that matter most, and ends the section with `Minor not listed: <count>`. A `major:` line only ever raises a finding, and Atelier's own severity rules still apply.
   - The critique validator takes `--minor-cap <n>` and refuses a critique over it, or a count that isn't a number. With no cap it changes nothing, so hosts with no `Review` section read as before.
@@ -34,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
+| Spacing checks against the host's own scale: gaps off the scale, and groups looser inside than apart, as warnings the build must answer (N6) | The Critic eyeballs the spacing in the screenshots, and the owner catches a 13px gap if they notice it | not tested on a real host yet. Canon is the first. On made-up pages the render names a planted 13px gap and a card padded wider than the gap between cards, and finds nothing on a page that keeps the scale | One page measurement per shot, well under a second, and a line in the assumptions log for each finding the build keeps |
 | A host review file: what counts as major here, quiet paths, and a cap on minor findings with the rest as a count (U16) | The Critic lists every finding it has, and the owner skims past the nits | not tested, no critique has run on a host with a review section yet. Made-up critiques show the validator passes five minors and a count under a cap of five, refuses six, and changes nothing with no cap | Nothing extra to run. A critique may hide a nit behind the count |
 | The host file names approved and legacy parts, the token layer, the product's words and where the repo contradicts itself, each contradiction waiting on the owner's ruling (U9, U28) | The Builder copies whatever the repo already has, and the owner spots a legacy pattern or a second grey in review | not tested, no host has been set up with it yet. Canon is the first. Five more made-up files show the checker refuses a file with no approved part, a legacy line with no replacement, a token layer it doesn't know, a contradiction with no ruling and a glossary line out of form | One question per contradiction in the setup sitting, and four more lines the Builder reads |
 | A host setup file the Builder and the spec interview read, checked by a script, with an `AGENTS.md` block written from it | The host's hand-written `AGENTS.md` says what the repo is, as it did on the Mantine trial | not tested, no host has been set up with it yet. Canon is the first. Fourteen made-up files show the checker passes a package host and an in-repo host and refuses each of twelve gaps, and `--write` keeps the house rules and the other lane rules | One sitting per host, and one more file the Builder reads per build |

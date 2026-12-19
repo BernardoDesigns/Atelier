@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Atelier render harness CLI.
-//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--spec <SPEC>] [--reach] [--allow-outside]
+//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--spec <SPEC>] [--reach] [--host <docs/atelier-host.md>] [--allow-outside]
 //   node render/cli.mjs storybook --index <file-or-http-url> --base-url <url> --slug <slug>
 //                                 [--out <plan.json>] [--include <glob>]... [--exclude <glob>]... [--allow-outside]
 //   node render/cli.mjs cross-state --manifest <manifest.json>
@@ -9,6 +9,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadPlan, loadMotionTokens, PlanError, BREAKPOINTS } from './src/plan.mjs';
 import { run, UnreachableError } from './src/run.mjs';
+import { loadHost } from './src/host.mjs';
 import { failureLines } from './src/axe.mjs';
 import { indexToPlan, readIndex, writePlan } from './src/storybook.mjs';
 import { rebuildCrossState } from './src/elements.mjs';
@@ -44,15 +45,17 @@ async function renderCommand(argv) {
       'motion-tokens': { type: 'string' },
       spec: { type: 'string' },
       reach: { type: 'boolean', default: false },
+      host: { type: 'string' },
       'allow-outside': { type: 'boolean', default: false },
     },
     argv,
   );
   checkOut(args.out, args['allow-outside']);
+  const host = args.host ? loadHost(args.host) : null;
   const plan = await loadPlan(args.plan);
   const motionTokens = args['motion-tokens'] ? await loadMotionTokens(args['motion-tokens']) : null;
   const exceptions = args.spec ? await motionExceptions(args.spec) : [];
-  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens, exceptions, reach: args.reach });
+  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens, exceptions, reach: args.reach, host });
   const counts = result.shots.reduce((a, s) => ((a[s.status] = (a[s.status] || 0) + 1), a), {});
   process.stdout.write(
     `Rendered ${result.shots.length} shots for ${plan.slug} -> ${result.slugDir} ` +
@@ -64,7 +67,7 @@ async function renderCommand(argv) {
   }
   for (const s of result.shots) {
     if (s.overflowX > 0) {
-      process.stdout.write(`OVERFLOW ${s.state}.${s.theme}.${s.bp}: page is ${s.overflowX}px wider than ${BREAKPOINTS[s.bp]}\n`);
+      process.stdout.write(`OVERFLOW ${s.state}.${s.theme}.${s.bp}: page is ${s.overflowX}px wider than ${result.widths[s.bp]}\n`);
     }
   }
   for (const w of result.manifest.warnings || []) process.stdout.write(`WARNING ${w}\n`);
