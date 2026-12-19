@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-19
+
+The owner's three picks from the December 19 reading, plus what the audit of the portfolio PRs asked for that morning. A render warning can't slip through anymore: each one needs a logged cause, or an owner and a date, and the Critic refuses a visual review with no shots. The Builder stops and hands back a gap note instead of building a lookalike of a component or token that nobody named. The 96 draft traps are sorted into the ones a script could check and the ones that need someone to read the work. A host's CI kit gains a check that reads every PR description for its lane, what is owed and the floor, whoever opened the PR. The audit adds C105 and widens C98 to editor fields, both drafts. Stricter in two places: a standing render warning with no line in the assumptions log, and a logged invented component or token the SPEC never named, are now refused at the gates. The render's reach check from 2.6.1 is off by default after it caught none of four replayed bugs. A patch release: `setup.sh` needs no re-run, and a host gets the paperwork check only when its CI kit is installed again with `--force`. Four rows in the Rivals table: three `not tested`, one `lost`. PRs #197 to #201.
+
+Still owed: The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.
+
 ### Added
 
 - A PR paperwork check in the host CI kit (U40, audit finding T22, the owner's call on 2026-12-19: "Keep, check every PR"). The PR gate already asks a build's PR for its lane, what is owed and the floor, on the machine that opens it. A PR opened by hand, or from another tool, never met the gate.
@@ -698,6 +704,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.6.2]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.2
 [2.6.1]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.1
 [2.6.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.0
 [2.5.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.5.0
