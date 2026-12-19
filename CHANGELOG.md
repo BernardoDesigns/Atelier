@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - One optional SPEC line turns the stop off for the rest: `New components: allowed, <what for, three words or more>`. Then the Builder builds and logs as before.
   - The gates hold it: an entry logged as `invented-component` or the new `invented-token` is refused unless the SPEC names the piece or carries that line. Before, a logged lookalike went through to `/wrap`.
   - What it cannot see: a new piece the Builder made and did not log.
+- Portfolio findings, part 5: the kept findings of the December 19 audit, drafts until a taste review. C98 now covers form fields as well as controls: every field an editor saves is read by some public page, or it is dead. Three case study Settings fields saved into nothing, left over from a home design the owner had replaced six days before. One new convention (C105): when a design is replaced, the build that replaces it lists the old design's fields and wires or removes each one.
 
 ### Rivals
 

@@ -593,9 +593,9 @@ Check: For everything reachable on a phone, does one test finish its main path a
 Status: draft
 
 ### C98
-Every control that is drawn does something where it is drawn. Every action stays reachable by pointer and by tap when another toolset takes over the same space. Anything a person can add, they can remove. A build is checked for dead and unreachable controls before it is called ready.
+Every control that is drawn does something where it is drawn. Every action stays reachable by pointer and by tap when another toolset takes over the same space. Anything a person can add, they can remove. Every field an editor saves is read by some public page, or it is dead too. A build is checked for dead and unreachable controls and fields before it is called ready.
 Source: wrap:2026-12-18 (my generalisation)
-Check: Does every drawn control do something where it is drawn, is every action reachable by pointer and by tap in every toolset, and can everything a person can add be removed?
+Check: Does every drawn control do something where it is drawn, is every action reachable by pointer and by tap in every toolset, can everything a person can add be removed, and is every saved editor field read by a public page?
 Status: draft
 
 ### C99
@@ -632,4 +632,10 @@ Status: draft
 Build findings have one home. A build writes them in the host's `docs/atelier-findings.md`, the audit collects from that file, and a finding gets its number once, at release.
 Source: wrap:2026-12-18 (my generalisation)
 Check: Is every finding of the build in the host's `docs/atelier-findings.md` and nowhere else, with no number given before a release?
+Status: draft
+
+### C105
+When a design is replaced, its editor fields go with it. The build that replaces it lists every field the old design saved and either wires each one to the new page or removes it.
+Source: wrap:2026-12-19 (my generalisation)
+Check: Does the build that replaced a design list each field the old design saved, and is each one now read by the new page or removed?
 Status: draft
