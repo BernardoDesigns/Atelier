@@ -5,6 +5,9 @@
 Reads package.json and the lockfile, keeps only the checks the host has a
 script for, and writes .github/workflows/checks.yml from checks.yml next to
 this file. A check with no script is left out and listed, never faked.
+
+It also writes the PR paperwork check: .github/workflows/paperwork.yml and the
+two scripts it runs, copied from Atelier's guardrails into .github/atelier/.
 """
 import argparse
 import json
@@ -15,6 +18,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(".github", "workflows", "checks.yml")
 FROZEN = "e2e/frozen"
+GUARDRAILS = os.path.join(HERE, "..", "..", "guardrails")
+# PR paperwork (U40): where each file comes from, and where it lands in the host. The two
+# scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
+PAPERWORK = [
+    (os.path.join(HERE, "paperwork.yml"), os.path.join(".github", "workflows", "paperwork.yml")),
+    (os.path.join(GUARDRAILS, "pr-paperwork.sh"), os.path.join(".github", "atelier", "pr-paperwork.sh")),
+    (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
+]
 
 # check: the scripts that count for it, first match wins
 CHECKS = [
@@ -170,16 +181,27 @@ def main(argv):
         if os.path.exists(out) and not args.force:
             raise Refuse("%s already exists. Pass --force to overwrite it." % OUT)
         text, pm, lock, names, left = render(args.root, args.branch)
+        paperwork = []
+        for src, dest in PAPERWORK:
+            try:
+                with open(src) as f:
+                    paperwork.append((dest, f.read()))
+            except OSError:
+                raise Refuse("%s is missing from the Atelier checkout, so the PR paperwork check "
+                             "can't be installed. Restore it (git checkout) and re-run." % os.path.normpath(src))
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    with open(out, "w") as f:
-        f.write(text)
+    for dest, body in [(OUT, text)] + paperwork:
+        path = os.path.join(args.root, dest)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(body)
     print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
     print("Checks: %s" % (", ".join(names) or "none yet, install only"))
     print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
-    print('Next: commit it on a branch, open a PR, then require "checks ok" (%s).'
+    print("PR paperwork: wrote %s" % ", ".join(d for d, _ in paperwork))
+    print('Next: commit them on a branch, open a PR, then require "checks ok" and "paperwork" (%s).'
           % os.path.join(HERE, "README.md"))
     return 0
 

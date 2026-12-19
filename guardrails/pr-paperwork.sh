@@ -1,0 +1,26 @@
+#!/bin/bash
+# pr-paperwork.sh: does this PR body carry its paperwork?
+#
+#   pr-paperwork.sh <file with the PR body>
+#
+# Three things, going by the body's words alone: a Lane: line, a "## Owed" section where every
+# line names its owner (or the one line "none"), and a "## Floor" section with its six lines
+# filled. The reading is paperwork-lib.sh, the same one the PR gate uses on the machine that
+# built the PR. This script is for the place the gate can't reach: the host repo's CI, on every
+# PR, whoever opened it and from wherever. The host CI kit copies this file and paperwork-lib.sh
+# into the host (templates/ci/install.py), and the "paperwork" job of checks.yml runs it.
+# Exit 0: "paperwork: ok". Exit 1: one line per thing missing. Exit 2: no such file.
+# Reads only.
+#
+# What it cannot see: whether the lane is the one the build was opened in, whether a command a
+# floor line names was run, and whether an owed line addressed to another lane reached that
+# lane's status file. The PR gate checks those.
+
+ACCEPTS="Accepts: a PR body with a line 'Lane: <quick fix | logic | sketch first | sketch first, heavy>', a '## Owed' section where each line ends 'Owner: <who>, <this or the other lane's name> lane.' or that holds the one line 'none', and a '## Floor' section with six lines, '- Gate e2e:', '- Production build:', '- Throwaway content:', '- Sketch:', '- Carry:' and '- Could not test:', each saying what was done or 'none' and why in three words or more. Edit the PR description and the check runs again."
+f=${1:-}
+[ -n "$f" ] && [ -r "$f" ] || { printf '%s\n' "pr-paperwork: no file with the PR body at '${f}'." "Accepts: pr-paperwork.sh <a file that holds the PR body>." >&2; exit 2; }
+# shellcheck source=paperwork-lib.sh
+. "$(dirname "$0")/paperwork-lib.sh" || { printf '%s\n' "pr-paperwork: paperwork-lib.sh is not beside this script." "Accepts: the same command once paperwork-lib.sh is back. In a host repo, re-run the CI kit's installer with --force." >&2; exit 2; }
+dod_paperwork "$(cat "$f")"
+[ -z "$PAPERWORK_MISSING" ] || { printf '%s\n' "This PR's description is missing its paperwork:" "$PAPERWORK_MISSING" "$ACCEPTS"; exit 1; }
+echo "paperwork: ok"

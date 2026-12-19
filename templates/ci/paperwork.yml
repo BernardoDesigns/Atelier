@@ -1,0 +1,39 @@
+# PR paperwork for this repo, written by Atelier's host CI kit
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
+# --force to refresh it, rather than editing this file by hand.
+#
+# Every PR's description carries a Lane: line, a "## Owed" section where each
+# line names its owner (or the one line "none"), and a "## Floor" section.
+# .github/atelier/pr-paperwork.sh reads it, with the same reader Atelier's PR
+# gate uses.
+#
+# It is its own workflow so that editing the description runs it again
+# without running the build again. "paperwork" is a second check to require,
+# beside "checks ok".
+name: PR paperwork
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: paperwork-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  paperwork:
+    name: paperwork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: The description carries Lane, Owed and Floor
+        env:
+          # Passed as an environment variable, never pasted into the script.
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          bash .github/atelier/pr-paperwork.sh "$RUNNER_TEMP/pr-body.md"

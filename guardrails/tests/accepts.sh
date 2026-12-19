@@ -24,7 +24,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
 SCRIPT_GATES="floor-check status-check fix-proof spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
-parse-verdict spec_gate check_transcript"
+parse-verdict spec_gate check_transcript pr-paperwork"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -45,6 +45,11 @@ cd "$repo" || exit 1
 printf '## Floor\n' >floor.md
 refuse floor-check empty-floor bash "$G/floor-check.sh" floor.md
 refuse floor-check no-file bash "$G/floor-check.sh" nosuch.md
+
+for f in "$T"/fixtures/pr-paperwork/bad-*.md; do
+    refuse pr-paperwork "$(basename "$f" .md)" bash "$G/pr-paperwork.sh" "$f"
+done
+refuse pr-paperwork no-file bash "$G/pr-paperwork.sh" nosuch.md
 
 printf '# Atelier status\n\n## Next\n- ship abc1234 next\n' >status.md
 refuse status-check hash bash "$G/status-check.sh" status.md

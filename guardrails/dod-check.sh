@@ -126,6 +126,10 @@
 
 # shellcheck source=lane-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lane-lib.sh" 2>/dev/null || LANE_LIB_MISSING=1
+# How a PR body's Owed and Floor are read, shared with the host CI's pr-paperwork.sh. Without it
+# this file can't check a body, so sourcing fails and each gate says so in its own way.
+# shellcheck source=paperwork-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/paperwork-lib.sh" || return 1
 
 # Prints the repo-relative paths changed on the branch or in the working tree.
 lane_changed_files() { # <toplevel>
@@ -511,20 +515,13 @@ dod_floor() { # <cwd> <text>
     specp=$(_dod_spec_path "$1")
     [ -r "$specp" ] && picked=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$specp" | head -n 1)
     while IFS='|' read -r name key; do
-        why=""
-        rest=$(_dod_trim "$(printf '%s\n' "$sec" | sed -n "s/^- $name://p" | head -n 1)")
-        if [ -z "$rest" ]; then
-            why="no line under '## Floor' that starts '- $name:' and says something"
-        elif [[ $rest == *"<"*">"* ]]; then
-            why="the line still holds a <placeholder>"
-        elif [[ $rest =~ ^(none|nothing)([,.[:space:]].*)?$ ]]; then
-            rest=${rest#none}; rest=${rest#nothing}
+        rest=$(dod_floor_rest "$sec" "$name")
+        why=$(dod_floor_paper "$name" "$rest")   # the words alone, as the host's CI reads them too
+        if [[ $rest =~ ^(none|nothing)([,.[:space:]].*)?$ ]] && [[ $rest != *"<"*">"* ]]; then
             if [ "$name" = Sketch ] && [ -n "$picked" ]; then
                 why="the SPEC names the sketch in $picked, so compare the build with it"
-            elif [ "$(printf '%s\n' "${rest#,}" | wc -w)" -lt 3 ]; then
-                why="a none needs its reason, in three words or more"
             fi
-        elif [ -n "$key" ]; then
+        elif [ -z "$why" ] && [ -n "$key" ]; then
             rec="$a/floor/$key.json"
             cmd=$(jq -r 'select((.exitCode | type) == "number") | .command // empty' "$rec" 2>/dev/null)
             if [ -z "$cmd" ]; then
@@ -539,14 +536,7 @@ dod_floor() { # <cwd> <text>
         fi
         [ -z "$why" ] || FLOOR_MISSING="$FLOOR_MISSING${FLOOR_MISSING:+
 }- floor: $name: $why."
-    done <<'FLOOR'
-Gate e2e|e2e
-Production build|build
-Throwaway content|
-Sketch|
-Carry|carry
-Could not test|
-FLOOR
+    done <<<"$DOD_FLOOR_LINES"
 }
 
 # The build's lane from the marker (disciplines/lanes.md). Empty for a build with no lane, which owes
@@ -689,12 +679,7 @@ def valflags: ["-t","--title","-B","--base","-H","--head","-a","--assignee","-l"
   elif .text != null then {kind: "text", value: .text}
   else {kind: "none", value: ""} end'
 
-_dod_trim() { # <text>; prints it without leading or trailing whitespace
-    local s=$1
-    s="${s#"${s%%[![:space:]]*}"}"
-    s="${s%"${s##*[![:space:]]}"}"
-    printf '%s' "$s"
-}
+# _dod_trim lives in paperwork-lib.sh.
 
 # The committer time of the last commit that touches anything but docs/atelier-*.md, the status
 # files and the findings file, which are committed after the tests and the walk (docs/PLAN.md, P1).
@@ -738,23 +723,8 @@ END { for (i = 1; i <= n; i++) if (want[i] != "") print (i in got ? got[i] : "N"
 
 # Every line under "## Owed" ends with who owes it and in which of the project's lanes:
 # "Owner: <who>, <lane> lane." (disciplines/lanes.md, "What is owed"). Prints one row per line,
-# <lane> US <line>, with BAD for the lane when the ending isn't there or names nobody. Read by
-# _dod_owed and status-check.sh.
-dod_owed_rows() { # <text>
-    printf '%s\n' "$1" | tr -d '\r' | awk '
-    /^## / { on = ($0 ~ /^## Owed[ \t]*$/); next }
-    !on || /^[ \t]*$/ || /^(Merge danger|How to undo):/ { next }
-    {
-      line = $0; sub(/[ \t]+$/, "", line); lane = "BAD"
-      if (tolower(line) ~ /^(- )?(none|nothing)( is owed)?\.?$/) next
-      if (match(line, /Owner: [^,<>:]+, [a-z0-9-]+ lane[.)]*$/)) {
-        who = substr(line, RSTART + 7); l = who
-        sub(/,.*/, "", who); sub(/^[^,]*, /, "", l); sub(/ lane.*/, "", l)
-        if (tolower(who) !~ /^(tbd|someone|somebody|nobody|no one|none|unknown|whoever.*)$/) lane = l
-      }
-      printf "%s%c%s\n", lane, 31, line
-    }'
-}
+# <lane> US <line>, with BAD for the lane when the ending isn't there or names nobody. The reader,
+# dod_owed_rows, lives in paperwork-lib.sh.
 
 # An Owed line with no owner is refused. One addressed to a named lane has to be, word for word, in
 # that lane's status file as committed, the one whose title is "# Atelier status, <lane> lane".

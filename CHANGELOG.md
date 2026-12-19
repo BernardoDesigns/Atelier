@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A PR paperwork check in the host CI kit (U40, audit finding T22, the owner's call on 2026-12-19: "Keep, check every PR"). The PR gate already asks a build's PR for its lane, what is owed and the floor, on the machine that opens it. A PR opened by hand, or from another tool, never met the gate.
+  - `templates/ci/install.py` now also writes `.github/workflows/paperwork.yml` into the host. On every PR it reads the description and fails unless it carries a `Lane:` line, a `## Owed` section where every line names its owner (or the one line `none`), and a `## Floor` section with its six lines filled. A refusal lists what is missing and ends with one `Accepts:` line.
+  - It is the gate's own reader, not a second one. The Owed and Floor reading moved out of `guardrails/dod-check.sh` into `guardrails/paperwork-lib.sh`, which the gate sources. The installer copies that file and `guardrails/pr-paperwork.sh` into the host's `.github/atelier/`.
+  - It is its own workflow, so editing the description runs it again in seconds without running the build again. That makes "paperwork" a second check to require beside "checks ok". `templates/ci/README.md` says how.
+  - What it cannot see, going by the words alone: whether the lane is the one the build was opened in, whether a command a Floor line names was run, and whether an Owed line for another lane reached that lane's status file. The PR gate still checks those.
+  - A host gets it the next time the installer runs with `--force`. Nothing is installed anywhere by this change.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The host's CI reads every PR description for Lane, Owed and Floor (U40) | The PR gate asks on the machine that opens the PR, and a PR opened any other way is not asked | not tested, it needs real PRs counted: how many reached review without the three before and after. Eight made-up descriptions show it refuses each missing piece (six) and passes a full one (two) | One short CI job per PR and per description edit, a second required check, and two copied scripts in the host to refresh after an Atelier update |
+
 ## [2.6.1] - 2026-12-18
 
 What the first day on 2.6.0 turned up, from real rounds on the portfolio. A refusal now says what would be accepted: every gate, 21 in all, ends its refusal with one `Accepts:` line, and a test keeps it that way. Replies typed on a phone are read as people write them: a pick said in a plain sentence counts in a sketch round, and the words "your picks" hand over a list that was shown in full. The render warns about a control that is drawn and cannot be reached: covered, no size, off screen, or cut off by a box that does not scroll. Eames gains a sixth principle and four sections from the owner's own copy of the skill, and its small screens rule is now "Cut first, then swipe". The second December 18 audit of the portfolio PRs lands as seven conventions (C98 to C104), four traps (F95 to F98) and one taste item (T51), all drafts. A patch release: nothing stops working after a `git pull`, and `setup.sh` needs no re-run. No rule got stricter, with two exceptions: a sketch record's `Source:` or `from:` path that leads out of the repo is now refused, and an `Approved as shown:` line in a SPEC has to quote the words "your picks". The claude.ai zips pick up the Eames changes at the next `packaging/build.sh`. Five rows in the Rivals table, all `not tested`. Not built: the walk half of C98, which is the only thing that can tell a control that is visible and does nothing. PRs #187 to #196.
