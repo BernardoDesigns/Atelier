@@ -11,6 +11,8 @@
 
 - approved: src/ui | why: the wrappers every new screen uses
 - approved: Button | why: Mantine's, through our wrapper
+- approved: @mantine/core components | why: a scoped package name, not a path
+- approved: Mantine icon/illustration packages | why: words with a slash, not a path
 - legacy: src/old-forms | instead: src/ui
 
 ## Tokens

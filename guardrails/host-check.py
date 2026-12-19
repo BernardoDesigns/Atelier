@@ -77,6 +77,15 @@ def bare(value):
     return value.strip().strip("`").strip()
 
 
+def paths_named(part):
+    """The repo paths an approved or legacy part names: each `backticked` span, else the whole part
+    when it is one word. Only words with a / count, and an npm scope (@carbon/react) is a package,
+    not a path, so "@carbon/react components" or "icon/pictogram packages" name none."""
+    spans = re.findall(r"`([^`]+)`", part)
+    words = [w.strip() for w in spans] if spans else ([bare(part)] if len(bare(part).split()) == 1 else [])
+    return [w for w in words if "/" in w and not w.startswith("@") and " " not in w]
+
+
 def sections(text):
     """[(heading, [lines])] for the ## sections, and the problems with the frame around them."""
     problems, out = [], []
@@ -172,8 +181,9 @@ def check(path):
     if not approved:
         problems.append('Approved and legacy: at least one "- approved: <part> | why: <reason>" line')
     for item in approved + legacy:
-        if "/" in item["part"] and not in_repo(bare(item["part"])):
-            problems.append("Approved and legacy: %s is not a path in this repo" % item["part"])
+        for path in paths_named(item["part"]):
+            if not in_repo(path):
+                problems.append("Approved and legacy: %s is not a path in this repo" % path)
     data["approved"], data["legacy"] = approved, legacy
 
     t = fields(secs.get("Tokens", []), TOKENS, "Tokens", problems)
