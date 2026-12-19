@@ -1,11 +1,11 @@
 ---
 name: figma-seam
-description: The one way Atelier talks to Figma. Load it before any Figma MCP call in a host build, a sketch round, /spec or a direction sitting, whether reading frames in as direction or drawing built work back onto the canvas for comments. It holds the route the portfolio proved, the rules on both sides, Code Connect notes and the known gotchas.
+description: The one way Atelier talks to Figma. Load it before any Figma MCP call in a host build, a sketch round, a spec interview or a direction sitting, whether reading frames in as direction or drawing built work back onto the canvas for comments. It holds the route the portfolio proved, the rules on both sides, Code Connect notes and the known gotchas.
 ---
 
 # Figma seam
 
-Every Figma read and write in Atelier goes through this skill. Eames, Rand, the Design Director, `/spec` and the sketch round load it first and follow it. When Figma ships a better way in (live code, a new MCP tool), this file changes and nothing else does.
+Every Figma read and write in Atelier goes through this skill. Eames, Rand, the Design Director, the spec skill and the sketch round load it first and follow it. When Figma ships a better way in (live code, a new MCP tool), this file changes and nothing else does.
 
 The route below is the one the portfolio used by hand in December 2026: home layouts drawn in Figma and built from, then the approved case study states and editor parts drawn back from the built site. Phase 5 is done when one prototype makes that trip both ways without anyone redrawing by hand.
 
