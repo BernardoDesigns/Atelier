@@ -790,6 +790,11 @@ for lbad in "library-value:is not a value the entry touch-target-size recommends
     bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq -- "$2"' \
     "$HERE/check.sh" "$FIX/critique-bad-${lbad%%:*}.md" "${lbad#*:}"
 done
+# U9 and U28: the host file's legacy lines, token layer and rulings bind the Critic.
+check "critic: a legacy part, a token past the layer or a ruled contradiction broken is at least major, a pending one only a question" \
+  bash -c 'grep -Fq "a build that copies a part its \`Approved and legacy\` section marks legacy" "$0" \
+    && grep -Fq "goes against a ruled line under \`Contradictions\` is at least \`major\`" "$0" \
+    && grep -Fq "is a question in the critique, never a finding" "$0"' "$CRITIC"
 # U15: an AI that acts. The Critic holds the build to the SPEC's AI actions block.
 check "critic: an action looser than its AI actions line is a blocker, an unnamed action or a broken Never at least major" \
   bash -c 'grep -Fq "When the SPEC'"'"'s Goal carries an \`AI actions:\` block, hold the build to each line" "$0" \

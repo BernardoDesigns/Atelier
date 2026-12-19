@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The host file learns what not to copy (second of four v2.8.0 PRs, U9 and U28). Four more sections in `templates/atelier-host.md`, ten in all:
+  - `Approved and legacy`: what a build copies, with a reason, and what it never copies even though it exists, with what to use instead. Something in the repo is not a reason to repeat it. At least one approved line.
+  - `Tokens`: the layer a build reaches for (semantic or primitive), its file, and what is never used directly.
+  - `Glossary`: the product's own words, so a SPEC and a label use them the way the team does.
+  - `Contradictions`: places the repo disagrees with itself (two radii, two near greys), each with what was found and the owner's ruling, or `pending`. The skill never rules on one. The checker counts pending ones in a note and never refuses them.
+  - The `AGENTS.md` block carries all four. The Builder never copies a legacy part, takes tokens from the named layer and asks before touching a pending contradiction. The spec interview says them back and uses the glossary's words. The Critic grades a copied legacy part, a token past the layer or a broken ruling at least `major`, and a side picked on a pending one is a question, never a finding.
 - Host setup (first of four v2.8.0 PRs). A stranger's repo now says what it is once, in one file every Atelier step reads, so the Builder stops reading house defaults literally. The Mantine trial showed why: every Mantine part looked "missing" because the component manifest only listed the host's wrappers, and Atelier's `sm` was not Mantine's `sm`.
   - A new skill, `skills/host-setup/`, reads the repo first (dependencies, theme, Tailwind config, CODEOWNERS, CI, existing `AGENTS.md`), drafts `docs/atelier-host.md` from `templates/atelier-host.md` with the evidence beside each line, and asks only what the repo can't answer. Six sections: design system (package, in-repo or none, its wrappers, where parts are looked up), breakpoints in pixels mapped to Atelier's `sm`, `md` and `lg` with the repo's own name beside each, spacing scale with the file it comes from, protected paths with a reason each, the five commands, and team rules.
   - `guardrails/host-check.py` refuses a file with a placeholder left, a kind or package it can't read, breakpoints out of order or out of range, a scale of fewer than three steps or out of order, a source file or wrappers folder that isn't in the repo, a protected path that leads out of it or has no reason, or a Build command of none. Each refusal ends with `Accepts:`. `--json` prints what the file says for other tools.
@@ -24,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
+| The host file names approved and legacy parts, the token layer, the product's words and where the repo contradicts itself, each contradiction waiting on the owner's ruling (U9, U28) | The Builder copies whatever the repo already has, and the owner spots a legacy pattern or a second grey in review | not tested, no host has been set up with it yet. Canon is the first. Five more made-up files show the checker refuses a file with no approved part, a legacy line with no replacement, a token layer it doesn't know, a contradiction with no ruling and a glossary line out of form | One question per contradiction in the setup sitting, and four more lines the Builder reads |
 | A host setup file the Builder and the spec interview read, checked by a script, with an `AGENTS.md` block written from it | The host's hand-written `AGENTS.md` says what the repo is, as it did on the Mantine trial | not tested, no host has been set up with it yet. Canon is the first. Fourteen made-up files show the checker passes a package host and an in-repo host and refuses each of twelve gaps, and `--write` keeps the house rules and the other lane rules | One sitting per host, and one more file the Builder reads per build |
 
 ## [2.7.0] - 2026-12-19

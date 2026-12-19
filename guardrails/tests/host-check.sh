@@ -15,13 +15,14 @@ want() { # <name> <exit code> <text the output must hold>
     if [ "$code" -eq "$2" ] && grep -Fq -- "$3" <<<"$out"; then ok "$1"; else no "$1" "exit $code: $out"; fi
 }
 
-R="$ROOT/host"; mkdir -p "$R/src/ui" "$R/docs"; git -C "$R" init -q
+R="$ROOT/host"; mkdir -p "$R/src/ui" "$R/src/old-forms" "$R/docs"; git -C "$R" init -q
 echo 'export const space = [0, 4, 8]' >"$R/src/theme.ts"
 use() { cp "$F/$1" "$R/docs/atelier-host.md"; }
 
 use good-package.md; hc docs/atelier-host.md
 want "a package host is ok" 0 "host: ok"
 want "a host name that is another Atelier name gets a note" 0 "Atelier's md (768px) is this repo's sm"
+want "a pending contradiction is counted in a note, never refused" 0 "1 contradiction waiting on the owner's ruling: Border grey"
 use good-in-repo.md; hc docs/atelier-host.md
 want "an in-repo host with no protected paths is ok" 0 "host: ok"
 
@@ -30,8 +31,13 @@ if [ "$code" -eq 0 ] && jq -e '.breakpoints[1] == {name: "md", px: 768, host: "s
     and .commands.e2e == null and .commands.lint == "npm run lint" and .protected[0].path == "billing/"' <<<"$out" >/dev/null; then
     ok "--json says what the file says, backticks off and none as null"
 else no "--json says what the file says" "$out"; fi
+if jq -e '.approved[0] == {part: "src/ui", why: "the wrappers every new screen uses"} and .legacy == [{part: "src/old-forms", instead: "src/ui"}]
+    and .tokens == {use: "semantic", source: "src/theme.ts", never: "raw hex values"} and (.glossary | length) == 2
+    and .contradictions[1] == {topic: "Border grey", found: "#E5E5E5 and #E6E6E6 in src/theme.ts", ruling: "pending"}' <<<"$out" >/dev/null; then
+    ok "--json carries approved, legacy, tokens, glossary and contradictions (U9, U28)"
+else no "--json carries U9 and U28" "$out"; fi
 use good-in-repo.md; hc docs/atelier-host.md --json
-if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == []' <<<"$out" >/dev/null; then
+if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == [] and .glossary == [] and .contradictions == [] and .tokens.never == null' <<<"$out" >/dev/null; then
     ok "--json keeps rem steps and None. as empty lists"
 else no "--json keeps rem steps" "$out"; fi
 
@@ -52,6 +58,11 @@ bad bad-protected-no-why "Protected paths: a line it doesn't know: - billing/"
 bad bad-build-none "Build is never none"
 bad bad-no-commands "the sections have to be, in this order"
 bad bad-in-repo-no-folder "an in-repo system names its folder under Wrappers"
+bad bad-no-approved 'at least one "- approved: <part> | why: <reason>" line'
+bad bad-legacy-no-instead "Approved and legacy: a line it doesn't know: - legacy: src/old-forms"
+bad bad-token-layer "Tokens: Use is semantic or primitive, not both"
+bad bad-contradiction-no-ruling "Contradictions: a line it doesn't know: - Border grey | found: two greys"
+bad bad-glossary "Glossary: a line it doesn't know: - Settle: mark a payment as cleared"
 hc docs/nosuch.md; want "a missing file is refused" 1 "can't read docs/nosuch.md"
 hc; want "no file is refused with the usage" 1 "host: usage:"
 
@@ -62,8 +73,13 @@ use good-package.md; hc docs/atelier-host.md --write
 want "--write updates AGENTS.md" 0 "host: AGENTS.md updated"
 want "--write adds the protected paths" 0 "gained billing/, src/legacy/**"
 if grep -q '^Keep it small.$' "$R/AGENTS.md" && grep -Fq 'Atelier md = 768px (here: sm)' "$R/AGENTS.md" \
-    && grep -Fq 'A part the package has is not missing' "$R/AGENTS.md" && grep -Fq 'build `npm run build`' "$R/AGENTS.md"; then
-    ok "the block keeps the house rules and names the breakpoints, the package and the commands"
+    && grep -Fq 'A part the package has is not missing' "$R/AGENTS.md" && grep -Fq 'build `npm run build`' "$R/AGENTS.md" \
+    && grep -Fq 'Never copy these, even though they exist: src/old-forms, use src/ui instead.' "$R/AGENTS.md" \
+    && grep -Fq 'Tokens: use the semantic layer, from src/theme.ts. Never use raw hex values directly.' "$R/AGENTS.md" \
+    && grep -Fq 'Settle means mark a payment as cleared' "$R/AGENTS.md" \
+    && grep -Fq 'Card radius: 8px, the newer cards' "$R/AGENTS.md" \
+    && grep -Fq 'Border grey: pending, ask the owner before a build touches it' "$R/AGENTS.md"; then
+    ok "the block keeps the house rules and names the package, legacy, tokens, breakpoints, words, rulings and commands"
 else no "the block" "$(cat "$R/AGENTS.md")"; fi
 if jq -e '.protected == ["payments/", "billing/", "src/legacy/**"] and .note == "mine"' "$R/.claude/lane-rules.json" >/dev/null \
     && ls "$R/.claude/" | grep -q 'lane-rules.json.bak.*-host-setup'; then

@@ -6,13 +6,19 @@
     python3 -I -B host-check.py docs/atelier-host.md --write    check it, then write the AGENTS.md
                                                                 block and the lane rules
 Run from the host repo's root. The shape is templates/atelier-host.md. It checks:
-  - the six sections, in order, with no placeholder or template comment left;
+  - the ten sections, in order, with no placeholder or template comment left;
   - the design system's kind, its package (name@range), its wrappers folder and where parts are
     looked up (storybook, an https link or a path in the repo);
+  - U9: at least one approved part with a reason, legacy parts each with what to use instead, a part
+    with a / in it is a path that exists; the token layer to use (semantic or primitive), its file,
+    and what is never used directly;
   - three breakpoints sm, md and lg in pixels, widest last, each with the host's own name or none;
   - a spacing scale in px or rem with at least three steps, smallest first, and the file it comes from;
   - protected paths with a reason each, kept inside the repo, or "None.";
-  - the five commands, with Build never none; team constraints, or "None.".
+  - the five commands, with Build never none; a glossary, or "None.";
+  - U28: contradictions, each with what was found and a ruling or "pending", or "None found.";
+    pending ones are counted in a note, never refused;
+  - team constraints, or "None.".
 --write puts a block between "<!-- atelier:host start" and "<!-- atelier:host end -->" in AGENTS.md
 (made when missing, the rest of the file kept) and adds the protected paths to the "protected" list
 of .claude/lane-rules.json (other keys and rules kept, a .bak copy beside it when it changes).
@@ -28,11 +34,16 @@ import shutil
 import sys
 import time
 
-SECTIONS = ["Design system", "Breakpoints", "Spacing scale", "Protected paths", "Commands",
-            "Team constraints"]
+SECTIONS = ["Design system", "Approved and legacy", "Tokens", "Breakpoints", "Spacing scale",
+            "Protected paths", "Commands", "Glossary", "Contradictions", "Team constraints"]
 DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
 KINDS = ["package", "in-repo", "none"]
 SPACING = ["Unit", "Scale", "Source"]
+TOKENS = ["Use", "Source", "Never"]
+APPROVED = re.compile(r"- approved: (\S.*?) \| why: (\S.*)")
+LEGACY = re.compile(r"- legacy: (\S.*?) \| instead: (\S.*)")
+TERM = re.compile(r"- (\S.*?) \| means: (\S.*)")
+CONTRA = re.compile(r"- (\S.*?) \| found: (\S.*?) \| ruling: (\S.*)")
 COMMANDS = ["Lint", "Typecheck", "Test", "E2E", "Build"]
 NAMES = ["sm", "md", "lg"]
 BREAKPOINT = re.compile(r"- (sm|md|lg) = (\d+)px \| host: (\S.*)")
@@ -40,7 +51,7 @@ PROTECTED = re.compile(r"- (\S.*?) \| why: (\S.*)")
 PACKAGE = re.compile(r"(@[\w.-]+/)?[\w.-]+@\S+")
 START, END = "<!-- atelier:host start", "<!-- atelier:host end -->"
 ACCEPTS = ("Accepts: a file shaped like templates/atelier-host.md: six sections in order, every "
-           "field filled, three breakpoints in px widest last, a scale of three or more steps, and "
+           "field filled, an approved part, a token layer, three breakpoints in px widest last, a scale of three or more steps, and "
            "paths that exist inside this repo.")
 
 
@@ -144,6 +155,30 @@ def check(path):
                         "this repo, not " + look)
     data["designSystem"] = {"kind": kind, "package": pkg, "wrappers": wrap, "lookUp": look}
 
+    approved, legacy = [], []
+    for line in secs.get("Approved and legacy", []):
+        m, n = APPROVED.fullmatch(line), LEGACY.fullmatch(line)
+        if m:
+            approved.append({"part": m.group(1), "why": m.group(2)})
+        elif n:
+            legacy.append({"part": n.group(1), "instead": n.group(2)})
+        else:
+            problems.append("Approved and legacy: a line it doesn't know: " + line)
+    if not approved:
+        problems.append('Approved and legacy: at least one "- approved: <part> | why: <reason>" line')
+    for item in approved + legacy:
+        if "/" in item["part"] and not in_repo(bare(item["part"])):
+            problems.append("Approved and legacy: %s is not a path in this repo" % item["part"])
+    data["approved"], data["legacy"] = approved, legacy
+
+    t = fields(secs.get("Tokens", []), TOKENS, "Tokens", problems)
+    if t.get("Use") is not None and t["Use"] not in ("semantic", "primitive"):
+        problems.append("Tokens: Use is semantic or primitive, not " + t["Use"])
+    if t.get("Source") is not None and not in_repo(t["Source"], want_file=True):
+        problems.append("Tokens: Source %s is not a file in this repo" % t["Source"])
+    data["tokens"] = {"use": t.get("Use"), "source": t.get("Source"),
+                      "never": None if t.get("Never") == "none" else t.get("Never")}
+
     bps, notes = [], []
     for line in secs.get("Breakpoints", []):
         m = BREAKPOINT.fullmatch(line)
@@ -192,6 +227,18 @@ def check(path):
         problems.append("Commands: Build is never none; the floor runs a production build")
     data["commands"] = {k.lower(): (None if v == "none" else v) for k, v in c.items()}
 
+    terms = none_or_list(secs.get("Glossary", []), TERM, "Glossary", problems)
+    data["glossary"] = [{"term": m.group(1), "means": m.group(2)} for m in terms]
+
+    lines = secs.get("Contradictions", [])
+    found = [] if lines == ["- None found."] else none_or_list(lines, CONTRA, "Contradictions", problems)
+    data["contradictions"] = [{"topic": m.group(1), "found": m.group(2), "ruling": m.group(3)}
+                              for m in found]
+    pending = [c["topic"] for c in data["contradictions"] if c["ruling"] == "pending"]
+    if pending:
+        notes.append("host: note: %d contradiction%s waiting on the owner's ruling: %s"
+                     % (len(pending), "" if len(pending) == 1 else "s", "; ".join(pending)))
+
     team = none_or_list(secs.get("Team constraints", []), re.compile(r"- (\S.*)"),
                         "Team constraints", problems)
     data["team"] = [m.group(1) for m in team]
@@ -207,12 +254,22 @@ def addendum(data, path):
         ds = "in this repo, in %s." % d["wrappers"]
     else:
         ds = "none yet."
+    ap = "; ".join("%s (%s)" % (x["part"], x["why"]) for x in data["approved"])
+    lg = "; ".join("%s, use %s instead" % (x["part"], x["instead"]) for x in data["legacy"])
+    tk = data["tokens"]
     lines = [
         "%s (written from %s by Atelier's host-check.py --write; change that file, not this block) -->"
         % (START, path),
         "## Atelier",
         "",
         "- Design system: %s Look parts up in %s." % (ds, d["lookUp"]),
+        "- Copy these: %s." % ap,
+    ]
+    if lg:
+        lines.append("- Never copy these, even though they exist: %s." % lg)
+    lines += [
+        "- Tokens: use the %s layer, from %s.%s" % (tk["use"], tk["source"],
+                                                   " Never use %s directly." % tk["never"] if tk["never"] else ""),
         "- Breakpoints: " + ", ".join(
             "Atelier %s = %dpx%s" % (b["name"], b["px"], "" if b["host"] in ("none", b["name"])
                                      else " (here: %s)" % b["host"]) for b in data["breakpoints"]) + ".",
@@ -224,6 +281,11 @@ def addendum(data, path):
             "%s (%s)" % (p["path"], p["why"]) for p in data["protected"]) + ".")
     lines.append("- Commands: " + ", ".join(
         "%s `%s`" % (k, v) for k, v in data["commands"].items() if v) + ".")
+    if data["glossary"]:
+        lines.append("- Words: " + "; ".join("%s means %s" % (g["term"], g["means"]) for g in data["glossary"]) + ".")
+    for c in data["contradictions"]:
+        lines.append("- %s: %s" % (c["topic"], "pending, ask the owner before a build touches it (found: %s)."
+                                   % c["found"] if c["ruling"] == "pending" else c["ruling"]))
     lines += ["- Team: " + t for t in data["team"]]
     return "\n".join(lines + [END])
 
