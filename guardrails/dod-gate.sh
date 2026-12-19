@@ -3,8 +3,9 @@
 #
 # In THE build session (<cwd>/.atelier/session.json exists and its sessionId equals
 # the hook input's session_id; see session-lib.sh) it refuses to let the
-# session stop while any of seven requirements is unmet (screenshots, no horizontal
-# overflow in any shot, no new motion failure in any filmed transition, assumptions,
+# session stop while any of nine requirements is unmet (screenshots, no horizontal
+# overflow in any shot, no render warning without a logged cause, no new motion failure
+# in any filmed transition, assumptions, no new component or token the SPEC neither names nor allows,
 # a passing test run, a reviewed critique, and lane: no protected path changed;
 # see dod-check.sh). Every missing item is listed in one message on stderr and
 # the hook exits 2.

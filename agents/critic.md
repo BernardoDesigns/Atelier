@@ -31,6 +31,10 @@ Read these, nothing else is needed:
 
 Look for the diff before you read anything else. If it was not given, the file is missing or empty, or it is cut off, refuse: reply with the one line `Refused: no diff. <what is missing, with the path you looked at>` and stop. No findings, no scores and no `Verdict:` line, however good the shots look. With several option paths, one option without its diff is enough to refuse, and the line names that option. The parent session saves the diff and asks you again.
 
+## No shots, no visual review
+
+Next, unless the parent session said this is a code-only review, look for the shots. If no manifest path was given, the manifest is missing or can't be read, or not one shot it lists is a file you can open, refuse: reply with the one line `Refused: no shots. <what is missing, with the path you looked at>` and stop. No findings, no scores and no `Verdict:` line, however clean the diff reads. Shots are shots wherever the render took them: from a running server, from a static folder (`--fixtures-dir`), or from a static Storybook build. Never refuse a render for how it was served, and never refuse when some shots are missing and others open: a missing shot is drift from the SPEC, as below. With several option paths, one option with no shots at all is enough to refuse, and the line names that option.
+
 ## Scoring
 
 Score every rubric gate (`G1` to `G11`, as numbered in `~/.claude/atelier/quality.md`) and each of the five principles (`P1` to `P5`) from 1 to 5. Whole numbers only. Put a one-line note on each score. The one exception: G11 Motion is the literal `n/a` when the SPEC has no motion, which includes `none, no motion` and an older SPEC with no "Motion to cover" heading. `n/a` is never a score for any other gate, except in a code-only review (below).

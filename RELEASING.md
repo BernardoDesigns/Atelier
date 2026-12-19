@@ -20,7 +20,7 @@ Every version gets two write-ups: the technical one in `CHANGELOG.md` and a plai
 3. **Release notes for GitHub:** the release body can reuse the README entry plus the CHANGELOG detail.
 4. **Checks:** run every suite (`bash guardrails/tests/run.sh` needs a one-time `cd guardrails/tests && npm ci` first, or its real-compiler cases fail), including `bash tests/release-notes/check.sh`, which fails if any CHANGELOG version is missing its README entry or the newest one isn't first. CI runs the suites a PR touches and every suite on each push to `main` (`.github/workflows/suites.yml`), so a green `suites ok` on main covers the rest; the aurora-usage plugin tests still run locally with `claude plugin test`, and run `bash tests/dev-aliases/check.sh` on the Mac.
 5. **Render shard times:** refresh `.github/ci/render-times.json`, which splits the render tests across CI shards. Take the latest green push to `main`: `gh run download <run id> --pattern 'render-report-*' --dir /tmp/render-reports`, then `python3 -I .github/ci/render_times.py /tmp/render-reports/*/render-report.json --source "main run <run id>"`. Commit the new table in a PR. No CI job rewrites it, and a render file missing from it only gets a warning in the shard logs, so a stale table is slow but never red.
-6. **Tag:** only after the owner says go. Annotated tag on the merge commit, pushed, then publish the GitHub release.
+6. **Tag:** only after the owner says go. The message that asks for the go lists what the release still owes, one line each, above the question, the standing line under "The simplest rival" included. A debt that is only in the notes is easy to miss. Annotated tag on the merge commit, pushed, then publish the GitHub release.
 
 ## The simplest rival
 
@@ -43,4 +43,5 @@ Every release that adds a mechanism says so in its CHANGELOG section, one row ea
 - **Cost** is what the mechanism adds each time it runs: agent calls, tokens, seconds.
 - **A mechanism that loses, or ties at higher cost, is cut or reworked.** That is the owner's call. Bring it with the row, before the tag, and never tag past it.
 - A mechanism nobody has tested yet gets a row too, with `not tested, <reason>` as its result, and the test goes under what the release still owes.
+- **Still owed, in every release note until it is done:** `The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.` Put it word for word in the CHANGELOG section of each release, and say it in plain words in the README entry. `tests/release-notes/check.sh` fails a version after 2.6.1 whose CHANGELOG section lacks it, for as long as the check is off by default. Remove this line only in the PR that reworks the check or cuts it.
 - A release with no new mechanism writes `None, no new mechanism.` under the heading.
