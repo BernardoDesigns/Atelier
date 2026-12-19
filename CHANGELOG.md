@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On a Mac the critique check skipped its `Library:` lines: `agents/tests/check.sh` read them with `mapfile`, which macOS's bash 3.2 doesn't have. The line failed, the list stayed empty and the check still exited 0, so a bad `Library:` line would have passed (found on Canon). It reads them with a `while read` loop now. A new suite, `guardrails/tests/bash32.sh`, reads every tracked `.sh` for what bash 3.2 lacks (`mapfile`, `readarray`, associative arrays, `${x,,}`, `[[ -v`, a negative array index, `&>>`) and fails CI on one. This was the only one.
 - A render test that failed at random on CI: "a scrolled still is the viewport a fresh browser shows there" (main run 50202427734, PR 208's first run). The test's own browser drew with partial raster on and the harness's with it off, so anti-aliased corner pixels could land one level apart depending on timing, and the byte-for-byte compare never matched. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now launch with the harness's flags. The five-second wait from the first attempt stays.
 - The host check refused Canon's first host file because "@carbon/react components" has a slash in it. Any approved or legacy part with a slash was read as a repo path. Now a path is one word with a slash or a `backticked` span, and an npm scope such as `@carbon/react` is never a path.
 

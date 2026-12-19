@@ -418,8 +418,11 @@ validate_critique() {
     }
   ' "$1" || vc_rc=1
   # The Library lines in Findings, each held to the entry it names (patterns-library/cite.py).
+  # A read loop, not mapfile: macOS ships bash 3.2, which has no mapfile, and the failure there left the
+  # list empty so a bad Library line passed (Canon, v2.8.0).
   local -a vc_lib=()
-  mapfile -t vc_lib < <(awk '/^## /{sec=substr($0,4)} sec=="Findings" && /^[ ]*Library:/{sub(/^[ ]+/,""); sub(/[ ]+$/,""); print}' "$1")
+  local vc_line
+  while IFS= read -r vc_line; do vc_lib+=("$vc_line"); done < <(awk '/^## /{sec=substr($0,4)} sec=="Findings" && /^[ ]*Library:/{sub(/^[ ]+/,""); sub(/[ ]+$/,""); print}' "$1")
   if [ "${#vc_lib[@]}" -gt 0 ]; then
     local vc_cite
     vc_cite=$(python3 -I -B "$ROOT/patterns-library/cite.py" "${vc_lib[@]}" | grep '^Library: ')
