@@ -14,4 +14,13 @@ WARN='default loads with a focus ring on input#search, before anyone touched the
 warn_manifest() {
     write_manifest '{"slug":"demo","shots":[{"state":"default","theme":"light","bp":"sm","path":"default.light.sm.png","status":"ok","overflowX":0}],"warnings":'"${1:-[\"$WARN\"]}"'}'
 }
+# same_manifest <count>   a clean manifest with <count> "two states, one picture" warnings, worded
+#                         as the render harness words them (a Storybook plan makes hundreds)
+same_manifest() {
+    local i list=
+    for ((i = 1; i <= $1; i++)); do
+        list="$list${list:+,}\"story-$i.light.sm.png is pixel-identical to story-0.light.sm.png: two states, one picture. Check that the setup of \\\"story-$i\\\" took effect.\""
+    done
+    warn_manifest "[$list]"
+}
 log_line() { printf '%s\n' "$1" >> .atelier/assumptions.md; }

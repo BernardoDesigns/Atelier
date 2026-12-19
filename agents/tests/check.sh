@@ -1323,7 +1323,9 @@ check "critic, build, wrap: no shots, no visual review. A static render counts, 
 builder_warning_line() {
   has "$BUILDER" '`- Warning: "<its opening words, copied from the manifest, 24 characters or more>" | reason: <the cause, three words or more>`' \
     && has "$BUILDER" 'never write that as the reason: end the line `| owner: <who looks into it>, <yyyy-mm-dd>`' \
-    && has "$ASSUMPTIONS_TEMPLATE" '- Warning: "<opening words>" | owner: <who>, <yyyy-mm-dd>' && has "$ASSUMPTIONS_TEMPLATE" '"Not looked into" is not a reason'
+    && has "$ASSUMPTIONS_TEMPLATE" '- Warning: "<opening words>" | owner: <who>, <yyyy-mm-dd>' && has "$ASSUMPTIONS_TEMPLATE" '"Not looked into" is not a reason' \
+    && has "$BUILDER" '`- Warnings: same picture | reason: <the cause> | covers: <how many the manifest has>`' \
+    && has "$ASSUMPTIONS_TEMPLATE" '- Warnings: same picture | reason: <the cause, three words or more> | covers: <how many>'
 }
 check "builder: a standing render warning gets a line with its cause, or with who looks into it and by when" builder_warning_line
 # U38: a gap note in place of a lookalike. A piece the SPEC names is built.

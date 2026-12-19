@@ -23,6 +23,10 @@ A render warning left standing is one line, anywhere in the file, quoting the wa
 - Warning: "<opening words>" | reason: <the cause, three words or more>
 - Warning: "<opening words>" | owner: <who>, <yyyy-mm-dd>
 
+The "two states, one picture" warnings can share one line, with the number the manifest has:
+
+- Warnings: same picture | reason: <the cause, three words or more> | covers: <how many>
+
 In diverge mode each option has its own `.atelier/assumptions.md` in its own worktree.
 
 The Verdict line stays blank until `/wrap`, where it becomes `right` or `wrong`. An entry not mentioned in the verdict line counts as right.

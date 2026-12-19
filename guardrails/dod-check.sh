@@ -112,7 +112,12 @@
 #                The quoted words are the start of the warning as the manifest has it, 24 characters
 #                or more, or the whole warning. A reason names a cause in three words or more, and
 #                a shrug ("not looked into", "unknown", "todo", "later") is not one: a warning
-#                nobody has looked into names who will and by when. Owed in every lane, for the
+#                nobody has looked into names who will and by when. The "two states, one picture"
+#                warnings start with a file name and share no opening, and a Storybook plan makes
+#                hundreds, so one line may answer all of a manifest's:
+#                  - Warnings: same picture | reason: <the cause> | covers: <how many>
+#                The count has to be the number the manifest has, so new ones can't ride in on an
+#                old line. Unanswered, they are one refusal, not one each. Owed in every lane, for the
 #                shots that were taken. A "warnings" that is not a list of text lines fails. At
 #                most 20 lines. No waiver.
 #   assumptions  assumptions.md, non-empty
@@ -586,6 +591,13 @@ dod_warnings() { # <atelier-dir>
             BEGIN {
                 while ((getline l < book) > 0) {
                     sub(/\r$/, "", l)
+                    # One line may answer every same-picture warning, when it says how many there are.
+                    if (l ~ /^- Warnings: same picture \| (reason|owner): .* \| covers: [0-9]+[ \t]*$/) {
+                        r = l; sub(/^- Warnings: same picture \| /, "", r); c = r
+                        sub(/ \| covers: [0-9]+[ \t]*$/, "", r); sub(/^.* \| covers: /, "", c)
+                        GR[++ng] = r; GC[ng] = c + 0
+                        continue
+                    }
                     if (l !~ /^- Warning: ".*" \| (reason|owner): /) continue
                     q = l; sub(/^- Warning: "/, "", q); r = q
                     sub(/" \| (reason|owner): .*$/, "", q); sub(/^.*" \| /, "", r)
@@ -606,7 +618,24 @@ dod_warnings() { # <atelier-dir>
                     if (answers(R[i])) { got = 2; break }
                     got = 1
                 }
-                if (got < 2) print (got ? "WEAK" : "BARE") "\t" substr($2, 1, 160)
+                same = ($2 ~ / is pixel-identical to /)
+                if (same) sp++
+                if (got == 2) next
+                if (same) { SK[++ns] = (got ? "WEAK" : "BARE"); ST[ns] = substr($2, 1, 160) }
+                else print (got ? "WEAK" : "BARE") "\t" substr($2, 1, 160)
+            }
+            END {
+                if (!ns) exit
+                ok = 0; off = ""
+                for (i = 1; i <= ng; i++) {
+                    if (GC[i] != sp) { off = GC[i]; continue }
+                    if (answers(GR[i])) ok = 2; else if (!ok) ok = 1
+                }
+                if (ok == 2) exit
+                if (ok == 1) print "GWEAK\t" sp
+                else if (off != "") print "GCOUNT\t" off " " sp
+                else if (ns == 1) print SK[1] "\t" ST[1]
+                else print "SAME\t" ns " " sp
             }' <<<"$rows")
         while IFS=$'\t' read -r kind text; do
             [ -n "$kind" ] || continue
@@ -615,6 +644,12 @@ dod_warnings() { # <atelier-dir>
             case "$kind" in
                 LIST) DOD_MISSING="$DOD_MISSING
 - warnings: .atelier/renders/$slug/manifest.json has a \"warnings\" that is not a list of text lines, so they can't be checked. Run the render harness again." ;;
+                SAME) DOD_MISSING="$DOD_MISSING
+- warning: $slug has ${text%% *} 'two states, one picture' warnings with no line in .atelier/assumptions.md. Fix the setups and render again, log each one, or answer them together: - Warnings: same picture | reason: <the cause, three words or more> | covers: ${text##* }" ;;
+                GCOUNT) DOD_MISSING="$DOD_MISSING
+- warning: $slug has ${text##* } 'two states, one picture' warnings, and the line in .atelier/assumptions.md that answers them together says 'covers: ${text%% *}'. Look at the ones that are new, then write 'covers: ${text##* }'." ;;
+                GWEAK) DOD_MISSING="$DOD_MISSING
+- warning: $slug has $text 'two states, one picture' warnings answered together in .atelier/assumptions.md with no cause. After 'same picture', write '| reason: <the cause, three words or more>', or '| owner: <who>, <yyyy-mm-dd>', then '| covers: $text'. 'Not looked into' is not a reason." ;;
                 WEAK) DOD_MISSING="$DOD_MISSING
 - warning: $slug \"$text\" is logged in .atelier/assumptions.md with no cause. After the quote, write '| reason: <the cause, three words or more>', or '| owner: <who>, <yyyy-mm-dd>' when nobody has looked into it yet. 'Not looked into' is not a reason." ;;
                 *) DOD_MISSING="$DOD_MISSING
