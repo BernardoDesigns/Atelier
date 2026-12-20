@@ -6,6 +6,8 @@ Desk staff choose how the desk reaches them about overdue gear, from the setting
 
 Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

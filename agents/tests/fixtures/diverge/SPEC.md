@@ -5,6 +5,8 @@
 The desk clerk sees every rental that is currently out and marks one returned, from one screen.
 
 Core task: Mark the oldest overdue rental as returned.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

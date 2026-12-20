@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. This file changes nothing: no trap is retired, edited or renumbered here. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way. This file changes nothing: no trap is retired, edited or renumbered here. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,11 +9,11 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 50 |
-| judgment | 46 |
+| script | 52 |
+| judgment | 49 |
 | already retired (not sorted) | 2 (F28, F44) |
 
-Of the 50 script traps, 6 look at least half answered by a check that already ships (F50, F79, F83, F87, F93, and F56 in part). They are the first candidates for the retire step, once someone confirms the check and its test by name.
+Of the 52 script traps, 6 look at least half answered by a check that already ships (F50, F79, F83, F87, F93, and F56 in part). They are the first candidates for the retire step, once someone confirms the check and its test by name.
 
 ## The sort
 
@@ -115,6 +115,11 @@ Of the 50 script traps, 6 look at least half answered by a check that already sh
 | F96 One platform's keys in an e2e test | script | Key names in test files | Scan e2e tests for caret keys (`Meta+Arrow`, `End`, `Home`, `Control+End`) used outside the one helper |
 | F97 The wrong element, fixed well | judgment | It is about saying the element back to the owner | |
 | F98 A desktop toolbar made to fit a phone | judgment | Which controls belong at a width is a design call. The reach check catches the symptom, a control pushed past the edge | |
+| F99 A clock change inside a story's play function | script | Where the clock moves is in the test file | Scan stories for a fake-clock call (`vi.advanceTimersByTime`, `clock.tick`, `setSystemTime`) inside a `play` function |
+| F100 Clicking an aria-disabled control | judgment | Which control is `aria-disabled` at that moment is runtime state the test file doesn't show | |
+| F101 Checking the page right after a faked reload | judgment | What only the new page does is particular to each page | |
+| F102 A capture-phase fake navigation that runs first | script | The pattern is in the code | Diff scan: an `addEventListener('click', ..., true)` or `{ capture: true }` handler that changes location or history. Rough |
+| F103 Text a hidden popover also holds | judgment | Which text a popover repeats is particular to the page. One build can scope its checks to the card | |
 
 ## What this does not say
 

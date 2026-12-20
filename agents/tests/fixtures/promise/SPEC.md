@@ -6,6 +6,8 @@ Desk staff close out a rental from the list in one step, while the customer wait
 
 Core task: Mark the blue tent rental returned.
 Core task done when: "Returned. Blue tent, 2-person."
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

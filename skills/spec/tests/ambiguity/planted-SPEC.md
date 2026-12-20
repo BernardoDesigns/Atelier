@@ -5,6 +5,8 @@
 Support agents read an AI summary of each customer thread, and fix it when it is wrong.
 
 Core task: Fix the summary of a thread that got it wrong, then save your version.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 Button version: a toggle that shows more of the thread. Model needed for: making long threads easier to read.
 
