@@ -31,3 +31,6 @@ id_ed25519*
 
 # Real TypeScript compiler for the guardrail tests (npm ci in guardrails/tests)
 guardrails/tests/node_modules/
+
+__pycache__/
+*.pyc
