@@ -14,7 +14,9 @@ Item sources, in review order:
     quality.md      table rows G1..G11 (gates) and P1..P5 (principles)
     taste.md        ### T<n> blocks
     conventions.md  ### C<n> blocks
-    failures.md     ### F<n> blocks
+    failures.md     ### F<n> blocks, on the pages under failures/ that the index lists
+                    (a flat failures.md that holds the blocks itself still parses, as
+                    the test fixture does)
 State key: "<file>#<id>", for example "taste.md#T4" or "quality.md#G7".
 An item with Status: retired gets state "retired", never "pending".
 """
@@ -29,6 +31,10 @@ HEAD = {"taste.md": re.compile(r"^### (T\d+)\s*$"),
         "conventions.md": re.compile(r"^### (C\d+)\s*$"),
         "failures.md": re.compile(r"^### (F\d+)\s*$")}
 ROW = re.compile(r"^\|\s*([GP]\d+)\s*\|")
+# failures.md is an index: one line per trap, "- F<n> <Name> | <page> | <status>",
+# and a "## Pages" list of `failures/<page>.md` files that hold the ### F<n> blocks.
+INDEX_LINE = re.compile(r"^- (F\d+) (.+) \| ([a-z][a-z-]*) \| ([a-z]+)\s*$")
+PAGE_LINE = re.compile(r"^- `(failures/[a-z][a-z-]*\.md)`")
 
 
 def read(root, name):
@@ -55,9 +61,34 @@ def parse_blocks(name, text):
             elif l.strip():
                 free.append(l.strip())
         main = (fields.get("Trap") or "") if name == "failures.md" else (free[0] if free else "")
-        items.append({"file": name, "id": ident, "key": name + "#" + ident, "main": main,
+        items.append({"file": name, "path": name, "id": ident, "key": name + "#" + ident, "main": main,
                       "fields": fields, "start": i, "end": end})
     return items
+
+
+def failure_index(text):
+    """The index lines of failures.md: [(id, name, page, status)] in file order."""
+    return [m.groups() for m in (INDEX_LINE.match(l) for l in text.split("\n")) if m]
+
+
+def failure_pages(text):
+    """The page files failures.md lists under ## Pages, in order."""
+    return [m.group(1) for m in (PAGE_LINE.match(l) for l in text.split("\n")) if m]
+
+
+def parse_failures(root):
+    """Every ### F<n> item on the pages the index lists, in number order. Each item's
+    "path" is the page that holds it; its key stays "failures.md#F<n>", so the review
+    state does not care which page an item sits on."""
+    text = read(root, "failures.md")
+    if any(HEAD["failures.md"].match(l) for l in text.split("\n")):
+        return parse_blocks("failures.md", text)
+    items = []
+    for path in failure_pages(text):
+        for it in parse_blocks("failures.md", read(root, path)):
+            it["path"] = path
+            items.append(it)
+    return sorted(items, key=lambda it: int(it["id"][1:]))
 
 
 def parse_quality(text):
@@ -79,9 +110,9 @@ def parse_quality(text):
 
 def parse_all(root):
     items = parse_quality(read(root, "quality.md"))
-    for name in FILES[1:]:
+    for name in FILES[1:3]:
         items += parse_blocks(name, read(root, name))
-    return items
+    return items + parse_failures(root)
 
 
 def initial_state(root):

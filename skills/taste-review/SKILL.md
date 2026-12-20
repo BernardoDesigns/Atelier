@@ -39,6 +39,8 @@ State key: `<file>#<id>`, for example `taste.md#T4`, `quality.md#G7`, `failures.
 | `conventions.md` | C<n> | The one-line rule under the heading | `Check:`, `Source:` |
 | `failures.md` | F<n> | The `Trap:` line | `Name:`, `Shows up as:`, `Instead:`, `Source:` |
 
+`failures.md` is an index: each trap's block sits on one page under `failures/`, and the index has one line for it, `- F<n> <Name> | <page> | <status>`. The key stays `failures.md#F<n>` whatever page holds it.
+
 Valid `Source:` tags (the check rejects anything else, and several may be joined with commas): `principle`, `spec-convention`, `plan`, `log:<ID>` (an assumption or finding id from a build log, for example `log:A4` or `log:E3`), and `wrap:<yyyy-mm-dd>` optionally followed by ` finding <n>`, ` assumption A<n>`, ` kill opt-<n>` or ` kill all` (an item born from a `/wrap` verdict, or from the owner's kill line on a diverge option, for example `wrap:2026-11-19 finding 7`, `wrap:2026-12-01 kill opt-3` or `wrap:2026-12-01 kill all`). A `wrap:` tag may end with ` (my generalisation)`, as in `wrap:2026-12-01 kill opt-3 (my generalisation)`: the line is the agent's generalisation of what the owner said, not the owner's own words. One more tag, `read:<owner>/<repo>@<commit> <file>`, is for a rule read in someone else's public repo and put in our words, for example `read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md`.
 
 Where an item has a `Verify:` line, show it as "Verify before approving" and let the user answer it first. Gates and principles keep their status in the table's Status column. Everything else keeps it on its `Status:` line.
@@ -111,12 +113,13 @@ python3 -I -B WT/skills/taste-review/record.py WT --next
 ### Summary and apply
 
 10. Print the summary from `python3 -I -B WT/skills/taste-review/record.py WT --summary`: counts of approved, edited, rewritten, cut and skipped, then the IDs under each. Ask the user to confirm it. If they want to change an answer, change it through step 8 and print the summary again. Do not touch any contract file before the summary is confirmed.
-11. Apply the decisions in `WT`, to the four contract files only:
+11. Apply the decisions in `WT`, to the four contract files only (the trap pages under `failures/` count as part of `failures.md`):
     - Approve, Edit and Rewrite: set the item's status to `approved`. If `text` is set, replace the main line with it. If `fields` is set, replace those fields. For `quality.md`, edit the Pass bar or In short cell and the Status cell of that table row.
     - Cut: remove the item (its whole block, or its table row in `quality.md`). Leave the numbering gap. Do not renumber, because other files cite the IDs.
     - Skip and pending: leave the item as it is, `draft`.
+    - A `failures.md` item is changed on its page under `failures/`, and its index line in `failures.md` gets the same status and name. A cut trap loses its index line too.
 
     Then verify: run `python3 -I -B WT/skills/taste-review/verify-apply.py WT`. It checks that every approved, edited or rewritten item now shows `Status: approved` with the recorded wording, every cut item is gone, and every skipped or pending item is still `draft`. If it exits non-zero it lists the mismatches. Fix them and run it again. Do not commit until it prints `OK`. (`python3 -I -B WT/skills/taste-review/tests/gen-state.py --ids WT` lists the items now in the files, if you need to look.)
-12. Commit by file name, one commit for the contract files that changed (for example `git -C WT add quality.md taste.md conventions.md failures.md`, naming only those that changed) with the message `docs(taste-review): apply review decisions`. Also add `taste-review/state.json` if it changed. Push with `git -C WT push -u origin taste-review`.
+12. Commit by file name, one commit for the contract files that changed (for example `git -C WT add quality.md taste.md conventions.md failures.md failures/testing.md`, naming only those that changed) with the message `docs(taste-review): apply review decisions`. Also add `taste-review/state.json` if it changed. Push with `git -C WT push -u origin taste-review`.
 13. Open ONE pull request to main in the Atelier repo, with the summary from step 10 in its description. First check for an existing one: `gh pr list --head taste-review --state open`. If one is open, update its description with `gh pr edit` instead of creating a second. Otherwise run `gh pr create --base main --head taste-review --title "Apply taste review decisions" --body-file <file holding the summary>`, run from inside `WT`.
 14. Give the user the PR link. Never merge it. Say that skipped and pending items stay as drafts and the next `/taste-review` run picks them up from the same branch.

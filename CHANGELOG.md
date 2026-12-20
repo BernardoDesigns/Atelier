@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The trap ledger is split by area, and the size rule has its own page (first of three v2.10.0 PRs, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
+  - `failures.md` is an index: one line per trap, `- F<n> <Name> | <page> | <status>`, plus the list of pages.
+  - The 103 traps sit on eight pages under `failures/`: motion, focus and input, layout and type, state and copy, testing, environment, design system, and process. Numbers, wording and statuses are unchanged.
+  - The Builder and the Critic read the index every time and open only the pages for the areas the SPEC touches. `/wrap` files a new trap on its page and adds its index line in the same change.
+  - The taste review check fails when a trap is missing from the index, sits on no page or on two, or when its index line and its page disagree on name, page or status. `/taste-review` keys don't change (`failures.md#F<n>`), and a learning PR may touch the pages.
+  - The Size section of `disciplines/spec-writing.md` moved to `disciplines/size.md`, so the Builder reads 5 KB instead of 45 KB for one rule. Every pointer now names the new page.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
+
 ## [2.9.0] - 2026-12-19
 
 Atelier stops grading its own work. The first audit of a Canon stretch (S4b-2b, Canon PRs 48 to 51) found that every weak spot sat around the work, not in it: the Builder wrote the test that graded its own promise, a build merged with 17 assumptions unanswered, a day-long blocker was graded minor, and a hand check got the owner stuck twice. Six changes close those gaps. A promise's check now takes its expected answer from the SPEC and is locked when the build opens. A build PR can't go up until every assumption has the owner's verdict and the lessons were offered. A finding that blocks the core task is never minor. Every new SPEC for something visible says whose words a form shows after an edit and where focus lands when a control goes. Five test traps from Canon land as drafts. A hand check handed to the owner is run first by Claude, from a named starting state, with a tab named on every step. Stricter in four places: a new SPEC needs a `Kept when:` line under each check and the two state lines, and a build PR needs every verdict, a `Lessons:` line and a `## Hand check` section when it hands the owner a check. Older SPECs still build. A minor release: re-run nothing, but a build opened before the upgrade has no promise lock, so open it again to get one. None of the six has run on a real build yet; Canon's next stretch is their first test, and its audit checks them. PRs #220 to #223.

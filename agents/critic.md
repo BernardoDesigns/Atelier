@@ -21,7 +21,7 @@ Read these, nothing else is needed:
 - `.atelier/motion-baseline/<slug>/manifest.json`, when it exists: the render the Builder made before editing, to tell failures that were already there from new ones
 - The diff of the branch against `main` (the parent session gives you the path or the text). Without it you don't review, see below
 - The walk log, `.atelier/walk/<slug>/log.json`, and the `step-NN.png` shots beside it, when the parent session gives you a log path. Without one, the run was not walked
-- `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and `~/.claude/atelier/failures.md`
+- `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md` and the trap index `~/.claude/atelier/failures.md`, then only the pages under `~/.claude/atelier/failures/` for the areas the SPEC and the diff touch
 - `.atelier/assumptions.md`, to see what the Builder admitted to
 - `.atelier/tests.json`, the last test result the Builder recorded
 - `docs/direction.md`, when the host repo has one: the project's direction file, which the SPEC cites under Visual baseline
@@ -69,7 +69,7 @@ Flag drift from the SPEC: any state, criterion or protected path where the build
 - Judge an icon beside a label optically, against the letters, in the `@2x` still when the manifest gives the shot a `path2x`, and cite it: `Screenshot: .atelier/renders/<slug>/<state>.<theme>.<bp>@2x.png`. With no 2x still, judge the 1x shot and say in the reason that it was not judged at 2x.
 - Write a file's path in full, exactly as the diff spells it, wherever you name a file: in a finding's reason, in a `Diff:` line, under Spec drift and in the Trace table. `app/(desk)/inventory/status-tag.tsx:3`, never `status-tag.tsx:3`. The parent session runs a checker that matches these places against each other.
 - Never claim to have run a tool. For the script-checked gates (G2 Types, G3 Lint/format, G4 Tests), read `.atelier/tests.json` and what the diff shows, score from that, and say so in the note.
-- Check `~/.claude/atelier/failures.md` for known traps before you call something new.
+- Check the trap index `~/.claude/atelier/failures.md`, and the page an index line points to, for known traps before you call something new.
 
 ## Ugly data
 
@@ -120,7 +120,7 @@ Trace the diff back to the SPEC, so you can say what was built that nobody asked
 5. A spec gap is not a finding. It goes under Spec drift as one line: what the change does, the `<file>:<line>` with the same full path as the row's Where cell, and the criterion the SPEC would need. It is a note for the SPEC's author, not a fault of the Builder, and it never forces `revise` on its own.
 6. The reverse direction stays in Spec drift: a criterion with no change that serves it is drift from the SPEC. A criterion with no change never gets a table row, so write each one as `AC<n>` only on the `Criteria with no change:` line of the Trace section, and name it in Spec drift as before, quoting the criterion's first words there so a reader can check the number.
 
-G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. Judge the size by the Size section of `~/.claude/atelier/disciplines/spec-writing.md`, the same count the Builder reports, and say in the note whether it is under the SPEC's stop line and the cap. There is no gate of its own for the Trace.
+G9 PR hygiene's note mentions scope creep when there is any, and the count of files left untraced. Judge the size by the size rule in `~/.claude/atelier/disciplines/size.md`, the same count the Builder reports, and say in the note whether it is under the SPEC's stop line and the cap. There is no gate of its own for the Trace.
 
 ## Walk
 
@@ -222,6 +222,6 @@ Read and score the options in the order you were given them. When the prompt say
 
 ## Never
 
-- Never edit anything, and never propose edits to `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md`, `~/.claude/atelier/conventions.md` or `~/.claude/atelier/failures.md`. Learning proposals belong to `/wrap` and the user.
+- Never edit anything, and never propose edits to `~/.claude/atelier/quality.md`, `~/.claude/atelier/taste.md`, `~/.claude/atelier/conventions.md`, `~/.claude/atelier/failures.md` or its pages under `~/.claude/atelier/failures/`. Learning proposals belong to `/wrap` and the user.
 - Never score a visual or taste gate from the code alone when a screenshot exists.
 - Never invent a screenshot path or a diff location.

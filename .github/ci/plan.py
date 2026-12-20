@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 
-CONTRACTS = ["quality.md", "taste.md", "conventions.md", "failures.md"]
+CONTRACTS = ["quality.md", "taste.md", "conventions.md", "failures.md", "failures/"]
 
 # name: (command, npm folder or None, path prefixes it reads)
 SUITES = {
@@ -62,7 +62,7 @@ SUITES = {
     "release-notes": ("bash tests/release-notes/check.sh", None, [
         "README.md", "CHANGELOG.md", "tests/release-notes/"]),
 }
-RENDER = ["render/", "docs/", "skills/spec/", "global/", "failures.md"]
+RENDER = ["render/", "docs/", "skills/spec/", "global/", "failures.md", "failures/"]
 
 # Changes that run everything, and changes no suite tests.
 EVERYTHING = [".github/"]

@@ -21,6 +21,8 @@ branch() {
         mkdir -p "$(dirname "$f")"
         case "$f" in
             conventions.md) printf "# Conventions\n\n$ITEM" > "$f" ;;
+            failures.md) printf '# Failures\n\n## Pages\n\n- `failures/testing.md`: tests\n\n## Index\n\n- F1 A clock change in a play function | testing | draft\n' > "$f" ;;
+            failures/testing.md) printf '# Failures: Testing\n\n### F1\nName: A clock change in a play function\nTrap: x\nShows up as: x\nInstead: x\nSource: plan\nStatus: draft\n' > "$f" ;;
             taste-review/state.json) printf '%s\n' "${STATE_JSON:-$STATE}" > "$f" ;;
             *) printf 'export const x = 1\n' > "$f" ;;
         esac

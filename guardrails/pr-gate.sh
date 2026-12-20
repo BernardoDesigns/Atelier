@@ -71,8 +71,8 @@
 # twice the first one is read.
 #
 # A learning PR (motion-lab finding 31) is the one PR the build session opens that is not the
-# build: its branch changes only quality.md, taste.md, conventions.md, failures.md and
-# taste-review/state.json. The SPEC's done-when and Not checked lines are not asked of it. It
+# build: its branch changes only quality.md, taste.md, conventions.md, failures.md, the
+# trap pages under failures/ and taste-review/state.json. The SPEC's done-when and Not checked lines are not asked of it. It
 # owes a `Source build:` line and every contract item in the review state instead (see
 # _dod_learning_pr in dod-check.sh). The branch is --head, or the current branch of the folder
 # gh runs in. A branch the gate cannot read, or one that touches any other file, is a build PR.

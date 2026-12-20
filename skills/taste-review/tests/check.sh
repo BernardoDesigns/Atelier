@@ -61,7 +61,7 @@ check("source tag: a read tag names the repo, the commit and the file, and nothi
                                       "read:emilkowalski/skills@2f93ed7 a.md because it is good", "read:a blog post")))
 
 for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md", "F")):
-    items = gen.parse_blocks(name, read(root + "/" + name))
+    items = gen.parse_failures(root) if name == "failures.md" else gen.parse_blocks(name, read(root + "/" + name))
     nums = [int(i["id"][1:]) for i in items]
     check(name + " item numbers are unique and increasing", nums == sorted(set(nums)) and len(nums) > 0)
     bad = [i["id"] for i in items
@@ -88,6 +88,90 @@ for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md",
                   and not any(f in fl for f in ("Trap", "Shows up as", "Instead", "Verify"))
                   and all(os.path.exists(root + "/" + p) for p in paths),
                   str(sorted(fl)) + " " + str(paths))
+
+# failures.md is an index of pages (U48): every trap sits on exactly one page and has
+# exactly one index line, with the same name, page and status.
+def ledger_problems(r):
+    text = read(r + "/failures.md")
+    pages = gen.failure_pages(text)
+    idx = gen.failure_index(text)
+    out = []
+    if not pages:
+        return ["failures.md lists no pages"]
+    for p in pages:
+        if not os.path.exists(r + "/" + p):
+            out.append("listed page missing: " + p)
+    on_disk = sorted("failures/" + f for f in os.listdir(r + "/failures")) if os.path.isdir(r + "/failures") else []
+    out += ["page not listed in failures.md: " + p for p in on_disk if p not in pages]
+    if any(gen.HEAD["failures.md"].match(l) for l in text.split("\n")):
+        out.append("failures.md holds a ### F block itself; traps go on their page")
+    where = {}
+    for p in pages:
+        if not os.path.exists(r + "/" + p):
+            continue
+        for it in gen.parse_blocks("failures.md", read(r + "/" + p)):
+            where.setdefault(it["id"], []).append((p, it))
+    out += [i + " sits on more than one page: " + ", ".join(p for p, _ in v) for i, v in where.items() if len(v) > 1]
+    ids = [x[0] for x in idx]
+    out += [i + " has more than one index line" for i in sorted(set(ids)) if ids.count(i) > 1]
+    if [int(i[1:]) for i in ids] != sorted(int(i[1:]) for i in set(ids)):
+        out.append("index lines are not in number order")
+    for i in where:
+        if i not in ids:
+            out.append(i + " is on " + where[i][0][0] + " but missing from the index")
+    for i, name, page, status in idx:
+        if i not in where:
+            out.append(i + " is in the index but sits on no page")
+            continue
+        p, it = where[i][0]
+        if "failures/" + page + ".md" != p:
+            out.append(i + " index says " + page + " but it sits on " + p)
+        if it["fields"].get("Name") != name:
+            out.append(i + " index name differs from its page: " + name)
+        if it["fields"].get("Status") != status:
+            out.append(i + " index says " + status + " but its page says " + str(it["fields"].get("Status")))
+    return out
+
+bad = ledger_problems(root)
+check("failures.md: every trap is on exactly one listed page and has one matching index line", not bad, "; ".join(bad[:5]))
+
+import shutil, tempfile as _tf
+def ledger_case(label, mutate, expect):
+    d = _tf.mkdtemp(prefix="ledger-")
+    shutil.copy(root + "/failures.md", d + "/failures.md")
+    shutil.copytree(root + "/failures", d + "/failures")
+    mutate(d)
+    got = ledger_problems(d)
+    check("failures.md ledger check catches " + label, any(expect in g for g in got), "; ".join(got[:3]))
+    shutil.rmtree(d)
+
+def edit(d, rel, old, new):
+    t = read(d + "/" + rel)
+    assert old in t, rel + ": " + old
+    with open(d + "/" + rel, "w", encoding="utf-8") as f:
+        f.write(t.replace(old, new, 1))
+
+ledger_case("a trap missing from the index", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | draft\n", ""), "F3 is on failures/motion.md but missing from the index")
+ledger_case("an index line with no page item", lambda d: edit(d, "failures.md", "## Index\n\n", "## Index\n\n- F0 Ghost | motion | draft\n"), "F0 is in the index but sits on no page")
+ledger_case("a trap on two pages", lambda d: edit(d, "failures/testing.md", "\n### F22", "\n### F3\nName: Key dismissal during a locked beat\nTrap: x\nShows up as: x\nInstead: x\nSource: plan\nStatus: draft\n\n### F22"), "F3 sits on more than one page")
+ledger_case("an index line naming the wrong page", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion |", "- F3 Key dismissal during a locked beat | testing |"), "F3 index says testing")
+ledger_case("a status that differs from the page", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | draft", "- F3 Key dismissal during a locked beat | motion | approved"), "F3 index says approved")
+ledger_case("a page nobody lists", lambda d: open(d + "/failures/stray.md", "w").write("# Failures: Stray\n"), "page not listed in failures.md: failures/stray.md")
+ledger_case("a trap written into the index itself", lambda d: edit(d, "failures.md", "## Pages", "### F104\nName: x\n\n## Pages"), "holds a ### F block itself")
+
+# The point of the split (U48): a build reads the index plus the pages its SPEC touches, not the
+# whole ledger, and still has every trap it needs in front of it. Seeded case: a motion piece with
+# a keyboard-dismissed surface, whose known traps are all motion or focus ones.
+SEED_AREAS = ["motion", "focus-and-input"]
+SEED_TRAPS = ["F3", "F6", "F8", "F24", "F40", "F93"]
+whole = len(read(root + "/failures.md").encode()) + sum(
+    len(read(root + "/" + p).encode()) for p in gen.failure_pages(read(root + "/failures.md")))
+loaded = ["failures/" + a + ".md" for a in SEED_AREAS]
+split = len(read(root + "/failures.md").encode()) + sum(len(read(root + "/" + p).encode()) for p in loaded)
+on_loaded = {it["id"] for p in loaded for it in gen.parse_blocks("failures.md", read(root + "/" + p))}
+print("     ledger read for the seeded motion + focus build: %d bytes split, %d bytes whole" % (split, whole))
+check("seeded build: the index plus its two area pages is under half the whole ledger", split * 2 < whole, "%d of %d" % (split, whole))
+check("seeded build: every trap it needs is on a page it loads", set(SEED_TRAPS) <= on_loaded, str(sorted(set(SEED_TRAPS) - on_loaded)))
 
 q = gen.parse_quality(read(root + "/quality.md"))
 ids = [i["id"] for i in q]
