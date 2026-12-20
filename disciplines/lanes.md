@@ -136,6 +136,25 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
   `- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane.`
   Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
 
+### A hand check is run first (U42)
+
+A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. Canon PR 50's check got the owner stuck twice, for about 20 minutes, and was fixed only once the steps were run by someone who saw where they went wrong. So the PR body carries a `## Hand check` section:
+
+```
+## Hand check
+
+Run first: Claude, 2026-12-19 20:10, in Bernardo's browser
+Start: signed out, in a fresh window
+1. [Tab A] Open /ask and sign in.
+2. [Tab B] Open /ask again, and see the limit banner.
+```
+
+- **Run first:** who ran it and when. Never write it before the run.
+- **Start:** the state it starts from. Sign-in steps always start signed out.
+- **Each step names its tab,** so the owner never wonders which window a step means.
+
+The PR gate refuses an `## Owed` line that hands the owner a check (the two defaults above, or anything to do by hand) when the section is missing or any of the three is. The owner still does the final look, and the Owed line stays until they have.
+
 ## One owner per file
 
 Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, as the only command on the line:
