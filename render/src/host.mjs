@@ -19,5 +19,8 @@ export function loadHost(file, { check = HOST_CHECK } = {}) {
   }
   const data = JSON.parse(out);
   const widths = Object.fromEntries(data.breakpoints.map((b) => [b.name, b.px]));
-  return { file, widths, spacing: { scale: data.spacing.scale, unit: data.spacing.unit, source: data.spacing.source } };
+  const spacing = { scale: data.spacing.scale, unit: data.spacing.unit, source: data.spacing.source };
+  // The design system's own parts (their class prefix, such as cds--) are left out of the spacing checks.
+  if (data.spacing.partsPrefix) spacing.partsPrefix = data.spacing.partsPrefix;
+  return { file, widths, spacing };
 }

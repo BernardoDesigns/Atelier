@@ -41,6 +41,7 @@ SECTIONS = ["Design system", "Approved and legacy", "Tokens", "Breakpoints", "Sp
 DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
 KINDS = ["package", "in-repo", "none"]
 SPACING = ["Unit", "Scale", "Source"]
+PARTS = re.compile(r"[A-Za-z][\w-]*")
 TOKENS = ["Use", "Source", "Never"]
 APPROVED = re.compile(r"- approved: (\S.*?) \| why: (\S.*)")
 LEGACY = re.compile(r"- legacy: (\S.*?) \| instead: (\S.*)")
@@ -106,11 +107,11 @@ def sections(text):
     return dict(out), problems
 
 
-def fields(lines, names, where, problems):
+def fields(lines, names, where, problems, optional=()):
     got = {}
     for line in lines:
         m = re.fullmatch(r"- ([^:]+): (\S.*)", line)
-        if m and m.group(1) in names and m.group(1) not in got:
+        if m and m.group(1) in list(names) + list(optional) and m.group(1) not in got:
             got[m.group(1)] = bare(m.group(2))
         else:
             problems.append("%s: a line it doesn't know: %s" % (where, line))
@@ -214,7 +215,7 @@ def check(path):
                          "says so" % (b["name"], b["px"], b["host"]))
     data["breakpoints"] = bps
 
-    s = fields(secs.get("Spacing scale", []), SPACING, "Spacing scale", problems)
+    s = fields(secs.get("Spacing scale", []), SPACING, "Spacing scale", problems, optional=["Parts prefix"])
     if s.get("Unit") is not None and s["Unit"] not in ("px", "rem"):
         problems.append("Spacing scale: Unit is px or rem, not " + s["Unit"])
     steps = []
@@ -229,6 +230,16 @@ def check(path):
         problems.append("Spacing scale: Source %s is not a file in this repo" % s["Source"])
     data["spacing"] = {"unit": s.get("Unit"), "scale": [int(v) if v.is_integer() else v for v in steps],
                        "source": s.get("Source")}
+    parts = s.get("Parts prefix")
+    if parts is not None and parts != "none":
+        if not PARTS.fullmatch(parts):
+            problems.append("Spacing scale: Parts prefix is the class prefix the design system's own parts "
+                            "carry, one word with no dot, such as cds-- or mantine-, or none; not " + parts)
+        elif d.get("Kind") != "package":
+            problems.append("Spacing scale: Parts prefix is only for a package design system; "
+                            "an in-repo system's parts are this repo's own and stay checked")
+        else:
+            data["spacing"]["partsPrefix"] = parts
 
     prot = none_or_list(secs.get("Protected paths", []), PROTECTED, "Protected paths", problems)
     for m in prot:
