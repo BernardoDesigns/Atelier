@@ -17,6 +17,7 @@ S="$ROOT/skills/spec/tests"
 # shellcheck source=accepts-lib.sh
 . "$T/accepts-lib.sh"
 tmp=$(mktemp -d) || exit 1
+export ATELIER_BUILDS_DIR="$tmp/builds"   # never the real ~/.claude
 trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 
 # The hooks run.sh records, and the script gates recorded here. An allowlist name outside both
