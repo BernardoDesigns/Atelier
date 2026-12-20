@@ -96,13 +96,14 @@ record() {
     mkdir -p "$1/.atelier/floor"
     jq -n --arg c "$3" --argjson e "${4:-0}" '{pass: ($e == 0), command: $c, ranAt: "2026-12-16T10:00:00Z", exitCode: $e}' >"$1/.atelier/floor/$2.json"
 }
+LESSONS="Lessons: none to offer, nothing new came up"
 pr() {
     local r lane=$1; shift
     r=$(newrepo); mkdir -p "$r/.atelier"
-    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR"
+    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR" "$LESSONS"
     jq -n --arg l "$lane" '{spec: (if $l == "quick-fix" then "none" else "SPEC.md" end), branch: "feat/x", sessionId: "sess-A", lane: $l}' >"$r/.atelier/session.json"
     echo '{"pass":true,"command":"npm test","ranAt":"2026-12-16T10:00:00Z","exitCode":0}' >"$r/.atelier/tests.json"
-    echo "A1 nothing to log" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
+    printf '%s\n' "${ASSUMED:-A1 nothing to log}" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
     printf '## Goal\n\nCore task: Export the list.\nCore task done when: "42 rows"\n' >"$r/SPEC.md"
     printf '%s\n' "$@" "Merge danger: two-way door. A revert restores it." "How to undo: revert the merge commit." >"$r/.atelier/pr-body.md"
     if [ -n "${CMS:-}" ]; then # the cms lane's status file, committed with $CMS under Owed
@@ -130,6 +131,23 @@ pr logic "Lane: logic" "## Done when, proven" "It works."
 expect "pr: in the logic lane an unproven done-when is still blocked" "$([ $code -eq 2 ] && grep -q 'neither proven' <<<"$err"; echo $?)" "exit $code: $err"
 pr sketch-first-heavy "Lane: sketch first" "## Done when, proven" "$PROOF"
 expect "pr: heavy isn't named as the light one, and still needs its walk" "$([ $code -eq 2 ] && grep -q 'Add: Lane: sketch first, heavy$' <<<"$err" && grep -q 'no walk log' <<<"$err"; echo $?)" "exit $code: $err"
+
+# 4a-0. the wrap-up can't be skipped (U46): every assumption has a verdict, and the lessons were offered
+ASSUMED=$'## A1\n- Choice: rows sort by date\n- Verdict: right\n\n## A2\n- Choice: 50 rows a page\n- Verdict:\n\n## A3\n- Choice: no empty state\n- Verdict:'
+pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "wrap: assumptions with no verdict block the PR, named, with what to do" "$([ $code -eq 2 ] && grep -Fq -- "- wrap: A2, A3 in .atelier/assumptions.md have no verdict. Ask the owner for each one (/wrap step 3)" <<<"$err"; echo $?)" "exit $code: $err"
+ASSUMED=$'## A1\n- Choice: rows sort by date\n- Verdict: right\n\n## A2\n- Choice: 50 rows a page\n- Verdict: wrong, 25'
+pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "wrap: with every verdict and a Lessons line, the PR goes through" "$code" "$err"
+LESSONS="Lessons: offered 3 on 2026-12-19"; pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "wrap: a Lessons line that counts what was offered goes through" "$code" "$err"
+LESSONS=""; pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "wrap: no Lessons line blocks the PR, with the line to add" "$([ $code -eq 2 ] && grep -Fq -- "Lessons: offered <n> on <yyyy-mm-dd>, or Lessons: none to offer" <<<"$err"; echo $?)" "exit $code: $err"
+LESSONS="Lessons: none to offer"; pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "wrap: none to offer needs a reason" "$([ $code -eq 2 ] && grep -q "no Lessons line" <<<"$err"; echo $?)" "exit $code: $err"
+LESSONS=""; ASSUMED=$'## A1\n- Verdict:'; pr quick-fix "Lane: quick fix"
+expect "wrap: a quick fix owes neither" "$code" "$err"
+LESSONS="Lessons: none to offer, nothing new came up"; ASSUMED=""
 
 # 4a. every Owed line names its owner and lane (U33)
 owed() { pr quick-fix "Lane: quick fix" "## Owed" "" "$@"; }

@@ -27,7 +27,7 @@ commit_at() {
 }
 body() {
     printf '%s\n' "Critique: ship." "" "$@" "" "Merge danger: two-way door. A revert restores the old screen." \
-        "How to undo: revert the merge commit." > .atelier/pr-body.md
+        "How to undo: revert the merge commit." "Lessons: none to offer, nothing new came up" > .atelier/pr-body.md
 }
 PROVE_1='- "Quoted from source": `node render/walk.mjs --plan .atelier/walk-plan.json --script walk.json` printed `"met":true`'
 PROVE_2='- "Answering as of January 10, 2026": `node render/walk.mjs --plan .atelier/walk-plan.json --script walk.json` printed `"met":true`'
