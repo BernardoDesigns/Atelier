@@ -41,7 +41,7 @@ GATE="$HERE/spec_gate.py"
 HW="$HERE/homework"
 
 exec python3 -I -B - "$SKILL" "$FIX" "$BAD" "$TRANSCRIPT" "$TEMPLATE" "$AI" "$LEGACY" "$TICKETS" "$NINE" "$SPECW" "$INTERVIEW" "$GATE" "$HW" "$NOBUTTON" <<'PY'
-import glob, importlib.util, os, re, subprocess, sys
+import glob, importlib.util, json, os, re, subprocess, sys
 
 skill_p, fix_p, bad_p, tr_p, tpl_p, ai_p, legacy_p, tickets_p, nine_p, specw_p, interview_p, gate_p, hw_p, nobutton_p = sys.argv[1:15]
 # The reference reducer lives in spec_gate.py so the transcript checker uses the same code.
@@ -282,7 +282,8 @@ check("ambiguity sample: three flags, each quoting a line of the planted SPEC ex
 
 # U14 Promises: a labelled block under User and core tension, never an eleventh heading.
 TENSION = "Billing notices win if the two conflict.\n"
-BILLING_CHECK = "  Check: `npx playwright test e2e/billing.spec.ts` | against: fake\n"
+KEPT = '  Kept when: "Billing notice"\n'
+BILLING_CHECK = "  Check: `npx playwright test e2e/billing.spec.ts` | against: fake\n" + KEPT
 READ = "  Check: read, not checked\n"
 PROMISE = "\nPromises:\n\n- a billing notice is never switched off\n" + BILLING_CHECK
 check("fixture SPEC carries a Promises: block inside User and core tension, and the ten headings stay ten",
@@ -314,7 +315,7 @@ check("spec-writing.md runs a promise check next to the ambiguity pass and count
       and "`Promise check: <n> criteria read against <p> promises, <m> brought to you.`" in skill)
 check("template carries the Promises block under User and core tension, with the none literal in the comment",
       "Promises: none, on the user's say-so" in read(tpl_p)
-      and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n  Check: \n\n## Acceptance criteria", read(tpl_p)) is not None)
+      and re.search(r"## User and core tension\n\n<!--[^>]*?-->\n\nPromises:\n\n- \n  Check: \n  Kept when: \n\n## Acceptance criteria", read(tpl_p)) is not None)
 
 # U21 and U26: every promise says how it is checked, and every check says what it ran against.
 for label, line, want in [
@@ -328,6 +329,10 @@ for label, line, want in [
     ("a check that is prose, not a command", "  Check: someone looks at it | against: real\n", "write a check as"),
     ("a check left blank", "  Check: \n", "says what it runs against"),
     ("a promise both checked and only read", BILLING_CHECK + READ, "is not 'Check: read, not checked'"),
+    ("a check with no Kept when line", BILLING_CHECK.replace(KEPT, ""), "a check needs the answer it has to give, from the SPEC"),
+    ("a Kept when line with no quotes", BILLING_CHECK.replace(KEPT, "  Kept when: the notice shows\n"), "write it as 'Kept when:"),
+    ("a Kept when line under no check", READ + KEPT, "goes right under the check it answers"),
+    ("two quoted strings joined with +", BILLING_CHECK.replace(KEPT, '  Kept when: "Billing notice" + "Turn off"\n'), None),
 ]:
     got = spec_gate(fix.replace(BILLING_CHECK, line))
     check(("gate accepts " if want is None else "gate rejects ") + label + ("" if want is None else ", and only for that"),
@@ -339,6 +344,11 @@ check("the gate says out loud how many promises are only read",
 listed = subprocess.run([sys.executable, "-I", "-B", gate_p, "--promises", fix_p], capture_output=True, text=True).stdout
 check("--promises prints the promise, its command and what it runs against",
       '"command": "npx playwright test e2e/billing.spec.ts"' in listed and '"against": "fake"' in listed and "a billing notice is never switched off" in listed, listed)
+check("U41: --promises carries the SPEC's own answer for each check, and an older SPEC's check without one still builds",
+      '"keptWhen": ["Billing notice"]' in listed
+      and build_gate(fix.replace(KEPT, "")) == []
+      and g.promise_checks(sections(fix.replace(KEPT, ""))[1])[0] == []
+      and "keptWhen" not in json.dumps(g.promise_checks(sections(fix.replace(KEPT, ""))[1])[1]), listed)
 check("older SPECs still build with no Check line, and have no check to run",
       build_gate(fix.replace(BILLING_CHECK, "")) == [] and g.promise_checks(sections(read(legacy_p))[1]) == ([], []))
 check("spec-writing.md proposes a check per promise, says what against: means, and refuses a promise with no line",

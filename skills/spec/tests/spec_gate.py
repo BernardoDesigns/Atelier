@@ -247,7 +247,7 @@ def promises(body):
     for l in after:
         if l.startswith("- "):
             got.append(l[2:].strip())
-        elif not l.startswith("Check:"):
+        elif not l.startswith(("Check:", "Kept when:")):
             break
     if not 1 <= len(got) <= 3:
         return [f"User and core tension: Promises: needs one to three lines, found {len(got)}"], got
@@ -260,34 +260,55 @@ def promises(body):
 NOT_CHECKED = "Check: read, not checked"
 AGAINST = ("real", "preview", "fake")
 CHECK_RE = re.compile(r"Check: `(?P<command>[^`]+)` \| against: (?P<against>\w+)")
+KEPT_RE = re.compile(r'Kept when: "[^"]+"(?: \+ "[^"]+")*')
 
 
-def promise_checks(body):
-    """(problems, [{promise, command, against}]) for the Check: lines under each promise (U21, U26).
+def promise_checks(body, need_kept=False):
+    """(problems, [{promise, command, against[, keptWhen]}]) for the Check: lines under each promise (U21, U26).
     A check is a command that fails when the promise breaks, and says what it runs against. A promise
-    nothing can test says so, and has no entry."""
+    nothing can test says so, and has no entry. U41: the line under a check, `Kept when: "<text>"`, is the
+    answer the check has to give, from the SPEC and not the Builder: the test the command names has to hold
+    each quoted string. need_kept=True, for a new SPEC, refuses a check without one."""
     problems, checks, seen, promise = [], [], {}, None
     lines = [l.strip() for l in body.get("User and core tension", []) if l.strip()]
     for l in lines[lines.index("Promises:") + 1:] if "Promises:" in lines else []:
         if l.startswith("- "):
             promise = l[2:].strip()
             seen[promise] = []
-        elif not l.startswith("Check:") or promise is None:
+        elif not l.startswith(("Check:", "Kept when:")) or promise is None:
             break
         else:
             seen[promise].append(l)
     for promise, found in seen.items():
-        if not found:
+        kept, under = {}, set()
+        for i, l in enumerate(found):
+            if l.startswith("Kept when:"):
+                under.add(i - 1)
+                if i == 0 or not CHECK_RE.fullmatch(found[i - 1]):
+                    problems.append("a 'Kept when:' line goes right under the check it answers: " + l)
+                elif not KEPT_RE.fullmatch(l):
+                    problems.append("write it as 'Kept when: \"<text the test checks for>\"', more joined with ' + ': " + l)
+                else:
+                    kept[i - 1] = re.findall(r'"([^"]+)"', l)
+        if not [l for l in found if not l.startswith("Kept when:")]:
             problems.append("a promise needs a line under it, 'Check: `<command>` | against: <real, preview or fake>'"
                             " or '" + NOT_CHECKED + "': " + promise)
         elif NOT_CHECKED in found:
-            if len(found) > 1:
+            if len([l for l in found if not l.startswith("Kept when:")]) > 1:
                 problems.append("a promise with a check is not '" + NOT_CHECKED + "': " + promise)
         else:
-            for l in found:
+            for i, l in enumerate(found):
+                if l.startswith("Kept when:"):
+                    continue
                 m = CHECK_RE.fullmatch(l)
                 if m and m.group("against") in AGAINST:
-                    checks.append({"promise": promise, "command": m.group("command"), "against": m.group("against")})
+                    entry = {"promise": promise, "command": m.group("command"), "against": m.group("against")}
+                    if i in kept:
+                        entry["keptWhen"] = kept[i]
+                    elif need_kept and i not in under:
+                        problems.append("a check needs the answer it has to give, from the SPEC, on the line under it,"
+                                        " 'Kept when: \"<text the test checks for>\"': " + l)
+                    checks.append(entry)
                 elif "against:" not in l:
                     problems.append("a check says what it runs against, '| against: <real, preview or fake>': " + l)
                 else:
@@ -618,7 +639,7 @@ def spec_gate(text, need_promises=True):
             missing.append(h)
     if need_promises:
         missing.extend(promises(body)[0])
-        missing.extend(promise_checks(body)[0])
+        missing.extend(promise_checks(body, need_kept=True)[0])
     missing.extend(goal_gate(body, need_task=need_promises)[0])
     missing.extend(done_when_gate(body))
     missing.extend(button_gate(body))
