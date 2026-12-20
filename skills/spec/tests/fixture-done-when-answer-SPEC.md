@@ -6,6 +6,8 @@ Account owners choose which emails they receive, from the settings page.
 
 Core task: Find which emails explain the return window, then say which one conflicts on refund timing.
 Core task done when: the walker names quotes 1 and 2 as the return-window sources, including the one that's also in the refund-timing conflict.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

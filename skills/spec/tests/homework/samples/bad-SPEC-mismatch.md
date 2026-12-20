@@ -5,6 +5,8 @@
 Desk staff see every rental that is out, add a desk note and mark one returned, so a missing paper sheet stops hiding what is overdue.
 
 Core task: Mark the oldest overdue rental as returned.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

@@ -220,6 +220,29 @@ def goal_gate(body, need_task=True):
     return problems, True
 
 
+FORM_LINE = "Form after an edit:"
+FOCUS_LINE = "Focus when gone:"
+
+
+def state_questions(body):
+    """U44 (Canon PRs 50 and 51): two answers every new SPEC for something visible writes under its Goal.
+    Form after an edit: whose words show when the person edits between two tries, for anything that
+    replaces an editable form, or 'none, <reason>'. Focus when gone: where keyboard focus lands when a
+    control that comes and goes with a state goes, per control, or 'none, <reason>'."""
+    if nothing_visible(body) is not None:
+        return []
+    lines = [l.strip() for l in body.get("Goal", [])]
+    problems = []
+    for head, ask in ((FORM_LINE, "whose words the form shows after an edit between two tries"),
+                      (FOCUS_LINE, "where keyboard focus lands when each control that comes and goes with a state goes")):
+        got = [l[len(head):].strip() for l in lines if l.startswith(head)]
+        if len(got) != 1:
+            problems.append(f"Goal: a new SPEC for something visible needs one '{head}' line: {ask}, or 'none, <why, three words or more>'")
+        elif "<" in got[0] or not real_reason(got[0][5:] if got[0].lower().startswith("none,") else got[0]):
+            problems.append(f"Goal: the '{head}' line needs a real answer, three words or more: {got[0]}")
+    return problems
+
+
 def done_when_gate(body):
     """F42 (Canon rehearsal finding 13): the done-when line is text the screen shows, never the
     answer a person reaches. Leave the line out for a find or compare task."""
@@ -653,6 +676,7 @@ def spec_gate(text, need_promises=True):
     if need_promises:
         missing.extend(sketch_gate(body)[0])
         missing.extend(visible_gate(body))
+        missing.extend(state_questions(body))
     missing.extend(library_gate(body))
     missing.extend(approvals(text)[0])
     return missing

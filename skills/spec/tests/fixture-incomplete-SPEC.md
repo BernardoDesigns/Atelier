@@ -5,6 +5,8 @@
 Something.
 
 Core task: Do the one thing, then save.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

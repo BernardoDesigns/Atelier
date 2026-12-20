@@ -5,6 +5,8 @@
 Writers rename a campaign in place, without opening a settings page.
 
 Core task: Rename the campaign to Winter sale.
+Form after an edit: none, nothing replaces an editable form
+Focus when gone: none, no control comes and goes with a state
 
 ## User and core tension
 

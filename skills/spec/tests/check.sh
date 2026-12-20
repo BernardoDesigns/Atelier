@@ -448,18 +448,40 @@ rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return c
 rr4_kept = rr4_kept.replace("none, first build\n", "none, first build\n\nSketch: none, the layout does not change\n", 1)
 # Recorded before U30 too, so the visible states it lacks are added the same way.
 rr4_kept = rr4_kept.replace("\n- default\n", "\n- default\n- least room\n- selected\n- shortest content\n", 1)
-rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the oldest overdue rental as returned.\n\n## User and core tension", 1)
+rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the oldest overdue rental as returned.\n"
+                            "Form after an edit: none, nothing replaces an editable form\n"
+                            "Focus when gone: the Return button goes once marked, focus lands on the next row\n\n## User and core tension", 1)
 check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
       [r["turn"] for r in said] == [4]
       and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
-check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line, Sketch line and visible states, and only for those",
-      len(spec_gate(rr4_spec)) == 4 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line, Sketch line, visible states and the two state answers, and only for those",
+      len(spec_gate(rr4_spec)) == 6 and sum("Form after an edit" in p or "Focus when gone" in p for p in spec_gate(rr4_spec)) == 2 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
       and "needs one Sketch: line" in spec_gate(rr4_spec)[2] and NEED_FIVE in spec_gate(rr4_spec)[3], str(spec_gate(rr4_spec)))
 check("real run 4: with step 2's promise, quoted word for word from turn 4, a Core task line, a Sketch line and the visible states, the same SPEC passes",
       spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
       str(spec_gate(rr4_kept)))
 
 bad_missing = spec_gate(read(bad_p))
+# U44: two state answers under the Goal of every new SPEC for something visible.
+for label, old, new, want in [
+    ("a SPEC with both answers", None, None, None),
+    ("a real Focus when gone answer", "Focus when gone: none, no control comes and goes with a state",
+     "Focus when gone: Undo goes after 5 seconds, focus lands on the row it restored", None),
+    ("a SPEC with no Form after an edit line", "Form after an edit: none, nothing replaces an editable form\n", "", "needs one 'Form after an edit:' line"),
+    ("a SPEC with no Focus when gone line", "Focus when gone: none, no control comes and goes with a state\n", "", "needs one 'Focus when gone:' line"),
+    ("a bare none", "Focus when gone: none, no control comes and goes with a state", "Focus when gone: none", "needs a real answer"),
+    ("a placeholder", "Form after an edit: none, nothing replaces an editable form", "Form after an edit: <whose words>", "needs a real answer"),
+]:
+    got = spec_gate(fix if old is None else fix.replace(old, new, 1))
+    check(("U44: gate accepts " if want is None else "U44: gate rejects ") + label + ("" if want is None else ", and only for that"),
+          got == [] if want is None else len(got) == 1 and want in got[0], str(got))
+check("U44: a build with nothing visible owes neither answer",
+      g.state_questions({"Goal": [], "States to cover": ["Nothing visible: a script that renames files"]}) == [])
+check("U44: spec-writing.md asks both questions out loud and the template carries both lines",
+      "Whose words does it show after an edit between two tries?" in skill
+      and "where does keyboard focus land when it goes?" in skill
+      and "Form after an edit:" in read(tpl_p) and "Focus when gone:" in read(tpl_p))
+
 check("reference gate refuses the incomplete SPEC and names what is missing",
       bad_missing == ["Acceptance criteria"], str(bad_missing))
 

@@ -10,6 +10,10 @@ Core task: Turn off text messages for overdue alerts, then save.
 Core task done when: Saved. Overdue alerts: email only.
 When more than one thing must be on the screen, quote each one and join them with " + ", for example: Core task done when: "Quoted from source" + "Answering as of January 10, 2026". Every quoted string has to be on the page at once. On the page means in view and not cut off: text further down the page, or waiting behind a clip edge, counts only once the walk has scrolled it into sight, so a done-when can name text that a scroll reveals.
 The gate refuses a new SPEC with no Core task line. An older SPEC without one still builds, and is simply not walked.
+For anything a person sees, two more lines under the core task (U44), each a real answer or "none, <why, three words or more>":
+Form after an edit: <for anything that replaces an editable form, whose words it shows when the person edited between two tries>
+Focus when gone: <for each control that comes and goes with a state, where keyboard focus lands when it goes>
+Example: Focus when gone: Retry goes once the answer arrives, focus lands on the answer's heading. The Builder writes a test for each.
 A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk.
 If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state.
 If the model also does something on its own (files, sends, changes, deletes), an AI actions block follows that line, one line per action, then the never list and the unsure rule:
