@@ -11,6 +11,13 @@
 //     Things that belong together sit closer than things that don't. Siblings that touch (no gap at all,
 //     a joined list) are left alone.
 //
+// The host's design system parts are left out when the host file names their class prefix (Spacing scale,
+// "- Parts prefix: cds--"): an element carrying a class that starts with it is the package's own part, and
+// its padding, margins and gaps are the package's, not the build's. Off scale skips such an element; proximity
+// skips such a group. A part's spacing is fixed upstream, so a warning on it is noise nobody can act on
+// (Canon, v2.8.0: every spacing warning came from Carbon's own parts). The host's own elements around them
+// are still checked. The count left out is in the result, so a quiet page says how quiet it was made.
+//
 // Both are WARNINGS, like the reach check: they name the element and never fail a render. The warning
 // gate makes each one answered in the assumptions log, with its cause, or an owner and a date.
 // What it cannot see: whether the gaps group things the way the content does (the squint test stays with
@@ -20,7 +27,7 @@ import { DESCRIBE_SRC } from './describe.mjs';
 export const SPACING_CAP = 20;
 
 // Runs in the page. Kept as a real function so it reads as code; its source is sent with evaluate().
-function measureSpacing(describe, scale, unit, cap) {
+function measureSpacing(describe, scale, unit, cap, prefix) {
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const steps = scale.map((v) => (unit === 'rem' ? v * root : v));
   const onScale = (v) => steps.some((s) => Math.abs(Math.abs(v) - s) <= 0.5);
@@ -32,11 +39,14 @@ function measureSpacing(describe, scale, unit, cap) {
   };
   const kids = (el) => [...el.children].filter((k) => !['SCRIPT', 'STYLE', 'TEMPLATE', 'BR'].includes(k.tagName) && shown(k)
     && !['absolute', 'fixed'].includes(getComputedStyle(k).position));
+  const part = (el) => !!prefix && [...el.classList].some((c) => c.startsWith(prefix));
+  let leftOut = 0;
   const all = [...document.body.querySelectorAll('*')].filter((el) => !['SCRIPT', 'STYLE', 'TEMPLATE', 'svg'].includes(el.tagName)
     && !el.closest('svg') && shown(el));
 
   const offScale = [];
   for (const el of all) {
+    if (part(el)) { leftOut += 1; continue; }
     const cs = getComputedStyle(el);
     const props = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-bottom'];
     if (/flex|grid/.test(cs.display)) props.push('row-gap', 'column-gap');
@@ -76,6 +86,7 @@ function measureSpacing(describe, scale, unit, cap) {
       if (!out || out.gap < 0.5) continue;
       for (const child of [ks[i - 1], ks[i]]) {
         if (kids(child).length < 2) continue;
+        if (part(child)) { leftOut += 1; continue; }
         const inn = inside(child, out.axis);
         if (inn.value > out.gap + 0.5) {
           proximity.push({ element: describe(child), container: describe(parent), inside: px(inn.value), what: inn.what, outside: px(out.gap) });
@@ -87,11 +98,11 @@ function measureSpacing(describe, scale, unit, cap) {
   const off = dedupe(offScale, (x) => `${x.element}|${x.property}|${x.value}`);
   const near = dedupe(proximity, (x) => `${x.element}|${x.what}|${x.inside}|${x.outside}`);
   return { offScale: off.slice(0, cap), offScaleMore: Math.max(0, off.length - cap),
-    proximity: near.slice(0, cap), proximityMore: Math.max(0, near.length - cap) };
+    proximity: near.slice(0, cap), proximityMore: Math.max(0, near.length - cap), partsLeftOut: leftOut };
 }
 
 export const spacingScript = (spacing) =>
-  `(${measureSpacing.toString()})(${DESCRIBE_SRC}, ${JSON.stringify(spacing.scale)}, ${JSON.stringify(spacing.unit)}, ${SPACING_CAP})`;
+  `(${measureSpacing.toString()})(${DESCRIBE_SRC}, ${JSON.stringify(spacing.scale)}, ${JSON.stringify(spacing.unit)}, ${SPACING_CAP}, ${JSON.stringify(spacing.partsPrefix || null)})`;
 
 // One line per state and finding, with the widths it shows at, not one per shot.
 export function spacingWarnings(shots, spacing, cap = 12) {
