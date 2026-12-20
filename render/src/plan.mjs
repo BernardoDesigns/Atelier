@@ -1,8 +1,9 @@
 // Render plan loading and validation.
 //
 // Plan shape:
-//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2 } ] }
-// Targets share cookies within a theme and width,
+//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2, twin?: string } ] }
+// twin names the state of the page this one edits: the reach check says which of its frame's controls (site bar,
+// header, footer) this state does not draw (conventions.md C99). Targets share cookies within a theme and width,
 // so a first target can sign in for the rest.
 // scale 2 adds a <state>.<theme>.<bp>@2x.png beside every still of that target (see run.mjs, shoot2x).
 // Setup steps (run in order after the page loads, before the screenshot):
@@ -132,11 +133,18 @@ export function validatePlan(plan) {
     }
     if (t.scale !== undefined && t.scale !== 1 && t.scale !== 2) throw new PlanError(`${where} "scale" must be 1 or 2`);
     const motion = t.motion === undefined ? null : validateMotion(t.motion, `${where}.motion`);
+    if (t.twin !== undefined && (typeof t.twin !== 'string' || !slugify(t.twin))) throw new PlanError(`${where} "twin" must name another state`);
     return {
       state, url: t.url, ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}),
-      ...(t.scale === 2 ? { scale: 2 } : {}),
+      ...(t.scale === 2 ? { scale: 2 } : {}), ...(t.twin ? { twin: slugify(t.twin) } : {}),
     };
   });
+  // A twin is the page an edit state edits (the reach check's frame comparison): it has to be a state of this plan.
+  for (const t of targets) {
+    if (t.twin && (t.twin === t.state || !targets.some((o) => o.state === t.twin))) {
+      throw new PlanError(`Invalid plan: "${t.state}" names twin "${t.twin}", which is not another state in this plan`);
+    }
+  }
   return { baseUrl: plan.baseUrl, slug: plan.slug, targets };
 }
 

@@ -1,0 +1,1 @@
+{"baseUrl": "http://localhost:3303", "slug": "r210-c7f6272", "targets": [{"state": "sign-in", "url": "/edit/sign-in", "setup": [{"fill": ["input[aria-label=Password], input[type=password]", "probe-pass"]}, {"click": "button[type=submit]"}, {"wait": 2500}]}, {"state": "text-caret", "url": "/edit/work/sample-field-notes", "setup": [{"wait": 2500}]}]}

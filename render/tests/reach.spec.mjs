@@ -3,14 +3,15 @@ import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp } from './helpers.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(120_000);
 
 // renderMotion renders any target list; none of these has motion.
-// The check is off unless asked for, so every case but the first passes --reach.
+// The check is on by default (U47), so only the first case turns it off, with --no-reach.
 const render = (slug, targets, reach = true) => renderMotion(slug, targets, { fixtureDir: 'reach', reach });
 const reach = (m) => (m.warnings || []).filter((w) => w.includes('cannot be reached'));
 const named = (shot) => (shot.unreachable || []).map((u) => `${u.element}: ${u.why}`);
 
-test('without --reach the check does not run: no unreachable key, no reach warning', async () => {
+test('with --no-reach the check does not run: no unreachable key, no reach warning', async () => {
   const { res, manifest } = await render('off', [{ state: 'default', url: '/covered.html' }], false);
   expect(res.code, res.stdout + res.stderr).toBe(0);
   expect(manifest.shots).toHaveLength(6);

@@ -1,10 +1,11 @@
 // The click-through half of the reach check (src/probe.mjs, U47): dead controls, a removal a pointer loses,
-// and a strip with no way past its edge.
+// a strip with no way past its edge, and edit mode that drops the frame of the page it edits.
 import { test, expect } from '@playwright/test';
 import { renderMotion, cleanupTmp } from './helpers.mjs';
 
 test.afterAll(cleanupTmp);
 
+// reach: true adds no flag, so these renders also show the check is on by default.
 const render = (slug, targets, reach = true) => renderMotion(slug, targets, { fixtureDir: 'reach', reach });
 test.setTimeout(180_000);
 const probe = (shot, key) => ((shot.probe || {})[key] || []).map((u) => u.element);
@@ -46,7 +47,26 @@ test('a strip with its scrollbar off and nothing to move it names what is past i
   expect(manifest.warnings.find((w) => w.includes('button#t8 "Page"'))).toContain('past the edge of div#tools.bar: its scrollbar is turned off');
 });
 
-test('without --reach the probe does not run', async () => {
+test('edit mode that drops the site bar and footer of the page it edits is named; one that keeps them is quiet', async () => {
+  const { manifest } = await render('twin', [
+    { state: 'page', url: '/twin-page.html' },
+    { state: 'stripped', url: '/twin-edit.html', twin: 'page' },
+    { state: 'framed', url: '/twin-edit-framed.html', twin: 'page' },
+  ]);
+  for (const bp of ['sm', 'md', 'lg']) expect(at(manifest, 'stripped', 'light', bp).frameMissing).toEqual(['Name', 'Work', 'Photography']);
+  for (const s of manifest.shots.filter((x) => x.state === 'framed')) expect(s).not.toHaveProperty('frameMissing');
+  const line = manifest.warnings.find((w) => w.startsWith('stripped: drops'));
+  expect(line).toContain('stripped: drops 3 controls of the page it edits, page, at sm, md, lg: Name, Work, Photography');
+  expect(manifest.warnings.some((w) => w.startsWith('framed:'))).toBe(false);
+});
+
+test('a twin that is not a state of the plan is refused', async () => {
+  const { res } = await render('twin-bad', [{ state: 'edit', url: '/twin-edit.html', twin: 'nowhere' }]);
+  expect(res.code).toBe(2);
+  expect(res.stderr).toContain('names twin "nowhere", which is not another state in this plan');
+});
+
+test('with --no-reach neither half runs', async () => {
   const { manifest } = await render('off2', [{ state: 'default', url: '/dead.html' }], false);
   for (const s of manifest.shots) expect(s).not.toHaveProperty('probe');
   expect((manifest.warnings || []).filter((w) => w.includes('does nothing'))).toEqual([]);

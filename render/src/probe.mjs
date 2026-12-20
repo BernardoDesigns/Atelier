@@ -1,4 +1,4 @@
-// The click-through half of the reach check (conventions.md C98, C100; U47). The still half (reach.mjs) caught
+// The click-through half of the reach check (conventions.md C98, C99, C100; U47). The still half (reach.mjs) caught
 // none of four real portfolio bugs on the December 19 replay: three only show after a click. For one shot this
 // names "dead" controls (a pointer click changes nothing at all), "lost" removals (a covered control offers
 // Delete when pressed from the keyboard, and a pointer clicking where it is drawn gets none) and "strips" (a
@@ -44,6 +44,13 @@ const TAG = `((describe, startAt) => {
 // What a person sees offered: the names of the drawn controls, links included, across the frame.
 const OFFERED = `(() => [...document.querySelectorAll('a[href],button,[role="button"],[role="menuitem"]')]
   .filter((el) => el.checkVisibility && el.checkVisibility() && el.getBoundingClientRect().width >= 1 && !el.disabled)
+  .map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60))
+  .filter(Boolean))()`;
+
+// The page's frame, for the twin check: controls outside <main> (site bar, header, footer, a nav outside main).
+export const FRAME_CONTROLS = `(() => [...document.querySelectorAll('a[href],button,[role="button"],[role="link"]')]
+  .filter((el) => !el.closest('main,[role="main"],dialog') && el.closest('header,footer,nav,[role="banner"],[role="contentinfo"],[role="navigation"]'))
+  .filter((el) => el.checkVisibility && el.checkVisibility() && el.getBoundingClientRect().width >= 1)
   .map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 60))
   .filter(Boolean))()`;
 
@@ -334,4 +341,26 @@ export function probeWarnings(shots, cap = 12) {
   }
   if (lines.length <= cap) return lines;
   return [...lines.slice(0, cap), `${lines.length - cap} more from the click-through probe are in the manifest, under "probe" on each shot.`];
+}
+
+// The twin check: a state that names a twin (edit mode naming the page it edits) draws every control of the
+// twin's frame too (conventions.md C99, edit mode is the real page). One line per state and width.
+export function frameWarnings(shots, frameOf, twins) {
+  const lines = [];
+  for (const [state, twin] of twins) {
+    const byBp = new Map();
+    for (const s of shots.filter((x) => x.state === state && x.status === 'ok' && x.theme === 'light')) {
+      const mine = frameOf.get(`${state}|${s.theme}|${s.bp}`);
+      const theirs = frameOf.get(`${twin}|${s.theme}|${s.bp}`);
+      if (!mine || !theirs) continue;
+      const missing = [...new Set(theirs)].filter((n) => !mine.includes(n));
+      if (!missing.length) continue;
+      s.frameMissing = missing;
+      byBp.set(s.bp, missing);
+    }
+    if (!byBp.size) continue;
+    const all = [...new Set([...byBp.values()].flat())];
+    lines.push(`${state}: drops ${all.length} control${all.length === 1 ? '' : 's'} of the page it edits, ${twin}, at ${[...byBp.keys()].join(', ')}: ${all.slice(0, 8).join(', ')}${all.length > 8 ? ', ...' : ''}. Edit mode is the real page: its frame stays (conventions.md C99).`);
+  }
+  return lines;
 }

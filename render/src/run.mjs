@@ -13,7 +13,7 @@ import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 import { applyExceptions } from './exceptions.mjs';
 import { checkServer } from './worktree.mjs';
 import { UNREACHABLE, reachWarnings } from './reach.mjs';
-import { probeShot, probeWarnings } from './probe.mjs';
+import { FRAME_CONTROLS, probeShot, probeWarnings, frameWarnings } from './probe.mjs';
 import { spacingScript, spacingWarnings } from './spacing.mjs';
 
 export class UnreachableError extends Error {}
@@ -520,7 +520,7 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
   }
 }
 
-export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = false, host = null } = {}) {
+export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = true, host = null } = {}) {
   const plan = validatePlan(rawPlan);
   // N6: a host file sets the three widths and the spacing scale; with none, Atelier's widths and no spacing checks.
   const widths = host ? host.widths : BREAKPOINTS;
@@ -539,6 +539,8 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const shots = [];
   const axeShots = [];
   const elementShots = [];
+  // The reach check's frame comparison (probe.mjs): controls outside <main>, per state, theme and width.
+  const frameOf = new Map();
   const widest = Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0];
   try {
     for (const theme of THEMES) {
@@ -627,13 +629,16 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               }
               // Controls that are drawn and cannot be reached (reach.mjs), then the click-through probe (probe.mjs).
               // Last, because they scroll and click. Warnings only: a page that breaks them gets no list, never a
-              // failed shot. Off unless asked for (--reach) until the replay of four real bugs says it catches them (U47).
+              // failed shot. On by default since U47 (it caught all four replayed portfolio bugs); --no-reach skips it.
               if (reachOn && shot.status === 'ok') {
                 const reach = await page.evaluate(UNREACHABLE).catch(() => null);
                 if (reach && reach.list.length) {
                   shot.unreachable = reach.list;
                   if (reach.more) shot.unreachableMore = reach.more;
                 }
+                const frame = [];
+                for (const f of page.frames()) frame.push(...((await f.evaluate(FRAME_CONTROLS).catch(() => null)) || []));
+                frameOf.set(`${target.state}|${theme}|${bp}`, frame);
                 // It clicks, so once per width (light theme), and the deep part (every control, covered ones) at the
                 // widest width only: the strip check is the one that needs a phone. Never deep on a Storybook story:
                 // a story is a mock whose buttons are meant to do nothing, so only a real page can show a dead one.
@@ -716,6 +721,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   }
   warnings.push(...reachWarnings(shots));
   warnings.push(...probeWarnings(shots));
+  warnings.push(...frameWarnings(shots, frameOf, plan.targets.filter((t) => t.twin).map((t) => [t.state, t.twin])));
   warnings.push(...spacingWarnings(shots, spacing));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);

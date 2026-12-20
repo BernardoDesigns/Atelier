@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Atelier render harness CLI.
-//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--spec <SPEC>] [--reach] [--host <docs/atelier-host.md>] [--allow-outside]
+//   node render/cli.mjs --plan <file> [--out <dir>] [--fixtures-dir <dir>] [--motion-tokens <file>] [--spec <SPEC>] [--no-reach] [--host <docs/atelier-host.md>] [--allow-outside]
 //   node render/cli.mjs storybook --index <file-or-http-url> --base-url <url> --slug <slug>
 //                                 [--out <plan.json>] [--include <glob>]... [--exclude <glob>]... [--allow-outside]
 //   node render/cli.mjs cross-state --manifest <manifest.json>
@@ -44,7 +44,9 @@ async function renderCommand(argv) {
       'fixtures-dir': { type: 'string' },
       'motion-tokens': { type: 'string' },
       spec: { type: 'string' },
+      // On by default since U47. --reach is still taken, and changes nothing, so older commands keep working.
       reach: { type: 'boolean', default: false },
+      'no-reach': { type: 'boolean', default: false },
       host: { type: 'string' },
       'allow-outside': { type: 'boolean', default: false },
     },
@@ -55,7 +57,7 @@ async function renderCommand(argv) {
   const plan = await loadPlan(args.plan);
   const motionTokens = args['motion-tokens'] ? await loadMotionTokens(args['motion-tokens']) : null;
   const exceptions = args.spec ? await motionExceptions(args.spec) : [];
-  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens, exceptions, reach: args.reach, host });
+  const result = await run(plan, { outDir: args.out, fixturesDir: args['fixtures-dir'], motionTokens, exceptions, reach: !args['no-reach'], host });
   const counts = result.shots.reduce((a, s) => ((a[s.status] = (a[s.status] || 0) + 1), a), {});
   process.stdout.write(
     `Rendered ${result.shots.length} shots for ${plan.slug} -> ${result.slugDir} ` +
