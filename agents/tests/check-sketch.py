@@ -118,6 +118,14 @@ BAD = [
     ("a setting with no value", HOVER, swap("duration = 240ms", "duration"), "write a setting as <name> = <value>: duration"),
     ("a placeholder left in", EDIT, swap("structure only", "<the named look>"), "<placeholder>"),
     ("sections out of order", EDIT, swap("## Existing UI", "## Real UI"), "the sections must be"),
+    # U49: the round starts from a real person and the way they come in.
+    ("U49: no User line", EDIT, swap("- User: The site owner fixing a typo on a live page from a laptop\n", ""), 'Inputs needs exactly one "- User:" line'),
+    ("U49: no Arrives from line", EDIT, swap("- Arrives from: the live page, through the edit link in the footer, signed in\n", ""), 'Inputs needs exactly one "- Arrives from:" line'),
+    ("U49: User: users", EDIT, swap("User: The site owner fixing a typo on a live page from a laptop", "User: users"), 'never just "users"'),
+    ("U49: User: the end users", EDIT, swap("User: The site owner fixing a typo on a live page from a laptop", "User: the end users."), 'never just "users"'),
+    ("U49: a User with no situation", EDIT, swap("User: The site owner fixing a typo on a live page from a laptop", "User: the site owner"), "four words or more"),
+    ("U49: an arrival that skips sign-in", EDIT, swap("the live page, through the edit link in the footer, signed in", "the live page, through the edit link"), "whether they are signed in"),
+    ("U49: an arrival with no place", EDIT, swap("the live page, through the edit link in the footer, signed in", "signed in"), "three words or more"),
 ]
 def alone(code, lines, want):
     """One problem line, then the one line that says what the check accepts."""

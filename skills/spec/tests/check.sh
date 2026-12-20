@@ -360,6 +360,21 @@ check("spec-writing.md proposes a check per promise, says what against: means, a
 # N12 part 2: the Sketch line under Visual baseline, a folder or none with a reason.
 SKETCH = "Sketch: none, the layout does not change\n"
 NEED_SKETCH = "needs one Sketch: line"
+# U49: a SPEC built from a sketch carries the round's User: and Arrives from: lines.
+ARRIVE_USER = "User: The site owner fixing a typo on a live page from a laptop"
+ARRIVE_FROM = "Arrives from: the live page, through the edit link in the footer, signed in"
+def with_arrival(text, user=ARRIVE_USER, arrives=ARRIVE_FROM):
+    assert "\nPromises:\n" in text
+    return text.replace("\nPromises:\n", "\n" + "".join(l + "\n" for l in (user, arrives) if l) + "\nPromises:\n", 1)
+check("U49: a SPEC whose Sketch line names a folder needs the round's User: and Arrives from: lines",
+      [p for p in spec_gate(fix.replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n")) if "carries its" in p]
+      == ["User and core tension: a SPEC built from a sketch carries its 'User:' line over, once",
+          "User and core tension: a SPEC built from a sketch carries its 'Arrives from:' line over, once"])
+check("U49: with both lines it passes, and with only one it names the other",
+      spec_gate(with_arrival(fix).replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n")) == []
+      and spec_gate(with_arrival(fix, arrives="").replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n"))
+      == ["User and core tension: a SPEC built from a sketch carries its 'Arrives from:' line over, once"])
+check("U49: a SPEC with Sketch: none owes neither line", spec_gate(fix) == [])
 for label, line, want in [
     ("a picked sketch's folder", "Sketch: docs/sketches/edit-bar/\n", None),
     ("the folder with no trailing slash", "Sketch: docs/sketches/edit-bar\n", None),
@@ -373,7 +388,7 @@ for label, line, want in [
     ("a path that climbs out of docs/sketches", "Sketch: docs/sketches/../../x\n", NEED_SKETCH),
     ("two Sketch lines", SKETCH + SKETCH, NEED_SKETCH),
 ]:
-    got = spec_gate(fix.replace(SKETCH, line))
+    got = spec_gate((with_arrival(fix) if "docs/sketches/edit-bar" in line else fix).replace(SKETCH, line))
     check(("gate accepts " if want is None else "gate rejects ") + label + ("" if want is None else ", and only for that"),
           got == [] if want is None else len(got) == 1 and want in got[0], str(got))
 no_sketch = fix.replace(SKETCH, "")
@@ -848,7 +863,7 @@ check("the gate command prints its problems and exits 1 on a fail, with no Excep
 # N12: run from a host repo's root, the command also looks for the record the Sketch line points at.
 with tempfile.TemporaryDirectory() as host:
     with open(os.path.join(host, "SPEC.md"), "w", encoding="utf-8") as f:
-        f.write(fix.replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n"))
+        f.write(with_arrival(fix).replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n"))
     def in_host():
         return subprocess.run([sys.executable, "-I", "-B", gate_p, "SPEC.md"], cwd=host, capture_output=True, text=True)
     r = in_host()
@@ -858,6 +873,20 @@ with tempfile.TemporaryDirectory() as host:
     open(os.path.join(host, "docs", "sketches", "edit-bar", "sketch.md"), "w").close()
     r = in_host()
     check("the gate command accepts it once the record is there", r.returncode == 0 and r.stdout == "Exceptions: none\n", r.stdout)
+    # U49: the SPEC's User: and Arrives from: lines are the sketch's, word for word.
+    sk = os.path.join(host, "docs", "sketches", "edit-bar", "sketch.md")
+    with open(sk, "w", encoding="utf-8") as f:
+        f.write("# Sketch: edit-bar\n\n## Inputs\n\n- " + ARRIVE_USER + "\n- " + ARRIVE_FROM + "\n")
+    r = in_host()
+    check("U49: the gate command accepts a SPEC that carries the sketch's two lines word for word",
+          r.returncode == 0 and r.stdout == "Exceptions: none\n", r.stdout)
+    with open(sk, "w", encoding="utf-8") as f:
+        f.write("# Sketch: edit-bar\n\n## Inputs\n\n- " + ARRIVE_USER + "\n- Arrives from: a bookmark to the editor, signed out\n")
+    r = in_host()
+    check("U49: the gate command refuses an Arrives from: line that differs from the sketch's, and quotes the sketch's",
+          r.returncode == 1 and r.stdout.startswith("SPEC gate: User and core tension: 'Arrives from:' differs from docs/sketches/edit-bar/sketch.md")
+          and "Arrives from: a bookmark to the editor, signed out" in r.stdout and "'User:'" not in r.stdout, r.stdout)
+    open(sk, "w").close()
     # N13: a Replaces line under the title names a SPEC that is really there, and not this one.
     open(os.path.join(host, "old.md"), "w").close()
     for old, want in [("old.md", "Exceptions: none\n"), ("gone.md", "SPEC gate: Replaces: no SPEC at gone.md"), ("SPEC.md", "SPEC gate: Replaces: a SPEC can't replace itself")]:

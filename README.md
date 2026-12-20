@@ -242,7 +242,7 @@ A discipline is a shared way of working, kept as a plain markdown file in `disci
 | File | What it holds |
 |---|---|
 | `disciplines/interview.md` | How to run an interview: look up what you can before asking, one question at a time, every question with a recommended answer, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
-| `disciplines/sketch-round.md` | The round before a SPEC: five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
+| `disciplines/sketch-round.md` | The round before a SPEC: who it is for and where they arrive from, then five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
 | `disciplines/lanes.md` | The three lanes `/build` asks about (quick fix, logic, sketch first), what each one owes, and the floor all three stand on |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |

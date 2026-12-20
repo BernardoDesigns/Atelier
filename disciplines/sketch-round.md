@@ -9,6 +9,15 @@ Whoever is running the session (Eames or Rand) runs the round in their own voice
 - For something new that a person will look at. Offer it in one line before the spec interview, and start only on a yes. When the owner asks for sketches outright, start.
 - Not for logic with nothing to see, and not for a small fix whose value is already picked.
 
+## Who, and from where
+
+Every round opens with two lines, before the five inputs and before anything is drawn:
+
+- `User:` a real person and their situation, for example `User: a recruiter skimming the index on a laptop between calls`. Never just "users", "people" or "customers". The interview asks about the person later; the sketches come first, so they have to start from someone.
+- `Arrives from:` the link, page or state they come in from, and whether they are signed in, for example `Arrives from: a link in an email to the home page, no sign-in`.
+
+Say both back and ask only for what the session doesn't know, with a `Recommended:` line. The first frame of every option shows that arrival: the state the person lands in, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
+
 ## The five inputs
 
 Settle these before you draw. Say back what the session already knows, and ask only for what is missing, one at a time, each with a `Recommended:` line.
@@ -40,7 +49,7 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 
 ## Draw the options
 
-- Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on.
+- Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on. Each option's first frame is the arrival from `Arrives from:`.
 - Options disagree about hierarchy or structure: what is on the surface, how it is grouped and ordered, what comes first, how a person moves through it. Colour, type, spacing and copy tone are not a difference. Write each option's structure in one line first. If two lines say the same thing, you have one option.
 - In an interactive round the structure is how the thing behaves: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
 - If you can't find as many as were asked for, draw fewer and say so. Never pad with a repaint.

@@ -2,6 +2,8 @@
 
 ## Inputs
 
+- User: The site owner fixing a typo on a live page from a laptop
+- Arrives from: the live page, through the edit link in the footer, signed in
 - Options: 3
 - Finish: wireframe
 - Surface: the edit bar on every page

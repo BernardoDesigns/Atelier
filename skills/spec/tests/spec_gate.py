@@ -355,6 +355,29 @@ def sketch_gate(body):
     return [], m.group("path")
 
 
+ARRIVAL_KEYS = ("User", "Arrives from")
+
+
+def arrival_lines(lines):
+    """{"User": [..], "Arrives from": [..]} from "User: <..>" and "Arrives from: <..>" lines (a list
+    marker in front is allowed, as a sketch.md's Inputs write them)."""
+    got = {k: [] for k in ARRIVAL_KEYS}
+    for l in lines:
+        m = re.fullmatch(r"(?:- )?(User|Arrives from): (\S.*)", l.strip())
+        if m:
+            got[m.group(1)].append(m.group(2).strip())
+    return got
+
+
+def arrival_gate(body):
+    """U49: a SPEC built from a sketch round carries the round's User: and Arrives from: lines
+    under User and core tension. That they match the sketch word for word is checked in main(),
+    which can read the sketch folder."""
+    got = arrival_lines(body.get("User and core tension", []))
+    return ["User and core tension: a SPEC built from a sketch carries its '%s:' line over, once" % k
+            for k in ARRIVAL_KEYS if len(got[k]) != 1]
+
+
 def _cite():
     """The library's citation check, patterns-library/cite.py, loaded from this repo (one copy)."""
     import importlib.util
@@ -675,6 +698,8 @@ def spec_gate(text, need_promises=True):
         missing.extend(motion_gate(body))
     if need_promises:
         missing.extend(sketch_gate(body)[0])
+        if sketch_gate(body)[1]:
+            missing.extend(arrival_gate(body))
         missing.extend(visible_gate(body))
         missing.extend(state_questions(body))
     missing.extend(library_gate(body))
@@ -789,6 +814,14 @@ def main(argv):
     folder = sketch_gate(sections(text)[1])[1]
     if folder and not os.path.isfile(os.path.join(folder, "sketch.md")):
         problems.append(f"Visual baseline: no sketch.md in {folder}/ (read from the host repo's root, where this runs)")
+    elif folder:
+        with open(os.path.join(folder, "sketch.md"), encoding="utf-8") as f:
+            from_sketch = arrival_lines(f.read().splitlines())
+        in_spec = arrival_lines(sections(text)[1].get("User and core tension", []))
+        for k in ARRIVAL_KEYS:
+            if len(from_sketch[k]) == 1 and len(in_spec[k]) == 1 and from_sketch[k] != in_spec[k]:
+                problems.append(f"User and core tension: '{k}:' differs from {folder}/sketch.md; carry it over word"
+                                f" for word: {k}: {from_sketch[k][0]}")
     head = re.sub(r"<!--.*?-->", "", re.split(r"^## ", text, maxsplit=1, flags=re.M)[0], flags=re.S)
     for old in re.findall(r"^Replaces: (.+?)\s*$", head, flags=re.M):
         if not os.path.isfile(old):

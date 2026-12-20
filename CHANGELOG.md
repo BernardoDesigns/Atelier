@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every sketch round starts from a named person and the way they come in (second of three v2.10.0 PRs, U49). The SPEC interview already asked who the user is, but the sketch round runs first and asked nothing about the person. Canon's S4b-2b pick turned on exactly this: "a user has to sign in first before they ever see a ask question box". Now:
+  - `sketch.md` opens its Inputs with `User:`, a real person and their situation, and `Arrives from:`, the link, page or state they come from and whether they are signed in.
+  - `guardrails/sketch-check.py` refuses a sketch without both, a `User:` that is just "users" (or "people", "customers" and the like), one under four words, or an arrival that doesn't say whether they are signed in.
+  - The first frame of every option shows that arrival.
+  - A SPEC whose `Sketch:` line names a folder carries both lines into User and core tension, and the spec gate refuses it without them or when they differ from the sketch's word for word.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
+
 ## [2.9.0] - 2026-12-19
 
 Atelier stops grading its own work. The first audit of a Canon stretch (S4b-2b, Canon PRs 48 to 51) found that every weak spot sat around the work, not in it: the Builder wrote the test that graded its own promise, a build merged with 17 assumptions unanswered, a day-long blocker was graded minor, and a hand check got the owner stuck twice. Six changes close those gaps. A promise's check now takes its expected answer from the SPEC and is locked when the build opens. A build PR can't go up until every assumption has the owner's verdict and the lessons were offered. A finding that blocks the core task is never minor. Every new SPEC for something visible says whose words a form shows after an edit and where focus lands when a control goes. Five test traps from Canon land as drafts. A hand check handed to the owner is run first by Claude, from a named starting state, with a tab named on every step. Stricter in four places: a new SPEC needs a `Kept when:` line under each check and the two state lines, and a build PR needs every verdict, a `Lessons:` line and a `## Hand check` section when it hands the owner a check. Older SPECs still build. A minor release: re-run nothing, but a build opened before the upgrade has no promise lock, so open it again to get one. None of the six has run on a real build yet; Canon's next stretch is their first test, and its audit checks them. PRs #220 to #223.
