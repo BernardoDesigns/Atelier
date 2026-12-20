@@ -1021,6 +1021,27 @@ _dod_done_when() { # <cwd> <spec path> <body>
 
 _dod_under() { awk -v want="$1" '/^## /{ sub(/^## /, ""); sub(/[ \t]+$/, ""); on = ($0 == want); next } on' <<<"$2"; } # <heading> <text>
 
+# U46: the wrap-up can't be skipped. A build PR in a lane that logs assumptions goes up only once every
+# assumption has the owner's verdict and the body says the build's lessons were offered to Atelier.
+LESSONS_RE='^Lessons: (offered [0-9]+ on [0-9]{4}-[0-9]{2}-[0-9]{2}|none to offer, [^[:space:]]+ [^[:space:]]+ [^[:space:]]+.*)$'
+_dod_wrapup() { # <cwd> <body>
+    local a="$1/.atelier" empty
+    [ "$(dod_lane "$a")" != quick-fix ] || return 0
+    [ -f "$a/session.json" ] || return 0
+    if [ -f "$a/assumptions.md" ]; then
+        empty=$(awk '
+            function close_entry() { if (id != "" && !said) out = out (out == "" ? "" : ", ") id }
+            /^## A[0-9]+[[:space:]]*$/ { close_entry(); id = $2; said = 0; next }
+            /^## / { close_entry(); id = ""; next }
+            id != "" && /^- Verdict:[[:space:]]*[^[:space:]]/ { said = 1 }
+            END { close_entry(); print out }' "$a/assumptions.md")
+        [ -z "$empty" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- wrap: $empty in .atelier/assumptions.md $( [ "${empty#*,}" = "$empty" ] && echo has || echo have) no verdict. Ask the owner for each one (/wrap step 3) and write the answer on its '- Verdict:' line."
+    fi
+    printf '%s\n' "$2" | grep -Eq "$LESSONS_RE" || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: no Lessons line, so nothing says this build's lessons were offered to Atelier. Offer them (/wrap step 4), then add one line: Lessons: offered <n> on <yyyy-mm-dd>, or Lessons: none to offer, <why, three words or more>."
+}
+
 # The SPEC's promises (U21, U26). Each `Check:` has to be in the record promise-check.sh wrote, holding,
 # on what ships. A promise whose only checks ran against a fake also needs its hand check under "## Owed".
 # An older SPEC has no Check lines and owes none of this.
@@ -1266,6 +1287,7 @@ dod_pr_body() { # <cwd> <info-json>
         specp=""
     else
         _dod_lane_line "$cwd" "$body"
+        _dod_wrapup "$cwd" "$body"
         _dod_owed "$cwd" "$body"
         _dod_touch "$cwd" "$body"
     fi

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The wrap-up can't be skipped (second of four v2.9.0 PRs, U46). Canon's PR 51 merged with 17 assumptions unanswered and 14 lessons never offered, and nothing stopped it. Now, in every lane but a quick fix, the PR gate blocks `gh pr create`:
+  - while any entry in `.atelier/assumptions.md` has an empty `Verdict:` line. It names each one, for example `A2, A3`.
+  - until the body carries one `Lessons:` line: `Lessons: offered <n> on <yyyy-mm-dd>`, or `Lessons: none to offer, <why, three words or more>`.
+  - `/wrap` step 5 says so. The line is skipped by the `## Owed` reader, like the merge lines.
+
 ## [2.8.0] - 2026-12-19
 
 Atelier learns to work in someone else's repo. A host now says what it is once, in `docs/atelier-host.md`: its design system and what to copy or never copy, its token layer, breakpoints and spacing scale, protected paths, commands, its own words, where it contradicts itself with the owner's ruling, and how a critique should read it. Every step reads that file. The render shoots at the host's widths and holds the page to its scale. Canon is the first host. Its setup ruled all 11 contradictions, and step S4b-2b ran on it in three builds before this tag, so three rows below carry real results. Two of them are mixed: the spacing checks were noise on Carbon's own parts, so they were reworked before the tag, and the host's four major lines never fired. Three fixes came from the Canon run: the blind walk now finds a build in another repo, the critique check runs fully on a Mac, and spacing leaves out the design system's own parts. A minor release: re-run `setup.sh` once, so the new `host-setup` skill is linked. PRs #209 to #217.
