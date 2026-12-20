@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The Builder and the Critic read the index every time and open only the pages for the areas the SPEC touches. `/wrap` files a new trap on its page and adds its index line in the same change.
   - The taste review check fails when a trap is missing from the index, sits on no page or on two, or when its index line and its page disagree on name, page or status. `/taste-review` keys don't change (`failures.md#F<n>`), and a learning PR may touch the pages.
   - The Size section of `disciplines/spec-writing.md` moved to `disciplines/size.md`, so the Builder reads 5 KB instead of 45 KB for one rule. Every pointer now names the new page.
+- The render clicks, behind `--reach` (third v2.10.0 item, U47, part 1 of 2). The reach check caught none of four portfolio bugs on December 19: three only show after a click in the real editor, and the fourth hid in a strip it counted as reachable. With `--reach` the render now also runs `render/src/probe.mjs`:
+  - `dead`: a control that, clicked once by a pointer, changes nothing on the page, sends nothing and goes nowhere. The header summary's Duplicate and Delete before portfolio PR 212.
+  - `lost`: a control drawn under something else that offers Delete from the keyboard, while a pointer clicking where it is drawn lands on what sits on top and gets no Delete. The text block before portfolio PR 210.
+  - `strips`: a strip with its scrollbar turned off hides controls past its edge, and nothing drawn beside it moves it. The phone edit bar hiding Page before portfolio PR 199.
+  - It clicks at the widest width in the light theme (strips at every width), and never on a Storybook story, since a story is a mock. While it clicks, every write, page load and new window is stopped and counted as a sign of life, and the page is loaded again after any click that changed something.
+  - A setup `click` or `fill` reaches inside an iframe with `"<frame css> >>> <css>"`, and targets of one theme and width share cookies, so a first target can sign in.
+  - Still off by default. Part 2 adds the edit-mode frame check and the replay record, and turns it on.
 
 ### Rivals
 

@@ -148,11 +148,16 @@ function findUnreachable(describe, cap) {
     } catch {}
     if (!shows) found.push({ element: describe(el), why: at.why });
   }
+  // Trying a control scrolls it into view, inside any box that scrolls too: every scroller goes back where it was,
+  // so what runs after (the click-through probe) sees the page as the picture does.
   const x = window.scrollX, y = window.scrollY;
+  const boxes = [...document.querySelectorAll('*')].filter((n) => n.scrollLeft || n.scrollTop || n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight)
+    .map((n) => [n, n.scrollLeft, n.scrollTop]);
   for (const [el, target] of toTry.slice(0, 400)) {
     const why = cover(el, target);
     if (why) found.push({ element: describe(el), why });
   }
+  for (const [n, l, t] of boxes) { n.style.scrollBehavior = 'auto'; n.scrollLeft = l; n.scrollTop = t; n.style.scrollBehavior = ''; }
   window.scrollTo(x, y);
   const seen = new Set();
   const list = found.filter((f) => !seen.has(f.element + '|' + f.why) && seen.add(f.element + '|' + f.why));

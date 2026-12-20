@@ -13,6 +13,7 @@ import { MEASURE_ELEMENTS, writeCrossState } from './elements.mjs';
 import { applyExceptions } from './exceptions.mjs';
 import { checkServer } from './worktree.mjs';
 import { UNREACHABLE, reachWarnings } from './reach.mjs';
+import { probeShot, probeWarnings } from './probe.mjs';
 import { spacingScript, spacingWarnings } from './spacing.mjs';
 
 export class UnreachableError extends Error {}
@@ -83,10 +84,16 @@ export async function installFixtureRoutes(context, baseUrl, fixturesDir) {
 // #142). With this switch every drawing is a whole tile, so a picture no longer depends on how it was reached.
 export const BROWSER_ARGS = ['--disable-partial-raster'];
 
+// "<frame css> >>> <css>" reaches inside an iframe (a canvas editor draws its page in one); anything else is the page.
+function locate(page, selector) {
+  const [outer, inner] = selector.split(' >>> ');
+  return inner === undefined ? page.locator(selector).first() : page.frameLocator(outer).first().locator(inner).first();
+}
+
 async function applySetup(page, steps = []) {
   for (const step of steps) {
-    if ('click' in step) await page.click(step.click, { timeout: STEP_TIMEOUT });
-    else if ('fill' in step) await page.fill(step.fill[0], step.fill[1], { timeout: STEP_TIMEOUT });
+    if ('click' in step) await locate(page, step.click).click({ timeout: STEP_TIMEOUT });
+    else if ('fill' in step) await locate(page, step.fill[0]).fill(step.fill[1], { timeout: STEP_TIMEOUT });
     else if ('hover' in step) await hoverStep(page, step.hover);
     else if ('press' in step) await pressStep(page, step.press);
     else if ('drag' in step) await dragStep(page, step.drag);
@@ -532,6 +539,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const shots = [];
   const axeShots = [];
   const elementShots = [];
+  const widest = Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0];
   try {
     for (const theme of THEMES) {
       for (const [bp, width] of Object.entries(widths)) {
@@ -617,14 +625,28 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 const found = await page.evaluate(spacingScript(spacing)).catch(() => null);
                 if (found && (found.offScale.length || found.proximity.length || found.partsLeftOut)) shot.spacing = found;
               }
-              // Controls that are drawn and cannot be reached (reach.mjs). Last, because it scrolls the page.
-              // A warning only: a page that breaks the measurement gets no list, never a failed shot.
-              // Off unless asked for (--reach): on five real bugs it caught none (CHANGELOG, 2026-12-19).
+              // Controls that are drawn and cannot be reached (reach.mjs), then the click-through probe (probe.mjs).
+              // Last, because they scroll and click. Warnings only: a page that breaks them gets no list, never a
+              // failed shot. Off unless asked for (--reach) until the replay of four real bugs says it catches them (U47).
               if (reachOn && shot.status === 'ok') {
                 const reach = await page.evaluate(UNREACHABLE).catch(() => null);
                 if (reach && reach.list.length) {
                   shot.unreachable = reach.list;
                   if (reach.more) shot.unreachableMore = reach.more;
+                }
+                // It clicks, so once per width (light theme), and the deep part (every control, covered ones) at the
+                // widest width only: the strip check is the one that needs a phone. Never deep on a Storybook story:
+                // a story is a mock whose buttons are meant to do nothing, so only a real page can show a dead one.
+                if (theme === 'light') {
+                  const reload = async () => {
+                    await page.goto(targetUrl(target, plan.baseUrl, theme), { waitUntil: 'load' });
+                    await waitUntilReady(page, target, plan.baseUrl);
+                    await applySetup(page, target.setup);
+                    await page.evaluate(SETTLE_MOTION).catch(() => {});
+                  };
+                  const deep = bp === widest && !isStoryFrame(target.url, plan.baseUrl);
+                  const found = await probeShot(page, { reload, deep }).catch(() => null);
+                  if (found && (found.dead.length || found.lost.length || found.strips.length)) shot.probe = found;
                 }
               }
             }
@@ -693,6 +715,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
     warnings.push(`${state} loads with a focus ring on ${el}, before anyone touched the page (${paths.length} shots, first ${paths[0]}). Don't move focus on page load, unless the SPEC asks for it (failures.md F93).`);
   }
   warnings.push(...reachWarnings(shots));
+  warnings.push(...probeWarnings(shots));
   warnings.push(...spacingWarnings(shots, spacing));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);

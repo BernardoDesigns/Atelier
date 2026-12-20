@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><title>Strip with a chevron</title>
+<style>
+  body { margin: 0; }
+  .row { display: flex; }
+  .bar { display: flex; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; }
+  .bar button { flex: 0 0 120px; height: 44px; box-sizing: border-box; }
+  .more { flex: 0 0 44px; height: 44px; }
+</style></head>
+<body>
+  <div class="row">
+    <div class="bar" id="tools">
+      <button id="t1">Text</button><button id="t2">Image</button><button id="t3">Link</button><button id="t4">List</button>
+      <button id="t5">Quote</button><button id="t6">Code</button><button id="t7">Undo</button><button id="t8">Page</button>
+    </div>
+    <!-- The way to the rest, drawn: a press moves the strip one strip's width. -->
+    <button class="more" aria-label="More tools" onclick="document.getElementById('tools').scrollBy({ left: 240 })"><svg width="12" height="12"><path d="M2 2l6 4-6 4z"/></svg></button>
+  </div>
+  <main><h1>Page</h1></main>
+</body></html>

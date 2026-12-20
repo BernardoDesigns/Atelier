@@ -2,9 +2,11 @@
 //
 // Plan shape:
 //   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2 } ] }
+// Targets share cookies within a theme and width,
+// so a first target can sign in for the rest.
 // scale 2 adds a <state>.<theme>.<bp>@2x.png beside every still of that target (see run.mjs, shoot2x).
 // Setup steps (run in order after the page loads, before the screenshot):
-//   { click: "<css selector>" }
+//   { click: "<css selector>" }   in a click or a fill, "<frame css> >>> <css>" reaches inside an iframe
 //   { fill: ["<css selector>", "<value>"] }
 //   { hover: "<css selector>" }   real pointer hover (mouse move), so CSS :hover applies
 //   { hover: ["<css selector>", { x: 0..100, y: 0..100 }] }   the same, at that point of the element's box (percent)

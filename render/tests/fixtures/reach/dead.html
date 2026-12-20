@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><title>Dead and live</title>
+<style> body { margin: 0; padding: 24px; } button { width: 120px; height: 40px; margin: 8px; } </style></head>
+<body><main>
+  <h1>Editor</h1>
+  <p id="out">Nothing yet</p>
+  <!-- Live: changes the page. Sends: a write the probe stops and still counts. Dead: drawn and wired to nothing. -->
+  <button id="live" onclick="document.getElementById('out').textContent = 'Saved'">Save</button>
+  <button id="send" onclick="fetch('/save', { method: 'POST', body: 'x' })">Send</button>
+  <button id="dead">Duplicate</button>
+  <input type="range" aria-label="Before and after" value="50">
+</main></body></html>
