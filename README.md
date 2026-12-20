@@ -233,17 +233,18 @@ The only way these files change is a pull request: `/wrap` proposes new items, a
 
 ### The failure ledger: `failures.md`
 
-Each entry has the trap, how it shows up, and what to do instead. There are 94 so far, most of them still drafts. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
+Each entry has the trap, how it shows up, and what to do instead. There are 103 so far, most of them still drafts. Since v2.10.0 `failures.md` is an index, one line per trap, and the entries sit on eight pages by area under `failures/` (motion, focus and input, layout and type, state and copy, testing, environment, design system, process). The Builder and the Critic read the index and only the pages a build touches, about 19 KB instead of 50 KB for a typical build. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
 ### Disciplines
 
-A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Five so far:
+A discipline is a shared way of working, kept as a plain markdown file in `disciplines/` so more than one command can use it. Six so far:
 
 | File | What it holds |
 |---|---|
 | `disciplines/interview.md` | How to run an interview: look up what you can before asking, one question at a time, every question with a recommended answer, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
 | `disciplines/sketch-round.md` | The round before a SPEC: who it is for and where they arrive from, then five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
+| `disciplines/size.md` | The one size rule: what counts, the 400-line cap, the estimate factor, the stop line, how a split is written. Its own page so the Builder reads 5 KB, not all of `spec-writing.md` |
 | `disciplines/lanes.md` | The three lanes `/build` asks about (quick fix, logic, sketch first), what each one owes, and the floor all three stand on |
 | `disciplines/critique-framing.md` | How Eames and Rand frame a critique: core tension first, ranked by threat to it, severity by what the person using it loses, one finding per root cause |
 
@@ -403,14 +404,14 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `taste.md` | Judgment items, each tagged with its source, draft |
 | `conventions.md` | Literal standards, each with a yes/no check, draft |
 | `global/CLAUDE.md` | Shared agent rules, imported from your own CLAUDE.md |
-| `failures.md` | Known traps and how to avoid them, read by the Critic and the Builder, draft |
+| `failures.md`, `failures/` | Known traps and how to avoid them: the index, and one page per area. Read by the Critic and the Builder, draft |
 | `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
 | `templates/sketch.md` | The record of a sketch round: the inputs, the options, where existing UI came from, the pick and its settings |
 | `templates/parity.mjs`, `templates/atelier-findings.md`, `templates/atelier-status.md` | A parity test pattern for a control two surfaces share, the host's findings file, and the status file each window keeps |
 | `templates/pr.md` | The build PR body `/wrap` writes, with the required `Merge danger:` and `How to undo:` lines |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
-| `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `critique-framing.md`, `lanes.md`. Tests: `bash disciplines/tests/check.sh` |
+| `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `size.md`, `critique-framing.md`, `lanes.md`. Tests: `bash disciplines/tests/check.sh` |
 | `patterns-library/` | The Patterns Library: design standards the agents look up and cite instead of answering from memory, read at `~/.claude/atelier/patterns-library/`. One entry so far (touch target size) |
 | `skills/spec/` | `spec` skill: thin entry point that reads the interview and spec-writing disciplines and produces a SPEC.md |
 | `skills/taste-review/` | `taste-review` skill: one-item-at-a-time review of the contract files |

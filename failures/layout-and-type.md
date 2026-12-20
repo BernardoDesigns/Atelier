@@ -1,0 +1,139 @@
+# Failures: Layout and type
+
+Traps about CSS, grids, spacing, sizes, fonts and optical alignment. One page of the trap ledger: the index and the rules for every item are in `failures.md`.
+
+### F9
+Name: Offscreen only at scrollTop 0
+Trap: "Translated offscreen" only holds at scrollTop 0. Scroll anchoring moves `overflow:hidden` pages on resize, so closed sheets drift into view.
+Shows up as: A closed sheet or panel peeking into view after a resize or rotation.
+Instead: Use `overflow: clip`, reset scrollTop on resize, and set `visibility: hidden` on closed sheets.
+Source: log:E2
+Status: draft
+Verify: scroll anchoring on `overflow:hidden` pages still behaves as described in current browsers.
+
+### F13
+Name: Background shorthand wipes the image
+Trap: The CSS `background` shorthand resets `background-image`, so a hover rule written with it removes the image.
+Shows up as: An image or gradient that vanishes on hover.
+Instead: Use `background-color` in hover states.
+Source: log:E15
+Status: draft
+
+### F14
+Name: Bold on a font with weight gaps
+Trap: Semantic `strong` silently falls back when the font family has weight gaps, so the bold is faked or missing.
+Shows up as: Emphasis that looks smeared or does not change at all.
+Instead: Set the font weight explicitly to one the family ships.
+Source: log:E15
+Status: draft
+
+### F15
+Name: Unscoped CSS order leaks
+Trap: Unscoped rules depend on source order, so a later rule changes elements it was never meant to touch.
+Shows up as: A style change in one component that moves something in another.
+Instead: Scope the rules to a parent selector.
+Source: log:E15
+Status: draft
+
+### F16
+Name: Tailwind v4 buttons lose the pointer cursor
+Trap: Tailwind v4 preflight gives buttons `cursor: default`.
+Shows up as: Icon triggers and custom buttons with an arrow cursor on hover.
+Instead: Add `cursor-pointer` to icon triggers.
+Source: log:E15
+Status: draft
+Verify: the Tailwind v4 preflight cursor behavior on the current version.
+
+### F17
+Name: Orphaned CSS after deleting an element
+Trap: Deleting a DOM element without its styles leaves dead rules behind that can match something later.
+Shows up as: Unused base, hover or reduced-motion rules for a node that no longer exists.
+Instead: Sweep the element's CSS in the same change: base, hover and reduced-motion rules.
+Source: log:E15
+Status: draft
+
+### F28
+Name: Centered story hides how a wide component behaves when narrow
+Source: wrap:2026-11-19 finding 7
+Check: The definition-of-done check `guardrails/dod-check.sh` (overflow) fails a build when any shot has overflowX above 0, tested by `guardrails/tests/fixtures/dod-gate/overflow-sm`.
+Status: retired
+
+### F41
+Name: Centred on the line box, high to the eye
+Trap: An icon beside a label is centred on the line box (1lh, align-items: center) and the Critic passes it as centred, but it still reads high next to the letters.
+Shows up as: The owner sees the icon sit high on one-line tags after the Critic called it centred on every pass.
+Instead: Judge icon and label alignment optically, against the text's cap or x-height, in the `@2x` still, not from the CSS box. The render plan makes one when the state's target has `"scale": 2`; the shot's `path2x` in the manifest names it.
+Source: wrap:2026-12-05
+Status: draft
+
+### F51
+Name: An optical measure taken in the wrong font
+Trap: A script that measures cap or x-height builds its canvas font from the computed `font` shorthand, which Chrome can return empty, so it silently measures a fallback such as `10px sans-serif`.
+Shows up as: Numbers that move when the ruler changes, an icon that shifts between two refreshes the owner compares, and nothing failing loudly.
+Instead: Build the font from its computed parts, wait for `document.fonts.ready`, assert the family's `FontFace.status` is `loaded`, and print the font the measure used. Name the icon centre you measure (drawn box or ink centroid), because they differ by shape. Never change the ruler under a look the owner has already seen without saying so first.
+Source: plan
+Status: draft
+
+### F57
+Name: A minimum size on fitted type
+Trap: A minimum font size on type fitted to the width makes the page scroll sideways on screens narrower than the smallest one in the SPEC.
+Shows up as: Every rendered shot reports no overflow, because none is narrower than the SPEC's smallest width, and the page scrolls sideways on a narrower phone.
+Instead: Let fitted type keep shrinking below the smallest named width, and check overflow there.
+Source: wrap:2026-12-08 assumption A6
+Status: draft
+
+### F58
+Name: A new ground under out-of-scope text
+Trap: Changing the page ground breaks the contrast of text in sections the SPEC puts out of scope.
+Shows up as: Text in a section the build never touched drops below AA on the new ground, and no state the SPEC names renders it.
+Instead: When a build changes the ground, out-of-scope text stays at AA contrast on the new ground, and the SPEC says so.
+Source: wrap:2026-12-08 assumption A14
+Status: draft
+
+### F81
+Name: An inline link around an image
+Trap: A link wraps an image but stays inline, so its focus ring draws around one text line.
+Shows up as: The focus ring or hover outline hugs a line box at the image's foot, not the picture.
+Instead: Make the anchor a block the size of the image.
+Source: wrap:2026-12-12
+Status: draft
+
+### F82
+Name: A size pinned from hand geometry
+Trap: A criterion pins a size worked out by hand from one assumed height.
+Shows up as: The build measures something else and the criterion cannot be met as written.
+Instead: Pin the rule (which box wins where) and measure the number in the story before it goes in the SPEC.
+Source: wrap:2026-12-12 (my generalisation)
+Status: draft
+
+### F88
+Name: A second copy of a layout rule
+Trap: A second surface gets its own copy of a layout rule.
+Shows up as: The two surfaces match on the day and drift on the next edit.
+Instead: Widen the one rule to name both parents, and test that no rule names one without the other.
+Source: wrap:2026-12-16
+Status: draft
+
+### F89
+Name: A nested grid that counts its own columns
+Trap: A nested grid repeats its parent's column count.
+Shows up as: The tracks only line up while the nested box has no padding or border.
+Instead: Make the nested box a subgrid of the parent's tracks.
+Source: wrap:2026-12-16
+Status: draft
+
+### F90
+Name: Margins that leaned on collapsing
+Trap: A stack moves from margins to a grid gap.
+Shows up as: Negative margins written to fold into the old margin stop working, because grid items do not collapse margins.
+Instead: List every margin that leaned on the old model and add a state for each.
+Source: wrap:2026-12-16
+Status: draft
+
+### F92
+Name: A dimmed state given as a fraction
+Trap: A dimmed state is given as a fraction of strength.
+Shows up as: Small type in that state falls under 4.5:1, and axe does not see it through an opacity.
+Instead: Give the dimmed state as the lowest strength the direction allows for text, and compute the contrast from the tokens before the build.
+Source: wrap:2026-12-16 (my generalisation)
+Status: draft

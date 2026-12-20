@@ -1,0 +1,101 @@
+# Failures: Focus and input
+
+Traps about focus, keyboard, touch, pointer, live regions and disabled controls. One page of the trap ledger: the index and the rules for every item are in `failures.md`.
+
+### F8
+Name: Dismiss tap that reopens its surface
+Trap: A global tap-to-open listener fires on the tap that was meant to dismiss the surface.
+Shows up as: A sheet or panel that closes and reopens straight away on touch.
+Instead: Dismiss controls stop propagation, and a global tap-to-open listener ignores events from inside the surface it opens.
+Source: log:E2
+Status: draft
+
+### F10
+Name: Vertical drag canceled on touch
+Trap: On touch, a vertical drag can fire `pointercancel` before `pointerup`, so a drag gesture ends without its release handler running.
+Shows up as: A swipe-to-dismiss or drag that works with a mouse and stalls on a phone.
+Instead: Give dedicated gesture surfaces `touch-action: none`, and keep scrollable content on its normal panning.
+Source: log:E2
+Status: draft
+Verify: `pointercancel` on vertical touch drags still behaves as described in current browsers.
+
+### F26
+Name: Pending state with nothing focusable
+Trap: Disabling every control in a dialog while a request is pending drops focus to body and breaks the trap.
+Shows up as: Tab leaves the dialog, or focus lands on the page, during a confirming state.
+Instead: Keep one control focusable (aria-disabled with an early-return handler) and move focus to it when pending starts.
+Source: wrap:2026-11-19 finding 4
+Status: draft
+
+### F29
+Name: Live region on a display: contents box
+Trap: A `role="status"` or `aria-live` region is styled `display: contents` to avoid adding a gap while empty.
+Shows up as: Older WebKit drops the role, so the note may never announce on a phone, and current VoiceOver may too, while jsdom tests pass.
+Instead: Keep the region a real, always-mounted box that collapses to zero height while empty, and fill it with text when the note appears.
+Source: wrap:2026-11-21 finding 3
+Status: draft
+Verify: on an iPhone with VoiceOver, that a `display: contents` live region is silent on current iOS.
+
+### F30
+Name: axe passes, state still unreadable
+Trap: Treating zero axe violations as proof that every state is readable.
+Shows up as: An off Switch track far below 3:1 against the page passes axe, because axe does not test non-text contrast (WCAG 1.4.11), and it reads as disabled. A color that only appears in a state no shot renders, such as field error text, passes too.
+Instead: Check by hand that a toggle's off track and thumb reach 3:1 against what touches them, in every theme the host ships, and render every state that brings in a new color.
+Source: wrap:2026-11-21
+Status: draft
+
+### F40
+Name: Focus moved to a container scrolls the page
+Trap: Code moves focus to a container that can be taller than the screen with a plain `focus()`.
+Shows up as: The page shifts when the container takes the focus, by how much depends on the browser and the layout.
+Instead: Pass `preventScroll: true`, and check that the test fails without it, because some positions don't move at all.
+Source: wrap:2026-11-24 finding 1
+Status: draft
+
+### F72
+Name: The keyboard promise that skips the first step
+Trap: A promise that the keyboard can do everything the pointer can is held by a list of criteria, and every one covers a control reached after the first step.
+Shows up as: Nothing selects a block by keyboard. The walk selects only by a workaround, the Critic scores accessibility 2, and two criteria are added a pass late.
+Instead: When writing the SPEC, walk the Core task by keyboard on paper, and give its first step its own criterion.
+Source: wrap:2026-12-11 (my generalisation)
+Status: draft
+
+### F79
+Name: A hit-area story with the neighbours left out
+Trap: A story proves a press target with elementFromPoint, but renders the block alone, without the overlays the real page lays around it.
+Shows up as: The play passes; on the edit page a press lands on a neighbour's invisible layer (an add line's gap or its unseen "+") and does nothing or the wrong thing.
+Instead: Any story that proves a hit area renders the real neighbours (the block above and below, each with its add line) and probes the edges of the area as well as its middle.
+Source: wrap:2026-12-12 (my generalisation)
+Status: draft
+
+### F80
+Name: pointer-events gated on :hover
+Trap: Making a control take no pointer events until its parent is hovered, to stop it catching presses while it is invisible.
+Shows up as: Testing-library clicks (and voice control, switch access) refuse the control, since they press it without a real hover first.
+Instead: Keep the control pressable and order it with z-index instead: under the thing it must not steal from while unseen, over it once shown.
+Source: wrap:2026-12-12
+Status: draft
+
+### F93
+Name: A focus ring nobody asked for
+Trap: Code moves focus when a layer opens or a page loads, and trusts `:focus-visible` to hide the ring from a person who never touched the keyboard.
+Shows up as: A ring or underline on the first button after a mouse click, or on page load, because the browser can report a control focused by script as `:focus-visible`.
+Instead: Show the focus look only after keyboard use. When a pointer opened the layer, put focus on the layer itself (`tabindex="-1"`, no ring) and not on its first control. When the keyboard opened it, focus the first control and show the ring. Don't move focus on page load. Test both ways in, and the page as it loads.
+Source: wrap:2026-12-17 (my generalisation)
+Status: draft
+
+### F98
+Name: A desktop toolbar made to fit a phone
+Trap: Every control of a wide toolbar is carried down to the narrowest width, with nobody asking which of them can work there.
+Shows up as: A control the screen cannot use, such as a device preview on a phone, pushes one the person needs past the edge, behind a hint that is not tappable. Checks that scroll by script all pass.
+Instead: In the SPEC, list the controls for each breakpoint and say why each one stays. Cut the ones that cannot work there, make anything that looks tappable a real control, then finish each task by tap at the smallest width.
+Source: wrap:2026-12-18 (my generalisation)
+Status: draft
+
+### F100
+Name: Clicking an aria-disabled control
+Trap: A test clicks a control that is `aria-disabled` to prove nothing happens.
+Shows up as: Playwright waits its full 30 seconds for the control to become actionable, then times out, and the test reads as slow or flaky.
+Instead: Press it with the keyboard, or click with `force: true`, then assert that nothing changed.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft

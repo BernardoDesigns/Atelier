@@ -1166,6 +1166,7 @@ _dod_learning_pr() { # <cwd> <info-json>
     done
     [ -n "$files" ] || return 1
     while IFS= read -r f; do
+        case "$f" in failures/*.md) continue ;; esac  # the trap ledger's pages (U48)
         case " $DOD_CONTRACT_FILES taste-review/state.json " in *" $f "*) ;; *) return 1 ;; esac
     done <<<"$files"
     # A repo with no review state is not Atelier: a host file that happens to be called conventions.md.
@@ -1184,6 +1185,10 @@ _dod_learning_rules() { # <body>
     gen="$(dirname "${BASH_SOURCE[0]}")/../skills/taste-review/tests/gen-state.py"
     [ -r "$gen" ] && tmp=$(mktemp -d) || return 0
     for f in $DOD_CONTRACT_FILES; do git -C "$DOD_LEARN_DIR" show "$DOD_LEARN_HEAD:$f" > "$tmp/$f" 2>/dev/null; done
+    mkdir -p "$tmp/failures"
+    while IFS= read -r f; do
+        [ -n "$f" ] && git -C "$DOD_LEARN_DIR" show "$DOD_LEARN_HEAD:$f" > "$tmp/$f" 2>/dev/null
+    done < <(git -C "$DOD_LEARN_DIR" ls-tree --name-only "$DOD_LEARN_HEAD" failures/ 2>/dev/null | grep -E '^failures/[a-z][a-z-]*\.md$')
     want=$(python3 -I -B "$gen" --ids "$tmp" 2>/dev/null)
     keys=$(git -C "$DOD_LEARN_DIR" show "$DOD_LEARN_HEAD:taste-review/state.json" 2>/dev/null | jq -r '.items | keys[]' 2>/dev/null)
     rm -rf "$tmp"

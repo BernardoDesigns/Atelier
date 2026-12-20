@@ -26,6 +26,7 @@ WALKER="${WALKER:-$ROOT/agents/walker.md}"
 WRAP="${WRAP:-$ROOT/commands/wrap.md}"
 BUILD="${BUILD:-$ROOT/commands/build.md}"
 SPECW="${SPECW:-$ROOT/disciplines/spec-writing.md}"
+SIZEW="${SIZEW:-$ROOT/disciplines/size.md}"
 CRITIQUE_TEMPLATE="${CRITIQUE_TEMPLATE:-$ROOT/templates/critique.md}"
 ASSUMPTIONS_TEMPLATE="${ASSUMPTIONS_TEMPLATE:-$ROOT/templates/assumptions.md}"
 PR_TEMPLATE="${PR_TEMPLATE:-$ROOT/templates/pr.md}"
@@ -672,7 +673,7 @@ check "builder: names .atelier/session.json"     has "$BUILDER" ".atelier/sessio
 check "builder: names .atelier/assumptions.md"   has "$BUILDER" ".atelier/assumptions.md"
 check "builder: names .atelier/render-plan.json" has "$BUILDER" ".atelier/render-plan.json"
 check "builder: names .atelier/tests.json"       has "$BUILDER" ".atelier/tests.json"
-check "builder: split rule points at the Size section" has "$BUILDER" 'Size section of `~/.claude/atelier/disciplines/spec-writing.md`'
+check "builder: split rule points at the size rule's page" has "$BUILDER" 'size rule in `~/.claude/atelier/disciplines/size.md`'
 builder_write_rule() {
   has "$BUILDER" "only with the Write and Edit tools" && has "$BUILDER" "heredoc" && has "$BUILDER" '`tee`' \
     && has "$BUILDER" '`sed -i`' && has "$BUILDER" '`perl -i`' && has "$BUILDER" '`git apply`' && has "$BUILDER" '`patch`' \
@@ -685,11 +686,11 @@ builder_size_rule() {
 }
 build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
-    && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'Size section of' "$BUILD"
+    && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'size rule in `~/.claude/atelier/disciplines/size.md`' "$BUILD"
 }
 SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob).atelier/**'"
 builder_source_only() {
-  has "$SPECW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SPECW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
+  has "$SIZEW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SIZEW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
 }
 # Build a throwaway repo and run the pathspec from the Size section: only source lines may count.
@@ -889,7 +890,7 @@ check "eames and the spec homework work inside docs/direction.md, say back its N
 check "builder: a split puts the riskiest slice in PR 1 and names it on its own line" \
   bash -c 'grep -Fq "PR 1 is the riskiest slice, the part that would kill the feature if it can'"'"'t be built" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$BUILDER"
 check "spec-writing: a SPEC split names the riskiest slice first, in the same line shape" \
-  bash -c 'grep -Fq "\`Split: PR 1 <riskiest slice>; PR 2 <next slice>; ...\`" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$SPECW"
+  bash -c 'grep -Fq "\`Split: PR 1 <riskiest slice>; PR 2 <next slice>; ...\`" "$0" && grep -Fq "\`Riskiest slice: <the slice>. Why riskiest: <one line on why>\`" "$0"' "$SIZEW"
 check "build: shows the Riskiest slice line and checks it with --validate-split" \
   bash -c 'grep -Fq "A split proposal is shown with its \`Riskiest slice:\` line" "$0" && grep -Fq "check.sh --validate-split <file with the hand-back>" "$0"' "$BUILD"
 check "validator: --validate-split passes a split that names its riskiest slice" \
@@ -900,10 +901,10 @@ check "validator: --validate-split catches a split with no Riskiest slice line" 
   bash -c 'out=$(bash "$0" --validate-split "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "names no riskiest slice"' "$HERE/check.sh" "$FIX/handback-split-no-riskiest.md"
 check "validator: --validate-split catches a Riskiest slice line with one-word parts" \
   bash -c 'out=$(bash "$0" --validate-split "$1"); [ $? -ne 0 ] && printf "%s\n" "$out" | grep -Fq "three words or more"' "$HERE/check.sh" "$FIX/handback-split-short.md"
-check "size: the Size section counts source only, the builder reports source and total lines" builder_source_only
-check "size: the Size section's pathspec counts only source in a temp repo" source_pathspec_counts_source_only
-check_not "self-test: a Size section without the pathspec fails the source-only check" \
-  has <(sed 's/exclude,glob/x/g' "$SPECW") "git diff --shortstat HEAD $SRC_PATHSPEC"
+check "size: the size rule counts source only, the builder reports source and total lines" builder_source_only
+check "size: the size rule's pathspec counts only source in a temp repo" source_pathspec_counts_source_only
+check_not "self-test: a size rule without the pathspec fails the source-only check" \
+  has <(sed 's/exclude,glob/x/g' "$SIZEW") "git diff --shortstat HEAD $SRC_PATHSPEC"
 check_not "self-test: a builder without the write rule fails" \
   has <(sed '/^## How you write files/,/^## Build rules/d' "$BUILDER") "only with the Write and Edit tools"
 builder_motion_baseline() {

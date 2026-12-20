@@ -15,10 +15,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The first frame of every option shows that arrival.
   - A SPEC whose `Sketch:` line names a folder carries both lines into User and core tension, and the spec gate refuses it without them or when they differ from the sketch's word for word.
 
+### Changed
+
+- The trap ledger is split by area, and the size rule has its own page (first of three v2.10.0 PRs, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
+  - `failures.md` is an index: one line per trap, `- F<n> <Name> | <page> | <status>`, plus the list of pages.
+  - The 103 traps sit on eight pages under `failures/`: motion, focus and input, layout and type, state and copy, testing, environment, design system, and process. Numbers, wording and statuses are unchanged.
+  - The Builder and the Critic read the index every time and open only the pages for the areas the SPEC touches. `/wrap` files a new trap on its page and adds its index line in the same change.
+  - The taste review check fails when a trap is missing from the index, sits on no page or on two, or when its index line and its page disagree on name, page or status. `/taste-review` keys don't change (`failures.md#F<n>`), and a learning PR may touch the pages.
+  - The Size section of `disciplines/spec-writing.md` moved to `disciplines/size.md`, so the Builder reads 5 KB instead of 45 KB for one rule. Every pointer now names the new page.
+
 ### Rivals
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
+| A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
 | `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
 
 ## [2.9.0] - 2026-12-19
