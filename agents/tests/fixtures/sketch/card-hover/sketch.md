@@ -2,6 +2,8 @@
 
 ## Inputs
 
+- User: A recruiter skimming the case study index on a laptop between calls
+- Arrives from: a link in an email to the home page, no sign-in
 - Options: 2
 - Finish: polished
 - Surface: the project card on hover

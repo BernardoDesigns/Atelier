@@ -1880,6 +1880,10 @@ check "sketch round: five inputs, two kinds, kill lines through the parser, the 
       "**Flat,** for layout" "**Interactive,** when motion or feel" "Never start a server for it." "--sketch <surface> opt-1 opt-2" \
       "guardrails/sketch-check.py docs/sketches/<surface>" "Each option lists what it assumes"; do grep -Fq -- "$s" "$0" || { echo "missing: $s"; exit 1; }; done' \
   "$ROOT/disciplines/sketch-round.md"
+check "sketch round: opens with User: and Arrives from:, every option's first frame is the arrival, and the SPEC carries both (U49)" \
+  bash -c 'grep -Fq "## Who, and from where" "$0" && grep -Fq "Never just" "$0" && grep -Fq "The first frame of every option shows that arrival" "$0" \
+    && grep -Fq "word for word, into User and core tension" "$0" && grep -Fq -- "- User: <a real person and their situation" "$1" && grep -Fq -- "- Arrives from: <the link, page or state" "$1"' \
+  "$ROOT/disciplines/sketch-round.md" "$ROOT/templates/sketch.md"
 check "sketch round: P47 is a hard rule, with a stop when the real component is out of reach, and a playable sketch settles feel only" \
   bash -c 'grep -Fq "## Hard rule: UI that already exists is never redrawn" "$0" && grep -Fq "is built from the real components, state by state" "$0" \
     && grep -Fq "say so and stop" "$0" && grep -Fq "settles feel, not edges" "$0" && grep -Fq "the Critic still runs on the build" "$0"' \

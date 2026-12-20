@@ -4,6 +4,8 @@
     python3 -I -B sketch-check.py docs/sketches/<surface>      run from the host repo's root
 
 The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
+  - U49: who it is for and where they come from, "User:" (a real person and their situation, never
+    just "users") and "Arrives from:" (the link, page or state, and whether they are signed in);
   - the five inputs, the kind and the sheet; two options or more, as many as the Options input says;
   - every option has a structure no other option repeats word for word, and at least one assumption;
     one "Shared: <text>" line may say what every option has in common;
@@ -12,7 +14,8 @@ The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh 
   - kill-lines.md has one line per option, exactly one kept, and the pick is that one;
   - the pick's stills are in the folder, an interactive pick has its .html page and its settings;
     a flat pick's Source is an https link, a file in the folder, or a file elsewhere in the repo.
-It can't see whether a component was redrawn by hand, or whether two options are a repaint.
+It can't see whether a component was redrawn by hand, whether two options are a repaint, or whether
+each option's first frame really shows the arrival.
 Prints "sketch: ok", or one "sketch: <problem>" line each and exits 1.
 Tests: bash agents/tests/check.sh (the sketch-check cases).
 """
@@ -22,7 +25,12 @@ import re
 import sys
 
 SECTIONS = ["Inputs", "Options", "Existing UI", "Pick"]
-INPUTS = ["Options", "Finish", "Surface", "Real components", "Look", "Kind", "Sheet"]
+INPUTS = ["User", "Arrives from", "Options", "Finish", "Surface", "Real components", "Look", "Kind", "Sheet"]
+# U49: a User line that names nobody in particular. Leading words such as "the" or "our" are ignored.
+GENERIC_USERS = {"user", "users", "people", "person", "everyone", "everybody", "anyone", "anybody", "someone",
+                 "customer", "customers", "visitor", "visitors", "member", "members", "the public", "end users",
+                 "end user", "all users"}
+SIGNED = re.compile(r"\bsigned[ -](?:in|out)\b|\bnot signed\b|\bno sign[ -]in\b|\bno account\b", re.I)
 ALL_NEW = "none, everything is new"
 OPTION = re.compile(r"- (opt-\d+) \| structure: (\S.*?) \| assumes: (\S.*)")
 SHARED = re.compile(r"(?:- )?Shared: \S.*")
@@ -75,6 +83,23 @@ def fields(lines, names):
     return got, other
 
 
+def user_problems(user, arrives):
+    """U49: the round starts from a real person and the way they come in."""
+    bad = []
+    words = re.sub(r"[^\w\s-]", " ", user.lower()).split()
+    while words and words[0] in ("the", "a", "an", "our", "any", "all", "some"):
+        words = words[1:]
+    if " ".join(words) in GENERIC_USERS or not words:
+        bad.append('User names a real person and their situation, never just "users": ' + user)
+    elif len(user.split()) < 4:
+        bad.append("User says who and in what situation, four words or more: " + user)
+    if len(arrives.split()) < 3:
+        bad.append("Arrives from names the link, page or state they come from, three words or more: " + arrives)
+    elif not SIGNED.search(arrives):
+        bad.append('Arrives from says whether they are signed in ("signed in", "signed out" or "no sign-in"): ' + arrives)
+    return bad
+
+
 def check(folder):
     text = read(os.path.join(folder, "sketch.md"))
     if text is None:
@@ -99,6 +124,7 @@ def check(folder):
     if bad:
         return bad
     inputs = {n: v[0] for n, v in got.items()}
+    bad += user_problems(inputs["User"], inputs["Arrives from"])
     if inputs["Finish"] not in ("wireframe", "polished"):
         bad.append("Finish is wireframe or polished: " + inputs["Finish"])
     if inputs["Kind"] not in ("flat", "interactive"):

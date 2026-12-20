@@ -8,6 +8,8 @@ root, run python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketch
 
 ## Inputs
 
+- User: <a real person and their situation, never just "users">
+- Arrives from: <the link, page or state they come from, and whether they are signed in>
 - Options: <how many are on the sheet, two or more>
 - Finish: <wireframe or polished>
 - Surface: <the one surface, by name>

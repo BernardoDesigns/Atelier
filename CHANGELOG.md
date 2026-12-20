@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every sketch round starts from a named person and the way they come in (second of three v2.10.0 PRs, U49). The SPEC interview already asked who the user is, but the sketch round runs first and asked nothing about the person. Canon's S4b-2b pick turned on exactly this: "a user has to sign in first before they ever see a ask question box". Now:
+  - `sketch.md` opens its Inputs with `User:`, a real person and their situation, and `Arrives from:`, the link, page or state they come from and whether they are signed in.
+  - `guardrails/sketch-check.py` refuses a sketch without both, a `User:` that is just "users" (or "people", "customers" and the like), one under four words, or an arrival that doesn't say whether they are signed in.
+  - The first frame of every option shows that arrival.
+  - A SPEC whose `Sketch:` line names a folder carries both lines into User and core tension, and the spec gate refuses it without them or when they differ from the sketch's word for word.
+
 ### Changed
 
 - The trap ledger is split by area, and the size rule has its own page (first of three v2.10.0 PRs, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
@@ -21,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
+| `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
 
 ## [2.9.0] - 2026-12-19
 
