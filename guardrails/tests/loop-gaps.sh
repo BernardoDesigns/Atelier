@@ -43,7 +43,7 @@ newrepo() { # <complete> [branch]
     # The marker names SPEC.md and the motion check reads it: an older SPEC with no Motion to cover heading.
     printf '# SPEC: demo\n\n## Goal\n\nA demo.\n' >"$r/SPEC.md"
     # The PR gate also wants a body with both lines. The default PR command below passes this file.
-    printf 'Merge danger: two-way door. A revert restores the old screen.\nHow to undo: revert the merge commit.\n' >"$r/.atelier/pr-body.md"
+    printf 'Merge danger: two-way door. A revert restores the old screen.\nHow to undo: revert the merge commit.\nLessons: none to offer, nothing new came up\n' >"$r/.atelier/pr-body.md"
     echo base >"$r/README.md"; mkdir -p "$r/src" "$r/auth" "$r/payments" "$r/api" "$r/lib/shared"
     echo a >"$r/src/a.ts"; echo a >"$r/auth/login.ts"; echo a >"$r/lib/shared/util.ts"
     git -C "$r" add README.md src auth lib
