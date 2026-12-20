@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><title>Block pick under its text</title>
+<style>
+  body { margin: 0; padding: 24px; }
+  .block { position: relative; width: 400px; padding: 16px; }
+  /* The pick fills the block, and the text is drawn over it: a pointer lands in the text. */
+  .pick { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border: 1px dashed #999; }
+  .text { position: relative; outline: none; }
+  .tools button { height: 40px; margin: 4px; }
+</style></head>
+<body><main>
+  <h1>Editor</h1>
+  <div class="tools" id="tools"></div>
+  <div class="block">
+    <button class="pick" aria-label="Text"></button>
+    <p class="text" contenteditable="true">A paragraph the person edits.</p>
+  </div>
+  <button class="add">Add block</button>
+</main>
+<script>
+  // Selected from the keyboard (the pick pressed): the block's tools. Caret in the text: the text's tools.
+  const WITH_DELETE = location.search.includes('fixed');
+  const show = (names) => { document.getElementById('tools').innerHTML = names.map((n) => '<button>' + n + '</button>').join(''); };
+  document.querySelector('.pick').addEventListener('click', () => show(['Move up', 'Move down', 'Duplicate', 'Delete']));
+  document.querySelector('.text').addEventListener('focus', () => show(WITH_DELETE ? ['Bold', 'Italic', 'Delete'] : ['Bold', 'Italic']));
+  document.querySelector('.add').addEventListener('click', () => show(['Text', 'Image']));
+</script>
+</body></html>
