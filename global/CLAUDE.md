@@ -50,4 +50,4 @@ Atelier keeps its shared standards in four files at the root of the Atelier chec
 - `quality.md` holds the production-grade rubric: numbered gates with pass bars.
 - `taste.md` holds judgment. Interpret it, and explain the call you made.
 - `conventions.md` holds literal standards. Follow it exactly. Each item is a yes or no.
-- `failures.md` holds known traps and past mistakes. Only the Critic and the Builder read it.
+- `failures.md` is the index of known traps and past mistakes; each trap sits on one page under `failures/` by area. Only the Critic and the Builder read them: the index every time, and only the pages a build touches.

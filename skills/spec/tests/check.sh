@@ -783,7 +783,7 @@ check("templates/pr.md keeps Done when, proven for every PR, free-form with no S
 check("wrap.md fills Done when, proven from a walk log that met its check after the last commit, or Owed",
       "met its check and ended after the last commit" in _wrap and 'under "Owed" with why in three words or more' in _wrap)
 
-# One size rule: spec-writing.md's Size section states it in full, and nowhere else may.
+# One size rule: disciplines/size.md states it in full, and nowhere else may (U48 moved it out of spec-writing.md).
 # A cap or stop line (a bare 400 or 350, never a timing like 400ms), the factor (x 1.4, never WCAG 1.4.11),
 # or the pathspec.
 SIZE_RULE = re.compile(r"exclude,glob|(?<![\d.])(?:400|350)(?!\.?\d|\s*m?s\b|px)|(?:\bx|×|\bby|\buse)\s*1\.4(?!\.?\d)|1\.4\s*×")
@@ -795,10 +795,13 @@ def size_copies(paths):
                 out.append(f"{os.path.relpath(p, root)}:{n}")
     return out
 scan = [p for pat in ("agents/*.md", "commands/*.md", "templates/*.md", "disciplines/*.md", "skills/*/SKILL.md",
-                      "global/*.md", "quality.md", "taste.md", "conventions.md", "failures.md")
-        for p in sorted(glob.glob(os.path.join(root, pat))) if os.path.basename(p) != "spec-writing.md"]
-size_sec = skill.split("\n## Size\n", 1)[1].split("\n## ", 1)[0] if "\n## Size\n" in skill else ""
-check("spec-writing.md's Size section states the whole rule: what counts, what is left out, the cap, x 1.4, the revise room",
+                      "global/*.md", "quality.md", "taste.md", "conventions.md", "failures.md", "failures/*.md")
+        for p in sorted(glob.glob(os.path.join(root, pat))) if os.path.basename(p) != "size.md"]
+sizew_p = os.path.join(root, "disciplines", "size.md")
+size_sec = read(sizew_p) if os.path.exists(sizew_p) else ""
+check("spec-writing.md no longer holds the size rule, only a pointer to disciplines/size.md",
+      "`~/.claude/atelier/disciplines/size.md`" in skill and size_copies([specw_p]) == [])
+check("disciplines/size.md states the whole rule: what counts, what is left out, the cap, x 1.4, the revise room",
       "git diff --shortstat <base>...HEAD -- . ':(exclude,glob)**/*.test.*'" in size_sec and "test files" in size_sec
       and "stylesheets" in size_sec and "**The cap:** 400 source lines" in size_sec
       and size_sec.count("':(exclude,glob)**/LICENSE*'") == 2 and size_sec.count("':(exclude,glob)**/vendor/**'") == 2
@@ -807,12 +810,14 @@ check("spec-writing.md's Size section states the whole rule: what counts, what i
       and size_sec.count("':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob).atelier/**'") == 2
       and "The SPEC sets the size and is never part of it." in size_sec
       and "multiplied by 1.4 (F49)" in size_sec and "the cap less 50, 350 source lines" in size_sec
-      and "Stop and ask past 350." in size_sec and len(size_copies([specw_p])) > 0)
+      and "Stop and ask past 350." in size_sec and len(size_copies([sizew_p])) > 0)
 check("no other instruction file restates the size numbers (" + str(len(scan)) + " files scanned)",
       len(scan) > 20 and size_copies(scan) == [], str(size_copies(scan)))
-check("the template, critic.md, builder.md, build.md, quality.md and F49 point at the Size section by name",
-      all("Size section of" in read(os.path.join(root, f)) for f in
-          ("templates/SPEC.md", "agents/critic.md", "agents/builder.md", "commands/build.md", "quality.md", "failures.md")))
+check("the template, critic.md, builder.md, build.md, quality.md and F49 point at disciplines/size.md by name",
+      all("size rule in `~/.claude/atelier/disciplines/size.md`" in read(os.path.join(root, f))
+          or "size rule in `disciplines/size.md`" in read(os.path.join(root, f))
+          or "size rule in disciplines/size.md" in read(os.path.join(root, f)) for f in
+          ("templates/SPEC.md", "agents/critic.md", "agents/builder.md", "commands/build.md", "quality.md", "failures/process.md")))
 with tempfile.TemporaryDirectory() as d:
     planted = []
     for i, text in enumerate(["Hand back a split proposal past 400 source lines.", "Multiply the estimate x 1.4.",

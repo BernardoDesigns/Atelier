@@ -73,7 +73,7 @@ When any option was killed, at least one proposal must come from a kill line: th
 
 Each proposal names its target file and quotes the exact line it would add:
 
-- `~/.claude/atelier/failures.md`: a trap that bit this build. Low bar.
+- `~/.claude/atelier/failures.md`: a trap that bit this build. Low bar. It is written on the page for its area under `~/.claude/atelier/failures/`, with its one line added to the index in `failures.md` in the same change.
 - `~/.claude/atelier/conventions.md`: the user set an exact, yes-or-no standard. Medium bar.
 - `~/.claude/atelier/taste.md`: a judgment that generalizes, or the user says it should be kept. High bar.
 - Make it a check: a repeat mistake a script can answer yes or no, such as a number in the render manifest or a pattern in the diff. Medium bar. It targets the Atelier repo, not a contract file, and it quotes one line in the form `Proposed check: <kind> | tests: <what it would test> | retires: <F id, or none>`. Only `failures.md` items can be retired this way. The kind is exactly one of three: a lint rule, a fast-gate or definition-of-done check (`guardrails/fast-gate.sh` or `guardrails/dod-check.sh`), or a Critic fixture. If a script cannot answer it, it is not a check: propose a prose item instead.
