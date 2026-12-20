@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Promise checks take their answer from the SPEC (first of four v2.9.0 PRs, U41). Until now the Builder wrote the test a promise's check runs, so it decided what counted as kept. Now:
+  - Under each `Check:` line goes `Kept when: "<text>"`, the answer the check has to give, from the user. The spec gate refuses a new SPEC with a check that has none. An older SPEC still builds.
+  - `promise-check.sh` looks for each quoted string, word for word, in the files the command names. A green run whose test doesn't hold one is `LOOSE`, and a command that names no file is `UNTIED`. Both block, like a broken promise. The SPEC itself never counts as the test.
+  - `session-open.sh` locks the checks as they read when the build opens, in `.atelier/promise-lock.json`. A check added, changed, loosened or dropped later stops `promise-check.sh` (`promises: changed`, with what it was and what it is now) and the PR gate. Only the user moves the lock, with `promise-check.sh --relock <SPEC>`.
+
 ## [2.8.0] - 2026-12-19
 
 Atelier learns to work in someone else's repo. A host now says what it is once, in `docs/atelier-host.md`: its design system and what to copy or never copy, its token layer, breakpoints and spacing scale, protected paths, commands, its own words, where it contradicts itself with the owner's ruling, and how a critique should read it. Every step reads that file. The render shoots at the host's widths and holds the page to its scale. Canon is the first host. Its setup ruled all 11 contradictions, and step S4b-2b ran on it in three builds before this tag, so three rows below carry real results. Two of them are mixed: the spacing checks were noise on Carbon's own parts, so they were reworked before the tag, and the host's four major lines never fired. Three fixes came from the Canon run: the blind walk now finds a build in another repo, the critique check runs fully on a Mac, and spacing leaves out the design system's own parts. A minor release: re-run `setup.sh` once, so the new `host-setup` skill is linked. PRs #209 to #217.

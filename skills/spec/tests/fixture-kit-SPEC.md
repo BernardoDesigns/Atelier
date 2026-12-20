@@ -14,6 +14,7 @@ Promises:
 
 - I can always click back into it
   Check: `npx playwright test e2e/title.spec.ts` | against: fake
+  Kept when: "Back to the title"
 
 ## Acceptance criteria
 

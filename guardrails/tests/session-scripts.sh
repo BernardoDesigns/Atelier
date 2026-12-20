@@ -41,6 +41,18 @@ call() {
 }
 sid_of() { jq -r '.sessionId // ""' "$1/.atelier/session.json" 2>/dev/null; }
 
+# 0. U41: a fresh open holds the SPEC's promise checks as they read then; a re-claim never moves the lock
+r=$(newrepo)
+printf '# SPEC: Returns\n\n## User and core tension\n\nPromises:\n\n- a return can never be lost\n  Check: `true` | against: fake\n  Kept when: "Return kept"\n' >"$r/SPEC.md"
+call "$r" sess-A "$OPEN" SPEC.md feat/x; code=$?
+expect "lock: a fresh open holds the SPEC's checks and their answers" "$([ $code -eq 0 ] && jq -e '. == [{promise: "a return can never be lost", command: "true", against: "fake", keptWhen: ["Return kept"]}]' "$r/.atelier/promise-lock.json" >/dev/null; echo $?)" "exit $code: $(cat "$r/.atelier/promise-lock.json" 2>&1)"
+sed -i.bak 's/against: fake/against: real/' "$r/SPEC.md"
+call "$r" sess-A "$OPEN" SPEC.md feat/x; code=$?
+expect "lock: a re-claim after the SPEC changed leaves the lock as it was" "$([ $code -eq 0 ] && jq -e '.[0].against == "fake"' "$r/.atelier/promise-lock.json" >/dev/null; echo $?)" "exit $code"
+r=$(newrepo)
+call "$r" sess-A "$OPEN" none fix/x --lane quick-fix; code=$?
+expect "lock: a quick fix has no SPEC and no lock" "$([ $code -eq 0 ] && [ ! -e "$r/.atelier/promise-lock.json" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+
 # 1. claim of an unowned (absent) marker
 r=$(newrepo)
 call "$r" sess-A "$OPEN" SPEC.md feat/x; code=$?

@@ -14,6 +14,7 @@ Promises:
 
 - a return can never be lost
   Check: `npx playwright test e2e/returns.spec.ts` | against: fake
+  Kept when: "Return kept"
 
 ## Acceptance criteria
 
