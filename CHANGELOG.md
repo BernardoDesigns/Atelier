@@ -24,6 +24,15 @@ The owner ruled on it before this tag: rework it in the next release, rebuilt ag
 
 ### Changed
 
+- Claude runs a hand check before handing it over (last of four v2.9.0 PRs, U42). Canon PR 50's check got the owner stuck twice, about 20 minutes, until someone ran the steps. Now a PR whose `## Owed` hands the owner something to try carries a `## Hand check` section, and the PR gate blocks without it. That means a promise checked only against a fake, a real phone for touch, or anything to do by hand. The section holds:
+  - `Run first: <who>, <yyyy-mm-dd hh:mm>`, written only after the run.
+  - `Start: <state>`, such as signed out.
+  - numbered steps that each open with their tab, `1. [Tab A] ...`.
+
+  The owner still does the final look. The form is in `disciplines/lanes.md`, the PR template and `/wrap`, and the global rules say it too.
+
+### Changed
+
 - Promise checks take their answer from the SPEC (first of four v2.9.0 PRs, U41). Until now the Builder wrote the test a promise's check runs, so it decided what counted as kept. Now:
   - Under each `Check:` line goes `Kept when: "<text>"`, the answer the check has to give, from the user. The spec gate refuses a new SPEC with a check that has none. An older SPEC still builds.
   - `promise-check.sh` looks for each quoted string, word for word, in the files the command names. A green run whose test doesn't hold one is `LOOSE`, and a command that names no file is `UNTIED`. Both block, like a broken promise. The SPEC itself never counts as the test.
