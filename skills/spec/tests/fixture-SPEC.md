@@ -15,6 +15,7 @@ Promises:
 
 - a billing notice is never switched off
   Check: `npx playwright test e2e/billing.spec.ts` | against: fake
+  Kept when: "Billing notice"
 
 ## Acceptance criteria
 

@@ -62,6 +62,51 @@ spec '- it never feels like a scolding
 pc SPEC.md; want "a promise that is only read has nothing to run" 0 "promises: nothing to run"
 spec '- a return can never be lost'
 pc SPEC.md; want "an older SPEC with no Check line has nothing to run" 0 "promises: nothing to run"
+
+# U41: the answer comes from the SPEC. The test the command names has to hold each Kept when string, word for word.
+KEPT='- a return can never be lost
+  Check: `python3 -B check_returns.py` | against: fake
+  Kept when: "a failed save lost the return"'
+cat >"$R/desk.py" <<'PY'
+def close(rentals, item, save):
+    if save(item):
+        rentals.remove(item)
+    return rentals
+PY
+spec "$KEPT"
+pc SPEC.md; want "a test that holds the SPEC's answer is ok" 0 "promises: ok"
+rec "the record says the test holds the SPEC's answer" '.checks[0].kept == true and .checks[0].keptWhen == ["a failed save lost the return"]'
+spec "${KEPT/a failed save lost the return/the tent is still listed}"
+pc SPEC.md; want "a test that doesn't hold the SPEC's answer is loose, even when it passes" 1 'LOOSE (the test doesn'"'"'t hold "the tent is still listed")'
+rec "the record keeps the loose check" '.checks[0].exitCode == 0 and .checks[0].kept == false'
+spec '- a return can never be lost
+  Check: `true` | against: fake
+  Kept when: "a failed save lost the return"'
+pc SPEC.md; want "a check that names no file can't hold the SPEC's answer" 1 "UNTIED (names no file)"
+spec '- a return can never be lost
+  Check: `grep -q return SPEC.md` | against: fake
+  Kept when: "a failed save lost the return"'
+pc SPEC.md; want "the SPEC never counts as the test that holds its own answer" 1 "UNTIED (names no file)"
+
+# U41: the checks are held as they read when the build opened. The Builder can't add, change or loosen one.
+spec "$KEPT"
+python3 -I -B "$G/../skills/spec/tests/spec_gate.py" --promises "$R/SPEC.md" >"$R/.atelier/promise-lock.json"
+pc SPEC.md; want "the SPEC's own checks pass the lock" 0 "promises: ok"
+spec "$KEPT
+- the desk file is there
+  Check: \`test -f desk.py\` | against: real"
+pc SPEC.md; want "a check added after the build opened is refused" 1 "promises: changed"
+want "the refusal names the added check" 1 '- now: the desk file is there | `test -f desk.py` | against: real'
+want "the refusal ends with what it accepts" 1 "Accepts: the SPEC's checks as they read when the build opened"
+spec "${KEPT/against: fake/against: real}"
+pc SPEC.md; want "a changed check is refused, with what it was" 1 '- was: a return can never be lost | `python3 -B check_returns.py` | against: fake'
+spec '- a return can never be lost
+  Check: `python3 -B check_returns.py` | against: fake'
+pc SPEC.md; want "dropping the SPEC's answer is refused too" 1 "promises: changed"
+pc --relock SPEC.md; want "the user can move the lock" 0 "promises: locked to the SPEC's 1 check(s)"
+pc SPEC.md; want "after the user's relock the same SPEC runs" 0 "promises: ok"
+rm -f "$R/.atelier/promise-lock.json"
+
 pc; want "no SPEC is a usage error" 2 "usage:"
 mv "$R/.atelier" "$R/gone"; pc SPEC.md; want "outside a build it says so" 2 "no .atelier/"
 

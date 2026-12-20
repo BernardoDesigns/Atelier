@@ -174,6 +174,14 @@ else
 fi
 echo "opened: $marker (spec $spec, branch $branch${lane:+, lane $lane}, bound to this session)"
 
+# U41: hold the SPEC's promise checks as they read now, so a check the Builder adds or loosens later is refused
+# by promise-check.sh and the PR gate. Taken once, on a fresh open; only the user moves it (promise-check.sh --relock).
+if [ "$fresh" -eq 1 ] && [ "$spec" != none ]; then
+    locked=$(cd "$dir" && python3 -I -B "$here/../skills/spec/tests/spec_gate.py" --promises "$spec" 2>/dev/null) \
+        && printf '%s\n' "$locked" >"$a/promise-lock.json" \
+        || echo "promise lock: none (couldn't read the checks in $spec); promise-check.sh will run whatever the SPEC says"
+fi
+
 # List the folder under this session, so the walk server finds the build even when it sits in another repo than
 # the session runs from (render/src/worktree.mjs, buildRoot). Best effort: a list that can't be written never
 # stops the open, and the walk then says it found no build.

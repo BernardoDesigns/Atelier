@@ -1056,9 +1056,11 @@ _dod_promises() { # <cwd> <spec path> <body>
     fi
     [ "$want" != "[]" ] || return 0
     rec="$a/promises.json"
-    if ! jq -e '.checks | type == "array"' "$rec" >/dev/null 2>&1; then
+    if [ -f "$a/promise-lock.json" ] && ! jq -e --argjson want "$want" '. == $want' "$a/promise-lock.json" >/dev/null 2>&1; then
+        why="the SPEC's checks changed since the build opened, and changing a check is the user's call (U41). Put them back, or the user runs promise-check.sh --relock <SPEC path>."
+    elif ! jq -e '.checks | type == "array"' "$rec" >/dev/null 2>&1; then
         why="nothing recorded the SPEC's checks. $again"
-    elif ! jq -e --argjson want "$want" '[.checks[] | del(.exitCode)] == $want' "$rec" >/dev/null 2>&1; then
+    elif ! jq -e --argjson want "$want" '[.checks[] | del(.exitCode, .kept)] == $want' "$rec" >/dev/null 2>&1; then
         why="the SPEC's checks are not the ones that were recorded. $again"
     elif _dod_stale "$a" "$rec"; then
         why="the checks were recorded before the last commit, so they don't describe what ships. $again"
@@ -1068,7 +1070,7 @@ _dod_promises() { # <cwd> <spec path> <body>
     [ -n "$why" ] || while IFS= read -r line; do
         [ -z "$line" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - promises: $line. Fix the build, commit, and run promise-check.sh again."
-    done < <(jq -r '.checks[] | select(.exitCode != 0) | "\"\(.promise)\" is broken, `\(.command)` exited \(.exitCode)"' "$rec")
+    done < <(jq -r '.checks[] | if .exitCode != 0 then "\"\(.promise)\" is broken, `\(.command)` exited \(.exitCode)" elif .kept == false then "\"\(.promise)\" is checked by a test that doesn'"'"'t hold the SPEC'"'"'s Kept when words, `\(.command)`" else empty end' "$rec")
     fakes=$(jq -r 'group_by(.promise)[] | select(all(.[]; .against == "fake")) | .[0].promise' <<<"$want")
     [ -n "$fakes" ] || return 0
     while IFS="$(printf '\037')" read -r row s; do

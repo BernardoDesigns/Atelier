@@ -16,6 +16,7 @@ Promises:
 
 - the model never overwrites what the agent wrote
   Check: `npx playwright test e2e/summary.spec.ts` | against: fake
+  Kept when: "Agent draft kept"
 
 ## Acceptance criteria
 

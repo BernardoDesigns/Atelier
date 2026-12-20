@@ -227,9 +227,10 @@ FLOOR=$GOOD_FLOOR
 at() { GIT_COMMITTER_DATE="2026-12-16T$1:00:00Z" git -C "$2" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$1"; }
 LOST="a return can never be lost"
 CHECKS="  Check: \`test ! -e broken\` | against: fake"
-BREAK="" SKIP="" LATE=""
+BREAK="" SKIP="" LATE="" LOCK=""
 promised() { # the SPEC's promise, then the real promise-check.sh on the committed files
     printf '## User and core tension\n\nSpeed wins.\n\nPromises:\n\n- %s\n%s\n' "$LOST" "$CHECKS" >>"$1/SPEC.md"
+    [ -z "$LOCK" ] || printf '%s\n' "$LOCK" >"$1/.atelier/promise-lock.json"
     [ -z "$BREAK" ] || touch "$1/broken"
     git -C "$1" add SPEC.md; at 09 "$1"
     [ -n "$SKIP" ] || (cd "$1" && "$G/promise-check.sh" SPEC.md) >/dev/null 2>&1
@@ -256,6 +257,13 @@ LATE=1; keeps; LATE=""
 expect "promise: checks run before the last commit block the PR" "$(says "promises: the checks were recorded before the last commit"; echo $?)" "exit $code: $err"
 CHECKS="  Check: read, not checked"; keeps
 expect "promise: one that is only read asks nothing of the gate" "$code" "$err"
+CHECKS="  Check: \`test ! -e broken\` | against: real"
+LOCK='[{"promise":"a return can never be lost","command":"test ! -e broken","against":"fake"}]'; keeps; LOCK=""
+expect "promise: a check changed since the build opened blocks the PR, even when it holds (U41)" "$(says "the SPEC's checks changed since the build opened"; echo $?)" "exit $code: $err"
+CHECKS="  Check: \`grep -q ranAt .atelier/tests.json\` | against: real"$'\n''  Kept when: "a failed save keeps the row"'; keeps
+expect "promise: a green check whose test doesn't hold the SPEC's answer blocks the PR (U41)" "$(says "is checked by a test that doesn't hold the SPEC's Kept when words"; echo $?)" "exit $code: $err"
+CHECKS="  Check: \`grep -q ranAt .atelier/tests.json\` | against: real"$'\n''  Kept when: "ranAt"'; keeps
+expect "promise: a test that holds the SPEC's answer goes through (U41)" "$code" "$err"
 
 # 4a-5. touch work owes a real phone, and an emulator isn't one (T4)
 TOUCHED="src/bar.tsx" SAYS="el.addEventListener('touchstart', open)"

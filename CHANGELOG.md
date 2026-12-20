@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Promise checks take their answer from the SPEC (first of four v2.9.0 PRs, U41). Until now the Builder wrote the test a promise's check runs, so it decided what counted as kept. Now:
+  - Under each `Check:` line goes `Kept when: "<text>"`, the answer the check has to give, from the user. The spec gate refuses a new SPEC with a check that has none. An older SPEC still builds.
+  - `promise-check.sh` looks for each quoted string, word for word, in the files the command names. A green run whose test doesn't hold one is `LOOSE`, and a command that names no file is `UNTIED`. Both block, like a broken promise. The SPEC itself never counts as the test.
+  - `session-open.sh` locks the checks as they read when the build opens, in `.atelier/promise-lock.json`. A check added, changed, loosened or dropped later stops `promise-check.sh` (`promises: changed`, with what it was and what it is now) and the PR gate. Only the user moves the lock, with `promise-check.sh --relock <SPEC>`.
 - The wrap-up can't be skipped (second of four v2.9.0 PRs, U46). Canon's PR 51 merged with 17 assumptions unanswered and 14 lessons never offered, and nothing stopped it. Now, in every lane but a quick fix, the PR gate blocks `gh pr create`:
   - while any entry in `.atelier/assumptions.md` has an empty `Verdict:` line. It names each one, for example `A2, A3`.
   - until the body carries one `Lessons:` line: `Lessons: offered <n> on <yyyy-mm-dd>`, or `Lessons: none to offer, <why, three words or more>`.
