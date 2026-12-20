@@ -7,21 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-19
+
+Atelier stops grading its own work. The first audit of a Canon stretch (S4b-2b, Canon PRs 48 to 51) found that every weak spot sat around the work, not in it: the Builder wrote the test that graded its own promise, a build merged with 17 assumptions unanswered, a day-long blocker was graded minor, and a hand check got the owner stuck twice. Six changes close those gaps. A promise's check now takes its expected answer from the SPEC and is locked when the build opens. A build PR can't go up until every assumption has the owner's verdict and the lessons were offered. A finding that blocks the core task is never minor. Every new SPEC for something visible says whose words a form shows after an edit and where focus lands when a control goes. Five test traps from Canon land as drafts. A hand check handed to the owner is run first by Claude, from a named starting state, with a tab named on every step. Stricter in four places: a new SPEC needs a `Kept when:` line under each check and the two state lines, and a build PR needs every verdict, a `Lessons:` line and a `## Hand check` section when it hands the owner a check. Older SPECs still build. A minor release: re-run nothing, but a build opened before the upgrade has no promise lock, so open it again to get one. None of the six has run on a real build yet; Canon's next stretch is their first test, and its audit checks them. PRs #220 to #223.
+
+Still owed: The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.
+
+The owner ruled on it before this tag: rework it in the next release, rebuilt against those four replayed bugs as its test set, and off until it catches them. Also owed, each until Canon's next stretch runs it: the spacing rework (it needs Canon's `Parts prefix: cds--` line first), Canon's four `major:` lines, the blind walk's cross-repo fix, and all six changes in this release.
+
 ### Added
 
 - Blocking the core task is never minor, two SPEC state questions, and five test traps (third of four v2.9.0 PRs, U43 to U45, from the first Canon audit).
   - U43: the Critic grades a finding that can stop a person doing the core task for more than a few minutes at least `major`, however rare the setup. Rarity lowers its rank, never its severity. It is written `Severity: major. Blocks the core task: <for how long, and when>. <reason>`, and the critique check refuses the same line graded `minor`. Canon PR 51 shipped a fast-clock blocker of almost a day as minor.
   - U44: every new SPEC for something visible carries two lines under the core task, `Form after an edit:` (whose words a form shows after an edit between two tries) and `Focus when gone:` (where keyboard focus lands when a control that comes and goes with a state goes), or `none, <why>` for each. The spec interview asks both out loud, the gate refuses a SPEC without them, and the Builder writes a test for each answer. Lost focus or an unheard message was 3 of the 8 major findings over Canon's first 12 builds.
   - U45: five draft traps from Canon's findings file, F99 to F103: a clock change inside a story's play function, clicking an `aria-disabled` control, checking right after a faked reload, a capture-phase fake navigation that runs first, and text a hidden popover also holds. `docs/trap-sort.md` sorts them, two script and three judgment.
-
-### Changed
-
-- Claude runs a hand check before handing it over (last of four v2.9.0 PRs, U42). Canon PR 50's check got the owner stuck twice, about 20 minutes, until someone ran the steps. Now a PR whose `## Owed` hands the owner something to try carries a `## Hand check` section, and the PR gate blocks without it. That means a promise checked only against a fake, a real phone for touch, or anything to do by hand. The section holds:
-  - `Run first: <who>, <yyyy-mm-dd hh:mm>`, written only after the run.
-  - `Start: <state>`, such as signed out.
-  - numbered steps that each open with their tab, `1. [Tab A] ...`.
-
-  The owner still does the final look. The form is in `disciplines/lanes.md`, the PR template and `/wrap`, and the global rules say it too.
 
 ### Changed
 
@@ -33,6 +32,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - while any entry in `.atelier/assumptions.md` has an empty `Verdict:` line. It names each one, for example `A2, A3`.
   - until the body carries one `Lessons:` line: `Lessons: offered <n> on <yyyy-mm-dd>`, or `Lessons: none to offer, <why, three words or more>`.
   - `/wrap` step 5 says so. The line is skipped by the `## Owed` reader, like the merge lines.
+- Claude runs a hand check before handing it over (last of four v2.9.0 PRs, U42). Canon PR 50's check got the owner stuck twice, about 20 minutes, until someone ran the steps. Now a PR whose `## Owed` hands the owner something to try carries a `## Hand check` section, and the PR gate blocks without it. That means a promise checked only against a fake, a real phone for touch, or anything to do by hand. The section holds:
+  - `Run first: <who>, <yyyy-mm-dd hh:mm>`, written only after the run.
+  - `Start: <state>`, such as signed out.
+  - numbered steps that each open with their tab, `1. [Tab A] ...`.
+
+  The owner still does the final look. The form is in `disciplines/lanes.md`, the PR template and `/wrap`, and the global rules say it too.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| Promise checks hold the SPEC's own `Kept when:` words, locked when the build opens (U41) | The Builder writes the test a promise's check runs, and the check passes when that test does | not tested on a real build. In Atelier's suites a green test without the SPEC's words is refused as `LOOSE`, a check added or loosened after the open is refused, and the user's relock lets it run. Canon's next SPEC with a promise is the first real run | One more line per check in the SPEC interview, a lock file written at open, and a text search per check |
+| The PR gate blocks until every assumption has a verdict and the body has a `Lessons:` line (U46) | `/wrap` asks for verdicts and offers lessons, and nothing stops a PR that skipped both, as Canon PR 51 did | not tested on a real build. In the suites, empty verdicts are named and blocked, and a quick fix owes neither | One line in the PR body. Nothing extra to run |
+| A `## Hand check` section, run first by Claude, from a named state, a tab on every step (U42) | The owner gets the steps and runs them first, as on Canon PR 50, where they got stuck twice | not tested on a real build. The gate can see the section is there and well formed, not that the run happened | One run of the check by Claude in the owner's browser before handing it over, a few minutes each |
 
 ## [2.8.0] - 2026-12-19
 
@@ -825,6 +838,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.9.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.9.0
 [2.8.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.8.0
 [2.7.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.7.0
 [2.6.2]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.6.2
