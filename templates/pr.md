@@ -38,6 +38,10 @@ Finding: <what bit. Instead: what to do>
 
 <What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Every line ends with who owes it and in which lane of the project, as Owner: Bernardo, this lane. The gate refuses a line with no owner, and one addressed to another lane has to be in that lane's status file too, word for word. Two debts are owed by default: the hand check of a promise checked only against a fake, and a real phone for touch work, as - Touch on a real phone: what to try and where. against: preview. The forms are in disciplines/lanes.md. Delete this section when nothing is owed.>
 
+## Hand check
+
+<Only when Owed hands the owner something to try: a promise checked only against a fake, a real phone for touch, anything to do by hand. Run it yourself first, once, in the owner's browser (the Mac session, or computer use), and write what you did. Then a line Run first: <who>, <yyyy-mm-dd hh:mm>, a line Start: <the state it starts from, such as signed out, in a fresh window>, and numbered steps that each open with the tab: 1. [Tab A] <what to do and what to see>. The PR gate refuses Owed hand checks without all three. The owner still does the final look. Delete this section when nothing is handed over.>
+
 ## Floor
 
 <The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>

@@ -40,6 +40,7 @@ Import this file from your own CLAUDE.md. It holds the shared rules for the Atel
 ## What is still owed goes where the owner is
 
 - A standing debt is shown in whichever thread or session is running the work, never only in the one where it was first raised.
+- A hand check you hand the owner, you run first, once, in their browser: start signed out, name the tab for each step, and say who ran it and when. They still do the final look.
 - Before asking for a go on an Atelier tag, list what the release still owes, one line each, above the question. The list is under "Still owed" in the Atelier checkout's `RELEASING.md`. Where the app can show a card, use one.
 
 ## Contracts

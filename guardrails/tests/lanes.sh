@@ -97,10 +97,12 @@ record() {
     jq -n --arg c "$3" --argjson e "${4:-0}" '{pass: ($e == 0), command: $c, ranAt: "2026-12-16T10:00:00Z", exitCode: $e}' >"$1/.atelier/floor/$2.json"
 }
 LESSONS="Lessons: none to offer, nothing new came up"
+HC_OK=$'## Hand check\n\nRun first: Claude, 2026-12-19 20:10, in Bernardo\'s browser\nStart: signed out, in a fresh window\n1. [Tab A] Open the desk and close one rental with the save failing.\n2. [Tab A] See the rental still on the list.'
+HANDCHECK=$HC_OK
 pr() {
     local r lane=$1; shift
     r=$(newrepo); mkdir -p "$r/.atelier"
-    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR" "$LESSONS"
+    record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR" "$LESSONS" "$HANDCHECK"
     jq -n --arg l "$lane" '{spec: (if $l == "quick-fix" then "none" else "SPEC.md" end), branch: "feat/x", sessionId: "sess-A", lane: $l}' >"$r/.atelier/session.json"
     echo '{"pass":true,"command":"npm test","ranAt":"2026-12-16T10:00:00Z","exitCode":0}' >"$r/.atelier/tests.json"
     printf '%s\n' "${ASSUMED:-A1 nothing to log}" >"$r/.atelier/assumptions.md"; echo "Verdict: pass" >"$r/.atelier/critique.md"
@@ -148,6 +150,23 @@ expect "wrap: none to offer needs a reason" "$([ $code -eq 2 ] && grep -q "no Le
 LESSONS=""; ASSUMED=$'## A1\n- Verdict:'; pr quick-fix "Lane: quick fix"
 expect "wrap: a quick fix owes neither" "$code" "$err"
 LESSONS="Lessons: none to offer, nothing new came up"; ASSUMED=""
+
+# 4a-00. a hand check handed to the owner was run first by Claude, from a named state, with a tab on every step (U42)
+OWE_HAND='- "a return can never be lost": only checked against a fake, so close one on the live desk by hand. Owner: Bernardo, this lane.'
+hand() { pr quick-fix "Lane: quick fix" "## Owed" "" "$OWE_HAND" ""; }
+hand
+expect "hand: a hand check run first, from a named state, with tabs on its steps, goes through" "$code" "$err"
+HANDCHECK=""; hand
+expect "hand: owing a hand check with no Hand check section is blocked" "$([ $code -eq 2 ] && grep -Fq "and the body has no '## Hand check' section. Run it yourself first" <<<"$err"; echo $?)" "exit $code: $err"
+HANDCHECK=${HC_OK/Run first: Claude, 2026-12-19 20:10, in Bernardo\'s browser$'\n'/}; hand
+expect "hand: one that doesn't say who ran it first and when is blocked" "$([ $code -eq 2 ] && grep -Fq "doesn't say it was run first" <<<"$err"; echo $?)" "exit $code: $err"
+HANDCHECK=${HC_OK/Start: signed out, in a fresh window$'\n'/}; hand
+expect "hand: one that names no starting state is blocked" "$([ $code -eq 2 ] && grep -Fq "doesn't name the state it starts from" <<<"$err"; echo $?)" "exit $code: $err"
+HANDCHECK=${HC_OK/2. \[Tab A\] See/2. See}; hand
+expect "hand: a step with no tab is blocked, named by number" "$([ $code -eq 2 ] && grep -Fq "step 2 doesn't name its tab" <<<"$err"; echo $?)" "exit $code: $err"
+HANDCHECK=""; pr quick-fix "Lane: quick fix" "## Owed" "" "- The grain tile lands with S5. Owner: S5, this lane." ""
+expect "hand: an Owed line that hands nobody a check owes no section" "$code" "$err"
+HANDCHECK=$HC_OK
 
 # 4a. every Owed line names its owner and lane (U33)
 owed() { pr quick-fix "Lane: quick fix" "## Owed" "" "$@"; }

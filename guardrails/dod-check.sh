@@ -1042,6 +1042,36 @@ _dod_wrapup() { # <cwd> <body>
 - pr body: no Lessons line, so nothing says this build's lessons were offered to Atelier. Offer them (/wrap step 4), then add one line: Lessons: offered <n> on <yyyy-mm-dd>, or Lessons: none to offer, <why, three words or more>."
 }
 
+# U42: Claude runs a hand check before handing it over. A PR whose "## Owed" hands the owner something to try
+# (a promise checked only on a fake, a real phone for touch, anything to do by hand) carries a "## Hand check"
+# section: who ran it first and when, the state it starts from, and a tab named on every numbered step.
+_dod_hand_check() { # <body>
+    local owed sec run start steps untabbed
+    owed=$(_dod_under Owed "$1" | grep -Ei 'only checked against a fake|^- Touch on a real phone:|by hand|hand check')
+    [ -n "$owed" ] || return 0
+    sec=$(_dod_under "Hand check" "$1")
+    if ! printf '%s\n' "$1" | grep -q '^## Hand check[[:space:]]*$'; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Owed' hands the owner a check to try, and the body has no '## Hand check' section. Run it yourself first, in the owner's browser, then add: ## Hand check, a line 'Run first: <who>, <yyyy-mm-dd hh:mm>', a line 'Start: <the state it starts from, such as signed out>', and numbered steps that each open with the tab, '1. [Tab A] <what to do and what to see>'."
+        return 0
+    fi
+    run=$(grep -E '^Run first: [^,<>]+, [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}' <<<"$sec")
+    start=$(grep -E '^Start: [^<>[:space:]]+' <<<"$sec")
+    steps=$(grep -E '^[0-9]+\. ' <<<"$sec")
+    untabbed=$(grep -Ev '^[0-9]+\. \[[^]<>]+\] [^[:space:]]' <<<"$steps" | cut -d. -f1 | paste -sd, - | sed 's/,/, /g')
+    [ -n "$run" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Hand check' doesn't say it was run first. Run it in the owner's browser, then add: Run first: <who>, <yyyy-mm-dd hh:mm>"
+    [ -n "$start" ] || PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Hand check' doesn't name the state it starts from. Add: Start: <such as signed out, in a fresh window>"
+    if [ -z "$steps" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Hand check' has no numbered steps. Add them, each opening with its tab: 1. [Tab A] <what to do and what to see>"
+    elif [ -n "$untabbed" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Hand check' step $untabbed doesn't name its tab. Open each step with it: 1. [Tab A] <what to do and what to see>"
+    fi
+}
+
 # The SPEC's promises (U21, U26). Each `Check:` has to be in the record promise-check.sh wrote, holding,
 # on what ships. A promise whose only checks ran against a fake also needs its hand check under "## Owed".
 # An older SPEC has no Check lines and owes none of this.
@@ -1290,6 +1320,7 @@ dod_pr_body() { # <cwd> <info-json>
     else
         _dod_lane_line "$cwd" "$body"
         _dod_wrapup "$cwd" "$body"
+        _dod_hand_check "$body"
         _dod_owed "$cwd" "$body"
         _dod_touch "$cwd" "$body"
     fi
