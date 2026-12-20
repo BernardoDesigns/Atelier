@@ -794,3 +794,43 @@ Shows up as: A control the screen cannot use, such as a device preview on a phon
 Instead: In the SPEC, list the controls for each breakpoint and say why each one stays. Cut the ones that cannot work there, make anything that looks tappable a real control, then finish each task by tap at the smallest width.
 Source: wrap:2026-12-18 (my generalisation)
 Status: draft
+
+### F99
+Name: A clock change inside a story's play function
+Trap: A story's play function moves the fake clock and expects an effect to run after it.
+Shows up as: The story passes or hangs for no clear reason, because Storybook's play function runs under React's test mode, where an effect scheduled after a clock change never runs.
+Instead: Move the clock from the browser test (Playwright), not from the play function, and assert there.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft
+
+### F100
+Name: Clicking an aria-disabled control
+Trap: A test clicks a control that is `aria-disabled` to prove nothing happens.
+Shows up as: Playwright waits its full 30 seconds for the control to become actionable, then times out, and the test reads as slow or flaky.
+Instead: Press it with the keyboard, or click with `force: true`, then assert that nothing changed.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft
+
+### F101
+Name: Checking the page right after a faked reload
+Trap: After a test fakes a reload or a return to the page, it checks the screen at once.
+Shows up as: The check passes against the old page, which is still on screen for a moment, so the test proves nothing about the new one.
+Instead: Wait for something only the new page does (a request it sends, an element only it draws) before checking anything.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft
+
+### F102
+Name: A capture-phase fake navigation that runs first
+Trap: A capture-phase click handler that fakes leaving the page runs before the link's own handler.
+Shows up as: The link's handler never sees the click, so what it was meant to save or announce is lost, while a test that calls the handler directly still passes.
+Instead: Fake the navigation one tick later, and prove it with a real click on the real link.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft
+
+### F103
+Name: Text a hidden popover also holds
+Trap: A test checks for text on the page that both the visible card and a hidden popover contain.
+Shows up as: The check passes while the card itself shows something else, because the match came from the popover.
+Instead: Check the text as it reads on the card, scoped to the card, the way a person sees it.
+Source: wrap:2026-12-19 (my generalisation)
+Status: draft

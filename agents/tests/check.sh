@@ -141,6 +141,9 @@ validate_critique() {
       # U14: a broken promise is at least major and tagged Spec gap, whatever the SPEC allowed.
       if ($0 ~ /breaks the promise/ && $0 !~ /^[0-9]+\. Severity: (blocker|major)\. Spec gap: breaks the promise "[^"]+"/)
         fail("finding " nf " breaks a promise: write it as Severity: major. Spec gap: breaks the promise \"<promise>\". <reason>")
+      # U43: a finding that blocks the core task is never minor, however rare.
+      if ($0 ~ /Blocks the core task:/ && $0 !~ /^[0-9]+\. Severity: (blocker|major)\. Blocks the core task: [^ ]/)
+        fail("finding " nf " blocks the core task: it is at least major, however rare. Write it as Severity: major. Blocks the core task: <for how long, and when>. <reason>")
       next
     }
     # Motion-lab finding 30: a clean pass says so on purpose, in one line, and has no numbered findings.
@@ -765,6 +768,12 @@ check "fixture: the expected critique of the planted promise SPEC validates, wit
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major. Spec gap: breaks the promise \"a return can never be lost\". AC3" "$1" && grep -Fxq "Verdict: revise" "$1"' "$HERE/check.sh" "$FIX/critique-good-promise.md"
 check "validator: a broken promise graded minor is rejected, for that alone" \
   bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-minor.md"
+check "critic: blocking the core task is never minor, rarity lowers the rank not the severity (U43)" \
+  bash -c 'grep -Fq "Blocking the core task is never minor (U43)" "$0" && grep -Fq "Rarity goes in the reason and may lower the finding'"'"'s rank, never its severity" "$0" && grep -Fq "\`Severity: major. Blocks the core task: <for how long, and when>. <reason>\`" "$0"' "$CRITIC"
+check "validator: a seeded critique with a rare, day-long blocker graded major passes (U43)" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major. Blocks the core task: up to a day" "$1"' "$HERE/check.sh" "$FIX/critique-good-blocks-task.md"
+check "validator: the same blocker graded minor is rejected, for that alone (U43)" \
+  bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "blocks the core task: it is at least major"' "$HERE/check.sh" "$FIX/critique-bad-blocks-task-minor.md"
 check "validator: a broken promise with no Spec gap tag is rejected, for that alone" \
   bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-untagged.md"
 # N7: the direction file. The Critic is a model, so these check its rules, an expected critique and the

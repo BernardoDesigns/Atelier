@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Blocking the core task is never minor, two SPEC state questions, and five test traps (third of four v2.9.0 PRs, U43 to U45, from the first Canon audit).
+  - U43: the Critic grades a finding that can stop a person doing the core task for more than a few minutes at least `major`, however rare the setup. Rarity lowers its rank, never its severity. It is written `Severity: major. Blocks the core task: <for how long, and when>. <reason>`, and the critique check refuses the same line graded `minor`. Canon PR 51 shipped a fast-clock blocker of almost a day as minor.
+  - U44: every new SPEC for something visible carries two lines under the core task, `Form after an edit:` (whose words a form shows after an edit between two tries) and `Focus when gone:` (where keyboard focus lands when a control that comes and goes with a state goes), or `none, <why>` for each. The spec interview asks both out loud, the gate refuses a SPEC without them, and the Builder writes a test for each answer. Lost focus or an unheard message was 3 of the 8 major findings over Canon's first 12 builds.
+  - U45: five draft traps from Canon's findings file, F99 to F103: a clock change inside a story's play function, clicking an `aria-disabled` control, checking right after a faked reload, a capture-phase fake navigation that runs first, and text a hidden popover also holds. `docs/trap-sort.md` sorts them, two script and three judgment.
+
 ### Changed
 
 - Promise checks take their answer from the SPEC (first of four v2.9.0 PRs, U41). Until now the Builder wrote the test a promise's check runs, so it decided what counted as kept. Now:
