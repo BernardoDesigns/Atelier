@@ -2,7 +2,7 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
-#                                             exec-bits, fast-gate-baseline, fast-gate-real, accepts)
+#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts)
 #
 # After the hook fixtures it prints one "accepts:" line per hook that refused something: does
 # every refusal say what it would accept (accepts-lib.sh)? accepts.sh asks the same of the gates
@@ -110,6 +110,7 @@ if [ -z "$only" ] || [ "$only" = loop-gaps ]; then known=1; run_loop_gap_tests; 
 if [ -z "$only" ] || [ "$only" = live-check ]; then known=1; run_live_check_tests; fi
 if [ -z "$only" ] || [ "$only" = reason-parity ]; then known=1; run_reason_parity_tests; fi
 if [ -z "$only" ] || [ "$only" = exec-bits ]; then known=1; run_exec_bit_tests; fi
+if [ -z "$only" ] || [ "$only" = bash32 ]; then known=1; run_suite bash32.sh 1; fi
 if [ -z "$only" ] || [ "$only" = fast-gate-baseline ]; then known=1; run_gate_baseline_tests; fi
 if [ -z "$only" ] || [ "$only" = fast-gate-real ]; then known=1; run_gate_real_tests; fi
 if [ -z "$only" ] || [ "$only" = installer ]; then known=1; run_installer_tests; fi
