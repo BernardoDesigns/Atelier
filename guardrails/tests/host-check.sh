@@ -37,6 +37,13 @@ if jq -e '.approved[0] == {part: "src/ui", why: "the wrappers every new screen u
     and .review == {major: ["a payment total that can be misread"], quiet: [{path: "src/generated/**", why: "written by the API client generator"}], minorCap: 5}' <<<"$out" >/dev/null; then
     ok "--json carries approved, legacy, tokens, glossary, contradictions and review (U9, U28, U16)"
 else no "--json carries U9 and U28" "$out"; fi
+sed 's/^- Scale: 0, 4, 8, 12, 16, 24, 32$/&\n- Parts prefix: mantine-/' "$F/good-package.md" >"$R/docs/atelier-host.md"; hc docs/atelier-host.md --json
+if [ "$code" -eq 0 ] && jq -e '.spacing.partsPrefix == "mantine-"' <<<"$out" >/dev/null; then
+    ok "--json carries the parts prefix the spacing checks leave out"
+else no "--json carries the parts prefix" "exit $code: $out"; fi
+use good-package.md; hc docs/atelier-host.md --json
+if jq -e '.spacing | has("partsPrefix") | not' <<<"$out" >/dev/null; then ok "no parts prefix line, no partsPrefix"
+else no "no parts prefix line, no partsPrefix" "$out"; fi
 use good-in-repo.md; hc docs/atelier-host.md --json
 if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .team == [] and .glossary == [] and .contradictions == [] and .tokens.never == null and .review == {major: [], quiet: [], minorCap: 3}' <<<"$out" >/dev/null; then
     ok "--json keeps rem steps and None. as empty lists"
@@ -54,6 +61,8 @@ bad bad-widths "each width is wider than the one before it"
 bad bad-two-breakpoints "one line each for sm, md and lg"
 bad bad-scale "three steps or more, smallest first"
 bad bad-source "Source src/nope.ts is not a file in this repo"
+bad bad-parts-prefix "Parts prefix is the class prefix the design system's own parts carry, one word with no dot"
+bad bad-parts-prefix-in-repo "Parts prefix is only for a package design system"
 bad bad-approved-missing-path "Approved and legacy: src/old-tables is not a path in this repo"
 bad bad-protected-outside "../other/ leads out of the repo"
 bad bad-protected-no-why "Protected paths: a line it doesn't know: - billing/"
