@@ -14,8 +14,12 @@ export const fixtures = (name) => path.join(here, 'fixtures', name);
 // the CLI traps SIGTERM to close its browser, so the run failed as "exit 2" with no output at all.
 const running = new Set();
 process.on('exit', () => { for (const child of running) child.kill('SIGKILL'); });
-export function runCli(args, { strictOut = false, env = {}, cwd } = {}) {
-  const full = strictOut ? args : [...args, '--allow-outside'];
+// The reach check is on by default (U47) and clicks every control, which costs about a second a control. A test
+// of something else does not pay for it: a render here gets --no-reach unless the test passes reach: true.
+export function runCli(args, { strictOut = false, env = {}, cwd, reach = false } = {}) {
+  const render = args.includes('--plan') && !args.includes('--no-reach');
+  const withReach = render && !reach ? [...args, '--no-reach'] : args;
+  const full = strictOut ? withReach : [...withReach, '--allow-outside'];
   return new Promise((resolve) => {
     const child = execFile(process.execPath, [cli, ...full], { env: { ...process.env, ...env }, cwd }, (err, stdout, stderr) => {
       running.delete(child);
@@ -35,9 +39,10 @@ export async function renderMotion(slug, targets, { tokens, fixtureDir = 'motion
   const args = ['--plan', planFile, '--out', out, '--fixtures-dir', fixtures(fixtureDir)];
   if (tokens) args.push('--motion-tokens', tokens);
   if (spec) args.push('--spec', spec);
-  if (reach) args.push('--reach');
+  // On by default in the CLI (U47); a test asks for it with reach: true, and gets --no-reach otherwise.
+  if (reach !== true) args.push('--no-reach');
   if (host) args.push('--host', host);
-  const res = await runCli(args, { env, cwd });
+  const res = await runCli(args, { env, cwd, reach: reach === true });
   const read = async (f) => JSON.parse(await readFile(path.join(out, slug, f), 'utf8').catch(() => 'null'));
   return {
     res, dir, out, manifest: await read('manifest.json'),

@@ -85,7 +85,8 @@ if needs_rivals 2.5.0 || ! needs_rivals 2.6.0 || ! needs_rivals 2.10.1; then ech
 # Still owed (RELEASING.md): while the render's unreachable-control check is off by default, every
 # version after 2.6.1 says so in its CHANGELOG section, so an off switch can't be forgotten.
 OWED_LINE='The unreachable-control check is off by default. It caught 0 of 4 real bugs on Dec 19. Rework it or cut it.'
-reach_off() { [[ -f "$root/render/src/reach.mjs" ]] && grep -q "reach: { type: 'boolean', default: false }" "$root/render/cli.mjs"; }
+# On since U47 (2.10.0): the CLI then has a --no-reach switch, and the line is owed no more.
+reach_off() { [[ -f "$root/render/src/reach.mjs" ]] && ! grep -q "'no-reach'" "$root/render/cli.mjs"; }
 owed_ok() { awk -v v="## [$2]" 'index($0, v) == 1 {on=1; next} on && /^## /{exit} on' "$1" | grep -qF "$OWED_LINE"; } # <changelog> <version>
 if reach_off; then
   for v in $versions; do

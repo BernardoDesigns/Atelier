@@ -23,13 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The Builder and the Critic read the index every time and open only the pages for the areas the SPEC touches. `/wrap` files a new trap on its page and adds its index line in the same change.
   - The taste review check fails when a trap is missing from the index, sits on no page or on two, or when its index line and its page disagree on name, page or status. `/taste-review` keys don't change (`failures.md#F<n>`), and a learning PR may touch the pages.
   - The Size section of `disciplines/spec-writing.md` moved to `disciplines/size.md`, so the Builder reads 5 KB instead of 45 KB for one rule. Every pointer now names the new page.
-- The render clicks, behind `--reach` (third v2.10.0 item, U47, part 1 of 2). The reach check caught none of four portfolio bugs on December 19: three only show after a click in the real editor, and the fourth hid in a strip it counted as reachable. With `--reach` the render now also runs `render/src/probe.mjs`:
+- The reach check is rebuilt, and on by default (third of three v2.10.0 PRs, U47). On December 19 it was replayed on four portfolio bugs and caught none: three of them only show after a click in the real editor, and the fourth hid in a strip it counted as reachable. Now the render also clicks (`render/src/probe.mjs`):
   - `dead`: a control that, clicked once by a pointer, changes nothing on the page, sends nothing and goes nowhere. The header summary's Duplicate and Delete before portfolio PR 212.
   - `lost`: a control drawn under something else that offers Delete from the keyboard, while a pointer clicking where it is drawn lands on what sits on top and gets no Delete. The text block before portfolio PR 210.
   - `strips`: a strip with its scrollbar turned off hides controls past its edge, and nothing drawn beside it moves it. The phone edit bar hiding Page before portfolio PR 199.
-  - It clicks at the widest width in the light theme (strips at every width), and never on a Storybook story, since a story is a mock. While it clicks, every write, page load and new window is stopped and counted as a sign of life, and the page is loaded again after any click that changed something.
+  - `frameMissing`: a target that names its `twin`, the page it edits, is told which of that page's site bar and footer controls it does not draw. Edit mode before portfolio PR 208.
+  - It clicks at the widest width in the light theme (strips at every width), never on a Storybook story, since a story is a mock. While it clicks, every write, page load and new window is stopped and counted as a sign of life, and the page is loaded again after any click that changed something.
   - A setup `click` or `fill` reaches inside an iframe with `"<frame css> >>> <css>"`, and targets of one theme and width share cookies, so a first target can sign in.
-  - Still off by default. Part 2 adds the edit-mode frame check and the replay record, and turns it on.
+  - `--no-reach` skips both halves. `--reach` is still taken and changes nothing. The release notes no longer owe the "off by default" line.
 
 ### Rivals
 
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 |---|---|---|---|
 | A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
 | `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
+| The reach check clicks: dead controls, a removal a pointer loses, a strip with no way past its edge, a dropped site frame (U47) | Read the screenshots, and the owner finds it on the live site | won: on the December 19 replay set, run against the real portfolio editor at the four commits before each fix and the four after (two phone Storybooks for PR 199), it flagged all four bugs before their fixes and none of them after. Not tested on a build that isn't one of these four, so how often it cries wolf on new work is the next Canon build's question | About a second per control that does something, at one width. Two to three minutes per real-app plan of two states, four and a half minutes for 25 stories at three widths |
 
 ## [2.9.0] - 2026-12-19
 
