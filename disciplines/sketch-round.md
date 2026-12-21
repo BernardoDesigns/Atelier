@@ -65,13 +65,13 @@ While the pick is open, the parts no option changes can always be built. The opt
 
 Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept. A reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.
 
-A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick` or `going with`. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. Other talk in the same reply is left out when it names no option. Two things are still refused, never guessed at: a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
+A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. Other talk in the same reply is left out when it names no option. Two things are still refused, never guessed at: a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
 
 Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
 
 `bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt --out docs/sketches/<surface>/kill-lines.md --sketch <surface> opt-1 opt-2 ...`
 
-A non-zero exit means it could not read the reply: show its message and ask again. On exit 0, show the owner the option lines it printed, word for word, and every `left out as talk` line, so they see what was recorded and what was not. If the owner wants parts of two options, draw that as a new option and run another round. A new round first moves the old file aside as `kill-lines-round-<n>.md`, with `mv`. Nothing is deleted.
+A non-zero exit means it could not read the reply: show its message and ask again. If it also prints `Would record, with --loose:`, show those lines word for word and ask `record this?` first; on a yes, run the same command again with `--loose` added. On exit 0, show the owner the option lines it printed, word for word, and every `left out as talk` line, so they see what was recorded and what was not. If the owner wants parts of two options, draw that as a new option and run another round. A new round first moves the old file aside as `kill-lines-round-<n>.md`, with `mv`. Nothing is deleted.
 
 ## What the round leaves behind
 
