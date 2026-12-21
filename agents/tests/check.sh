@@ -2612,6 +2612,9 @@ check "carry: lanes.md says the audit carries kept findings and the host owes no
 check "owed: lanes.md, wrap and both templates ask for the owner and the lane, and wrap moves another lane's line to its file" \
   bash -c 'grep -q "^## What is owed$" "$1" && grep -Fq "goes in that lane'"'"'s status file instead, word for word" "$2" && grep -Fq "Owner: <who>, this lane." "$2" \
     && grep -Fq "Owner: Bernardo, this lane." "$3" && grep -Fq "Owner: Bernardo, this lane." "$4"' _ "$ROOT/disciplines/lanes.md" "$WRAP" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-status.md"
+check "call: wrap, build, size and the PR template mark a call the user handed to Claude (U57)" \
+  bash -c 'grep -Fq ", Claude'"'"'s call\`, as in" "$1" && grep -Fq "Claude'"'"'s call: went past the stop line at <n> source lines." "$2" \
+    && grep -Fq "(U57)" "$3" && grep -Fq "Claude'"'"'s call: <what Claude decided>. Handed over:" "$4"' _ "$WRAP" "$BUILD" "$ROOT/disciplines/size.md" "$ROOT/templates/pr.md"
 check "owed: build reads the status file of the lane the work is in" has "$BUILD" 'read the one whose title names the lane this work is in'
 # U31: every lane leaves a finding, and the next build reads it. The gate is proven in lanes.sh.
 check "found: build quotes the findings that touch the work before it opens anything, and the Builder reads them" \

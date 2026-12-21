@@ -56,7 +56,7 @@ Finding: <what bit. Instead: what to do>
 
 ## Verdicts
 
-<The user's verdict on each finding and each assumption, as given in /wrap step 3.>
+<The user's verdict on each finding and each assumption, as given in /wrap step 3. A verdict the user handed to Claude gets its own line, Claude's call: <what Claude decided>. Handed over: "<the user's words>". Delete that line when the user gave every verdict.>
 
 ## Deferred
 
