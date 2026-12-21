@@ -1421,9 +1421,12 @@
       "updated": null
     },
     "failures.md#F104": {
-      "status": "pending",
-      "text": null,
-      "updated": null
+      "status": "edited",
+      "text": "A Next.js page takes server data as props and lets a person change it, and the build never checks what the browser's Back button shows after the change.",
+      "updated": "2026-12-21",
+      "fields": {
+        "Instead": "Send the time the page was made along with its data, and keep whichever copy is newest on the client. Then test Back on its own: change something, go forward, press Back, check what shows."
+      }
     },
     "failures.md#F105": {
       "status": "pending",
