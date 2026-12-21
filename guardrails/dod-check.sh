@@ -1045,9 +1045,45 @@ _dod_wrapup() { # <cwd> <body>
 # U42: Claude runs a hand check before handing it over. A PR whose "## Owed" hands the owner something to try
 # (a promise checked only on a fake, a real phone for touch, anything to do by hand) carries a "## Hand check"
 # section: who ran it first and when, the state it starts from, and a tab named on every numbered step.
+DOD_HAND_RE='only checked against a fake|^- Touch on a real phone:|by hand|hand check'
+# The one an Owed line names after its last "Owner:". Claude, a build or a ticket is not a person.
+_dod_owner() { sed -E 's/.*Owner:[[:space:]]*//' <<<"$1"; }
+_dod_owner_is_person() { ! grep -Eiq '^(Claude|the Builder|Builder|the next |a |an |ticket|#)|build' <<<"$(_dod_owner "$1")"; }
+_dod_person_owed() { # <body>: the hand checks under "## Owed" handed to a person
+    local line
+    while IFS= read -r line; do
+        grep -Eiq "$DOD_HAND_RE" <<<"$line" && _dod_owner_is_person "$line" && printf '%s\n' "$line"
+    done < <(_dod_under Owed "$1" | grep '^- ')
+    return 0
+}
+
+# U55: a budget for the owed list (Canon audit 2, T31). Of the 19 checks Canon handed its owner, 9 were "try it
+# signed in on the live page", which Claude can run itself in mock mode. Only three kinds go to a person: a real
+# phone, by ear, and real time (a clock, a limit that lifts). Claude runs the rest and logs what it saw.
+DOD_KIND_RE='real phone|by ear|real time|real-time'
+_dod_owed_budget() { # <body>
+    local line short
+    while IFS= read -r line; do
+        grep -Eiq "$DOD_KIND_RE" <<<"$line" && continue
+        short=$(cut -c1-90 <<<"$line")
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Owed' hands a person a check that isn't on a real phone, by ear or in real time: '$short'. Run it yourself, signed in on mock mode if it needs an account, and give the line to Claude with what you saw: ... mock run <yyyy-mm-dd>: <what you saw>. Owner: Claude, this lane. A person gets only a real phone, by ear or real time."
+    done < <(_dod_person_owed "$1")
+    while IFS= read -r line; do
+        grep -Eiq "$DOD_HAND_RE" <<<"$line" || continue
+        _dod_owner_is_person "$line" && continue
+        grep -Eiq '^Claude' <<<"$(_dod_owner "$line")" || continue
+        grep -Eq 'mock run [0-9]{4}-[0-9]{2}-[0-9]{2}: [^[:space:]]' <<<"$line" && continue
+        short=$(cut -c1-90 <<<"$line")
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: '## Owed' gives Claude a check with no result: '$short'. Run it and log it in the line: mock run <yyyy-mm-dd>: <what you saw>."
+    done < <(_dod_under Owed "$1" | grep '^- ')
+    return 0
+}
+
 _dod_hand_check() { # <body>
     local owed sec run start steps untabbed
-    owed=$(_dod_under Owed "$1" | grep -Ei 'only checked against a fake|^- Touch on a real phone:|by hand|hand check')
+    owed=$(_dod_person_owed "$1")
     [ -n "$owed" ] || return 0
     sec=$(_dod_under "Hand check" "$1")
     if ! printf '%s\n' "$1" | grep -q '^## Hand check[[:space:]]*$'; then
@@ -1105,7 +1141,7 @@ _dod_promises() { # <cwd> <spec path> <body>
     [ -n "$fakes" ] || return 0
     while IFS="$(printf '\037')" read -r row s; do
         [ "$row" = O ] || PR_BODY_MISSING="$PR_BODY_MISSING
-- pr body: the promise \"$s\" was only checked against a fake, and '## Owed' has no hand check for it. Add: - \"$s\": only checked against a fake, so <what to try by hand, and where>. Owner: <who>, this lane."
+- pr body: the promise \"$s\" was only checked against a fake, and '## Owed' has no hand check for it. Add: - \"$s\": only checked against a fake, so <what you tried, and where>, mock run <yyyy-mm-dd>: <what you saw>. Owner: Claude, this lane. A person gets it only when it needs a real phone, by ear or real time."
     done < <({ echo "## Owed"; _dod_under Owed "$3"; } | DOD_DW="$fakes" awk "$DOD_DONE_WHEN_AWK")
 }
 
@@ -1326,6 +1362,7 @@ dod_pr_body() { # <cwd> <info-json>
         _dod_lane_line "$cwd" "$body"
         _dod_wrapup "$cwd" "$body"
         _dod_hand_check "$body"
+        _dod_owed_budget "$body"
         _dod_owed "$cwd" "$body"
         _dod_touch "$cwd" "$body"
     fi
