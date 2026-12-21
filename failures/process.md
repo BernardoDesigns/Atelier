@@ -185,3 +185,11 @@ Shows up as: A clean fix lands on a neighbour, such as every body text block whe
 Instead: Name the element back first, by what it is and where it comes from, and wait for a yes before changing it.
 Source: wrap:2026-12-18 (my generalisation)
 Status: draft
+
+### F116
+Name: A known limit offered without its worst case
+Trap: A build offers the owner a known limit to accept (a cap, a delay, a missing state) in words.
+Shows up as: The owner says yes to the words, and the worst case turns out far worse than they pictured.
+Instead: Before offering the limit, work out its worst case in numbers, and put that number in the question.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft

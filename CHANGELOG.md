@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A done check can name one text per fair route: `Core task done when: "A" or "B"` becomes `doneWhen.any`, and any one counts.
   - A render or film that gets a 429 warns `Tool failure:` and lists `toolFailures` in the manifest.
   - Every such failure appends a line to `.atelier/tool-bugs.md`. `/build` reports those lines under `Atelier tool bugs` for the Atelier build thread, and never as Owed.
+- Lessons from a host reach Atelier through the audit, not the owner (v2.10.0, U53, Canon audit 2). Canon wrote 22 findings in its second stretch and the owner kept 7, yet none reached Atelier's ledger: each build handed the carrying to the owner as an owed line, four times over.
+  - Each audit of a host's work carries every finding marked `Kept by the owner` into Atelier's `failures/` pages as a draft trap, through the Atelier build thread. The drafts still go through `/taste-review`.
+  - `guardrails/status-check.sh` refuses an Owed line that hands a lesson to the Atelier project ("the lessons go to the Atelier project", "carry it to Atelier"), and `disciplines/lanes.md` says why.
+  - The first batch is in: F104 to F116, the 13 test-craft traps from Canon audit 2, as drafts on their area pages, with index lines, rows in `docs/trap-sort.md` and pending taste review entries. F112 (filming where requests are rate limited) is ready to retire once reviewed, since U56's 429 warning answers it.
 
 ### Changed
 
@@ -66,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | The Critic scores P6, What's possible shapes what's right, from the shots | Eames designs to six, and the owner catches a P6 miss by eye on the live site | not tested on a real build. In the suites, a critique with no P6 row, a doubled P5 or a made-up P7 in its place, and a code-only critique with P6 `n/a` are all refused, and a fixture with a P6 finding at 2 must say revise | One more score line per critique |
 | A model change reruns one benchmark ticket and audits the agent files (U51) | Upgrade the model and read the next builds | not tested: no release has had a model change since the step was added | One ticket run per changed model, plus one per fix |
 | The walk checks itself before step one, and tool failures go to an Atelier bug note (U56) | The walk runs, fails on the tool's side, and the owner is asked to check by hand | not tested on a real build. In the suites, a request the first page never makes and a planted 429 each stop with a named reason and a note line, a 429 in a render warns and lists it, and `"A" or "B"` matches a plan's `any`. Whether it catches Canon's suggested-questions miss is the next Canon walk's first test | One look at the network on the first page, and one plan line per data request the task needs |
+| Each audit carries the host's kept findings into Atelier as draft traps, and the host owes no courier line (U53) | The owner reads the host's findings and asks the Atelier project for each one | not tested on a real handoff yet: this first batch of 13 was carried by hand from the audit. In the suites, two courier lines are refused and a debt that only names an `atelier-` file passes. Canon's next audit is the first real run | One read of the host's findings file per audit, and one draft per kept finding |
 
 ## [2.9.0] - 2026-12-19
 

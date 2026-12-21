@@ -76,3 +76,19 @@ Shows up as: A press that scrolls, measures or matches a media query does nothin
 Instead: Read the window and the document from the component's own element (`element.ownerDocument.defaultView`), and test the press inside the canvas.
 Source: wrap:2026-12-18 (my generalisation)
 Status: draft
+
+### F109
+Name: A new API route that only fails in the running app
+Trap: A build adds an API route, and its tests and the production build pass.
+Shows up as: The route answers 500 in the running app, because the running server never picked it up or the signed-in path differs from the tested one.
+Instead: After adding a route, call it once in the running app, signed in, and expect to restart the dev server first.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft
+
+### F115
+Name: A dev server started with real keys for a hand check
+Trap: Claude starts a dev server to run a hand check, and copies `.env.local` in so it works.
+Shows up as: The check runs against the real model and the real keys, which costs money and can leak, and nobody can tell from the screen.
+Instead: Start it in mock mode, never copy `.env.local`, and confirm the first answer says `model: mock` before going on.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft
