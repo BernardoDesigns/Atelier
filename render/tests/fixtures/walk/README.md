@@ -5,6 +5,7 @@ Static prototypes for the task walk (`render/src/walk.mjs`). Plain HTML, a littl
 - `clean/`: Gear Desk, a small rental desk app shell with Inventory and Settings. Settings is a list: Profile, Notifications, Billing, Desk rules.
 - `flawed/`: the same prototype with one planted navigation flaw.
 - `outline/`, `origin/`, `hidden-done/`, `busy/`, `escape/`: small probes for the outline and its names, the other-origin block, doneWhen's idea of visible text, a page that freezes, and the ways out of the tab (`window.open`, a `target=_blank` form, a service worker, a socket). They are test aids, not part of the pair.
+- `preflight/`: U56's preflight. `index.html` fetches `/api/suggested.json`; `limited.html` fetches `/api/answer`, which `_status.json` answers with 429 (the fixture routes read `_status.json` as a test aid).
 
 Both plan files use `fixturesDir` with a made-up base URL, so nothing listens on a port. `fixturesDir` is read from the working directory, so run from `render/`.
 

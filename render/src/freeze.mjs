@@ -143,6 +143,11 @@ export async function isDone(page, d) {
   const seen = await page.evaluate(probe, { mode: 'done', text: d.text, all: d.all, selector: d.selector });
   if (d.text !== undefined && !seen.text) return false;
   if (d.all !== undefined && !seen.all) return false;
+  if (d.any !== undefined) {
+    let one = false;
+    for (const t of d.any) if ((await page.evaluate(probe, { mode: 'done', text: t })).text) { one = true; break; }
+    if (!one) return false;
+  }
   if (d.selector !== undefined && !seen.selector) return false;
   if (d.urlPath !== undefined && new URL(page.url()).pathname !== d.urlPath) return false;
   return true;

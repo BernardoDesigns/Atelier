@@ -127,6 +127,7 @@ A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body an
 - **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, and always in a project that has no such parts.
 - **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight, so nobody has to remember to pass it on.
 - Two PRs that add lines to the same file will conflict. Keep both sides.
+- **A proof tool's own failure is never owed by a person** (U56). When a walk stops at preflight, or a render or film was rate limited, the line is in `.atelier/tool-bugs.md` and goes to the Atelier build thread as an Atelier bug. It never becomes an Owed line asking the owner to check by hand.
 
 Two debts are owed by default, and the PR gate blocks a body that leaves one out. They don't hold the merge, they keep the green honest:
 

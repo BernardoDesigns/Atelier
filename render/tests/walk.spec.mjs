@@ -98,7 +98,7 @@ test.describe('plan validation', () => {
     bad({ doneWhen: { all: 'Saved' } }, 'doneWhen.all');
     bad({ doneWhen: { all: ['Saved', ' '] } }, 'doneWhen.all');
     bad({ doneWhen: { all: ['Saved', 3] } }, 'doneWhen.all');
-    bad({ doneWhen: { text: 'Saved', all: ['Saved'] } }, 'text or all, not both');
+    bad({ doneWhen: { text: 'Saved', all: ['Saved'] } }, 'one of text, all or any');
     expect(validateWalkPlan({ ...good, doneWhen: { all: ['Saved', 'Email only'] } }).doneWhen).toEqual({ all: ['Saved', 'Email only'] });
   });
   test('out may leave the tree only with allowOutside', () => {
@@ -1203,4 +1203,58 @@ test('walk source never creates a server', async () => {
   for (const f of [path.join(root, 'src', 'walk.mjs'), cliFile, mcpFile]) {
     expect(await readFile(f, 'utf8'), f).not.toMatch(/createServer|\.listen\(|webServer/);
   }
+});
+
+// U56: the walk checks itself before its first step, and its own failures go to the tool-bugs note.
+test.describe('preflight', () => {
+  const bugsFile = async () => {
+    const f = path.join(await mkTmp(), 'tool-bugs.md');
+    process.env.ATELIER_TOOL_BUGS = f;
+    return f;
+  };
+  test.afterEach(() => { delete process.env.ATELIER_TOOL_BUGS; });
+
+  test('a request the first page makes passes, and the log says so', async () => {
+    const { plan, slugDir } = await probePlan('preflight', { preflight: { requests: ['/api/suggested'] } });
+    const walk = await open(plan);
+    await walk.close();
+    expect((await readLog(slugDir)).preflight).toEqual({ ok: true, requests: ['/api/suggested'] });
+  });
+
+  test('a request the first page never makes stops the walk with a named reason and a tool bug, not an owed line', async () => {
+    const f = await bugsFile();
+    const { plan, slugDir } = await probePlan('preflight', { preflight: { requests: ['/api/questions'] } });
+    await expect(open(plan)).rejects.toThrow('the first page never asked for /api/questions');
+    const log = await readLog(slugDir);
+    expect(log).toMatchObject({ outcome: 'preflight-failed', preflight: { ok: false } });
+    expect(await exists(path.join(slugDir, 'step-00.png'))).toBe(false);
+    expect(await readFile(f, 'utf8')).toMatch(/^- \d{4}-\d\d-\d\d \d\d:\d\d \| walk \| probe-preflight \| the first page never asked for \/api\/questions/);
+  });
+
+  test('a planted 429 stops at preflight, and the walker is told not to try again', async () => {
+    const f = await bugsFile();
+    const { plan } = await probePlan('preflight', { start: '/limited.html' });
+    const walk = await prepareWalk(plan, { allowOutside: true });
+    const r = await walk.look();
+    await walk.close();
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain('429 (rate limited) at /api/answer');
+    expect(r.text).toContain('do not try again');
+    expect(await readFile(f, 'utf8')).toContain('| walk | probe-preflight | the app answered 429');
+  });
+
+  test('doneWhen.any is met by any one fair route, and asks for two or more', async () => {
+    expect(() => validateWalkPlan({ slug: 'ok', baseUrl: 'http://x.test', task: 'T.', doneWhen: { any: ['Saved'] } })).toThrow('two or more');
+    expect(() => validateWalkPlan({ slug: 'ok', baseUrl: 'http://x.test', task: 'T.', doneWhen: { text: 'A', any: ['B', 'C'] } })).toThrow('one of text, all or any');
+    const { plan, slugDir } = await probePlan('preflight', { doneWhen: { any: ['Nothing like this', 'Can I carry over PTO?'] } });
+    const walk = await open(plan);
+    await walk.close();
+    // the second route's text is on the first page, so the walk warns that it held at the start
+    expect((await readLog(slugDir)).doneWhen).toMatchObject({ metAtStart: true, invalid: 'held before the first step' });
+  });
+
+  test('a bad preflight block is refused', () => {
+    expect(() => validateWalkPlan({ slug: 'ok', baseUrl: 'http://x.test', task: 'T.', preflight: { requests: ['api'] } })).toThrow('"preflight" must be');
+    expect(() => validateWalkPlan({ slug: 'ok', baseUrl: 'http://x.test', task: 'T.', preflight: { wait: 3 } })).toThrow('"preflight" must be');
+  });
 });

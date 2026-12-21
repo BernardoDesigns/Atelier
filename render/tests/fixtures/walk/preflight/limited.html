@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ask</title></head>
+<body><main><h1>Ask a question</h1><p id="out"></p></main>
+<script>fetch('/api/answer').then((r) => { document.getElementById('out').textContent = 'Status ' + r.status; });</script>
+</body></html>

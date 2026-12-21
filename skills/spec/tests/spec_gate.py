@@ -820,6 +820,10 @@ def spec_task_hash(text):
     if not task or goal_gate(body, need_task=False)[1]:
         return None
     quoted = re.findall(r'"([^"]+)"', done or "")
+    # U56: "A" or "B" is one done text per fair route (any one of them); "A" + "B" is all at once.
+    joiners = re.sub(r'"[^"]+"', " ", done or "").split()
+    if len(quoted) > 1 and joiners and all(w.lower() == "or" for w in joiners):
+        return task_hash(task, {"any": quoted})
     return task_hash(task, None if done is None else {"all": quoted} if quoted else {"text": done})
 
 

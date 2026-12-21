@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ask</title></head>
+<body><main><h1>Ask a question</h1><ul id="list"></ul><button type="button">Ask</button></main>
+<script>
+fetch('/api/suggested.json').then((r) => r.json()).then((qs) => {
+  document.getElementById('list').innerHTML = qs.map((q) => '<li>' + q + '</li>').join('');
+});
+</script></body></html>
