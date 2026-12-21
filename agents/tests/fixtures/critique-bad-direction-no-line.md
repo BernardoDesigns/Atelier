@@ -36,6 +36,7 @@ Riders check the next boat in a hurry and must never miss a departure that is ab
 | P3 Restraint is confidence | 3 | The hero decorates. |
 | P4 Systems over one-offs | 4 | System parts only. |
 | P5 Warmth through detail | 3 | The pier numbers carry it. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

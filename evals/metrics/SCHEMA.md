@@ -27,7 +27,7 @@ Units are given where they apply. "Source" says who fills the field in and where
 | `first_try_ci_pass` | boolean | `true` when the first CI run on the first push passed with no fix commits | CI result for the first push of the PR |
 | `invented_component_count` | integer | Count, 0 or more | Assumptions log: components not in the design system manifest (G1) |
 | `axe_violations` | object | `serious` and `critical` counts, 0 or more each | Sum of axe counts across all shots in the render harness output (G5) |
-| `critic_score` | number | 1 to 5. Mean of the five principle scores P1 to P5 | The last `/build` pass of the Critic, principle scores (G10) |
+| `critic_score` | number | 1 to 5. Mean of the principle scores, P1 to P6 from v2.10.0 (P1 to P5 before) | The last `/build` pass of the Critic, principle scores (G10) |
 | `review_minutes` | number | Minutes, 0 or more, rounded to the nearest 0.5 | Owner self-report. Time from the Critic's findings being posted in the session to the owner's one-line verdict at `/wrap` step 3. No tool records it |
 | `critic_issues_agreed` | object | `agreed` and `total` counts. `agreed` must not exceed `total` | The last `/build` pass of the Critic. `agreed` counts findings the owner marked `fix` or `later`. `disagree` is not agreed. Findings with no token are excluded from `total`. The schema cannot check `agreed <= total`, so check it by hand when the row is entered |
 | `cost_usd` | number | USD, 0 or more. An estimate | Spend for this run, whether or not the PR was accepted. Taken from the usage shown for the session. It is an estimate, because the session usage display is approximate |

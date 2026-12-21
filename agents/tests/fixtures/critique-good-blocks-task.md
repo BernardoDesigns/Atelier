@@ -34,6 +34,7 @@ Desk staff need speed at the counter, but a return can never be lost. The build 
 | P3 Restraint is confidence | 4 | Calm. |
 | P4 Systems over one-offs | 4 | System parts only. |
 | P5 Warmth through detail | 3 | The error copy is generic. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

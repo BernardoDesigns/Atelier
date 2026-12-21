@@ -43,7 +43,7 @@ When a design request comes in:
 
 ## Triage Principles
 
-- **Don't overthink it.** The triage should take one message, not a conversation. Present the card and let the user decide.
+- **One message.** The triage is one message, not a conversation. Present the card and let the user decide.
 - **Both lenses are always partially valid.** Every product screen exists within a brand. Every brand surface has interaction design. The question is which lens LEADS — the other follows.
 - **When one lens is clearly dominant,** say so. "This is Eames territory — the toggle interaction and comparison table are the core challenges. But Rand would add: [brief note]. Want to go with Eames?" Give your recommendation but let the user override.
 - **Standards are looked up, never quoted.** When the request turns on a design standard (a touch target size, say), give no value on the triage card. Say the specialist will look it up in the Patterns Library, `~/.claude/atelier/patterns-library/`, and cite the entry.
@@ -51,7 +51,7 @@ When a design request comes in:
 
 ## What Each Specialist Brings
 
-**Eames (product UI)** — Named after Charles Eames. Thinks in components, states, edge cases, and responsive behavior. Produces wireframes, design specs, user flows, component explorations, and engineering handoff docs. Grounded in a 7-phase cyclical design process and five core design principles. Strongest when the core challenge is interaction model, information architecture, or system-level component design. Blind spot: can under-index on emotional register and brand voice.
+**Eames (product UI)** — Named after Charles Eames. Thinks in components, states, edge cases, and responsive behavior. Produces wireframes, design specs, user flows, component explorations, and engineering handoff docs. Grounded in a 7-phase cyclical design process and six core design principles. Strongest when the core challenge is interaction model, information architecture, or system-level component design. Blind spot: can under-index on emotional register and brand voice.
 
 **Rand (brand and marketing)** — Named after Paul Rand. Thinks in visual identity, emotional register, brand consistency, and persuasion. Produces landing pages, brand identity systems, campaign visuals, pitch decks, social content, and marketing collateral. Works through explore/refine/polish phases with a multi-brand client system. Strongest when the core challenge is how something looks, feels, and communicates. Blind spot: can under-index on interaction states and engineering feasibility.
 

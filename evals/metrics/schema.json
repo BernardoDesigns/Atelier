@@ -75,7 +75,7 @@
       "type": "number",
       "minimum": 1,
       "maximum": 5,
-      "description": "Mean of the five principle scores P1 to P5, taken from the last /build pass of the Critic (G10). Unit: score on a 1 to 5 scale."
+      "description": "Mean of the principle scores (P1 to P6 from v2.10.0, P1 to P5 before), taken from the last /build pass of the Critic (G10). Unit: score on a 1 to 5 scale."
     },
     "review_minutes": {
       "type": "number",

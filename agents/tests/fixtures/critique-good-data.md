@@ -35,6 +35,7 @@ A support agent wants to skim fast but cannot afford to act on a wrong summary. 
 | P3 Restraint is confidence | 4 | Calm layout. |
 | P4 Systems over one-offs | 4 | Reuses the tag. |
 | P5 Warmth through detail | 3 | Copy is plain. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

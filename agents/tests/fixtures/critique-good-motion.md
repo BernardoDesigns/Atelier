@@ -38,6 +38,7 @@ A new user wants to feel welcomed without waiting to start. The build holds this
 | P3 Restraint is confidence | 4 | One entrance, nothing else moves. |
 | P4 Systems over one-offs | 3 | The easing is a one-off. |
 | P5 Warmth through detail | 4 | Copy is friendly. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

@@ -30,6 +30,7 @@ Findings: none
 | P3 Restraint is confidence | 4 | Quiet. |
 | P4 Systems over one-offs | 5 | Uses system parts. |
 | P5 Warmth through detail | 4 | The saved line names the alert. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

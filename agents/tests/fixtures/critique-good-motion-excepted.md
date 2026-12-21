@@ -32,6 +32,7 @@ A reader wants to see which of the twelve lines the pointer is nearest to, at on
 | P3 Restraint is confidence | 4 | One marker. |
 | P4 Systems over one-offs | 4 | Fine. |
 | P5 Warmth through detail | 4 | Fine. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

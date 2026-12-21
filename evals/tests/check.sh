@@ -210,8 +210,8 @@ with open(os.path.join(root, "quality.md"), encoding="utf-8") as fh:
 QUALITY_IDS = set(re.findall(r"^\|\s*([GP][0-9]+)\s*\|", quality, re.M))
 GATES = {i for i in QUALITY_IDS if i.startswith("G")}
 PRINCIPLES = {i for i in QUALITY_IDS if i.startswith("P")}
-report(len(GATES) == 11 and len(PRINCIPLES) == 5,
-       "quality.md lists gates G1 to G11 and principles P1 to P5",
+report(len(GATES) == 11 and len(PRINCIPLES) == 6,
+       "quality.md lists gates G1 to G11 and principles P1 to P6",
        "gates %d, principles %d" % (len(GATES), len(PRINCIPLES)))
 
 defects_path = os.path.join(root, "evals", "calibration", "defects.json")

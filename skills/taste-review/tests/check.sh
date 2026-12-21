@@ -175,8 +175,8 @@ check("seeded build: every trap it needs is on a page it loads", set(SEED_TRAPS)
 
 q = gen.parse_quality(read(root + "/quality.md"))
 ids = [i["id"] for i in q]
-check("quality.md has G1 to G11 and P1 to P5",
-      ids == ["G%d" % n for n in range(1, 12)] + ["P%d" % n for n in range(1, 6)], str(ids))
+check("quality.md has G1 to G11 and P1 to P6",
+      ids == ["G%d" % n for n in range(1, 12)] + ["P%d" % n for n in range(1, 7)], str(ids))
 
 # ---------- 2. state.json ----------
 state = json.loads(read(root + "/taste-review/state.json"))

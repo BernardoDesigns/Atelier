@@ -316,7 +316,7 @@ validate_critique() {
     }
     sec == "Principle scores" && /^\| P[0-9]+ / {
       p++; s = cell($0)
-      if (code && $0 ~ /^\| P[135] /) {
+      if (code && $0 ~ /^\| P[1356] /) {
         if (s != "n/a") fail("a code-only critique has no screen to judge, so this principle is n/a: " $0)
       } else if (s !~ /^[1-5]$/) fail("principle score out of range: " $0)
       else if (s + 0 < 3) lowp = 1
@@ -414,7 +414,7 @@ validate_critique() {
       if (motion && g == 11 && !g11na && mrows < 1) fail("G11 is scored but the Motion section has no transition rows")
       if (citerows > 0 && frames < 1) fail("a failed motion check needs a finding with a Frames line")
       if (newrows > 0 && heavyframes < 1) fail("a failed motion check is at least major unless the row says pre-existing: add a major or blocker finding with a Frames line, or mark the old failure pre-existing")
-      if (p != 5) fail("expected 5 principle rows, found " p + 0)
+      if (p != 6) fail("expected 6 principle rows, found " p + 0)
       if (v != 1) fail("expected exactly one Verdict line, found " v + 0)
       if (lowp && verdict != "revise") fail("a principle below 3 requires Verdict: revise")
       if (heavy && verdict != "revise") fail("an open blocker or major finding requires Verdict: revise")
@@ -1276,7 +1276,7 @@ example_validates() { validate_critique <(awk 'f; /^# Example/{f=1}' "$CRITIQUE_
 template_gate_names() {
   local i
   for i in 1 2 3 4 5 6 7 8 9 10 11; do grep -q "^| G$i " "$CRITIQUE_TEMPLATE" || return 1; done
-  for i in 1 2 3 4 5; do grep -q "^| P$i " "$CRITIQUE_TEMPLATE" || return 1; done
+  for i in 1 2 3 4 5 6; do grep -q "^| P$i " "$CRITIQUE_TEMPLATE" || return 1; done
 }
 template_verdict_line() { grep -Eq '^Verdict: <pass \| revise>$' "$CRITIQUE_TEMPLATE"; }
 assumptions_ids() { grep -q '^## A1$' "$ASSUMPTIONS_TEMPLATE" && grep -q '^## A2$' "$ASSUMPTIONS_TEMPLATE"; }
@@ -1299,7 +1299,9 @@ template_g11_row() {
   grep -Eq '^\| G11 Motion \| <1-5, or n/a> \|' "$CRITIQUE_TEMPLATE" \
     && grep -Fq '`n/a` is allowed on G11 only' "$CRITIQUE_TEMPLATE"
 }
-check "template: G1 to G11 and P1 to P5 rows"    template_gate_names
+check "template: G1 to G11 and P1 to P6 rows"    template_gate_names
+check "fixture: a critique with five principle rows (no P6) is refused" \
+  bash -c 't=$(mktemp); grep -v "^| P6 " "$1" > "$t"; out=$(bash "$0" --validate-critique "$t"); rc=$?; rm -f "$t"; [ $rc -ne 0 ] && printf "%s\n" "$out" | grep -Fq "expected 6 principle rows, found 5"' "$HERE/check.sh" "$FIX/critique-good.md"
 check "template: Motion section sits after Spec drift and before the Verdict line, with the table" template_motion_section
 check "template: Frames is the third evidence kind and Walk the fourth" template_frames_kind
 check "template: G11 row takes 1 to 5 or n/a, and n/a is for G11 only" template_g11_row
@@ -2677,11 +2679,12 @@ check "code-only: the logic lane critique holds" co ''
 check_not "code-only: the same critique is refused without the flag" validate_critique "$FIX/critique-good-code-only.md"
 check "code-only: a score on a screen gate is refused" co_bad 's/^| G6 Visual | n\/a/| G6 Visual | 4/' 'so G6 is n/a'
 check "code-only: a score on a screen principle is refused" co_bad 's/^\(| P1 .* | \)n\/a/\14/' 'so this principle is n/a'
+check "code-only: a score on P6 is refused" co_bad 's/^\(| P6 .* | \)n\/a/\14/' 'so this principle is n/a'
 check "code-only: n/a on a code gate is refused" co_bad 's/^| G4 Tests | 3/| G4 Tests | n\/a/' 'n/a is allowed on G11 only'
 check "code-only: a screenshot is refused" co_bad 's/^   Diff: .*:52/   Screenshot: .atelier\/renders\/x\/a.light.sm.png/' 'cites Diff lines only'
 check "code-only: no Trace is refused" co_bad '/^## Trace/,/^Not traced/d' 'needs a Trace section'
 check "critic, template and builder know the logic lane" \
-  bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$2" \
+  bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3, P5 and P6" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3, P5 and P6" "$2" \
     && grep -Fq "in \`logic\` skip Render loop, Motion and Walk plan" "$3"' _ "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILDER"
 
 # ---- no em dashes, and rule-file mentions ------------------------------------
