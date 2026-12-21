@@ -1,0 +1,23 @@
+{
+  "name": "host-commands",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "lint": "tsx engine/cli.ts lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "next build",
+    "build-storybook": "storybook build",
+    "test:storybook": "npm run build-storybook && playwright test --project=chromium --project=webkit"
+  },
+  "dependencies": {
+    "next": "16.0.0",
+    "react": "19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0",
+    "storybook": "10.0.0",
+    "typescript": "5.9.0",
+    "vitest": "4.0.0"
+  }
+}

@@ -6,6 +6,11 @@ Reads package.json and the lockfile, keeps only the checks the host has a
 script for, and writes .github/workflows/checks.yml from checks.yml next to
 this file. A check with no script is left out and listed, never faked.
 
+When the host file (docs/atelier-host.md) has a Commands section, its commands
+are the checks instead (U54): each one runs as written, and a "none" is named as
+skipped. Checks package.json has that the host file doesn't list are named as
+left out.
+
 It also writes the PR paperwork check: .github/workflows/paperwork.yml and the
 two scripts it runs, copied from Atelier's guardrails into .github/atelier/.
 """
@@ -35,6 +40,10 @@ CHECKS = [
     ("build", ["build"]),
     ("storybook", ["build-storybook", "build:storybook", "storybook:build"]),
 ]
+# The host file's Commands lines (templates/atelier-host.md), in the order the matrix runs them.
+HOST_FILE = os.path.join("docs", "atelier-host.md")
+HOST_COMMANDS = [("Typecheck", "typecheck"), ("Lint", "lint"), ("Test", "test"), ("Build", "build"), ("E2E", "e2e")]
+BROWSERS = ("chromium", "firefox", "webkit")
 NPM_PLACEHOLDER = "no test specified"  # what `npm init` writes; it always fails
 
 LOCKFILES = {"package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn"}
@@ -79,6 +88,55 @@ def pick(scripts):
         else:
             left.append("%s (no %s script)" % (check, " or ".join(names)))
     return picked, left
+
+
+def host_commands(root):
+    """The host file's Commands section as [(check, command or None)], or None with no such section."""
+    try:
+        with open(os.path.join(root, HOST_FILE)) as f:
+            text = f.read()
+    except OSError:
+        return None
+    m = re.search(r"^## Commands[ \t]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return None
+    lines = {}
+    for line in m.group(1).splitlines():
+        hit = re.match(r"-\s*(\w+):\s*(.*?)\s*$", line)
+        if hit:
+            lines[hit.group(1).lower()] = hit.group(2)
+    out = []
+    for label, check in HOST_COMMANDS:
+        cmd = lines.get(label.lower())
+        if cmd is None:
+            raise Refuse("%s has a Commands section with no '- %s:' line. Add it, with the command or none."
+                         % (HOST_FILE, label))
+        if not cmd or cmd.startswith("<"):
+            raise Refuse("%s: the %s line is still empty or a placeholder. Fill it with the command, or none."
+                         % (HOST_FILE, label))
+        if "${{" in cmd:
+            raise Refuse("%s: the %s command holds '${{', which a workflow would read as an expression. "
+                         "Move it into a package.json script and name that." % (HOST_FILE, label))
+        out.append((check, None if re.match(r"none\b", cmd, re.I) else cmd))
+    return out
+
+
+def expanded(cmd, scripts):
+    """A host command with the package.json scripts it runs written beside it, two levels deep."""
+    for _ in range(2):
+        for name, body in scripts.items():
+            hit = re.search(r"\brun %s(\s|$)" % re.escape(name), cmd) or (name == "test" and re.search(r"\b(npm|pnpm|yarn) test\b", cmd))
+            if hit and body not in cmd:
+                cmd += " " + body
+    return cmd
+
+
+def browsers_of(cmd):
+    """What the browser step installs for a command: the browsers it names, chromium if none."""
+    named = [b for b in BROWSERS if re.search(r"\b%s\b" % b, cmd, re.I)]
+    if named in ([], ["chromium"]):
+        return None  # the default step: chromium, no system libraries needed
+    return " ".join(named) + " --with-deps"
 
 
 def node_line(root, pkg):
@@ -130,9 +188,21 @@ def render(root, branch):
     cache, install, run, run_bin = PMS[pm]
     picked, left = pick(pkg.get("scripts") or {})
     deps = dict(pkg.get("dependencies") or {}, **(pkg.get("devDependencies") or {}))
+    hosted = host_commands(root)
+    skipped = []
+    if hosted is not None:  # the host file's commands win (U54)
+        listed = [c for c, _ in hosted]
+        left = ["%s (not in %s's Commands)" % (c, HOST_FILE) for c, _ in picked if c not in listed]
+        skipped = ["%s (%s says none)" % (c, HOST_FILE) for c, cmd in hosted if cmd is None]
+        picked = [(c, cmd) for c, cmd in hosted if cmd is not None]
     names = [c for c, _ in picked]
-    browser = "test" in names and ("playwright" in deps or "@playwright/test" in deps)
+    pw = "playwright" in deps or "@playwright/test" in deps
+    browser = "test" in names and pw
     e2e = frozen_row(root, deps, names, run, run_bin)
+    if hosted is not None:  # a host command needs a browser when it, or a script it runs, calls Playwright
+        browser = any("playwright" in expanded(cmd, pkg.get("scripts") or {}) for _, cmd in picked)
+    if hosted is not None and "e2e" in names:
+        e2e = None  # the host's own E2E command is the e2e row; frozen replays ride in it or not at all
 
     keep = set()
     if pm == "pnpm":
@@ -148,9 +218,16 @@ def render(root, branch):
 
     rows = []
     for check, script in picked:
-        rows.append("          - name: %s\n            run: %s %s" % (check, run, script))
-        if check == "test" and browser:
+        if hosted is None:
+            rows.append("          - name: %s\n            run: %s %s" % (check, run, script))
+        else:  # as the host file wrote it, quoted so YAML takes it whole
+            rows.append("          - name: %s\n            run: %s" % (check, json.dumps(script)))
+        full = expanded(script, pkg.get("scripts") or {}) if hosted is not None else script
+        if (hosted is None and check == "test" and browser) or (hosted is not None and "playwright" in full):
             rows.append("            browser: true")
+            extra = browsers_of(full) if hosted is not None else None
+            if extra:
+                rows.append("            install: %s" % extra)
     if e2e:
         rows.append(e2e)
         names.append("e2e")
@@ -162,10 +239,10 @@ def render(root, branch):
         text = prune(f.read(), keep)
     for token, value in [("MATRIX", "\n".join(rows)), ("PM", cache), ("LOCKFILE", lock),
                          ("CHECKS", ", ".join(names) or "none yet, install only"),
-                         ("LEFT_OUT", "; ".join(left) or "nothing"), ("BRANCH", branch),
+                         ("LEFT_OUT", "; ".join(left + skipped) or "nothing"), ("BRANCH", branch),
                          ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)]:
         text = text.replace("@@%s@@" % token, value)
-    return text, pm, lock, names, left
+    return text, pm, lock, names, left, skipped, hosted is not None
 
 
 def main(argv):
@@ -180,7 +257,7 @@ def main(argv):
             raise Refuse("no package.json in %s" % os.path.abspath(args.root))
         if os.path.exists(out) and not args.force:
             raise Refuse("%s already exists. Pass --force to overwrite it." % OUT)
-        text, pm, lock, names, left = render(args.root, args.branch)
+        text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
         paperwork = []
         for src, dest in PAPERWORK:
             try:
@@ -198,11 +275,14 @@ def main(argv):
         with open(path, "w") as f:
             f.write(body)
     print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
+    print("Commands: from %s" % (HOST_FILE if hosted else "package.json scripts (no Commands section in %s)" % HOST_FILE))
     print("Checks: %s" % (", ".join(names) or "none yet, install only"))
+    print("Skipped:%s" % ("\n  ".join([""] + skipped) if skipped else " nothing"))
     print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
     print("PR paperwork: wrote %s" % ", ".join(d for d, _ in paperwork))
-    print('Next: commit them on a branch, open a PR, then require "checks ok" and "paperwork" (%s).'
-          % os.path.join(HERE, "README.md"))
+    print('Next: commit them on a branch, open a PR, then require "checks ok" and "paperwork" (%s). '
+          "Once both have run, ask the owner before %s --branch %s --yes turns them on."
+          % (os.path.join(HERE, "README.md"), os.path.join(HERE, "require.py"), args.branch))
     return 0
 
 
