@@ -12,14 +12,14 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 
 ## Pages
 
-- `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (7)
-- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (12)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (17)
-- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (15)
-- `failures/testing.md`: Storybook, Playwright, the render harness and test records (13)
-- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (9)
+- `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
+- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (13)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (19)
+- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (18)
+- `failures/testing.md`: Storybook, Playwright, the render harness and test records (16)
+- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (11)
 - `failures/design-system.md`: components, the direction, colours and tokens (7)
-- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (23)
+- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (24)
 
 ## Index
 
@@ -126,3 +126,16 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F101 Checking the page right after a faked reload | testing | draft
 - F102 A capture-phase fake navigation that runs first | testing | draft
 - F103 Text a hidden popover also holds | testing | draft
+- F104 Back hands a page its old props | state-and-copy | draft
+- F105 A refresh under someone typing | state-and-copy | draft
+- F106 A render prop the library treats as a component | focus-and-input | draft
+- F107 A play function that throws and still passes | testing | draft
+- F108 A late arrival's message with stale numbers | state-and-copy | draft
+- F109 A new API route that only fails in the running app | environment | draft
+- F110 A fake clock timing out on real files | testing | draft
+- F111 WebKit run on Linux stands in for Safari | testing | draft
+- F112 Filming where requests are rate limited | motion | draft
+- F113 A size change checked in one state | layout-and-type | draft
+- F114 A library nav width kept without measuring | layout-and-type | draft
+- F115 A dev server started with real keys for a hand check | environment | draft
+- F116 A known limit offered without its worst case | process | draft

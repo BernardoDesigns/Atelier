@@ -57,3 +57,11 @@ Shows up as: The exit plays and the enter never does, with no error.
 Instead: Wrap the parent that mounts, once, so the boundary is the outermost thing that enters.
 Source: wrap:2026-12-13
 Status: draft
+
+### F112
+Name: Filming where requests are rate limited
+Trap: Motion is filmed against a demo or preview that limits how many requests it takes.
+Shows up as: The film stalls or shows an error state, and the time goes into fixing selectors that were never wrong.
+Instead: Film where requests aren't rate limited, and read the app log for 429 before blaming a selector.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft
