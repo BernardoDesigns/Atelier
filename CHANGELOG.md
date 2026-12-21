@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-21
+
+Atelier learns from Canon without the owner carrying the lessons. The second audit of a Canon stretch (Canon PRs 52 to 67) found the work held up, and the weak spots were what piled up around it: 22 findings that never reached Atelier, an owed list that went from 8 to 31, proof tools that broke more often than the code, and CI that nothing required. This release closes those, and finishes the planned v2.10.0 work. The reach check now clicks, and on by default it caught all four replayed portfolio bugs. The trap ledger is split by area, so a build reads a fifth of it. Every sketch round starts from a named person and the way they come in, and a SPEC says how anything that comes and goes behaves. A release checks whether the model behind an agent changed. Eames and the Critic work to six principles. The sketch-pick parser reads a plain pick. From the audit: each audit carries the host's kept findings into Atelier as draft traps (13 so far), the owed list has a budget (a person owns only what needs a person), the walk checks itself before step one and its failures are Atelier's, a call the owner hands to Claude is marked in the PR, and the host CI kit runs the host file's commands and turns on required checks after a yes (Canon's are on). Stricter in five places: a sketch needs `User:` and `Arrives from:`, a SPEC with a toast or dialog needs its three behavior lines, a person-owned hand check must say what needs a person, a Claude-owned one needs a logged mock run, and the host status file refuses an owed line that hands a lesson to the Atelier project. A minor release: re-run nothing. Hosts with the CI kit can re-run the installer with `--force` to pick up their Commands. None of it has run on a real build yet beyond the reach check's replay; Canon's next stretch is the first test, and its audit scores them. PRs #225 to #239.
+
+The Builder and the walker stay on `sonnet` and the Critic on `opus`, and no agent's `model:` line changed since 2.9.0.
+
+Model change: none
+
+The owner ruled before this tag: tag with everything above still owed to Canon's next stretch, and the 13 Canon traps (F104 to F116) await taste review.
+
 ### Added
 
 - Every sketch round starts from a named person and the way they come in (v2.10.0, U49). The SPEC interview already asked who the user is, but the sketch round runs first and asked nothing about the person. Canon's S4b-2b pick turned on exactly this: "a user has to sign in first before they ever see a ask question box". Now:
@@ -918,6 +928,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.10.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.10.0
 [2.9.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.9.0
 [2.8.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.8.0
 [2.7.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.7.0
