@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
+import { noteToolBug, watchResponses } from './preflight.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
 import { DESCRIBE_SRC } from './describe.mjs';
 import { runMotion, motionSkipped, motionUnsupported, scrollTo, hoverStep, pressStep, dragStep } from './motion.mjs';
@@ -54,9 +55,15 @@ export async function installFixtureRoutes(context, baseUrl, fixturesDir) {
   try {
     extraHeaders = JSON.parse(await readFile(path.join(root, '_headers.json'), 'utf8'));
   } catch {}
+  // Optional test aid: <fixturesDir>/_status.json maps a pathname to the status it answers with (e.g. 429).
+  let statuses = {};
+  try {
+    statuses = JSON.parse(await readFile(path.join(root, '_status.json'), 'utf8'));
+  } catch {}
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
+    if (statuses[url.pathname]) return route.fulfill({ status: statuses[url.pathname], contentType: 'text/plain', body: 'status from _status.json' });
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const file = path.resolve(root, '.' + rel);
@@ -536,6 +543,15 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   await cleanSlugDir(outDir, slugDir);
 
   const browser = await chromium.launch({ args: BROWSER_ARGS });
+  // U56: every context this render opens, films included, watches for 429. A rate-limited shot or film shows the
+  // limit, not the design, so it is the tool's failure: a warning, the manifest's toolFailures and a bug note.
+  const net = { responses: [], limited: [] };
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const c = await newContext(opts);
+    watchResponses(c, net);
+    return c;
+  };
   const shots = [];
   const axeShots = [];
   const elementShots = [];
@@ -725,7 +741,16 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   warnings.push(...spacingWarnings(shots, spacing));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);
+  const toolFailures = [];
+  if (net.limited.length) {
+    const paths = [...new Set(net.limited.map((r) => r.path || r.url))];
+    const reason = `the app answered 429 (rate limited) ${net.limited.length} times during the render (${paths.slice(0, 3).join(', ')}); shots and films taken after it show the limit, not the design. Wait for the limit to reset or raise it for local runs, then render again`;
+    toolFailures.push({ reason });
+    warnings.push(`Tool failure: ${reason}. This is the render tool's failure, not the design's: it goes to .atelier/tool-bugs.md, never to Owed.`);
+    await noteToolBug({ tool: 'render', slug: plan.slug, reason });
+  }
   const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
+  if (toolFailures.length) manifest.toolFailures = toolFailures;
   if (host) manifest.host = { file: host.file, widths, spacing };
   const manifestPath = await writeManifest(slugDir, manifest);
   return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath, excepted, widths };

@@ -9,8 +9,9 @@ import { chromium } from 'playwright';
 import { goodBy, PlanError, PRESS_KEYS, slugify } from './plan.mjs';
 import { BROWSER_ARGS, installFixtureRoutes, probe as probeBase, UnreachableError } from './run.mjs';
 import { checkServer } from './worktree.mjs';
+import { noteToolBug, PreflightError, preflightReason, watchResponses } from './preflight.mjs';
 
-export { PlanError, UnreachableError };
+export { PlanError, UnreachableError, PreflightError };
 
 export const WALK_DEFAULTS = {
   maxSteps: 30,
@@ -47,7 +48,7 @@ const TYPED_MAX = 500;
 const WHY_MAX = 300;
 const NOTE_MAX = 1000;
 const REJECTED_KEEP = 500;
-const PLAN_KEYS = ['slug', 'baseUrl', 'fixturesDir', 'start', 'task', 'doneWhen', 'maxSteps', 'viewport', 'out'];
+const PLAN_KEYS = ['slug', 'baseUrl', 'fixturesDir', 'start', 'task', 'doneWhen', 'maxSteps', 'viewport', 'out', 'preflight'];
 
 // ---- plan ----
 
@@ -96,19 +97,24 @@ export function validateWalkPlan(plan, { allowOutside = false } = {}) {
     const d = plan.doneWhen;
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('"doneWhen" must be an object like {"text":"Saved"}');
     const keys = Object.keys(d);
-    if (keys.length === 0) throw bad('"doneWhen" needs at least one of text, all, selector, urlPath');
+    if (keys.length === 0) throw bad('"doneWhen" needs at least one of text, all, any, selector, urlPath');
     for (const k of keys) {
-      if (!['text', 'all', 'selector', 'urlPath'].includes(k)) throw bad(`"doneWhen" has an unknown key "${k}" (use text, all, selector or urlPath)`);
-      if (k === 'all') {
+      if (!['text', 'all', 'any', 'selector', 'urlPath'].includes(k)) throw bad(`"doneWhen" has an unknown key "${k}" (use text, all, any, selector or urlPath)`);
+      if (k === 'any') {
+        // U56: one done text per fair route, when the task can end on more than one screen (Canon S1c)
+        if (!Array.isArray(d.any) || d.any.length < 2 || !d.any.every((s) => typeof s === 'string' && s.trim())) {
+          throw bad('"doneWhen.any" must list two or more non-empty strings, one per fair route, like ["Saved", "Sent for review"]');
+        }
+      } else if (k === 'all') {
         // every string must be on the page at once: the SPEC's Core task done when: "A" + "B"
         if (!Array.isArray(d.all) || d.all.length === 0 || !d.all.every((s) => typeof s === 'string' && s.trim())) {
           throw bad('"doneWhen.all" must be a non-empty list of non-empty strings, like ["Saved", "Email only"]');
         }
       } else if (typeof d[k] !== 'string' || !d[k]) throw bad(`"doneWhen.${k}" must be a non-empty string`);
     }
-    if (d.text !== undefined && d.all !== undefined) throw bad('"doneWhen" takes text or all, not both');
+    if ([d.text, d.all, d.any].filter((v) => v !== undefined).length > 1) throw bad('"doneWhen" takes one of text, all or any');
     if (d.urlPath !== undefined && !d.urlPath.startsWith('/')) throw bad('"doneWhen.urlPath" must begin with "/"');
-    doneWhen = { ...d, ...(d.all ? { all: [...d.all] } : {}) };
+    doneWhen = { ...d, ...(d.all ? { all: [...d.all] } : {}), ...(d.any ? { any: [...d.any] } : {}) };
   }
   let maxSteps = WALK_DEFAULTS.maxSteps;
   if (plan.maxSteps !== undefined) {
@@ -133,7 +139,16 @@ export function validateWalkPlan(plan, { allowOutside = false } = {}) {
   if (!allowOutside && (path.isAbsolute(out) || out.split(/[\\/]/).includes('..'))) {
     throw bad(`"out" must be a relative path without ".." (got ${out}); pass --allow-outside to override`);
   }
-  return { slug: plan.slug, baseUrl: plan.baseUrl, fixturesDir, start, task, doneWhen, maxSteps, viewport, out };
+  // U56: what the first page must ask for before the walk can measure the task, e.g. {"requests": ["/api/suggested"]}
+  let preflight = null;
+  if (plan.preflight !== undefined && plan.preflight !== null) {
+    const f = plan.preflight;
+    const okList = f && typeof f === 'object' && !Array.isArray(f) && Object.keys(f).every((k) => k === 'requests')
+      && Array.isArray(f.requests) && f.requests.length > 0 && f.requests.every((r) => typeof r === 'string' && r.startsWith('/') && r.length > 1);
+    if (!okList) throw bad('"preflight" must be {"requests": ["/path", ...]}, the paths the first page must ask for');
+    preflight = { requests: [...f.requests] };
+  }
+  return { slug: plan.slug, baseUrl: plan.baseUrl, fixturesDir, start, task, doneWhen, maxSteps, viewport, out, preflight };
 }
 
 export async function loadWalkPlan(file = WALK_DEFAULTS.plan, opts) {
@@ -750,6 +765,10 @@ export class Walk {
   #closing = false;
   #startedAt = iso();
   #blocked = [];
+  #net = { responses: [], limited: [] };
+  #limitedSeen = 0;
+  #toolFailures = [];
+  #preflight = null;
   #live = new Set(); // text nodes seen changing by themselves, as "<address>|<position>"
   #lastSample = null; // the on-screen text of the last measurement: { urlPS, map }
   #inFlight = null; // the acting tool that is running now
@@ -776,8 +795,20 @@ export class Walk {
 
   // Opens the browser and the first page. Idempotent: the work is done once and the outcome is remembered.
   begin() {
-    if (!this.#startP) this.#startP = this.#init();
+    if (!this.#startP) this.#startP = this.#init().catch((err) => this.#preflightFailed(err));
     return this.#startP;
+  }
+
+  // A preflight stop ends the walk before its first step. The failure is the tool's: it goes to
+  // .atelier/tool-bugs.md for the Atelier build thread, never to the owner as an owed check.
+  async #preflightFailed(err) {
+    if (!(err instanceof PreflightError)) throw err;
+    this.#preflight = { ok: false, reason: err.reason };
+    this.#outcome = 'preflight-failed';
+    this.#note = `Preflight: ${err.reason}`;
+    await noteToolBug({ tool: 'walk', slug: this.#plan.slug, reason: err.reason });
+    await this.#end();
+    throw err;
   }
 
   async #init() {
@@ -800,6 +831,7 @@ export class Walk {
     this.#browser = await chromium.launch({ args: BROWSER_ARGS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
     this.#context = await this.#browser.newContext({ viewport: plan.viewport, serviceWorkers: 'block' });
     const context = this.#context;
+    watchResponses(context, this.#net);
     if (plan.fixturesDir) await installFixtureRoutes(context, plan.baseUrl, path.resolve(plan.fixturesDir));
     // Registered after the fixture routes, so it runs first: other origins are refused here and recorded, the
     // rest goes on to the fixture routes or to the network.
@@ -889,6 +921,10 @@ export class Walk {
       }
     }
     await this.#settle();
+    const why = preflightReason({ ...this.#net, blocked: this.#blocked, requests: plan.preflight ? plan.preflight.requests : [] });
+    if (why) throw new PreflightError(why);
+    this.#preflight = { ok: true, requests: plan.preflight ? plan.preflight.requests : [] };
+    this.#limitedSeen = this.#net.limited.length;
     const state = await this.#capture();
     this.#seen.add(state.key);
     this.#visited.add(state.urlPS);
@@ -1014,6 +1050,9 @@ export class Walk {
       if (!this.#startFailureShown) {
         this.#startFailureShown = true;
         diag(`could not start: ${String((err && err.message) || err).split('\n')[0]}`);
+      }
+      if (err instanceof PreflightError) {
+        return failed(`The walk tool stopped before the first step: ${err.reason}. This is the tool's failure, not the design's. The walk is over: do not try again.`);
       }
       return failed('The prototype could not be opened, so there is nothing to walk.');
     }
@@ -1526,6 +1565,16 @@ export class Walk {
     try {
       const inPage = await this.#evalRetry(probe, { mode: 'done', text: d.text, all: d.all, selector: d.selector });
       if (d.text !== undefined && !inPage.text) return false;
+      if (d.any !== undefined) {
+        let one = false;
+        for (const t of d.any) {
+          if ((await this.#evalRetry(probe, { mode: 'done', text: t })).text) {
+            one = true;
+            break;
+          }
+        }
+        if (!one) return false;
+      }
       if (d.all !== undefined && !inPage.all) return false;
       if (d.selector !== undefined && !inPage.selector) return false;
       if (d.urlPath !== undefined && new URL(this.#page.url()).pathname !== d.urlPath) return false;
@@ -1564,6 +1613,8 @@ export class Walk {
       endedAt: iso(),
       outcome: this.#outcome,
       note: this.#note,
+      preflight: this.#preflight,
+      toolFailures: this.#toolFailures,
       doneWhen: this.#doneWhenLog(),
       steps,
       rejected: this.#rejected,
@@ -1581,6 +1632,15 @@ export class Walk {
 
   // Written after every step and at the end: temp file, then rename, so a kill never leaves half a log.
   async #writeLog() {
+    // U56: a 429 after the first step means later steps measure the rate limit. Logged as the tool's failure.
+    if (this.#net.limited.length > this.#limitedSeen && this.#preflight && this.#preflight.ok) {
+      const first = this.#net.limited[this.#limitedSeen];
+      this.#limitedSeen = this.#net.limited.length;
+      const reason = `the app answered 429 (rate limited) at ${first.path || first.url} after step ${this.#steps.length}; later steps measure the limit, not the design`;
+      this.#toolFailures.push({ afterStep: this.#steps.length, reason });
+      this.#onWarn(reason);
+      await noteToolBug({ tool: 'walk', slug: this.#plan.slug, reason });
+    }
     const tmp = path.join(this.#slugDir, 'log.json.tmp');
     await writeFile(tmp, JSON.stringify(this.#logObject(), null, 2) + '\n');
     await rename(tmp, this.logPath);

@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The PR gate lets a person own a check only when it needs a real phone, by ear or real time, and says so in the line. Any other check is Claude's: run it, signed in on mock mode when it needs an account, and log `mock run <date>: <what you saw>` in the line, or the gate refuses it. Only person-owned checks need the `## Hand check` section.
   - `session-open.sh` refuses a sketch-first build while a status file owes a focus bug to the Builder or Claude. A quick fix or logic build that clears it still opens.
   - The owner's checks go to them as one batch of cards per stretch.
+- The proof tools check themselves first, and their own failures are Atelier's (v2.10.0, U56, Canon audit 2). In Canon's last stretch the walk proved nothing on 3 of 4 builds and the motion film lost about 40 minutes to the demo's rate limit, and every one ended as an owed line with the owner's name.
+  - Before its first step the walk checks that nothing answered 429 and that the first page asked for each path in the plan's new `preflight.requests` from its own origin and got a good answer. A miss ends the walk as `preflight-failed` with a named reason, tells the walker not to try again, and `/build` records `not walked: preflight: <reason>`.
+  - A done check can name one text per fair route: `Core task done when: "A" or "B"` becomes `doneWhen.any`, and any one counts.
+  - A render or film that gets a 429 warns `Tool failure:` and lists `toolFailures` in the manifest.
+  - Every such failure appends a line to `.atelier/tool-bugs.md`. `/build` reports those lines under `Atelier tool bugs` for the Atelier build thread, and never as Owed.
 
 ### Changed
 
@@ -65,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | The Critic scores P6, What's possible shapes what's right, from the shots | Eames designs to six, and the owner catches a P6 miss by eye on the live site | not tested on a real build. In the suites, a critique with no P6 row, a doubled P5 or a made-up P7 in its place, and a code-only critique with P6 `n/a` are all refused, and a fixture with a P6 finding at 2 must say revise | One more score line per critique |
 | A model change reruns one benchmark ticket and audits the agent files (U51) | Upgrade the model and read the next builds | not tested: no release has had a model change since the step was added | One ticket run per changed model, plus one per fix |
 | A person owns only real-phone, by-ear and real-time checks, Claude logs its own mock runs, and an owed focus bug holds the next new piece (U55) | Hand the owner every check that isn't automated, and pick up owed bugs when someone remembers | not tested on a real stretch. In the suites, a person-owned mock-mode check and a Claude check with no logged run are refused, the three kinds go through, and a sketch-first open is held by an owed focus line while a logic build still opens | Claude runs a few more checks per build; a new piece can wait one small fix |
+| The walk checks itself before step one, and tool failures go to an Atelier bug note (U56) | The walk runs, fails on the tool's side, and the owner is asked to check by hand | not tested on a real build. In the suites, a request the first page never makes and a planted 429 each stop with a named reason and a note line, a 429 in a render warns and lists it, and `"A" or "B"` matches a plan's `any`. Whether it catches Canon's suggested-questions miss is the next Canon walk's first test | One look at the network on the first page, and one plan line per data request the task needs |
 
 ## [2.9.0] - 2026-12-19
 

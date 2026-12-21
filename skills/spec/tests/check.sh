@@ -976,6 +976,12 @@ put(spec_t, wb_spec.replace("Saved. Overdue alerts: email only.", '"Saved" + "Ov
 put(plan_t, json.dumps(dict(json.loads(wb_plan), doneWhen={"all": ["Saved", "Overdue alerts: email only"]})))
 check("walk stamp and check: quoted done-when strings match the plan's doneWhen.all",
       walk_cli("--walk-stamp")[0] == 0 and walk_cli("--walk-check")[0] == 0)
+put(spec_t, wb_spec.replace("Saved. Overdue alerts: email only.", '"Saved for you" or "Sent for review"'))
+put(plan_t, json.dumps(dict(json.loads(wb_plan), doneWhen={"any": ["Saved for you", "Sent for review"]})))
+check("walk stamp and check (U56): quoted strings joined by or match the plan's doneWhen.any, one per fair route",
+      walk_cli("--walk-stamp")[0] == 0 and walk_cli("--walk-check")[0] == 0)
+put(plan_t, json.dumps(dict(json.loads(wb_plan), doneWhen={"all": ["Saved for you", "Sent for review"]})))
+check("walk check (U56): an or line never matches a plan that asks for all of them", walk_cli("--walk-stamp") == (1, NOT_WALKED))
 put(spec_t, visual_ok)
 check("walk check: a visual-only SPEC has nothing to walk", walk_cli("--walk-check") == (1, NOT_WALKED))
 put(plan_t, "not json")
