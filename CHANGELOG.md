@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `guardrails/sketch-check.py` refuses a sketch without both, a `User:` that is just "users" (or "people", "customers" and the like), one under four words, or an arrival that doesn't say whether they are signed in.
   - The first frame of every option shows that arrival.
   - A SPEC whose `Sketch:` line names a folder carries both lines into User and core tension, and the spec gate refuses it without them or when they differ from the sketch's word for word.
+- A release checks whether the model behind an agent changed (v2.10.0, U51). Instructions written around one model's habits can hurt the next one, and `sonnet` and `opus` are aliases, so a new model can arrive with no line in this repo changing.
+  - `RELEASING.md` has a Model change step: when the Builder's, the Critic's or the walker's model changed, rerun one benchmark ticket with a known answer (`evals/tickets/04-destructive-confirm`, scored with the calibration sheet), read the agent and skill files for instructions aimed at the old model's habits, and fix them one at a time, rerunning the ticket after each.
+  - `tests/release-notes/check.sh` fails a version from 2.10.0 on whose CHANGELOG section has no `Model change:` line, or one that names a change but no rerun.
+  - The standing "off by default" line about the unreachable-control check is gone from `RELEASING.md`: U47 turned the check on.
 
 ### Changed
 
@@ -39,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
 | `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
 | The reach check clicks: dead controls, a removal a pointer loses, a strip with no way past its edge, a dropped site frame (U47) | Read the screenshots, and the owner finds it on the live site | won: on the December 19 replay set, run against the real portfolio editor at the four commits before each fix and the four after (two phone Storybooks for PR 199), it flagged all four bugs before their fixes and none of them after. Not tested on a build that isn't one of these four, so how often it cries wolf on new work is the next Canon build's question | About a second per control that does something, at one width. Two to three minutes per real-app plan of two states, four and a half minutes for 25 stories at three widths |
+| A model change reruns one benchmark ticket and audits the agent files (U51) | Upgrade the model and read the next builds | not tested: no release has had a model change since the step was added | One ticket run per changed model, plus one per fix |
 
 ## [2.9.0] - 2026-12-19
 
