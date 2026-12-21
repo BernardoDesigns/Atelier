@@ -106,4 +106,4 @@ Trap: A library prop called `render` (Carbon's `HeaderContainer` is one) gets an
 Shows up as: The library treats the prop as a component, so each render makes a new one: the page under it re-mounts and keyboard focus drops to the body.
 Instead: Define the function once, outside the component, or check the library's docs for how it uses the prop. Test that focus stays put after a state change.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved

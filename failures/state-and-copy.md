@@ -124,11 +124,11 @@ Status: draft
 
 ### F104
 Name: Back hands a page its old props
-Trap: A Next.js page shows data the server made for it, and a person can change that data and then press the browser's Back button.
+Trap: A Next.js page takes server data as props and lets a person change it, and the build never checks what the browser's Back button shows after the change.
 Shows up as: Back shows the page as it was first sent, with the old data, and no request reaches the server, so nothing in the logs says why.
-Instead: Send the time the page was made along with its data, keep whichever copy is newest on the client, and test Back on its own: change something, go forward, press Back, check what shows.
+Instead: Send the time the page was made along with its data, and keep whichever copy is newest on the client. Then test Back on its own: change something, go forward, press Back, check what shows.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
 
 ### F105
 Name: A refresh under someone typing
@@ -136,7 +136,7 @@ Trap: A page someone can type in calls `router.refresh()` (or reloads itself) wh
 Shows up as: A slow answer replaces the page under the person's half-typed words, and a failed one reloads it and the words are gone.
 Instead: Never refresh a page with a field on it. Update the part that changed from the answer. Give every faked request in a story a slow version and a failing version, and type during both.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
 
 ### F108
 Name: A late arrival's message with stale numbers
@@ -144,4 +144,4 @@ Trap: Something that used to be ready on load can now arrive late (an answer, a 
 Shows up as: The announcement still carries the numbers from before it arrived, so a screen reader hears "0 results" over a full list.
 Instead: When anything can arrive late, re-read every message it announces at the moment it arrives, and check the numbers in each against what is on screen.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
