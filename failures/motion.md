@@ -64,4 +64,4 @@ Trap: Motion is filmed against a demo or preview that limits how many requests i
 Shows up as: The film stalls or shows an error state, and the time goes into fixing selectors that were never wrong.
 Instead: Film where requests aren't rate limited, and read the app log for 429 before blaming a selector.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved

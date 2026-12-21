@@ -126,16 +126,16 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F101 Checking the page right after a faked reload | testing | draft
 - F102 A capture-phase fake navigation that runs first | testing | draft
 - F103 Text a hidden popover also holds | testing | draft
-- F104 Back hands a page its old props | state-and-copy | draft
-- F105 A refresh under someone typing | state-and-copy | draft
-- F106 A render prop the library treats as a component | focus-and-input | draft
-- F107 A play function that throws and still passes | testing | draft
-- F108 A late arrival's message with stale numbers | state-and-copy | draft
-- F109 A new API route that only fails in the running app | environment | draft
-- F110 A fake clock timing out on real files | testing | draft
-- F111 WebKit run on Linux stands in for Safari | testing | draft
-- F112 Filming where requests are rate limited | motion | draft
-- F113 A size change checked in one state | layout-and-type | draft
-- F114 A library nav width kept without measuring | layout-and-type | draft
-- F115 A dev server started with real keys for a hand check | environment | draft
-- F116 A known limit offered without its worst case | process | draft
+- F104 Back hands a page its old props | state-and-copy | approved
+- F105 A refresh under someone typing | state-and-copy | approved
+- F106 A render prop the library treats as a component | focus-and-input | approved
+- F107 A play function that throws and still passes | testing | approved
+- F108 A late arrival's message with stale numbers | state-and-copy | approved
+- F109 A new API route that only fails in the running app | environment | approved
+- F110 A fake clock timing out on real files | testing | approved
+- F111 WebKit run on Linux stands in for Safari | testing | approved
+- F112 Filming where requests are rate limited | motion | approved
+- F113 A size change checked in one state | layout-and-type | approved
+- F114 A library nav width kept without measuring | layout-and-type | approved
+- F115 A dev server started with real keys for a hand check | environment | approved
+- F116 A known limit offered without its worst case | process | approved

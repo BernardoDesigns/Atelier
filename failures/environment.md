@@ -83,7 +83,7 @@ Trap: A build adds an API route, and its tests and the production build pass.
 Shows up as: The route answers 500 in the running app, because the running server never picked it up or the signed-in path differs from the tested one.
 Instead: After adding a route, call it once in the running app, signed in, and expect to restart the dev server first.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
 
 ### F115
 Name: A dev server started with real keys for a hand check
@@ -91,4 +91,4 @@ Trap: Claude starts a dev server to run a hand check, and copies `.env.local` in
 Shows up as: The check runs against the real model and the real keys, which costs money and can leak, and nobody can tell from the screen.
 Instead: Start it in mock mode, never copy `.env.local`, and confirm the first answer says `model: mock` before going on.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved

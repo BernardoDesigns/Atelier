@@ -192,4 +192,4 @@ Trap: A build offers the owner a known limit to accept (a cap, a delay, a missin
 Shows up as: The owner says yes to the words, and the worst case turns out far worse than they pictured.
 Instead: Before offering the limit, work out its worst case in numbers, and put that number in the question.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved

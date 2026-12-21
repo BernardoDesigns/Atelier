@@ -110,7 +110,7 @@ Trap: A Storybook play function checks something and the check throws.
 Shows up as: The story still shows as passing in the browser test, because the error goes to the console and nothing fails on it.
 Instead: Make the browser test that opens stories fail on any console error, and keep that rule in the shared helper.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
 
 ### F110
 Name: A fake clock timing out on real files
@@ -118,7 +118,7 @@ Trap: A test fakes time and also reads real files, and its wait is a number of c
 Shows up as: The test hangs or flakes, because the files take real time to read and the steps run out first, or never come.
 Instead: Bound the wait by the real clock, with a time limit in milliseconds, not by a count of fake steps.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
 
 ### F111
 Name: WebKit run on Linux stands in for Safari
@@ -126,4 +126,4 @@ Trap: A test suite runs WebKit on a Linux runner and calls it the Safari check, 
 Shows up as: Linux WebKit draws and times things differently from Safari, so the loosened limit hides a real Safari bug or fails on nothing.
 Instead: Run WebKit on a Mac runner when it stands in for Safari, and never loosen a limit to make Linux pass.
 Source: wrap:2026-12-21 (my generalisation)
-Status: draft
+Status: approved
