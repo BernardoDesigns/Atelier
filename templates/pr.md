@@ -36,7 +36,7 @@ Finding: <what bit. Instead: what to do>
 
 ## Owed
 
-<What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Every line ends with who owes it and in which lane of the project, as Owner: Bernardo, this lane. The gate refuses a line with no owner, and one addressed to another lane has to be in that lane's status file too, word for word. Two debts are owed by default: the hand check of a promise checked only against a fake, and a real phone for touch work, as - Touch on a real phone: what to try and where. against: preview. The forms are in disciplines/lanes.md. Delete this section when nothing is owed.>
+<What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Every line ends with who owes it and in which lane of the project, as Owner: Bernardo, this lane. The gate refuses a line with no owner, and one addressed to another lane has to be in that lane's status file too, word for word. A check handed to a person names one of real phone, by ear or real time; anything else is run by Claude and logged in the line as mock run <yyyy-mm-dd>: <what you saw>, Owner: Claude (U55). Two debts are owed by default: the hand check of a promise checked only against a fake, and a real phone for touch work, as - Touch on a real phone: what to try and where. against: preview. The forms are in disciplines/lanes.md. Delete this section when nothing is owed.>
 
 ## Hand check
 

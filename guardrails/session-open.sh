@@ -112,6 +112,19 @@ if [ "$spec" != none ]; then
     if [ $? -eq 1 ]; then echo "session-open: no build was opened. $said" >&2; exit 1; fi
 fi
 
+# U55: the Builder clears its own owed focus bugs before a new piece starts (Canon audit 2: lost focus was 3 of
+# 8 majors, and the stretch moved on to new pieces with two of them owed). A sketch-first lane is a new piece.
+if [ "$lane" = sketch-first ] || [ "$lane" = sketch-first-heavy ]; then
+    focus=$(for f in "$dir"/docs/atelier-status*.md; do
+        [ -f "$f" ] && awk '/^## /{ on = ($0 ~ /^## Owed[[:space:]]*$/); next } on && /^- /' "$f"
+    done | grep -Ei 'focus' | grep -Ei 'Owner:[[:space:]]*(the )?(Builder|Claude)' | head -3)
+    if [ -n "$focus" ]; then
+        stop 1 "the Builder owes a focus bug, and a new piece waits until it is cleared:
+$focus
+Fix it first in a quick fix or a logic build, then open this one." "a status file with no focus line owed by the Builder or Claude, or a quick-fix or logic build that clears it."
+    fi
+fi
+
 if [ -f "$marker" ]; then
     owner=$(jq -r 'if (.sessionId | type) == "string" then .sessionId else "" end' "$marker" 2>/dev/null)
     mspec=$(jq -r '.spec // ""' "$marker" 2>/dev/null)

@@ -152,7 +152,7 @@ expect "wrap: a quick fix owes neither" "$code" "$err"
 LESSONS="Lessons: none to offer, nothing new came up"; ASSUMED=""
 
 # 4a-00. a hand check handed to the owner was run first by Claude, from a named state, with a tab on every step (U42)
-OWE_HAND='- "a return can never be lost": only checked against a fake, so close one on the live desk by hand. Owner: Bernardo, this lane.'
+OWE_HAND='- "a return can never be lost": only checked against a fake, so close one on a real phone at the live desk by hand. Owner: Bernardo, this lane.'
 hand() { pr quick-fix "Lane: quick fix" "## Owed" "" "$OWE_HAND" ""; }
 hand
 expect "hand: a hand check run first, from a named state, with tabs on its steps, goes through" "$code" "$err"
@@ -166,6 +166,19 @@ HANDCHECK=${HC_OK/2. \[Tab A\] See/2. See}; hand
 expect "hand: a step with no tab is blocked, named by number" "$([ $code -eq 2 ] && grep -Fq "step 2 doesn't name its tab" <<<"$err"; echo $?)" "exit $code: $err"
 HANDCHECK=""; pr quick-fix "Lane: quick fix" "## Owed" "" "- The grain tile lands with S5. Owner: S5, this lane." ""
 expect "hand: an Owed line that hands nobody a check owes no section" "$code" "$err"
+HANDCHECK=$HC_OK
+# 4a-01. a budget for the owed list (U55): a person gets only a real phone, by ear or real time; Claude logs its run
+pr quick-fix "Lane: quick fix" "## Owed" "" '- "a return can never be lost": only checked against a fake, so close one on the live desk by hand. Owner: Bernardo, this lane.' ""
+expect "budget: a person handed a check Claude could run in mock mode is blocked" "$([ $code -eq 2 ] && grep -Fq "hands a person a check that isn't on a real phone, by ear or in real time" <<<"$err"; echo $?)" "exit $code: $err"
+for kind in "on a real phone" "by ear, with the sound on" "in real time, after the limit lifts at midnight"; do
+    pr quick-fix "Lane: quick fix" "## Owed" "" "- Hear the save chime: try it $kind by hand. Owner: Bernardo, this lane." ""
+    expect "budget: a person's check $kind goes through" "$code" "$err"
+done
+HANDCHECK=""
+pr quick-fix "Lane: quick fix" "## Owed" "" '- "a return can never be lost": only checked against a fake, so I closed one signed in, mock run 2026-12-21: the rental stayed on the list. Owner: Claude, this lane.' ""
+expect "budget: Claude's own run, logged in the line, needs no Hand check section" "$code" "$err"
+pr quick-fix "Lane: quick fix" "## Owed" "" '- "a return can never be lost": only checked against a fake, so close one signed in by hand. Owner: Claude, this lane.' ""
+expect "budget: Claude's check with no logged run is blocked" "$([ $code -eq 2 ] && grep -Fq "gives Claude a check with no result" <<<"$err"; echo $?)" "exit $code: $err"
 HANDCHECK=$HC_OK
 
 # 4a. every Owed line names its owner and lane (U33)
@@ -258,7 +271,7 @@ promised() { # the SPEC's promise, then the real promise-check.sh on the committ
         for n in e2e build; do jq '.ranAt = "2099-01-02T00:00:00Z"' "$1/.atelier/floor/$n.json" >"$ROOT/t" && cp "$ROOT/t" "$1/.atelier/floor/$n.json"; done; }
 }
 keeps() { PREP=promised; pr logic "Lane: logic" "## Done when, proven" "$PROOF" "$@"; PREP=""; }
-HAND="- \"$LOST\": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane."
+HAND="- \"$LOST\": only checked against a fake, so I closed one signed in, mock run 2026-12-16: it stayed. Owner: Claude, this lane."
 keeps "## Owed" "$HAND"
 expect "promise: one that holds, with its hand check owed, goes through" "$code" "$err"
 keeps
