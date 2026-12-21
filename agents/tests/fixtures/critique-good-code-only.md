@@ -34,7 +34,7 @@ A desk lead wants last month's returns in a spreadsheet and is afraid of sending
 | P3 Restraint is confidence | n/a | Code only. |
 | P4 Systems over one-offs | 4 | Reuses the fetch helper. |
 | P5 Warmth through detail | n/a | Code only. |
-| P6 What's possible shapes what's right | n/a | Code only. |
+| P6 What's possible shapes what's right | 4 | Reads every page the API offers. No hover styles in the diff. |
 
 ## Spec drift
 

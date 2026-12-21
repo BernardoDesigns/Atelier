@@ -316,7 +316,9 @@ validate_critique() {
     }
     sec == "Principle scores" && /^\| P[0-9]+ / {
       p++; s = cell($0)
-      if (code && $0 ~ /^\| P[1356] /) {
+      split($0, pa, "|"); split(trim(pa[2]), pw, " "); pid = pw[1]
+      if (pid != "P" p) fail("principle row " p " is " pid ", expected P" p)
+      if (code && pid ~ /^P(1|3|5)$/) {
         if (s != "n/a") fail("a code-only critique has no screen to judge, so this principle is n/a: " $0)
       } else if (s !~ /^[1-5]$/) fail("principle score out of range: " $0)
       else if (s + 0 < 3) lowp = 1
@@ -1300,6 +1302,17 @@ template_g11_row() {
     && grep -Fq '`n/a` is allowed on G11 only' "$CRITIQUE_TEMPLATE"
 }
 check "template: G1 to G11 and P1 to P6 rows"    template_gate_names
+p6_case() { # <sed script> <reason the validator must give>
+  local out t; t=$(mktemp); sed "$1" "$FIX/critique-good-clean-pass.md" > "$t"
+  out=$(bash "$HERE/check.sh" --validate-critique "$t"); local rc=$?; rm -f "$t"
+  [ $rc -ne 0 ] && printf '%s\n' "$out" | grep -Fq -- "$2"
+}
+check "validator: a doubled P5 row in place of P6 is refused by name" p6_case 's/^| P6 .*/| P5 Warmth through detail | 4 | Again. |/' "principle row 6 is P5, expected P6"
+check "validator: a made-up P7 row in place of P6 is refused by name" p6_case 's/^| P6 .*/| P7 Made up | 4 | No such principle. |/' "principle row 6 is P7, expected P6"
+check "validator: principle rows out of order are refused" p6_case 's/^| P2 /| QQ /; s/^| P3 /| P2 /; s/^| QQ /| P3 /' "principle row 2 is P3, expected P2"
+check "fixture: a real P6 finding with P6 at 2 validates, and only with Verdict: revise" \
+  bash -c 'bash "$0" --validate-critique "$1" && grep -q "^| P6 .* | 2 |" "$1" && grep -Fq "unreachable" "$1" \
+    && sed "s/^Verdict: revise/Verdict: pass/" "$1" > "$2" && bash "$0" --validate-critique "$2" | grep -Fq "a principle below 3 requires Verdict: revise"' "$HERE/check.sh" "$FIX/critique-good-p6.md" "$(mktemp)"
 check "fixture: a critique with five principle rows (no P6) is refused" \
   bash -c 't=$(mktemp); grep -v "^| P6 " "$1" > "$t"; out=$(bash "$0" --validate-critique "$t"); rc=$?; rm -f "$t"; [ $rc -ne 0 ] && printf "%s\n" "$out" | grep -Fq "expected 6 principle rows, found 5"' "$HERE/check.sh" "$FIX/critique-good.md"
 check "template: Motion section sits after Spec drift and before the Verdict line, with the table" template_motion_section
@@ -2679,12 +2692,13 @@ check "code-only: the logic lane critique holds" co ''
 check_not "code-only: the same critique is refused without the flag" validate_critique "$FIX/critique-good-code-only.md"
 check "code-only: a score on a screen gate is refused" co_bad 's/^| G6 Visual | n\/a/| G6 Visual | 4/' 'so G6 is n/a'
 check "code-only: a score on a screen principle is refused" co_bad 's/^\(| P1 .* | \)n\/a/\14/' 'so this principle is n/a'
-check "code-only: a score on P6 is refused" co_bad 's/^\(| P6 .* | \)n\/a/\14/' 'so this principle is n/a'
+check "code-only: P6 is scored from the diff, and n/a on it is refused" \
+  bash -c 'grep -q "^| P6 .* | [1-5] |" "$1" && sed "s/^\(| P6 [^|]*| \)[1-5]/\1n\/a/" "$1" > "$2" && ! out=$(bash "$0" --validate-critique "$2" --code-only) && printf "%s\n" "$out" | grep -Fq "principle score out of range"' "$HERE/check.sh" "$FIX/critique-good-code-only.md" "$STMP/co-p6.md"
 check "code-only: n/a on a code gate is refused" co_bad 's/^| G4 Tests | 3/| G4 Tests | n\/a/' 'n/a is allowed on G11 only'
 check "code-only: a screenshot is refused" co_bad 's/^   Diff: .*:52/   Screenshot: .atelier\/renders\/x\/a.light.sm.png/' 'cites Diff lines only'
 check "code-only: no Trace is refused" co_bad '/^## Trace/,/^Not traced/d' 'needs a Trace section'
 check "critic, template and builder know the logic lane" \
-  bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3, P5 and P6" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3, P5 and P6" "$2" \
+  bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$2" \
     && grep -Fq "in \`logic\` skip Render loop, Motion and Walk plan" "$3"' _ "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILDER"
 
 # ---- no em dashes, and rule-file mentions ------------------------------------

@@ -36,7 +36,7 @@ When nothing is wrong, not even a minor, the section is not left empty: its whol
 
 ## Rubric scores
 
-One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Scores are whole numbers from 1 to 5. G11 may instead be the literal `n/a` when the SPEC has no motion, including an older SPEC with no Motion to cover heading. `n/a` is allowed on G11 only. The one exception is a code-only review (the logic lane), where G5, G6, G10, G11, P1, P3, P5 and P6 are all `n/a`. A critique of a build whose SPEC and Critic predate G11 may stop at G10 and carry no Motion section.
+One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Scores are whole numbers from 1 to 5. G11 may instead be the literal `n/a` when the SPEC has no motion, including an older SPEC with no Motion to cover heading. `n/a` is allowed on G11 only. The one exception is a code-only review (the logic lane), where G5, G6, G10, G11, P1, P3 and P5 are all `n/a`, and P6 is scored from the diff. A critique of a build whose SPEC and Critic predate G11 may stop at G10 and carry no Motion section.
 
 | Gate | Score | Note |
 |---|---|---|
