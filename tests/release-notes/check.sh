@@ -100,6 +100,40 @@ fi
 printf '## [9.9.9] - 2026-01-01\n\nA summary. %s\n\n## [9.9.8] - 2026-01-01\n\nA summary.\n' "$OWED_LINE" >"$tmp"
 if owed_ok "$tmp" 9.9.9 && ! owed_ok "$tmp" 9.9.8; then pass=$((pass + 1)); else echo "FAIL: self-test, the owed line is found in its own section only"; fail=$((fail + 1)); fi
 
+# Model change (RELEASING.md, U51): from 2.10.0 on, a version's CHANGELOG section says in one line whether the
+# model behind an agent changed, and when it did, which benchmark ticket was rerun.
+model_ok() { # <changelog> <version>; prints why not
+  local lines
+  lines="$(awk -v v="## [$2]" 'index($0, v) == 1 {on=1; next} on && /^## /{exit} on' "$1" | grep -E '^(- )?Model change:' || true)"
+  if [[ -z "$lines" ]]; then echo "has no 'Model change:' line"; return 1; fi
+  if [[ "$(wc -l <<<"$lines")" -gt 1 ]]; then echo "has more than one 'Model change:' line"; return 1; fi
+  grep -qE 'Model change: none\.?[[:space:]]*$' <<<"$lines" && return 0
+  if grep -q '<[^<>]*>' <<<"$lines"; then echo "has a 'Model change:' line that still holds a <placeholder>"; return 1; fi
+  if ! grep -qiE '(^|[^a-z])reran .+:' <<<"$lines"; then echo "names a model change but no rerun ('; reran <ticket>: <result before and after>')"; return 1; fi
+}
+needs_model() { [[ "$(printf '%s\n2.10.0\n' "$1" | sort -V | head -1)" == "2.10.0" ]]; }
+for v in $versions; do
+  needs_model "$v" || continue
+  if why="$(model_ok "$changelog" "$v")"; then pass=$((pass + 1)); else
+    echo "FAIL: v$v $why (RELEASING.md, Model change). Accepts: 'Model change: none' or 'Model change: <agent> moved from <old> to <new>; reran <ticket>: <result before and after>' in the v$v section of CHANGELOG.md."
+    fail=$((fail + 1))
+  fi
+done
+try_model() { # <name> <ok|bad> <section body>
+  printf '## [9.9.9] - 2026-01-01\n\n%s\n\n## [9.9.8] - 2026-01-01\n\nModel change: none\n' "$3" >"$tmp"
+  local got=ok
+  model_ok "$tmp" 9.9.9 >/dev/null || got=bad
+  if [[ "$got" == "$2" ]]; then pass=$((pass + 1)); else echo "FAIL: self-test, $1"; fail=$((fail + 1)); fi
+}
+try_model "Model change: none passes" ok $'A summary.\n\nModel change: none'
+try_model "a change with its rerun passes" ok $'Model change: the Critic moved from Opus 5 to Opus 5.5; reran 04-destructive-confirm: 5 of 6 caught before, 6 of 6 after'
+try_model "no line fails, even when the next version has one" bad $'A summary.'
+try_model "a change with no rerun fails" bad $'Model change: the Critic moved from Opus 5 to Opus 5.5'
+try_model "a placeholder fails" bad $'Model change: <agent> moved; reran <ticket>: <result>'
+try_model "two lines fail" bad $'Model change: none\nModel change: none'
+if needs_model 2.9.0 || ! needs_model 2.10.0 || ! needs_model 2.11.0; then echo "FAIL: self-test, the model rule starts at 2.10.0"; fail=$((fail + 1)); else pass=$((pass + 1)); fi
+if grep -q 'Model change (U51)' "$root/RELEASING.md"; then pass=$((pass + 1)); else echo "FAIL: RELEASING.md has no Model change step (U51)"; fail=$((fail + 1)); fi
+
 # House style: no em dashes in the release notes.
 if grep -q '—' <<<"$notes"; then
   echo "FAIL: the release notes contain an em dash"
