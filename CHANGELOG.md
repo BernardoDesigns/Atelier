@@ -9,21 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Every sketch round starts from a named person and the way they come in (second of three v2.10.0 PRs, U49). The SPEC interview already asked who the user is, but the sketch round runs first and asked nothing about the person. Canon's S4b-2b pick turned on exactly this: "a user has to sign in first before they ever see a ask question box". Now:
+- Every sketch round starts from a named person and the way they come in (v2.10.0, U49). The SPEC interview already asked who the user is, but the sketch round runs first and asked nothing about the person. Canon's S4b-2b pick turned on exactly this: "a user has to sign in first before they ever see a ask question box". Now:
   - `sketch.md` opens its Inputs with `User:`, a real person and their situation, and `Arrives from:`, the link, page or state they come from and whether they are signed in.
   - `guardrails/sketch-check.py` refuses a sketch without both, a `User:` that is just "users" (or "people", "customers" and the like), one under four words, or an arrival that doesn't say whether they are signed in.
   - The first frame of every option shows that arrival.
   - A SPEC whose `Sketch:` line names a folder carries both lines into User and core tension, and the spec gate refuses it without them or when they differ from the sketch's word for word.
+- The SPEC says how anything that comes and goes behaves (v2.10.0, U50). A design file shows a toast or a dialog, but not how it leaves, how long it stays or whether it buzzes, so the Builder guessed.
+  - For every acceptance criterion that names a toast, snackbar, sheet, dialog, modal or popover, the spec interview asks three things out loud and writes them indented under it: `Dismissed by:` (tap outside, swipe, Escape, a button), `Stays:` (seconds, or `until` the person acts) and `Haptic:` (the action that buzzes on a touch device, or `none` with a reason).
+  - The spec gate refuses a new SPEC with such an element that lacks any of the three, a `Stays:` with neither seconds nor `until`, or a `Haptic: none` with no reason. An older SPEC still builds.
+  - `spec_gate.py --behavior <SPEC>` prints the lines, with `Stays:` as seconds, and `templates/behavior.mjs` is the test the Builder copies: still there just before the stated time, gone just after, and closed by each way out the SPEC names.
 
 ### Changed
 
-- The trap ledger is split by area, and the size rule has its own page (first of three v2.10.0 PRs, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
+- The trap ledger is split by area, and the size rule has its own page (v2.10.0, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
   - `failures.md` is an index: one line per trap, `- F<n> <Name> | <page> | <status>`, plus the list of pages.
   - The 103 traps sit on eight pages under `failures/`: motion, focus and input, layout and type, state and copy, testing, environment, design system, and process. Numbers, wording and statuses are unchanged.
   - The Builder and the Critic read the index every time and open only the pages for the areas the SPEC touches. `/wrap` files a new trap on its page and adds its index line in the same change.
   - The taste review check fails when a trap is missing from the index, sits on no page or on two, or when its index line and its page disagree on name, page or status. `/taste-review` keys don't change (`failures.md#F<n>`), and a learning PR may touch the pages.
   - The Size section of `disciplines/spec-writing.md` moved to `disciplines/size.md`, so the Builder reads 5 KB instead of 45 KB for one rule. Every pointer now names the new page.
-- The reach check is rebuilt, and on by default (third of three v2.10.0 PRs, U47). On December 19 it was replayed on four portfolio bugs and caught none: three of them only show after a click in the real editor, and the fourth hid in a strip it counted as reachable. Now the render also clicks (`render/src/probe.mjs`):
+- The reach check is rebuilt, and on by default (v2.10.0, U47). On December 19 it was replayed on four portfolio bugs and caught none: three of them only show after a click in the real editor, and the fourth hid in a strip it counted as reachable. Now the render also clicks (`render/src/probe.mjs`):
   - `dead`: a control that, clicked once by a pointer, changes nothing on the page, sends nothing and goes nowhere. The header summary's Duplicate and Delete before portfolio PR 212.
   - `lost`: a control drawn under something else that offers Delete from the keyboard, while a pointer clicking where it is drawn lands on what sits on top and gets no Delete. The text block before portfolio PR 210.
   - `strips`: a strip with its scrollbar turned off hides controls past its edge, and nothing drawn beside it moves it. The phone edit bar hiding Page before portfolio PR 199.
@@ -39,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | A trap index plus area pages, read by area (U48) | One `failures.md` read whole by the Builder and the Critic on every build | Seeded case in the suites (a motion piece with a keyboard-dismissed surface): 19,197 bytes read instead of 59,515 for the whole ledger (49,838 before the split), with all 6 of its known traps on the pages it loads. Not tested on a real build: whether an agent picks the right areas is the next Canon build's first test | One index line per new trap, kept in step with its page by the check |
 | `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
 | The reach check clicks: dead controls, a removal a pointer loses, a strip with no way past its edge, a dropped site frame (U47) | Read the screenshots, and the owner finds it on the live site | won: on the December 19 replay set, run against the real portfolio editor at the four commits before each fix and the four after (two phone Storybooks for PR 199), it flagged all four bugs before their fixes and none of them after. Not tested on a build that isn't one of these four, so how often it cries wolf on new work is the next Canon build's question | About a second per control that does something, at one width. Two to three minutes per real-app plan of two states, four and a half minutes for 25 stories at three widths |
+| The SPEC states how a toast, sheet or dialog is dismissed, how long it stays and its haptic, and a copied test holds it (U50) | The Builder picks a timeout and a way out, and the owner finds out on a device | not tested on a real build. In the suites, the gate refuses each of 4 planted gaps, and the test pattern passes a toast built to its SPEC and names both planted breaks (6 seconds instead of 4, Escape ignored) | Three lines per element in the interview, one test per element |
 
 ## [2.9.0] - 2026-12-19
 

@@ -375,6 +375,39 @@ check("U49: with both lines it passes, and with only one it names the other",
       and spec_gate(with_arrival(fix, arrives="").replace(SKETCH, "Sketch: docs/sketches/edit-bar/\n"))
       == ["User and core tension: a SPEC built from a sketch carries its 'Arrives from:' line over, once"])
 check("U49: a SPEC with Sketch: none owes neither line", spec_gate(fix) == [])
+
+# U50: a toast, sheet or dialog in the criteria says how it goes, how long it stays and its haptic.
+TOAST = "- [ ] A saved change shows a toast that says Saved.\n"
+TOAST_LINES = "  Dismissed by: swipe down, or the Close button\n  Stays: 4 seconds, or until hovered\n  Haptic: none, it confirms a change the person just made\n"
+def with_toast(lines=TOAST_LINES, crit=TOAST):
+    anchor = "- [ ] Toggling a category saves without a page reload.\n"
+    assert anchor in fix
+    return fix.replace(anchor, anchor + crit + lines, 1)
+need = lambda text: [p for p in spec_gate(text) if p.startswith("Acceptance criteria:")]
+check("U50: a toast with no behavior lines is refused, one line for each of the three",
+      len(need(with_toast(""))) == 3 and all("Saved" in p for p in need(with_toast(""))))
+check("U50: with all three it passes", spec_gate(with_toast()) == [])
+for label, lines, want in [
+    ("a Stays line with neither seconds nor until", TOAST_LINES.replace("4 seconds, or until hovered", "a short while"), "says neither seconds nor 'until'"),
+    ("Haptic: none with no reason", TOAST_LINES.replace(", it confirms a change the person just made", ""), "needs a reason"),
+    ("a placeholder left in", TOAST_LINES.replace("swipe down, or the Close button", "<how>"), "needs a real answer"),
+    ("two Stays lines", TOAST_LINES + "  Stays: 6 seconds\n", "needs one 'Stays:' line"),
+]:
+    check("U50: refused, " + label, any(want in p for p in need(with_toast(lines))), str(need(with_toast(lines))))
+for crit in ("- [ ] Delete opens a dialog that names the item.\n", "- [ ] On a phone the filters open in a bottom sheet.\n",
+             "- [ ] The share button opens a popover.\n"):
+    check("U50: a dialog, a sheet or a popover owes the lines too: " + crit.strip(), len(need(with_toast("", crit))) == 3)
+check("U50: a quoted label or a file in backticks is not an element",
+      need(with_toast("", '- [ ] The button reads "Open dialog" and its code lives in `toast.tsx`.\n')) == [])
+check("U50: an older SPEC (before promises) is not held to it",
+      not [p for p in spec_gate(with_toast(""), need_promises=False) if "Dismissed by" in p])
+check("U50: Stays reads as seconds for a test, and until as none",
+      g.stays_seconds("4 seconds, or until hovered") == 4.0 and g.stays_seconds("800 ms") == 0.8
+      and g.stays_seconds("until the person acts") is None)
+check("U50: the interview asks the three questions out loud, and the template and refusal rule name the lines",
+      "Dismissed by:" in skill and "Stays:" in skill and "Haptic:" in skill and "U50" in skill
+      and "No SPEC.md is written while a toast, sheet or dialog" in skill
+      and "Dismissed by:" in read(tpl_p))
 for label, line, want in [
     ("a picked sketch's folder", "Sketch: docs/sketches/edit-bar/\n", None),
     ("the folder with no trailing slash", "Sketch: docs/sketches/edit-bar\n", None),
