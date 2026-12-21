@@ -51,6 +51,7 @@ Rules:
 
 - A finding with no token is not dropped. It gets no fix, and it is listed in the PR description under "Not addressed". An assumption with no token counts as right.
 - An unknown id, a repeated id, an unknown word or an empty line is unparseable. Ask once for the line again. Do not guess.
+- When the user hands the verdicts to you instead ("you decide", "you have the context"), that is not unparseable: decide each one, and mark it (U57). Its `Verdict:` line in `.atelier/assumptions.md` ends `, Claude's call`, as in `- Verdict: right, Claude's call`, and the PR body carries one line for the handover, naming every id you decided: `Claude's call: A1 to A4 right, 2 fix. Handed over: "<the user's words>"`. The PR gate blocks a Claude's call verdict with no such line, and the paperwork check blocks a `Claude's call:` line that doesn't quote the user. The call stays visible in the PR. No later card asks about it.
 
 Example: `1 fix, 2 disagree, 3 later, A2 wrong` gives these actions, in this order:
 

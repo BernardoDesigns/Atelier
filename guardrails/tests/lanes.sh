@@ -150,6 +150,17 @@ expect "wrap: none to offer needs a reason" "$([ $code -eq 2 ] && grep -q "no Le
 LESSONS=""; ASSUMED=$'## A1\n- Verdict:'; pr quick-fix "Lane: quick fix"
 expect "wrap: a quick fix owes neither" "$code" "$err"
 LESSONS="Lessons: none to offer, nothing new came up"; ASSUMED=""
+# 4a-01. a verdict handed to Claude is marked in the PR (U57)
+ASSUMED=$'## A1\n- Choice: rows sort by date\n- Verdict: right, Claude\'s call\n\n## A2\n- Choice: 50 rows a page\n- Verdict: right'
+CALL=$'Claude\'s call: A1 right. Handed over: "you should have all the context by now"'
+pr logic "Lane: logic" "## Done when, proven" "$PROOF" "$CALL"
+expect "call: a verdict handed to Claude, marked in the body with the owner's words, goes through" "$code" "$err"
+pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "call: a verdict handed to Claude with no Claude's call line naming it is blocked, with the line to add" "$([ $code -eq 2 ] && grep -Fq -- "- wrap: A1's verdict is Claude's call, and the body has no 'Claude's call:' line naming A1." <<<"$err"; echo $?)" "exit $code: $err"
+pr logic "Lane: logic" "## Done when, proven" "$PROOF" "Claude's call: A1 right."
+expect "call: a Claude's call line that doesn't quote the owner is blocked" "$([ $code -eq 2 ] && grep -Fq -- "doesn't quote what the owner said when they handed it over: Claude's call: A1 right." <<<"$err"; echo $?)" "exit $code: $err"
+ASSUMED=""; pr logic "Lane: logic" "## Done when, proven" "$PROOF" $'Claude\'s call: went past the 350-line stop line at 377 lines. Handed over: "keep going, I trust you"'
+expect "call: a stop line handed to Claude, marked with the owner's words, goes through" "$code" "$err"
 
 # 4a-00. a hand check handed to the owner was run first by Claude, from a named state, with a tab on every step (U42)
 OWE_HAND='- "a return can never be lost": only checked against a fake, so close one on a real phone at the live desk by hand. Owner: Bernardo, this lane.'

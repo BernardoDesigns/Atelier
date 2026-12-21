@@ -247,7 +247,7 @@ def paperwork(body):
     return q.returncode, q.stdout + q.stderr
 
 
-for body in ("full", "full-owed-none"):
+for body in ("full", "full-owed-none", "full-claudes-call"):
     code, out = paperwork(body)
     check("paperwork: %s passes" % body, code == 0 and "paperwork: ok" in out, out)
 for body, want in [("bad-no-lane", "- lane: no line that names the lane"),
@@ -256,6 +256,7 @@ for body, want in [("bad-no-lane", "- lane: no line that names the lane"),
                    ("bad-owed-no-owner", "doesn't say who owes it: - The cms field for the summary width."),
                    ("bad-owed-no-owner", "doesn't say who owes it: - Check the dark theme. Owner: someone, this lane."),
                    ("bad-no-floor", "- floor: no '## Floor' section"),
+                   ("bad-call-no-quote", "doesn't quote what the owner said when they handed it over: Claude's call: went past the stop line at 377 lines."),
                    ("bad-floor-unfilled", "- floor: Gate e2e: the line still holds a <placeholder>."),
                    ("bad-floor-unfilled", "- floor: Throwaway content: a none needs its reason"),
                    ("bad-floor-unfilled", "- floor: Carry: no line under '## Floor'")]:
