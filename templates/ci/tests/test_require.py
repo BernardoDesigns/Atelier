@@ -25,10 +25,12 @@ def check(name, ok, detail=""):
         print("FAIL  %s%s" % (name, ("\n      " + detail) if detail else ""))
 
 
-def world(rulesets=(), ran=("checks ok", "paperwork", "checks"), refuse_writes=False):
+def world(rulesets=(), ran=("checks ok", "checks"), pr_ran=("paperwork",), refuse_writes=False):
     d = tempfile.mkdtemp(prefix="fake-gh-")
     answers = {"repos/%s" % R: {"default_branch": "main"},
                "repos/%s/commits/main/check-runs" % R: {"check_runs": [{"name": n} for n in ran]},
+               "repos/%s/pulls" % R: [{"head": {"sha": "abc123"}}],
+               "repos/%s/commits/abc123/check-runs" % R: {"check_runs": [{"name": n} for n in pr_ran]},
                "repos/%s/rulesets" % R: [{"id": rs["id"], "target": rs["target"]} for rs in rulesets]}
     for rs in rulesets:
         answers["repos/%s/rulesets/%d" % (R, rs["id"])] = rs
@@ -88,9 +90,9 @@ done = dict(OLD, rules=[{"type": "required_status_checks", "parameters": {"requi
 code, out, calls = run(world([done]), "--yes")
 check("both already required: nothing written, exit 0", code == 0 and not writes(calls) and "Nothing to do." in out, out)
 
-code, out, calls = run(world([OLD], ran=("checks ok",)), "--yes")
-check("a check that never ran on the branch is refused, even with yes",
-      code == 1 and not writes(calls) and '"paperwork" never ran on main' in out and "Accepts:" in out, out)
+code, out, calls = run(world([OLD], pr_ran=()), "--yes")
+check("a check that never ran on the branch or its last PRs is refused, even with yes",
+      code == 1 and not writes(calls) and '"paperwork" never ran on main or its last PRs' in out and "Accepts:" in out, out)
 
 off = dict(OLD, id=8, enforcement="disabled")
 code, out, calls = run(world([off]), "--yes")

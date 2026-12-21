@@ -60,11 +60,17 @@ def targets(rs, branch, default):
 
 def plan(repo, branch):
     default = gh("repos/%s" % repo)["default_branch"]
-    ran = {c["name"] for c in gh("repos/%s/commits/%s/check-runs?per_page=100" % (repo, branch))["check_runs"]}
+    # "paperwork" runs on PRs only, so look at the branch's head and the last few PRs into it.
+    heads = [branch] + [p["head"]["sha"] for p in
+                        gh("repos/%s/pulls?state=all&base=%s&per_page=5" % (repo, branch)) or []]
+    ran = set()
+    for ref in heads:
+        ran |= {c["name"] for c in gh("repos/%s/commits/%s/check-runs?per_page=100" % (repo, ref))["check_runs"]}
     missing = [c for c in CHECKS if c not in ran]
     if missing:
-        raise Refuse("%s never ran on %s, so GitHub would wait for it forever. Merge one PR with the kit's "
-                     "workflows first, then run this again." % (" and ".join('"%s"' % c for c in missing), branch))
+        raise Refuse("%s never ran on %s or its last PRs, so GitHub would wait for it forever. Merge one PR "
+                     "with the kit's workflows first, then run this again."
+                     % (" and ".join('"%s"' % c for c in missing), branch))
     found = None
     for summary in gh("repos/%s/rulesets?per_page=100" % repo) or []:
         if summary.get("target") != "branch":

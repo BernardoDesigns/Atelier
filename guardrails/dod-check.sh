@@ -1038,6 +1038,21 @@ _dod_wrapup() { # <cwd> <body>
         [ -z "$empty" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - wrap: $empty in .atelier/assumptions.md $( [ "${empty#*,}" = "$empty" ] && echo has || echo have) no verdict. Ask the owner for each one (/wrap step 3) and write the answer on its '- Verdict:' line."
     fi
+    # U57: a verdict the owner handed to Claude says so in assumptions.md ("- Verdict: right, Claude's call")
+    # and gets its own "Claude's call:" line in the body, quoting the words that handed it over.
+    local calls id bad
+    if [ -f "$a/assumptions.md" ]; then
+        calls=$(awk '/^## A[0-9]+[[:space:]]*$/ { id = $2; next } /^## / { id = ""; next }
+            id != "" && /^- Verdict:/ && tolower($0) ~ /claude.s call/ { print id }' "$a/assumptions.md")
+        for id in $calls; do
+            printf '%s\n' "$2" | tr -d '\r' | grep -E "^Claude[’']s call:" | grep -Eq "(^|[^A-Za-z0-9])$id([^0-9]|$)" || PR_BODY_MISSING="$PR_BODY_MISSING
+- wrap: $id's verdict is Claude's call, and the body has no 'Claude's call:' line naming $id. Add: Claude's call: $id <right or wrong>. Handed over: \"<the owner's words>\""
+        done
+    fi
+    while IFS= read -r bad; do
+        [ -n "$bad" ] && PR_BODY_MISSING="$PR_BODY_MISSING
+- pr body: this line doesn't quote what the owner said when they handed it over: $bad. Write it as: Claude's call: <what Claude decided>. Handed over: \"<the owner's words>\""
+    done <<<"$(dod_bad_calls "$2")"
     printf '%s\n' "$2" | grep -Eq "$LESSONS_RE" || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: no Lessons line, so nothing says this build's lessons were offered to Atelier. Offer them (/wrap step 4), then add one line: Lessons: offered <n> on <yyyy-mm-dd>, or Lessons: none to offer, <why, three words or more>."
 }

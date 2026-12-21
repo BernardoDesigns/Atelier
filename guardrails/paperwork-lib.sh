@@ -69,6 +69,15 @@ dod_floor_paper() { # <name> <what the line says>
 # The paperwork every PR carries, going by the body's words alone. Sets PAPERWORK_MISSING to one
 # line per problem. What it cannot see: whether the lane is the one the build was opened in, and
 # whether a command a floor line names was run. The PR gate checks both on the machine that built it.
+# U57: a verdict or a stop line the owner handed to Claude is marked in the PR body, one line each:
+#   Claude's call: <what Claude decided>. Handed over: "<the owner's words>"
+# so the call shows where it was made. Prints each "Claude's call:" line that doesn't quote the
+# owner's words, one per line.
+DOD_CALL_RE="^Claude[’']s call: .*[^[:space:]].* Handed over: [\"“].*[^[:space:]].*[\"”]\\.?[[:space:]]*$"
+dod_bad_calls() { # <body>
+    printf '%s\n' "$1" | tr -d '\r' | grep -E "^Claude[’']s call:" | grep -Ev "$DOD_CALL_RE"
+}
+
 dod_paperwork() { # <body>
     local body lane line sec name key why
     PAPERWORK_MISSING=""
@@ -96,5 +105,9 @@ dod_paperwork() { # <body>
 - floor: $name: $why."
         done <<<"$DOD_FLOOR_LINES"
     fi
+    while IFS= read -r line; do
+        [ -n "$line" ] && PAPERWORK_MISSING="$PAPERWORK_MISSING
+- claude's call: this line doesn't quote what the owner said when they handed it over: $line. Write it as: Claude's call: <what Claude decided>. Handed over: \"<the owner's words>\""
+    done <<<"$(dod_bad_calls "$body")"
     PAPERWORK_MISSING=$(printf '%s\n' "$PAPERWORK_MISSING" | sed '/^$/d')
 }
