@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Behavior fixture</title>
+<button id="save">Save</button>
+<div role="status" id="toast" hidden>Saved <button id="close">Close</button></div>
+<script>
+  // ?slow keeps the toast 6 seconds and ignores Escape: the planted break.
+  const slow = location.search.includes('slow');
+  const toast = document.getElementById('toast');
+  let timer;
+  const hide = () => { toast.hidden = true; clearTimeout(timer); };
+  document.getElementById('save').onclick = () => { toast.hidden = false; clearTimeout(timer); timer = setTimeout(hide, slow ? 6000 : 4000); };
+  document.getElementById('close').onclick = hide;
+  if (!slow) addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+</script>

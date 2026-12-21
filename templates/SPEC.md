@@ -44,7 +44,8 @@ Promises:
 A line that rests on a design standard carries the Patterns Library line that backs it, indented under it, for example:
 - [ ] Every control on the phone layout has a tap area of at least 44 × 44 pt.
   Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07
-The gate checks the entry, the value, the source and the date. A value no entry covers says "not from the library" on the criterion. -->
+The gate checks the entry, the value, the source and the date. A value no entry covers says "not from the library" on the criterion.
+A criterion with something that comes and goes (a toast, a sheet, a dialog, a popover) carries three lines indented under it (U50): "Dismissed by:" (tap outside, swipe, Escape, a button), "Stays:" (seconds, or "until" the person acts) and "Haptic:" (the action that buzzes on a touch device, or "none" and why). The gate refuses a new SPEC without them. -->
 
 - [ ] 
 

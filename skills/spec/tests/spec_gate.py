@@ -254,6 +254,60 @@ def done_when_gate(body):
     return []
 
 
+# U50: what a design file won't say about an element that comes and goes. A criterion that names one
+# carries three lines indented under it: how it is dismissed, how long it stays, and its haptic.
+TRANSIENT_RE = re.compile(r"\b(toasts?|snackbars?|(?:bottom |side )?sheets?|dialogs?|modals?|popovers?)\b", re.I)
+BEHAVIOR_LINES = ("Dismissed by:", "Stays:", "Haptic:")
+STAYS_RE = re.compile(r"(?P<n>\d+(?:\.\d+)?) ?(?P<unit>ms|s|seconds?)\b|until\b", re.I)
+
+
+def behavior(body):
+    """[(criterion, {line: answer})] for each Acceptance criteria line that names a toast, sheet or dialog,
+    with the indented lines under it. Words in backticks or quotes (a label, a file name) don't count."""
+    out, cur = [], None
+    for l in body.get("Acceptance criteria", []):
+        if re.match(r"- ", l):
+            words = re.sub(r"`[^`]*`|\"[^\"]*\"", "", l)
+            cur = (l.strip(), {}) if TRANSIENT_RE.search(words) else None
+            if cur:
+                out.append(cur)
+        elif cur and l.startswith((" ", "\t")):
+            s = l.strip()
+            for head in BEHAVIOR_LINES:
+                if s.startswith(head):
+                    cur[1].setdefault(head, []).append(s[len(head):].strip())
+    return out
+
+
+def stays_seconds(answer):
+    """A Stays: answer in seconds, or None when it stays until acted on."""
+    m = STAYS_RE.search(answer or "")
+    if not m or not m.group("n"):
+        return None
+    return float(m.group("n")) / (1000 if m.group("unit").lower() == "ms" else 1)
+
+
+def behavior_gate(body):
+    """U50: every toast, sheet or dialog in the criteria says how it is dismissed, how long it stays
+    (seconds, or until acted on) and its haptic on touch devices (an action, or none with a reason)."""
+    problems = []
+    for crit, got in behavior(body):
+        short = crit[:70]
+        for head, ask in (("Dismissed by:", "how it goes (tap outside, swipe, Escape, a button)"),
+                          ("Stays:", "how long it stays, in seconds, or 'until <acted on>'"),
+                          ("Haptic:", "which actions buzz on a touch device, or 'none, <why>'")):
+            answers = got.get(head, [])
+            if len(answers) != 1:
+                problems.append(f"Acceptance criteria: '{short}' needs one '{head}' line indented under it: {ask}")
+            elif not answers[0] or "<" in answers[0]:
+                problems.append(f"Acceptance criteria: the '{head}' line under '{short}' needs a real answer")
+            elif head == "Stays:" and not STAYS_RE.search(answers[0]):
+                problems.append(f"Acceptance criteria: 'Stays: {answers[0]}' under '{short}' says neither seconds nor 'until'")
+            elif head == "Haptic:" and answers[0].lower().startswith("none") and not real_reason(answers[0][5:]):
+                problems.append(f"Acceptance criteria: 'Haptic: none' under '{short}' needs a reason, three words or more")
+    return problems
+
+
 PROMISES_NONE = "Promises: none, on the user's say-so"
 
 
@@ -702,6 +756,7 @@ def spec_gate(text, need_promises=True):
             missing.extend(arrival_gate(body))
         missing.extend(visible_gate(body))
         missing.extend(state_questions(body))
+        missing.extend(behavior_gate(body))
     missing.extend(library_gate(body))
     missing.extend(approvals(text)[0])
     return missing
@@ -804,9 +859,16 @@ def main(argv):
         with open(argv[2], encoding="utf-8") as f:
             print(json.dumps(promise_checks(sections(f.read())[1])[1]))
         return 0
+    if len(argv) == 3 and argv[1] == "--behavior" and os.path.isfile(argv[2]):
+        # U50: what a test of a toast, sheet or dialog reads (stays_seconds is null for "until").
+        with open(argv[2], encoding="utf-8") as f:
+            got = behavior(sections(f.read())[1])
+        print(json.dumps([{"criterion": c, **{k[:-1].lower().replace(" ", "_"): v[0] for k, v in a.items() if v},
+                           "seconds": stays_seconds((a.get("Stays:") or [""])[0])} for c, a in got]))
+        return 0
     if len(argv) != 2 or not os.path.isfile(argv[1]):
-        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
-        print("Accepts: one of those four forms, with a SPEC file that is there.")
+        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --behavior <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
+        print("Accepts: one of those five forms, with a SPEC file that is there.")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()
