@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The kill-lines parser reads a plain pick instead of refusing it (v2.10.0, found in Canon's S2 sketch round, 2026-12-21). It refused three replies whose meaning was plain: "I like opt 2 but ...", "My choice is opt-2 with using color ...", and a pick that shared a line with other talk.
+  - A pick may open with `I like` or `I prefer` as well, name `opt 2` or `option 2`, give its reason after `because`, `since`, `as`, `with`, `but` or a dash, and sit inside a longer line.
+  - When a reply is still refused and one option is named with a reason after it, the parser prints `Would record, with --loose:` and the exact lines, and the runner asks the owner `record this?`. Only on a yes does it run again with `--loose`. Nothing is recorded without the owner seeing it.
+
 - The design principles are six everywhere (v2.10.0). `/eames` has designed to six since #187, but the Critic still graded five, so "What's possible shapes what's right" was never checked. Now:
   - `quality.md` has a P6 row, in Eames's words ("Know what the medium can actually do before judging what belongs."), as a `draft` for `/taste-review`, and G10 asks for P1 to P6. P1 to P5 and the gates keep their meaning.
   - The Critic scores P6 from the shots and the diff. T51 (cut a control that can't work in a context) and T46 (hover styles behind a hover query) hang off it, and an `unreachable` or `probe` entry in the render manifest is evidence for it. A code-only review scores P6 too, because T46 is a diff check; P1, P3 and P5 stay `n/a` there.

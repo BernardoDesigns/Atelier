@@ -1884,6 +1884,27 @@ check "kill lines: a line that names an option and does not parse is never talk"
 check "kill lines: a reply that is all talk is refused as before" kill_fails "$FIX/kill-bad-talk-only.txt" "unparseable token: 'ok back to the editor fix"
 check "kill lines: --partial records nothing from a pick whose reason may be cut short" \
   kill_partial_matches "$FIX/kill-partial-pick-wrapped.txt" "$FIX/kill-partial-pick-wrapped.expected"
+# Canon's S2 sketch round (2026-12-21): plain picks the parser used to refuse.
+kill_would_record() { # a refusal that --loose could read shows the exact lines and asks before recording
+  local err
+  # shellcheck disable=SC2086
+  err=$(KILL_DATE=2026-12-01 bash "$PK" --file "$1" $KILL_IDS 2>&1 >/dev/null) && return 1
+  printf '%s\n' "$err" | grep -Fxq "Would record, with --loose:" \
+    && printf '%s\n' "$err" | grep -Fxq -- "- opt-2 | kept" \
+    && printf '%s\n' "$err" | grep -Fq "record this?"
+}
+check "kill lines: a pick with no lead phrase is refused, but shows what --loose would record and asks first" \
+  kill_would_record "$FIX/kill-bad-pick-no-lead.txt"
+kill_loose_reads() {
+  local got
+  # shellcheck disable=SC2086
+  got=$(KILL_DATE=2026-12-01 bash "$PK" --loose --file "$1" $KILL_IDS) || return 1
+  printf '%s\n' "$got" | grep -Fxq -- "- opt-2 | kept" \
+    && printf '%s\n' "$got" | grep -Fxq -- "- opt-1 | killed | the panes scan faster for me | 2026-12-01"
+}
+check "kill lines: on the owner's yes, --loose records the pick named with a dash" kill_loose_reads "$FIX/kill-bad-pick-no-lead.txt"
+check "kill lines: --loose still refuses a pick with no reason" \
+  bash -c '! KILL_DATE=2026-12-01 bash "$0" --loose --file "$1" opt-1 opt-2 opt-3 opt-4 >/dev/null 2>&1' "$PK" "$FIX/kill-bad-pick-no-reason.txt"
 check "kill lines: an explicit kill beside a pick keeps its own reason" \
   bash -c 'grep -Fxq -- "- opt-4 | killed | three columns is one too many | 2026-12-01" "$1"' _ "$FIX/kill-good-pick-going-with.expected"
 
