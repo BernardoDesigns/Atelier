@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way. This file changes nothing: no trap is retired, edited or renumbered here. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53). This file changes nothing: no trap is retired, edited or renumbered here. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -120,6 +120,19 @@ Of the 52 script traps, 6 look at least half answered by a check that already sh
 | F101 Checking the page right after a faked reload | judgment | What only the new page does is particular to each page | |
 | F102 A capture-phase fake navigation that runs first | script | The pattern is in the code | Diff scan: an `addEventListener('click', ..., true)` or `{ capture: true }` handler that changes location or history. Rough |
 | F103 Text a hidden popover also holds | judgment | Which text a popover repeats is particular to the page. One build can scope its checks to the card | |
+| F104 Back hands a page its old props | script | Whether a test presses Back is in the test file | Scan e2e tests touching a server-rendered page that changes data for a `goBack()` call. Rough |
+| F105 A refresh under someone typing | script | The call and the field are both in the code | Diff scan: `router.refresh()` in a component that also renders an input or textarea. Rough |
+| F106 A render prop the library treats as a component | script | An inline function passed to a named prop is in the diff | Diff scan: an arrow function written inline as `render=` on `HeaderContainer` (and any other component the host lists). Rough |
+| F107 A play function that throws and still passes | script | A console error is a fact the browser test can see | Render: a story whose console logs an error fails, with the error text |
+| F108 A late arrival's message with stale numbers | judgment | Which message goes with which arrival is particular to the page |  |
+| F109 A new API route that only fails in the running app | judgment | Calling a route on a live server needs a server and a sign-in the scripts don't have |  |
+| F110 A fake clock timing out on real files | script | A fake clock and a file read are both in the test file | Scan tests that call a fake-clock API and also read from disk for a step-count loop with no real-time limit. Rough |
+| F111 WebKit run on Linux stands in for Safari | script | The runner a job uses is in the workflow file | CI kit: a WebKit job not on a `macos-` runner warns. Rough |
+| F112 Filming where requests are rate limited | script | A 429 is a status code | Shipped in v2.10.0 (U56): a render or film that gets a 429 warns `Tool failure:` and logs it to `.atelier/tool-bugs.md`. Ready to retire once its taste review is done |
+| F113 A size change checked in one state | judgment | Which states a component shows in is a read of the product |  |
+| F114 A library nav width kept without measuring | script | Whether a label fits is a measurement | Render: text inside a nav element that wraps or overflows its box. Rough |
+| F115 A dev server started with real keys for a hand check | script | Whether a file was copied and what the first answer says are both facts | Hand check record: the first answer of the run says `model: mock`, and the build's worktree has no `.env.local`. Rough |
+| F116 A known limit offered without its worst case | judgment | Whether a number was worked out honestly is a read |  |
 
 ## What this does not say
 

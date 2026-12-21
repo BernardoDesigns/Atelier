@@ -137,3 +137,19 @@ Shows up as: Small type in that state falls under 4.5:1, and axe does not see it
 Instead: Give the dimmed state as the lowest strength the direction allows for text, and compute the contrast from the tokens before the build.
 Source: wrap:2026-12-16 (my generalisation)
 Status: draft
+
+### F113
+Name: A size change checked in one state
+Trap: A build changes a component's size and checks it in the one state and width it was asked about.
+Shows up as: The new size breaks the component in another state (loading, error, long text) or at a narrow width nobody opened.
+Instead: When a size changes, list every state and breakpoint the component shows in, check each, and test the narrowest one.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft
+
+### F114
+Name: A library nav width kept without measuring
+Trap: A build keeps a component library's default width for a side nav or menu.
+Shows up as: The longest label wraps or is cut off, often only in one language or with one real name.
+Instead: Before keeping the default, measure the longest real label at the default width and size the nav from it.
+Source: wrap:2026-12-21 (my generalisation)
+Status: draft

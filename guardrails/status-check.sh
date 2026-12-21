@@ -11,7 +11,9 @@
 #   - an ## Owed line that doesn't end "Owner: <who>, <lane> lane.", or one addressed to another
 #     lane than this file's (its title says which: "# Atelier status, cms lane");
 #   - sections other than ## Next, ## Owed, ## Decisions, ## Splits, in that order;
-#   - a ## Next that is not exactly one line.
+#   - a ## Next that is not exactly one line;
+#   - an ## Owed line that hands a lesson to the Atelier project ("goes to the Atelier project",
+#     "carry it to Atelier"): the audit carries kept findings now (U53).
 # Prints "status: ok", or one "status: <problem>" line each and exits 1.
 # Tests: bash agents/tests/check.sh (the status-check cases).
 
@@ -41,6 +43,8 @@ BEGIN { want = "Next|Owed|Decisions|Splits"; nh = 0; nbad = 0 }
     heads = heads (nh++ ? "|" : "") h; sec = h; next
   }
   if (sec == "Next" && line !~ /^[ \t]*$/) nextn++
+  if (sec == "Owed" && (low ~ /atelier (project|repo)/ || low ~ /(go|goes|carry|take|send|bring|move|port)[a-z]* (it |them |this |these |the [a-z]+ )?(in)?to (the )?atelier([^a-z-]|$)/))
+    bad("line " NR ": \"" line "\" hands a lesson to the Atelier project. Drop it: the next audit carries every finding marked Kept by the owner into Atelier (U53).")
 }
 END {
   if (kept > 40) bad("the file has " kept " lines outside ## Owed; keep it to 40 or fewer.")
@@ -67,6 +71,6 @@ if [ "$code" -eq 0 ]; then
     echo "status: ok"
 else
     printf '%s\n' "$out"
-    echo "Accepts: ## Next (one line), ## Owed, ## Decisions and ## Splits in that order, 40 lines or fewer outside ## Owed, no commit hash, no PR state or branch head, and every Owed line ending 'Owner: <who>, <lane> lane.' for this file's own lane."
+    echo "Accepts: ## Next (one line), ## Owed, ## Decisions and ## Splits in that order, 40 lines or fewer outside ## Owed, no commit hash, no PR state or branch head, no Owed line that hands a lesson to the Atelier project, and every Owed line ending 'Owner: <who>, <lane> lane.' for this file's own lane."
 fi
 exit "$code"

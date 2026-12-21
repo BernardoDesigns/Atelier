@@ -2600,6 +2600,15 @@ owed_st cmsfile '- Look at the quote field. Owner: Bernardo, cms lane.' '# Ateli
 check "status: the same line passes in the file titled for that lane" st_says "$STMP/cmsfile.md" ok
 owed_st many "$(printf -- '- A debt. Owner: Bernardo, this lane.|%.0s' $(seq 1 45))" ''
 check "status: 45 debts on 45 lines don't count against the 40" st_says "$STMP/many.md" ok
+# U53: lessons reach Atelier through the audit, so the host never owes the carrying.
+owed_st courier '- The lessons go to the Atelier project. Owner: Bernardo, this lane.' ''
+check "status: an Owed line that hands a lesson to the Atelier project fails, and says the audit carries it" st_says "$STMP/courier.md" fail 'hands a lesson to the Atelier project'
+owed_st courier2 '- Carry the trap to Atelier. Owner: Bernardo, this lane.' ''
+check "status: \"carry the trap to Atelier\" fails the same way" st_says "$STMP/courier2.md" fail 'the next audit carries every finding marked Kept by the owner'
+owed_st atelierword '- Rerun the atelier-status check after the move. Owner: Claude, this lane.' ''
+check "status: a debt that only names an atelier- file passes" st_says "$STMP/atelierword.md" ok
+check "carry: lanes.md says the audit carries kept findings and the host owes no courier line" \
+  bash -c 'grep -Fq "Lessons reach Atelier through the audit, never through the owner (U53)" "$1" && grep -Fq "the status check refuses one" "$1"' _ "$ROOT/disciplines/lanes.md"
 check "owed: lanes.md, wrap and both templates ask for the owner and the lane, and wrap moves another lane's line to its file" \
   bash -c 'grep -q "^## What is owed$" "$1" && grep -Fq "goes in that lane'"'"'s status file instead, word for word" "$2" && grep -Fq "Owner: <who>, this lane." "$2" \
     && grep -Fq "Owner: Bernardo, this lane." "$3" && grep -Fq "Owner: Bernardo, this lane." "$4"' _ "$ROOT/disciplines/lanes.md" "$WRAP" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-status.md"
