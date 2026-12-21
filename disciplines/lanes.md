@@ -136,6 +136,15 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
   `- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane.`
   Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
 
+### A budget for the owed list (U55)
+
+Canon's owed list grew from 8 to 31 in one stretch. Of the 19 lines handed to the owner, 9 were "try it signed in on the live page", and Claude had run exactly that path itself in mock mode on two earlier PRs. So:
+
+- **Only three kinds go to a person:** a real phone, by ear, and real time (a clock, a limit that lifts, a day that turns). The line says which, in those words. The PR gate refuses a person-owned check that names none of them.
+- **Everything else is Claude's.** Run it, signed in on mock mode when it needs an account, and log the result in the line: `- "a return can never be lost": only checked against a fake, so I closed one signed in, mock run 2026-12-21: the rental stayed on the list. Owner: Claude, this lane.` The gate refuses a Claude-owned check with no `mock run <date>: <what you saw>`.
+- **One batch per stretch.** The owner's checks go to them as one set of cards at the end of a stretch of builds, never one card per PR.
+- **Focus first.** A focus bug the Builder owes (an Owed line in the status file that names focus, owned by the Builder or Claude) holds the next new piece: `session-open.sh` refuses a sketch-first lane until it is cleared, in a quick fix or a logic build.
+
 ### A hand check is run first (U42)
 
 A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. Canon PR 50's check got the owner stuck twice, for about 20 minutes, and was fixed only once the steps were run by someone who saw where they went wrong. So the PR body carries a `## Hand check` section:

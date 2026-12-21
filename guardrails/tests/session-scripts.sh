@@ -258,5 +258,18 @@ call "$rc" sess-P "$OPEN" SPEC.md feat/p; code=$?
 expect "builds list: a list that can't be written never stops the open" "$([ $code -eq 0 ] && [ "$(sid_of "$rc")" = sess-P ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 chmod 700 "$ATELIER_BUILDS_DIR"
 
+# U55: a focus bug the Builder owes holds a new piece (sketch first) until it is cleared; a fix may still open.
+rf=$(newrepo); mkdir -p "$rf/docs"
+printf '# Atelier status\n\n## Next\n- S2a\n\n## Owed\n- Focus is lost when the menu re-mounts. Owner: Builder, this lane.\n' >"$rf/docs/atelier-status.md"
+call "$rf" sess-F "$OPEN" SPEC.md feat/f --lane sketch-first; code=$?
+expect "focus budget: a new piece is held while the Builder owes a focus bug, and the line is named" \
+  "$([ $code -eq 1 ] && grep -Fq "the Builder owes a focus bug" "$ROOT/call.err" && grep -Fq "Focus is lost when the menu re-mounts" "$ROOT/call.err" && [ ! -e "$rf/.atelier/session.json" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+call "$rf" sess-F "$OPEN" SPEC.md feat/f --lane logic; code=$?
+expect "focus budget: a logic build that clears it still opens" "$([ $code -eq 0 ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+rg=$(newrepo); mkdir -p "$rg/docs"
+printf '# Atelier status\n\n## Next\n- S2a\n\n## Owed\n- Focus ring on a real phone. Owner: Bernardo, this lane.\n' >"$rg/docs/atelier-status.md"
+call "$rg" sess-G "$OPEN" SPEC.md feat/g --lane sketch-first; code=$?
+expect "focus budget: a focus line owed by a person doesn't hold the Builder" "$([ $code -eq 0 ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+
 echo "session-scripts: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
