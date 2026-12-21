@@ -34,6 +34,7 @@ A writer wants to publish quickly and must never leave with unsaved words. The b
 | P3 Restraint is confidence | 4 | Two controls and a status. |
 | P4 Systems over one-offs | 5 | System parts only. |
 | P5 Warmth through detail | 3 | The saved message is plain. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

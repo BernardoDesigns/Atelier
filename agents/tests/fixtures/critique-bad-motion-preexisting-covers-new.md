@@ -34,6 +34,7 @@ A new user wants to feel welcomed without waiting to start. The build holds this
 | P3 Restraint is confidence | 4 | One entrance. |
 | P4 Systems over one-offs | 3 | The bar is a one-off. |
 | P5 Warmth through detail | 4 | Fine. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

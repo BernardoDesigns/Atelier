@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The design principles are six everywhere (v2.10.0). `/eames` has designed to six since #187, but the Critic still graded five, so "What's possible shapes what's right" was never checked. Now:
+  - `quality.md` has a P6 row, in Eames's words ("Know what the medium can actually do before judging what belongs."), as a `draft` for `/taste-review`, and G10 asks for P1 to P6. P1 to P5 and the gates keep their meaning.
+  - The Critic scores P6 with the reality check: for each control and state in each context the shots cover, is it possible, meaningful and reachable there. In a code-only review P6 is `n/a`, beside P1, P3 and P5, because it judges a screen.
+  - The critique template and every critique fixture carry a P6 row, and the validator refuses a critique with five principle rows. A critique saved before this change no longer validates.
+  - `taste-review/state.json` has `quality.md#P6` as pending, and the taste review and evals checks expect P1 to P6. The `critic_score` metric is the mean of six scores from this version on.
+  - The Design Director says six core principles, and its triage line now reads "One message."
 - The trap ledger is split by area, and the size rule has its own page (v2.10.0, U48). `failures.md` had grown from 12 KB to 50 KB since November, and the Builder and Critic read all of it on every build. Now:
   - `failures.md` is an index: one line per trap, `- F<n> <Name> | <page> | <status>`, plus the list of pages.
   - The 103 traps sit on eight pages under `failures/`: motion, focus and input, layout and type, state and copy, testing, environment, design system, and process. Numbers, wording and statuses are unchanged.
@@ -48,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | `User:` and `Arrives from:` checked in the sketch and carried word for word into the SPEC (U49) | The spec interview asks who uses it, after the sketches are already drawn | not tested on a real round. In the suites, 7 planted sketch mistakes are each caught alone, and a fixture SPEC built from a sketch passes only with both lines matching | Two lines before the first sketch, asked only when the session doesn't know them |
 | The reach check clicks: dead controls, a removal a pointer loses, a strip with no way past its edge, a dropped site frame (U47) | Read the screenshots, and the owner finds it on the live site | won: on the December 19 replay set, run against the real portfolio editor at the four commits before each fix and the four after (two phone Storybooks for PR 199), it flagged all four bugs before their fixes and none of them after. Not tested on a build that isn't one of these four, so how often it cries wolf on new work is the next Canon build's question | About a second per control that does something, at one width. Two to three minutes per real-app plan of two states, four and a half minutes for 25 stories at three widths |
 | The SPEC states how a toast, sheet or dialog is dismissed, how long it stays and its haptic, and a copied test holds it (U50) | The Builder picks a timeout and a way out, and the owner finds out on a device | not tested on a real build. In the suites, the gate refuses each of 4 planted gaps, and the test pattern passes a toast built to its SPEC and names both planted breaks (6 seconds instead of 4, Escape ignored) | Three lines per element in the interview, one test per element |
+| The Critic scores P6, What's possible shapes what's right, from the shots | Eames designs to six, and the owner catches a P6 miss by eye on the live site | not tested on a real build. In the suites, a critique with no P6 row and a code-only critique that scores P6 are both refused | One more score line per critique |
 | A model change reruns one benchmark ticket and audits the agent files (U51) | Upgrade the model and read the next builds | not tested: no release has had a model change since the step was added | One ticket run per changed model, plus one per fix |
 
 ## [2.9.0] - 2026-12-19

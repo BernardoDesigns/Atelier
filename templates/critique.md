@@ -36,7 +36,7 @@ When nothing is wrong, not even a minor, the section is not left empty: its whol
 
 ## Rubric scores
 
-One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Scores are whole numbers from 1 to 5. G11 may instead be the literal `n/a` when the SPEC has no motion, including an older SPEC with no Motion to cover heading. `n/a` is allowed on G11 only. The one exception is a code-only review (the logic lane), where G5, G6, G10, G11, P1, P3 and P5 are all `n/a`. A critique of a build whose SPEC and Critic predate G11 may stop at G10 and carry no Motion section.
+One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Scores are whole numbers from 1 to 5. G11 may instead be the literal `n/a` when the SPEC has no motion, including an older SPEC with no Motion to cover heading. `n/a` is allowed on G11 only. The one exception is a code-only review (the logic lane), where G5, G6, G10, G11, P1, P3, P5 and P6 are all `n/a`. A critique of a build whose SPEC and Critic predate G11 may stop at G10 and carry no Motion section.
 
 | Gate | Score | Note |
 |---|---|---|
@@ -61,6 +61,7 @@ One row per gate, G1 to G11, in the order of `~/.claude/atelier/quality.md`. Sco
 | P3 Restraint is confidence | <1-5> | <note> |
 | P4 Systems over one-offs | <1-5> | <note> |
 | P5 Warmth through detail | <1-5> | <note> |
+| P6 What's possible shapes what's right | <1-5> | <note> |
 
 ## Spec drift
 
@@ -179,6 +180,7 @@ The user needs to change many settings quickly but must never lose an edit by ac
 | P3 Restraint is confidence | 4 | Calm layout. |
 | P4 Systems over one-offs | 3 | The dirty bar is a one-off. |
 | P5 Warmth through detail | 3 | Success message is generic. |
+| P6 What's possible shapes what's right | 4 | Every control in the shots works where it shows. |
 
 ## Spec drift
 

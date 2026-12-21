@@ -30,6 +30,7 @@ Findings: none
 | P3 Restraint is confidence | 4 | Quiet. |
 | P4 Systems over one-offs | 4 | Uses system parts. |
 | P5 Warmth through detail | 3 | Copy is flat. |
+| P6 What's possible shapes what's right | 4 | Every control shown works where it shows. |
 
 ## Spec drift
 

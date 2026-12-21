@@ -17,12 +17,12 @@ Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 7
 | G7 | Lane | No changed file sits under `auth/`, `api/`, `payments/` or `lib/shared/`, unless the SPEC lists that path as in scope. | Script (lane guard, or a diff check) | draft |
 | G8 | Readability | Code follows the host conventions. No dead code, commented-out code or unused exports. Every name can be understood without reading the SPEC. | Reviewer | draft |
 | G9 | PR hygiene | The diff is under the size cap, counted as the size rule in `disciplines/size.md` says, or a split is proposed in the PR. The PR template is complete. Until preview deployments arrive in v2.1, the PR lists or links the render shots for every state as its preview. New features ship behind a feature flag; with the flag off, the screen is exactly as it was before, layout included. | Reviewer, with a script for the line count | draft |
-| G10 | Taste | The Critic scores each of P1 to P5 from 1 to 5, and no score is below 3. | Reviewer (Critic) | draft |
+| G10 | Taste | The Critic scores each of P1 to P6 from 1 to 5, and no score is below 3. | Reviewer (Critic) | draft |
 | G11 | Motion | For every transition under the SPEC "Motion to cover" a frame strip exists, and the tokens, reduced-motion and layout-shift checks do not fail, and the load-budget check does not fail where a primary action is named. Applies only when the SPEC names motion. | Script (the render harness writes the strips and checks, the definition of done blocks on new failures), reviewer (Critic reads each strip against the SPEC) | draft |
 
 ## Principles
 
-The five design principles, in short form. The Critic scores each one 1 to 5 under G10. Judgment items in `taste.md` hang off these.
+The six design principles, in short form. The Critic scores each one 1 to 5 under G10. Judgment items in `taste.md` hang off these.
 
 | ID | Principle | In short | Status |
 |---|---|---|---|
@@ -31,6 +31,7 @@ The five design principles, in short form. The Critic scores each one 1 to 5 und
 | P3 | Restraint is confidence | Every element earns its place. Cutting is the default, and adding needs a reason. | draft |
 | P4 | Systems over one-offs | Reach for the existing token, component or pattern first. A new one must be reusable and recorded. | draft |
 | P5 | Warmth through detail | Small, considered touches in copy, motion and spacing make a product feel human. | draft |
+| P6 | What's possible shapes what's right | Know what the medium can actually do before judging what belongs. | draft |
 
 ## Changing this file
 
