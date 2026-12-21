@@ -16,6 +16,17 @@ A check with no script is left out and listed, in the installer's output and at
 the top of the workflow. npm's placeholder `test` script ("no test specified")
 counts as missing. Nothing is faked to get green.
 
+When the host file, `docs/atelier-host.md`, has a `## Commands` section, its
+commands are the checks instead (U54), so CI runs what the builds run. Each of
+its five lines (Lint, Typecheck, Test, E2E, Build) becomes a check that runs
+the command as written. A line that says `none` is skipped and named, in the
+output and at the top of the workflow. A `package.json` check the host file
+doesn't list is named as left out. A command that runs Playwright, itself or
+through the scripts it calls, gets the browser step, and one that names
+`firefox` or `webkit` installs those browsers with their system libraries.
+A missing line, a placeholder, or a `${{` in a command and the installer
+writes nothing and says why.
+
 The package manager comes from the lockfile: `package-lock.json` is npm,
 `pnpm-lock.yaml` is pnpm, `yarn.lock` is yarn (Berry when `.yarnrc.yml` or
 `packageManager: yarn@2+` says so). No lockfile, or more than one, and the
@@ -71,6 +82,21 @@ before you start.
 
 After that, GitHub refuses a direct push to `main` unless "checks ok" already
 passed on that commit, so changes go through a PR.
+
+Or let the kit do it, once both checks have run on `main` and the owner says
+yes (U54). From the host repo:
+
+```sh
+python3 ~/.claude/atelier/templates/ci/require.py            # says what it would do, changes nothing, exits 3
+python3 ~/.claude/atelier/templates/ci/require.py --yes      # only after the owner's yes
+```
+
+It adds `checks ok` and `paperwork` to the active ruleset that targets the
+branch, keeping every rule and check already there, or makes a ruleset named
+`main checks` when there is none. It refuses a check that has never run on the
+branch, since GitHub would wait for it forever. It needs admin rights on the
+repo, and says so when GitHub refuses. `--branch <name>` for another branch,
+`--repo owner/name` when the origin remote can't tell it.
 
 ## PR paperwork
 
@@ -135,4 +161,7 @@ After a deliberate change, `UPDATE=1 python3 -I templates/ci/tests/test_install.
 rewrites the expected files. Read the diff before you commit it. The same run
 installs the paperwork check into a fixture host and feeds its copy the PR
 bodies in `guardrails/tests/fixtures/pr-paperwork/`: each `bad-*.md` is
-refused for what it lacks, and the two full ones pass.
+refused for what it lacks, and the full ones pass. `tests/test_require.py`
+runs `require.py` against a stand-in for `gh` (`tests/fake_gh.py`): no write
+without `--yes`, other rules kept, a never-run check refused, and a refusal
+without admin rights.

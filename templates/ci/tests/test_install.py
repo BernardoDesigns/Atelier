@@ -91,7 +91,7 @@ for name in sorted(os.listdir(FIXTURES)):
                        capture_output=True, text=True)
     shape = json.loads(p.stdout) if p.returncode == 0 else {}
     check("%s: parses as YAML, matrix rows each have a name and a run" % name,
-          bool(shape) and all(set(r) <= {"name", "run", "browser"} and r.get("run")
+          bool(shape) and all(set(r) <= {"name", "run", "browser", "install"} and r.get("run")
                               for r in shape["matrix"])
           and shape["runs_on"] == ["ubuntu-latest"] * len(shape["jobs"])
           and shape["push"] == ["main"], p.stderr or json.dumps(shape))
@@ -120,12 +120,58 @@ text = open(os.path.join(EXPECTED, "all-scripts.yml")).read()
 check("header: names the installer by its ~/.claude/atelier path, not a repo-relative one",
       "(~/.claude/atelier/templates/ci/install.py)" in text and "\n# (templates/ci/" not in text)
 check("all-scripts: Playwright browser cached, chromium only, no --with-deps",
-      "~/.cache/ms-playwright" in text and "npx playwright install chromium" in text
-      and "--with-deps" not in text.replace("no --with-deps", ""))
+      "~/.cache/ms-playwright" in text and "npx playwright install ${{ matrix.install || 'chromium' }}" in text
+      and "            install:" not in text and "--with-deps" not in text.replace("needs no --with-deps", ""))
 check("all-scripts: browser steps only for the test job",
       text.count("browser: true") == 1 and "if: matrix.browser" in text)
 check("all-scripts: .nvmrc picks the Node version", "node-version-file: .nvmrc" in text)
 check("all-scripts: Next build cache for next hosts", ".next/cache" in text)
+
+# 2a. The host file's Commands section wins over package.json (U54).
+_, out = install(host("host-commands"))
+shape = json.loads(subprocess.run(["ruby", os.path.join(HERE, "parse.rb"), os.path.join(EXPECTED, "host-commands.yml")],
+                                  capture_output=True, text=True).stdout or "{}")
+rows = {r["name"]: r for r in shape.get("matrix", [])}
+check("host-commands: every listed command runs, as written",
+      [r["name"] for r in shape.get("matrix", [])] == ["typecheck", "test", "build", "e2e"]
+      and rows["typecheck"]["run"] == "npm run typecheck" and rows["test"]["run"] == "npm test"
+      and rows["build"]["run"] == "npm run build" and rows["e2e"]["run"] == "npm run test:storybook -- --project=webkit",
+      json.dumps(shape.get("matrix")))
+check("host-commands: a none is named as skipped, in the output and the file header",
+      "Skipped:\n  lint (docs/atelier-host.md says none)" in out
+      and "lint (docs/atelier-host.md says none)" in open(os.path.join(EXPECTED, "host-commands.yml")).read(), out)
+check("host-commands: a package.json check the host file doesn't list is named as left out",
+      "storybook (not in docs/atelier-host.md's Commands)" in out and "Commands: from docs/atelier-host.md" in out, out)
+check("host-commands: the E2E row installs the browsers its command names, with their libraries",
+      rows["e2e"].get("browser") is True and rows["e2e"].get("install") == "chromium webkit --with-deps"
+      and "browser" not in rows["test"], json.dumps(rows.get("e2e")))
+_, out = install(host("all-scripts"))
+check("no host file: package.json scripts, and the output says so",
+      "Commands: from package.json scripts (no Commands section in docs/atelier-host.md)" in out and "Skipped: nothing" in out, out)
+
+
+def host_file(body):
+    def edit(d):
+        open(os.path.join(d, "docs", "atelier-host.md"), "w").write("# Atelier host\n\n## Commands\n\n" + body)
+    return edit
+
+
+root = host("host-commands", host_file("- Lint: none, x\n- Typecheck: none, x\n- Test: none, x\n- E2E: npm run test:storybook\n- Build: npm run build\n"))
+install(root)
+check("host-commands: an E2E command alone still gets the Playwright steps",
+      "Install browsers" in (written(root) or "") and "install: chromium webkit --with-deps" in (written(root) or ""))
+
+for why, body, want in [
+        ("a missing line", "- Lint: none, no linter\n- Typecheck: none, plain JS\n- Test: npm test\n- Build: npm run build\n",
+         "no '- E2E:' line"),
+        ("a placeholder", "- Lint: <command, or none>\n- Typecheck: none, x\n- Test: npm test\n- E2E: none, x\n- Build: npm run build\n",
+         "the Lint line is still empty or a placeholder"),
+        ("an expression", "- Lint: none, x\n- Typecheck: none, x\n- Test: npm test ${{ github.token }}\n- E2E: none, x\n- Build: npm run build\n",
+         "holds '${{'")]:
+    root = host("host-commands", host_file(body))
+    code, out = install(root)
+    check("host-commands: %s in the Commands section is refused, nothing written" % why,
+          code == 1 and want in out and written(root) is None, out)
 
 _, out = install(host("no-scripts"))
 text = open(os.path.join(EXPECTED, "no-scripts.yml")).read()

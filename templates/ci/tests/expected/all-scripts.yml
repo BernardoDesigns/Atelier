@@ -59,11 +59,12 @@ jobs:
         if: matrix.browser
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
-      # The runner image already has Chrome's system libraries: no --with-deps.
-      - name: Install Chromium
-        if: matrix.browser && steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install chromium
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.install || 'chromium' }}
+      # The runner image already has Chrome's system libraries: chromium needs no --with-deps.
+      # A host E2E command that names firefox or webkit installs those, with their libraries.
+      - name: Install browsers
+        if: matrix.browser && (steps.pw-cache.outputs.cache-hit != 'true' || matrix.install)
+        run: npx playwright install ${{ matrix.install || 'chromium' }}
       - uses: actions/cache@v4
         if: matrix.name == 'build'
         with:
