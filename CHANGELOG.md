@@ -7,9 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A project that started in Figma can be held to its frames (U52, the owner's ruling on 2026-12-21: "for those Atelier should try its best to honor that work"). Its host file says `- Source of truth: figma <file key>` and lists the frames in `- Frames: docs/figma/frames.json`, with an exported still for each. The Builder builds from those frames, and the render compares each part with its still. A part that drifts past the host's limit is a warning with its place and a side-by-side picture, answered like any other warning; it never fails a build. The Critic judges the picture by eye. A host without the line works exactly as before.
+  - `guardrails/host-check.py` checks both lines and the list, and `--write` puts the rule in `AGENTS.md`. `skills/figma-seam/SKILL.md` says how to make the list.
+  - The compare is by blocks of 8 px, so the way a browser draws letters doesn't count as drift. It can't see a small change of colour, or whether the Figma file moved on after the still was exported.
+
 ### Changed
 
 - Three traps are retired because a check already catches them (the owner's pick on 2026-12-22). F83 (shots from someone else's server) and F84 (the walk reads the wrong checkout) are held by the render harness's own checkout checks, and F87 (a critique with nothing to trace) by the critique check. Each keeps its number and names its script and test. Four more were read the same way and stay, since their checks cover only part of the trap: F50, F56, F79 and F93. `docs/trap-sort.md` says what is left for each, and its counts now include F104 to F116.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| Each part compared with its Figma frame, on hosts that started in Figma (U52) | Put the screenshot next to the frame and look | not tested on a real project. In the suites, a planted swapped image and a planted wrong layer order each warn with their place, and a clean build and slightly different lettering don't | One list with a still per part, and about a tenth of a second per part in a render |
 
 ## [2.10.0] - 2026-12-21
 

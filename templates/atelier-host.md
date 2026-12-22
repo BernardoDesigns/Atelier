@@ -16,6 +16,8 @@ python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 - Package: <npm name@version range, for example @mantine/core@^7. Only when Kind is package; otherwise none>
 - Wrappers: <the folder of this repo's own wrappers around the package, or the in-repo system's folder, or none>
 - Look up parts: <where a part is looked up: storybook, a docs https link, or a folder in this repo>
+- Source of truth: <optional, only for a project that started in Figma and still answers to it: figma and the file key from its link, such as figma AbC123dEf456GhI789. Leave the line out when the code is the truth>
+- Frames: <only with the line above: the list of frames a build is held to, docs/figma/frames.json. The figma-seam skill says how to make it>
 
 ## Approved and legacy
 

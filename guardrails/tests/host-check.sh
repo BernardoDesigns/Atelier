@@ -49,6 +49,38 @@ if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .tea
     ok "--json keeps rem steps and None. as empty lists"
 else no "--json keeps rem steps" "$out"; fi
 
+# U52: a host that started in Figma names its file and the frames a build is held to.
+mkdir -p "$R/docs/figma"
+printf '\x89PNG\r\n\x1a\n' >"$R/docs/figma/card.png"
+frames() { printf '%s' "$1" >"$R/docs/figma/frames.json"; }
+CARD='{"name":"card","node":"12:34","still":"card.png","width":320,"height":240,"theme":"light","bp":"lg"}'
+figma() { # <lines to add under Design system>
+    awk -v add="$1" '{print} /^- Look up parts:/ {print add}' "$F/good-package.md" >"$R/docs/atelier-host.md"
+}
+BOTH=$'- Source of truth: figma AbCdEf123456\n- Frames: docs/figma/frames.json'
+frames "{\"frames\":[$CARD]}"; figma "$BOTH"; hc docs/atelier-host.md --json
+if [ "$code" -eq 0 ] && jq -e '.figma.file == "AbCdEf123456" and .figma.list == "docs/figma/frames.json" and .figma.limit == 1 and .figma.frames[0].node == "12:34"' <<<"$out" >/dev/null; then
+    ok "--json carries the Figma file, its frames and a limit of 1 by default"
+else no "--json carries the Figma file" "exit $code: $out"; fi
+hc docs/atelier-host.md --write
+if grep -Fq 'Source of truth: the Figma file AbCdEf123456. Build a part from its frame in docs/figma/frames.json' "$R/AGENTS.md"; then ok "--write names the Figma file"
+else no "--write names the Figma file" "$out"; fi
+rm -f "$R/AGENTS.md" "$R/.claude/lane-rules.json"
+use good-package.md; hc docs/atelier-host.md --json
+if jq -e 'has("figma") | not' <<<"$out" >/dev/null; then ok "no source of truth line, no figma"; else no "no source of truth line, no figma" "$out"; fi
+figbad() { hc docs/atelier-host.md; want "refuses $1" 1 "$2"; }
+figma '- Source of truth: figma AbCdEf123456'; figbad "Figma with no frames list" 'needs a "- Frames: <path to frames.json>" line'
+figma '- Frames: docs/figma/frames.json'; figbad "a frames list with no Figma file" 'Source of truth is "figma <file key>"'
+figma $'- Source of truth: the code\n- Frames: docs/figma/frames.json'; figbad "another source of truth" 'Source of truth is "figma <file key>"'
+figma "$BOTH"
+frames '{"frames":[]}'; figbad "an empty frames list" "with one frame or more"
+frames "{\"limit\":80,\"frames\":[$CARD]}"; figbad "a limit past 50" "limit is a percent from 0 to 50"
+frames "{\"frames\":[$CARD,$CARD]}"; figbad "two frames with one name" "needs a name of its own"
+frames "{\"frames\":[${CARD/card.png/gone.png}]}"; figbad "a still that is not there" "still docs/figma/gone.png is not a PNG in this repo"
+frames "{\"frames\":[${CARD/card.png/..\/..\/..\/x.png}]}"; figbad "a still outside the repo" "is not a PNG in this repo"
+frames "{\"frames\":[${CARD/\"bp\":\"lg\"/\"bp\":\"xl\"}]}"; figbad "an unknown breakpoint" "a bp of sm, md or lg"
+frames "{\"frames\":[${CARD/320/\"320\"}]}"; figbad "a width that is not a number" "needs exactly name, node, still"
+
 bad() { # <fixture> <text the refusal must hold>
     use "$1.md"; hc docs/atelier-host.md
     if [ "$code" -eq 1 ] && grep -Fq -- "$2" <<<"$out" && grep -q '^Accepts: ' <<<"$out"; then ok "refuses $1"

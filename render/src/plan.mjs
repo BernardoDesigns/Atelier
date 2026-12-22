@@ -1,7 +1,7 @@
 // Render plan loading and validation.
 //
 // Plan shape:
-//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2, twin?: string } ] }
+//   { baseUrl: string, slug: string, targets: [ { state: string, url: string, setup?: Step[], scale?: 1 | 2, twin?: string, frames?: [{ name, selector }] } ] }
 // twin names the state of the page this one edits: the reach check says which of its frame's controls (site bar,
 // header, footer) this state does not draw (conventions.md C99). Targets share cookies within a theme and width,
 // so a first target can sign in for the rest.
@@ -92,6 +92,17 @@ function validateStep(step, where, inTrigger = false) {
 }
 
 // Returns a normalised copy of the plan. Throws PlanError with a single-line message.
+// Which Figma frames a target draws, on a host that started in Figma (U52, src/frames.mjs).
+function validateFrames(list, where) {
+  const ok = (f) => f && typeof f === 'object' && !Array.isArray(f) && Object.keys(f).sort().join() === 'name,selector'
+    && [f.name, f.selector].every((v) => typeof v === 'string' && v.trim());
+  if (!Array.isArray(list) || !list.length || !list.every(ok)) {
+    throw new PlanError(`${where} must be a non-empty array of {"name": "<frame>", "selector": "<css>"}`);
+  }
+  if (new Set(list.map((f) => f.name)).size !== list.length) throw new PlanError(`${where} names a frame twice`);
+  return list.map(({ name, selector }) => ({ name, selector }));
+}
+
 export function validatePlan(plan) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
     throw new PlanError('Invalid plan: expected a JSON object');
@@ -134,8 +145,9 @@ export function validatePlan(plan) {
     if (t.scale !== undefined && t.scale !== 1 && t.scale !== 2) throw new PlanError(`${where} "scale" must be 1 or 2`);
     const motion = t.motion === undefined ? null : validateMotion(t.motion, `${where}.motion`);
     if (t.twin !== undefined && (typeof t.twin !== 'string' || !slugify(t.twin))) throw new PlanError(`${where} "twin" must name another state`);
+    const frames = t.frames === undefined ? null : validateFrames(t.frames, `${where}.frames`);
     return {
-      state, url: t.url, ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}),
+      state, url: t.url, ...(frames ? { frames } : {}), ...(t.setup ? { setup: t.setup } : {}), ...(motion ? { motion } : {}),
       ...(t.scale === 2 ? { scale: 2 } : {}), ...(t.twin ? { twin: slugify(t.twin) } : {}),
     };
   });
