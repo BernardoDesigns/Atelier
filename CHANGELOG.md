@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A render test that still failed at random on CI after the 2.8.0 fix: "a scrolled still is the viewport a fresh browser shows there" (PR 230's first run). Chromium keeps drawing text at the sub-pixel offset it was first drawn at, and on a busy runner the test's own browser could scroll before its first drawing. Its letters then had slightly different edges from the harness's for as long as the page stayed open, so waiting longer never helped. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now wait for the first drawing before they scroll, as the harness already does. The compare is still byte for byte, and the harness itself didn't change: its stills came out the same 70 times out of 70 under the same load.
+
 ## [2.11.0] - 2026-12-22
 
 Atelier can start from a drawing. A project that began in Figma is held to its frames, and a messy sketch sets the direction without being copied. Both were tried on real work before this release: a dashboard from a polished Figma frame, and a holiday card from a pen drawing. The models behind all three agents also changed on 2026-12-21, so one benchmark ticket was run again on the new ones.
