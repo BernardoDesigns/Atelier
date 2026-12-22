@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A project that started in Figma can be held to its frames (U52, the owner's ruling on 2026-12-21: "for those Atelier should try its best to honor that work"). Its host file says `- Source of truth: figma <file key>` and lists the frames in `- Frames: docs/figma/frames.json`, with an exported still for each. The Builder builds from those frames, and the render compares each part with its still. A part that drifts past the host's limit is a warning with its place and a side-by-side picture, answered like any other warning; it never fails a build. The Critic judges the picture by eye. A host without the line works exactly as before.
   - `guardrails/host-check.py` checks both lines and the list, and `--write` puts the rule in `AGENTS.md`. `skills/figma-seam/SKILL.md` says how to make the list.
   - The compare is by blocks of 8 px, so the way a browser draws letters doesn't count as drift. It can't see a small change of colour, or whether the Figma file moved on after the still was exported.
+  - A polished frame is a blueprint the build is compared with, and a messy sketch is direction only (the owner's question on 2026-12-22: "sometimes it will be a messy sketch and sometimes it will be a nice polished frame that claude draws from a prompt"). Auto layout isn't needed for either. The build evens out small wobbles and lists each one, and every marked area in the picture has to match a line in that list.
+  - A strip left over at a part's edge, under half a block wide, now joins the block beside it. On the first real frame, a 73px side bar with one soft last pixel read as 10% drift. It now reads 0.5%, which is its evened icons.
 
 ### Changed
 
@@ -21,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
-| Each part compared with its Figma frame, on hosts that started in Figma (U52) | Put the screenshot next to the frame and look | not tested on a real project. In the suites, a planted swapped image and a planted wrong layer order each warn with their place, and a clean build and slightly different lettering don't | One list with a still per part, and about a tenth of a second per part in a render |
+| Each part compared with its Figma frame, on hosts that started in Figma (U52) | Put the screenshot next to the frame and look | run once on a real screen (five parts, 2026-12-22). It caught a side bar 330px short, badges 1px high and a quote set too tight, all missed by eye on the first look, and its own edge bug. Placed as drawn, the parts read 0% to 2.2%. Evened out, 0.2% to 7.9%, so the number alone can't tell an evened wobble from a mistake and the picture still has to be read | One list with a still per part, and about a tenth of a second per part in a render |
 
 ## [2.10.0] - 2026-12-21
 

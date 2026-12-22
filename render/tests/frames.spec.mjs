@@ -22,14 +22,14 @@ test.beforeAll(async () => {
   await browser.close();
 });
 
-async function render(slug, page, { figma = true, frames = [{ name: 'card', selector: '#card' }], limit = 1 } = {}) {
+async function render(slug, page, { figma = true, frames = [{ name: 'card', selector: '#card' }], limit = 1, frame = FRAME, picture = still } = {}) {
   const cwd = await mkTmp();
   for (const d of ['docs/figma', 'src/ui', 'src/old-forms']) await mkdir(path.join(cwd, d), { recursive: true });
   await writeFile(path.join(cwd, 'src/theme.ts'), 'export const space = [0, 4, 8];\n');
   const host = await readFile(good, 'utf8');
   await writeFile(path.join(cwd, 'docs/atelier-host.md'), figma ? host.replace('- Wrappers:', `${LINES}- Wrappers:`) : host);
-  await writeFile(path.join(cwd, 'docs/figma/frames.json'), JSON.stringify({ limit, frames: [FRAME] }));
-  await writeFile(path.join(cwd, 'docs/figma/card.png'), still);
+  await writeFile(path.join(cwd, 'docs/figma/frames.json'), JSON.stringify({ limit, frames: [frame] }));
+  await writeFile(path.join(cwd, 'docs/figma/card.png'), picture);
   return renderMotion(slug, [{ state: 'default', url: `/${page}.html`, ...(frames ? { frames } : {}) }], { fixtureDir: 'frames', host: 'docs/atelier-host.md', cwd });
 }
 const drift = (m) => (m.warnings || []).filter((w) => /Figma frame/.test(w));
@@ -68,6 +68,24 @@ test('text that sets a little differently stays under the limit', async () => {
   const { manifest } = await render('type', 'type');
   expect(compared(manifest)[0].drift).toBeLessThanOrEqual(1);
   expect(drift(manifest)).toEqual([]);
+});
+
+// Found on the first real Figma project: a 73px side bar ends one pixel past a whole block, and Figma drew that
+// last pixel soft. As a column of its own it read as 10% of the part.
+test('a soft last pixel past a whole block is not drift, and a wide enough leftover still counts', async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const drawn = async (width, soft) => {
+    await page.setContent(`<style>body{margin:0}#bar{width:${width}px;height:240px;background:#204860;box-shadow:inset -${soft}px 0 #718a99}</style><div id="bar"></div>`);
+    return page.locator('#bar').screenshot();
+  };
+  const [one, five] = [await drawn(73, 1), await drawn(77, 5)];
+  await browser.close();
+  const bar = (width) => ({ frame: { ...FRAME, width }, frames: [{ name: 'card', selector: `#bar-${width}` }] });
+  const edge = await render('edge', 'bar', { ...bar(73), picture: one });
+  expect(compared(edge.manifest)[0].drift).toBe(0);
+  const strip = await render('strip', 'bar', { ...bar(77), picture: five });
+  expect(compared(strip.manifest)[0].drift).toBe(10);
 });
 
 test('a part that is not on the page, and a render that compares nothing, both say so', async () => {
