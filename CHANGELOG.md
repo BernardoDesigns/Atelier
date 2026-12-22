@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `guardrails/host-check.py` checks both lines and the list, and `--write` puts the rule in `AGENTS.md`. `skills/figma-seam/SKILL.md` says how to make the list.
   - The compare is by blocks of 8 px, so the way a browser draws letters doesn't count as drift. It can't see a small change of colour, or whether the Figma file moved on after the still was exported.
 
+### Changed
+
+- Three traps are retired because a check already catches them (the owner's pick on 2026-12-22). F83 (shots from someone else's server) and F84 (the walk reads the wrong checkout) are held by the render harness's own checkout checks, and F87 (a critique with nothing to trace) by the critique check. Each keeps its number and names its script and test. Four more were read the same way and stay, since their checks cover only part of the trap: F50, F56, F79 and F93. `docs/trap-sort.md` says what is left for each, and its counts now include F104 to F116.
+
 ### Rivals
 
 | Mechanism | Plain version | Result | Cost |

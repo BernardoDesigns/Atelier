@@ -164,11 +164,9 @@ Status: draft
 
 ### F87
 Name: A critique with nothing to trace
-Trap: The branch diff is never saved or handed over, and the Critic reviews the build anyway.
-Shows up as: A critique whose Trace says no diff was given and nothing was traced, and that still carries a verdict.
-Instead: Save the branch diff and give it to the Critic on every pass. With no diff the Critic refuses to run, and a refusal is not a pass: save the diff and run it again.
 Source: wrap:2026-12-13
-Status: draft
+Check: The critique check `agents/tests/check.sh` (--validate-critique) rejects a critique whose Trace had no diff and a Critic's refusal, tested by `agents/tests/fixtures/critique-bad-trace-no-diff.md` and `agents/tests/fixtures/critique-bad-refused-no-diff.md`.
+Status: retired
 
 ### F94
 Name: The numbers say it is fine
