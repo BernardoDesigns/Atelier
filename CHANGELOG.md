@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A walk with a dead end, two unsure steps or two backtracks is reported as rough, with where it struggled, also when its task got done.
   - A sketch round that gives a state a look at one width asks what the other widths show.
   - Not tested on a real build yet.
+- A check that never ran is no longer mistaken for one that failed (U60, Canon audit 3, the owner's pick on 2026-12-22). GitHub had no Mac for 12 of Canon's 24 Safari checks in a day, and showed each one red after 15 minutes.
+  - `guardrails/never-ran.sh` sorts a commit's checks into passed, failed and never ran. `/tend`, the floor and the merge ask use those words.
+  - The host CI kit adds a nightly job that asks GitHub again for what never ran on the default branch. A host gets it by running the installer again with `--force`.
+  - Tried on Canon's real checks for reading. The nightly job itself has not run in a host yet.
 
 ### Fixed
 

@@ -23,7 +23,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 # The hooks run.sh records, and the script gates recorded here. An allowlist name outside both
 # is a typo or a gate that is gone.
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
-SCRIPT_GATES="floor-check status-check fix-proof sketch-pair spec-status open-pr-check run-tests promise-check
+SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork host-check"
 
@@ -77,6 +77,8 @@ printf '# SPEC: next\nReplaces: gone.md\n\n## Task\n' >SPEC-next.md
 refuse spec-status ship-replaces-missing bash "$G/spec-status.sh" --ship SPEC-next.md 12
 
 refuse open-pr-check no-paths bash "$G/open-pr-check.sh"
+refuse never-ran no-commit bash "$G/never-ran.sh" owner/repo
+refuse never-ran branch-name bash "$G/never-ran.sh" owner/repo main
 (cd "$tmp/bare" && refuse open-pr-check not-a-repo bash "$G/open-pr-check.sh" some/path)
 (cd "$tmp/bare" && refuse run-tests no-atelier bash "$G/run-tests.sh" true)
 refuse run-tests no-command bash "$G/run-tests.sh"

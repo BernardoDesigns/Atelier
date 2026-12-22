@@ -274,6 +274,20 @@ check("paperwork: the workflow and both scripts land in the host, and the output
       all(os.path.isfile(p) for p in (flow, script, lib)) and "PR paperwork: wrote" in out, out)
 check("paperwork: the host's scripts are the guardrails' own, byte for byte",
       all(open(p).read() == open(os.path.join(GUARDRAILS, os.path.basename(p))).read() for p in (script, lib)))
+# The nightly job (U60) comes with it: what GitHub had no machine for is asked again.
+night = os.path.join(root, ".github", "workflows", "nightly.yml")
+ran = os.path.join(root, ".github", "atelier", "never-ran.sh")
+check("nightly: the workflow and its script land in the host, and the output says so",
+      os.path.isfile(night) and os.path.isfile(ran) and "Nightly: wrote" in out
+      and open(ran).read() == open(os.path.join(GUARDRAILS, "never-ran.sh")).read(), out)
+p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                    "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
+                    "puts JSON.dump({on: on.keys.sort, crons: on['schedule'].length, perms: y['permissions'], "
+                    "jobs: y['jobs'].values.map { |j| j['name'] }})", night], capture_output=True, text=True)
+shape = json.loads(p.stdout) if p.returncode == 0 else {}
+check("nightly: once a night or by hand, never on a push, and it may ask for a job again but not write code",
+      shape == {"on": ["schedule", "workflow_dispatch"], "crons": 1, "perms": {"contents": "read", "actions": "write"},
+                "jobs": ["run again what never ran"]}, p.stderr or json.dumps(shape))
 text = open(flow).read()
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
@@ -316,7 +330,7 @@ check("paperwork: a refusal names only what is missing", "- lane:" not in out an
 # A copy of the kit with no guardrails folder beside it: the installer has nothing to copy from.
 lone = os.path.join(tempfile.mkdtemp(prefix="host-ci-kit-"), "templates", "ci")
 os.makedirs(lone)
-for f in ("install.py", "checks.yml", "paperwork.yml"):
+for f in ("install.py", "checks.yml", "paperwork.yml", "nightly.yml"):
     shutil.copy(os.path.join(HERE, "..", f), lone)
 root = host("all-scripts")
 p = subprocess.run([sys.executable, "-I", os.path.join(lone, "install.py"), root], capture_output=True, text=True)

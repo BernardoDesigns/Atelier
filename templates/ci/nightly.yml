@@ -1,0 +1,38 @@
+# Runs again what never ran, written by Atelier's host CI kit
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
+# --force to refresh it, rather than editing this file by hand.
+#
+# GitHub cancels a job it finds no machine for, most often on macOS. Nothing
+# was tested, so once a night this looks at the newest commit on the default
+# branch and asks GitHub to run those jobs again. When everything ran, it ends
+# in a few seconds. The result shows on the commit, under the check's own name.
+name: Never ran
+
+on:
+  schedule:
+    - cron: "23 7 * * *" # 07:23 UTC, away from the busy top of the hour
+  workflow_dispatch:
+
+concurrency:
+  group: never-ran
+
+permissions:
+  contents: read
+  actions: write # to ask for a job again
+
+jobs:
+  never-ran:
+    name: run again what never ran
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Ask again for each check that got no machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          bash .github/atelier/never-ran.sh --rerun "$GITHUB_REPOSITORY" "$GITHUB_SHA" || code=$?
+          # A check that failed is already red under its own name. Only a night
+          # that could not do its own job is red here.
+          [ "$code" -le 1 ] || exit "$code"

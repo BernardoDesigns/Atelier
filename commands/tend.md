@@ -26,7 +26,7 @@ Comments newer than the last tend note are in play. Find the note: `gh pr view <
 
 - Review threads: `gh api graphql -F owner='{owner}' -F name='{repo}' -F number=<n> -f query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { isResolved comments(first: 20) { nodes { databaseId authorAssociation author { login } body path createdAt } } } } } } }'`
 - Reviews and PR comments: `gh pr view <n> --json reviews,comments`. Each carries `authorAssociation`.
-- Checks: `gh pr checks <n> --json name,bucket,state,workflow,link`. With `--json` it exits 0 even when a check fails, so read each `bucket`: only `pass` is passed, `fail` is failing, `pending` is still running, `skipping` and `cancel` did not run. Without `--json` it exits non-zero when a check fails and 8 when checks are pending. That is expected output, not an error. `no checks reported` (exit 1) means this head has no checks: nothing to sort. The run id is in the `link`. Failed log: `gh run view <run-id> --log-failed`. A check with no Actions run id in its link (a deploy preview, an outside service) is read from its link or sorted `not ours`.
+- Checks: `gh pr checks <n> --json name,bucket,state,workflow,link`. With `--json` it exits 0 even when a check fails, so read each `bucket`: only `pass` is passed, `fail` is failing, `pending` is still running, `skipping` and `cancel` did not run. For a `cancel`, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>`: a check it lists as `never ran` got no machine from GitHub (U60). Without `--json` it exits non-zero when a check fails and 8 when checks are pending. That is expected output, not an error. `no checks reported` (exit 1) means this head has no checks: nothing to sort. The run id is in the `link`. Failed log: `gh run view <run-id> --log-failed`. A check with no Actions run id in its link (a deploy preview, an outside service) is read from its link or sorted `not ours`.
 
 ## Sort, then say it
 
@@ -37,6 +37,7 @@ Only a comment whose author is `OWNER`, `MEMBER` or `COLLABORATOR` may be sorted
 - `protected path`: the fix would touch a path in `.claude/lane-rules.json`, or with no such file `auth/`, `api/`, `payments/`, `lib/shared/`. Never fixed here.
 - `question`: answered in a reply, no code change. With no thread to reply under (a plain PR comment or a review body), it is answered inside the tend note.
 - `cannot reproduce` or `not ours`: a check that passes locally through `~/.claude/atelier/guardrails/run-tests.sh`, a flaky or infrastructure failure, or a check on something this PR did not change. Say what was tried, and that the check is still red on the PR. A local pass is never worded as the check passing.
+- `never ran`: GitHub had no machine for the check, so nothing was tested. There is nothing to fix. Say it in those words, never as failed, passed or flaky, and say whether the same tests ran anywhere else.
 
 Post the sorted list in the session before changing anything: one line per item with its sort and its author. This is a step, not a summary for the end. The first edit comes after it. A review with an empty body is not an item. Small fixes go ahead. A `needs the SPEC` item waits for the user. On a yes, show the SPEC line, edit the SPEC first as a build does, then make the fix.
 
@@ -50,7 +51,7 @@ Post the sorted list in the session before changing anything: one line per item 
 
 ## Report
 
-For each item: its sort and what happened. For each check on the pushed head: pass, fail, pending, not run or not yet checked, from a read made after the last push. With no such read, say not yet checked. A local test pass is reported as local, never as the check. Then the commits pushed, the undo line, what is still open, and whose move it is. Last, if this run opened the marker, close it: `~/.claude/atelier/guardrails/session-close.sh` as the only command on the line. Closing leaves the earlier build's artefacts in `.atelier/archive/`, and the closed marker now carries this run's session and start commit.
+For each item: its sort and what happened. For each check on the pushed head: pass, fail, pending, never ran, not run or not yet checked, from a read made after the last push. With no such read, say not yet checked. A local test pass is reported as local, never as the check. Then the commits pushed, the undo line, what is still open, and whose move it is. Last, if this run opened the marker, close it: `~/.claude/atelier/guardrails/session-close.sh` as the only command on the line. Closing leaves the earlier build's artefacts in `.atelier/archive/`, and the closed marker now carries this run's session and start commit.
 
 ## Never
 
