@@ -105,11 +105,11 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F80 pointer-events gated on :hover | focus-and-input | draft
 - F81 An inline link around an image | layout-and-type | draft
 - F82 A size pinned from hand geometry | layout-and-type | draft
-- F83 Shots from someone else's server | testing | draft
-- F84 The walk reads the wrong checkout | testing | draft
+- F83 Shots from someone else's server | testing | retired
+- F84 The walk reads the wrong checkout | testing | retired
 - F85 A morph that only moves the box | motion | draft
 - F86 A ViewTransition boundary that never enters | motion | draft
-- F87 A critique with nothing to trace | process | draft
+- F87 A critique with nothing to trace | process | retired
 - F88 A second copy of a layout rule | layout-and-type | draft
 - F89 A nested grid that counts its own columns | layout-and-type | draft
 - F90 Margins that leaned on collapsing | layout-and-type | draft

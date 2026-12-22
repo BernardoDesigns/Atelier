@@ -50,19 +50,15 @@ Status: draft
 
 ### F83
 Name: Shots from someone else's server
-Trap: The render harness hits whatever answers at the plan's port, which can be a server running another checkout or branch.
-Shows up as: Screenshots and passing plays that show main's or another branch's code, not the build's.
-Instead: Before rendering, confirm the server's working directory is the build's worktree (lsof on the port's process), or render from that worktree's own static build.
 Source: wrap:2026-12-13
-Status: draft
+Check: The render harness `render/src/worktree.mjs` (`checkServer`) refuses a render or a live walk when the server on the port runs from another checkout, and warns when there is no telling, tested by `render/tests/worktree.spec.mjs`.
+Status: retired
 
 ### F84
 Name: The walk reads the wrong checkout
-Trap: The walk server resolves the plan and the log folder from the main checkout, so a build in a worktree is walked on someone else's plan and its log lands in another tree.
-Shows up as: A walk log for a different task, and no log in the build's own `.atelier/walk/`.
-Instead: Before trusting a walk, check that the log sits in the build's worktree and its task matches the build's walk plan; otherwise record not walked.
 Source: wrap:2026-12-13
-Status: draft
+Check: The walk server `render/src/worktree.mjs` (`buildRoot`) reads the plan and writes the log in the worktree whose open build belongs to the session, and refuses when none does, tested by `render/tests/worktree.spec.mjs`.
+Status: retired
 
 ### F96
 Name: One platform's keys in an e2e test
