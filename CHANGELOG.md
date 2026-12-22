@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The owner sees the picked sketch beside the built page before a merge (U58, Canon audit 3, the owner's pick on 2026-12-22). Canon's Graph view kept its sketch's structure and nearly its number of lines, 23 and 25, but thin grey lines had become thick blue ones. The Critic named the departures in words, the blind walk hit a dead end and still counted as a pass, and the owner replaced the page within two hours of its merge. Now:
+  - `guardrails/sketch-pair.sh make` keeps the render of the state the picked still shows as `built.png` in the sketch's folder, and `show` prints both pictures side by side for the PR body.
+  - In both sketch first lanes the PR gate blocks a PR with no `## Sketch beside build` section, one made before the page last changed, or one that doesn't say what changed since the pick.
+  - A walk with a dead end, two unsure steps or two backtracks is reported as rough, with where it struggled, also when its task got done.
+  - A sketch round that gives a state a look at one width asks what the other widths show.
+  - Not tested on a real build yet.
 - Eight traps from the third Canon audit, F117 to F124, all kept by the owner (U59): two screens that each decide which rules apply, a keyboard test that moves the focus itself, a late answer that removes the thing you are on, a focus fix for one reason out of two, AI text labeled on one screen only, a Back fix that passes once, contrast checked only at rest, and a test clock that starts at the real time. Every audit now ends with one card that asks which findings to keep, because builds had stopped offering them: 10 findings, none offered.
 
 ### Changed
