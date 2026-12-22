@@ -23,7 +23,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 # The hooks run.sh records, and the script gates recorded here. An allowlist name outside both
 # is a typo or a gate that is gone.
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
-SCRIPT_GATES="floor-check status-check fix-proof spec-status open-pr-check run-tests promise-check
+SCRIPT_GATES="floor-check status-check fix-proof sketch-pair spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork host-check"
 
@@ -59,6 +59,9 @@ refuse status-check no-file bash "$G/status-check.sh" nosuch.md
 refuse fix-proof no-such-fix bash "$G/fix-proof.sh" check no-such-fix
 (cd "$tmp/bare" && refuse fix-proof no-atelier bash "$G/fix-proof.sh" check x)
 refuse fix-proof no-verb bash "$G/fix-proof.sh"
+refuse sketch-pair no-verb bash "$G/sketch-pair.sh"
+refuse sketch-pair no-folder bash "$G/sketch-pair.sh" make docs/sketches/none a.png b.png
+refuse sketch-pair no-pair bash "$G/sketch-pair.sh" show HEAD
 refuse fix-proof bad-name bash "$G/fix-proof.sh" after Not_A_Name
 refuse fix-proof after-no-before bash "$G/fix-proof.sh" after never-shown
 refuse fix-proof test-passes bash "$G/fix-proof.sh" before passes-now test true
