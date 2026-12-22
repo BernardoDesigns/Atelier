@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-22
+
+What the third Canon audit found, fixed. The owner sees the picked sketch next to the finished page before a merge, a check that never started is no longer mistaken for a failed one, and every rule reaches the Builder. The list of 233 rules waiting for a review is closed, and a kept lesson no longer goes back on it.
+
+Model change: none
+
+Still owed: the sketch beside the page and the rules in parts have not run in a real build, the nightly job has not run in a host, the walker on Sonnet 5.6 is not confirmed, and the holiday card from 2.11.0 has not been seen on a real iPhone. The rest of 2.10.0's and 2.11.0's additions with no result in audit 3 are untested too. Canon's next stretch is the test.
+
 ### Added
 
 - The owner sees the picked sketch beside the built page before a merge (U58, Canon audit 3, the owner's pick on 2026-12-22). Canon's Graph view kept its sketch's structure and nearly its number of lines, 23 and 25, but thin grey lines had become thick blue ones. The Critic named the departures in words, the blind walk hit a dead end and still counted as a pass, and the owner replaced the page within two hours of its merge. Now:
@@ -32,6 +40,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Most conventions never reached the Builder's first note (U62). Claude Code shows a hook's text whole up to 10,000 characters, and past that only the first 2,000. The list had grown to about 14,000, so the note held roughly the first 14 rules of 105. The Builder is also told to follow the file itself, so it may have read the rest there. The list now goes in parts that fit, one per edit, and a test holds that every rule arrives.
 - A render test that still failed at random on CI after the 2.8.0 fix: "a scrolled still is the viewport a fresh browser shows there" (PR 230's first run). Chromium keeps drawing text at the sub-pixel offset it was first drawn at, and on a busy runner the test's own browser could scroll before its first drawing. Its letters then had slightly different edges from the harness's for as long as the page stayed open, so waiting longer never helped. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now wait for the first drawing before they scroll, as the harness already does. The compare is still byte for byte, and the harness itself didn't change: its stills came out the same 70 times out of 70 under the same load.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The picked sketch beside the built page in the merge ask, held by the PR gate (U58) | The Critic names the departures in words | not tested, no sketch first build has run since. The plain version lost once: on Canon's Graph view the words were there and the owner still merged a page they replaced within two hours | One saved picture per build and one section in the PR body |
+| A walk reported as rough (U58) | A walk that finishes is a pass | not tested, no walk has run since | None, it reads the walk already made |
+| "Never ran" and the nightly retry (U60) | Read the red check's log by hand | sorted two real Canon commits right (2026-12-22): 9 of 9 passed on one, and the Safari job as never ran on the other. The nightly retry is not tested, it only runs from a host's main branch | One script run when a check is red, and a few seconds a night in each host |
+| Rules sent to the Builder in parts (U62) | One note with every rule | the plain version loses: it held about 14 of 105 rules, and the parts hold all of them in a test. Whether builds come out better is not tested | The same text, spread over the first few edits |
 
 ## [2.11.0] - 2026-12-22
 
@@ -992,6 +1009,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.12.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.12.0
 [2.11.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.11.0
 [2.10.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.10.0
 [2.9.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.9.0
