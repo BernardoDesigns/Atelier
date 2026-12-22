@@ -215,6 +215,19 @@ async function shows(page, y, want, name) {
   await expect.poll(async () => (await page.screenshot({ animations: 'allow' })).equals(want), { message: name, timeout: 5000 }).toBe(true);
 }
 
+// Opens the page and waits until the browser has drawn it, as the harness does before it scrolls. Chromium keeps
+// drawing text at the sub-pixel offset it was first drawn at. page.goto can return before the first drawing, and a
+// scroll that got in ahead of it gave the letters softer or sharper edges for as long as the page stayed open, so
+// no amount of waiting in shows() ever matched (PR 230, run 50800667788). Measured on a busy machine:
+// 15 of 466 loads came out different without this wait, none of 765 with it, and 10 of 10 when the scroll was
+// made to come first.
+async function openDrawn(context, url) {
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.screenshot();
+  return page;
+}
+
 // The guard on the cause, not the check: the harness's reduced frames against a plain browser that has no hold,
 // no fake clock and no stepping, under reduced motion, scrolled to the same place.
 test('the reduced-motion frames of a scrub are what a fresh browser shows at the same scroll position', async ({ browser }) => {
@@ -222,8 +235,7 @@ test('the reduced-motion frames of a scrub are what a fresh browser shows at the
   const context = await browser.newContext({ viewport: { width: BREAKPOINTS.sm, height: 800 }, colorScheme: 'light', reducedMotion: 'reduce' });
   try {
     await installFixtureRoutes(context, 'http://fixture.test', fixtures('motion'));
-    const page = await context.newPage();
-    await page.goto('http://fixture.test/scrub-reduced-gap.html');
+    const page = await openDrawn(context, 'http://fixture.test/scrub-reduced-gap.html');
     await shows(page, t.scrollY[0], await S.file(t.reducedFrames.first), 'first position');
     await shows(page, t.scrollY[t.scrollY.length - 1], await S.file(t.reducedFrames.last), 'last position');
   } finally {
@@ -238,8 +250,7 @@ test('a scrolled still is the viewport a fresh browser shows there, with the bui
   const context = await browser.newContext({ viewport: { width: BREAKPOINTS.sm, height: 800 }, colorScheme: 'light' });
   try {
     await installFixtureRoutes(context, 'http://fixture.test', fixtures('motion'));
-    const page = await context.newPage();
-    await page.goto(`http://fixture.test${GAP}`);
+    const page = await openDrawn(context, `http://fixture.test${GAP}`);
     for (const state of ['still-mid', 'still-end']) {
       const shot = S.manifest.shots.find((s) => s.state === state && s.theme === 'light' && s.bp === 'sm');
       await shows(page, shot.scrollY, await S.file(shot.path), state);
