@@ -22,5 +22,6 @@ export function loadHost(file, { check = HOST_CHECK } = {}) {
   const spacing = { scale: data.spacing.scale, unit: data.spacing.unit, source: data.spacing.source };
   // The design system's own parts (their class prefix, such as cds--) are left out of the spacing checks.
   if (data.spacing.partsPrefix) spacing.partsPrefix = data.spacing.partsPrefix;
-  return { file, widths, spacing };
+  // U52: a host that started in Figma. Its frames list and the stills beside it were checked with the file.
+  return { file, widths, spacing, ...(data.figma ? { figma: data.figma } : {}) };
 }

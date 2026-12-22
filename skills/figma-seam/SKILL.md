@@ -18,7 +18,7 @@ The route below is the one the portfolio used by hand in December 2026: home lay
 
 ## In: Figma to SPEC
 
-A frame comes in as direction, never as pixels to copy.
+A frame comes in as direction, never as pixels to copy. The one exception is a host that started in Figma (see "When Figma is the source of truth" below).
 
 - Read with `get_metadata` for structure and `get_design_context` for one frame at a time. Take `get_screenshot` for the still.
 - The still is what the build is judged against, so it goes in the repo. Commit it in the sketch round's folder, `docs/sketches/<surface>/`, and point `Source:` at it. A Figma link alone is not a source: it can change after the pick, and the Critic can't open it (`disciplines/sketch-round.md`).
@@ -26,6 +26,31 @@ A frame comes in as direction, never as pixels to copy.
 - Values in the frame lose to the host. A color, size or spacing that the host's tokens already name is written as the token. A value the host has no token for is an assumption line in the SPEC, never a new token made up to match the frame.
 - What the frame can't say goes in the SPEC as a question for the owner: states it doesn't draw, how it moves, what happens on a phone when only a desktop frame exists. The five states rule still asks for every state in full.
 - A brand file read for Rand feeds `docs/direction.md`. It does not replace it.
+
+## When Figma is the source of truth
+
+Only for a host whose `docs/atelier-host.md` says `- Source of truth: figma <file key>`, on the owner's word. The owner drew it there first, and Atelier's job is to honor that work, not to redesign it.
+
+- Build each part from its frame. Layout, order, type and spacing follow the frame, not Atelier's taste.
+- Tokens still name the values. When the frame's value and the token's differ, that is a contradiction between the file and the code: ask the owner which one holds, and write the ruling in the host file. Never pick one quietly.
+- What the frames don't draw (a state, a width, how it moves) is still a question for the owner. The frame never answers it by silence.
+
+The frames a build is held to are listed in `docs/figma/frames.json`, with each still beside it:
+
+```
+{ "limit": 1,
+  "frames": [
+    { "name": "product-card", "node": "12:34", "still": "product-card.png",
+      "width": 320, "height": 240, "theme": "light", "bp": "lg" } ] }
+```
+
+- One entry per part, not per page: a small slip in a card is lost in a whole screen. Add the screen's own frame when layout matters too.
+- `width` and `height` are the node's size from `get_metadata`, in px at 1x. Export the still at 2x, with its background on, and commit it.
+- `theme` and `bp` say which render the frame was drawn for. A frame drawn between two of the host's breakpoints goes with the nearest one, and a part that stretches is better listed at the width it was drawn for.
+- `limit` is the percent of the part that may differ before the render says so, `1` unless the owner says otherwise.
+- The content has to match: the build renders the same words and the same image the frame shows, through a story or a fixture. Otherwise the check measures the sample text.
+
+The render compares each part a plan names (`render/README.md`, `frames`). A part over the limit is a warning with a picture, answered in the assumptions log like any other. It never fails a build. The owner may move on in Figma: a newer frame is a new still, exported and committed, never a reason to ignore the old one.
 
 ## Out: build to canvas
 

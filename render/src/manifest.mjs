@@ -20,6 +20,10 @@
 //       "spacing": { "offScale": [ { "element", "property", "value" } ], "proximity": [ { "element", "container",
 //                    "inside", "what": "padding" | "gap", "outside" } ], "offScaleMore": n, "proximityMore": n },
 //                                // only with --host, and only on a shot that found something. A warning, never a failure.
+//       "frames": [ { "name", "node", "selector", "limit", "drift": <percent of blocks that differ>, "where"?: { x, y, right, bottom },
+//                    "size"?: { "frame": [w, h], "built": [w, h] }, "picture"?: "<...>.frame-<name>.png", "error"?: "<reason>" } ],
+//                                // only on a host whose source of truth is Figma, on the shot a frame was drawn for
+//                                // (frames.mjs). A warning, never a failure.
 //       "motion": [ <transition>, ... ] }  // only on shots of a target with a `motion` key, for the theme and bp it lists
 //   ],
 //   "axe": null | { "minor": n, "moderate": n, "serious": n, "critical": n },

@@ -26,12 +26,15 @@ in_file() { grep -qF -- "$2" "$root/$1"; }
 check "SKILL.md exists" test -f "$skill"
 check "frontmatter names the skill figma-seam" grep -qx 'name: figma-seam' "$skill"
 check "frontmatter has a description" grep -q '^description: .\{40,\}' "$skill"
-for h in "## Before any call" "## In: Figma to SPEC" "## Out: build to canvas" "## Code Connect" "## The host's record" "## Gotchas the portfolio paid for" "## What this skill can't see"; do
+for h in "## Before any call" "## In: Figma to SPEC" "## When Figma is the source of truth" "## Out: build to canvas" "## Code Connect" "## The host's record" "## Gotchas the portfolio paid for" "## What this skill can't see"; do
   check "has section: $h" has "$h"
 done
 check "a Figma link alone is not a source" has "A Figma link alone is not a source"
 check "the still is committed in the sketch folder" has 'docs/sketches/<surface>/'
 check "host tokens beat frame values" has "Values in the frame lose to the host"
+check "Figma as the truth is only for a host that says so (U52)" has '`- Source of truth: figma <file key>`, on the owner'
+check "a frame that disagrees with a token goes to the owner" has "Never pick one quietly"
+check "the Builder, the Critic and the interview know the line" bash -c "for f in agents/builder.md agents/critic.md disciplines/spec-writing.md skills/host-setup/SKILL.md templates/atelier-host.md; do grep -qF 'Source of truth: ' '$root'/\$f || exit 1; done"
 check "out: real components only, P47" has "P47"
 check "out: never remove and recreate a touched node" has "Never remove and recreate a node the owner has touched"
 check "the host record lives in docs/figma.md" has 'docs/figma.md'

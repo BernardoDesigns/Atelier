@@ -9,6 +9,9 @@ Run from the host repo's root. The shape is templates/atelier-host.md. It checks
   - the eleven sections, in order, with no placeholder or template comment left;
   - the design system's kind, its package (name@range), its wrappers folder and where parts are
     looked up (storybook, an https link or a path in the repo);
+  - U52, optional: "- Source of truth: figma <file key>" with "- Frames: <list>.json" for a host that
+    started in Figma. The list names each frame, its node, its exported still, its size, theme and
+    breakpoint, and the drift the owner allows; each still is a PNG beside it;
   - U9: at least one approved part with a reason, legacy parts each with what to use instead, a part
     with a / in it is a path that exists; the token layer to use (semantic or primitive), its file,
     and what is never used directly;
@@ -39,6 +42,9 @@ import time
 SECTIONS = ["Design system", "Approved and legacy", "Tokens", "Breakpoints", "Spacing scale",
             "Protected paths", "Commands", "Glossary", "Contradictions", "Review", "Team constraints"]
 DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
+FIGMA = ["Source of truth", "Frames"]
+FIGMA_KEY = re.compile(r"figma ([A-Za-z0-9]{10,})")
+FRAME = {"name": str, "node": str, "still": str, "width": int, "height": int, "theme": str, "bp": str}
 KINDS = ["package", "in-repo", "none"]
 SPACING = ["Unit", "Scale", "Source"]
 PARTS = re.compile(r"[A-Za-z][\w-]*")
@@ -136,6 +142,60 @@ def none_or_list(lines, pattern, where, problems):
     return found
 
 
+def figma(truth, path, problems):
+    """U52: the frames a host that started in Figma is held to, or None after noting what is wrong."""
+    where = "Design system: "
+    key = FIGMA_KEY.fullmatch(truth or "")
+    if not key:
+        problems.append(where + 'Source of truth is "figma <file key>", the key from the file\'s link; '
+                        "leave the line out when the code is the truth")
+        return None
+    if path is None:
+        problems.append(where + 'a Figma source of truth needs a "- Frames: <path to frames.json>" line')
+        return None
+    if not in_repo(path, want_file=True):
+        problems.append(where + "Frames %s is not a file in this repo" % path)
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        got = None
+    if not isinstance(got, dict) or not isinstance(got.get("frames"), list) or not got["frames"]:
+        problems.append(where + '%s is not JSON shaped {"limit": 1, "frames": [...]} with one frame or more' % path)
+        return None
+    before = len(problems)
+    limit = got.get("limit", 1)
+    if isinstance(limit, bool) or not isinstance(limit, (int, float)) or not 0 <= limit <= 50:
+        problems.append(where + "%s: limit is a percent from 0 to 50" % path)
+    seen = set()
+    for i, fr in enumerate(got["frames"]):
+        at = "%s%s: frame %d" % (where, path, i + 1)
+        if not isinstance(fr, dict) or set(fr) != set(FRAME) or any(
+                type(fr[k]) is not t or not fr[k] for k, t in FRAME.items()):
+            problems.append(at + " needs exactly name, node, still, width, height, theme and bp, sizes in whole px")
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", fr["name"]) or fr["name"] in seen:
+            problems.append(at + ' needs a name of its own, letters, digits, "-" and "_" only: ' + fr["name"])
+        seen.add(fr["name"])
+        if not re.fullmatch(r"I?\d+:\d+(;\d+:\d+)*", fr["node"]):
+            problems.append(at + " has node %s; write it as 12:34" % fr["node"])
+        if fr["theme"] not in ("light", "dark") or fr["bp"] not in NAMES:
+            problems.append(at + " has a theme of light or dark, and a bp of sm, md or lg")
+        if not (0 < fr["width"] <= 4000 and 0 < fr["height"] <= 8000):
+            problems.append(at + " is at most 4000 by 8000 px, at 1x")
+        still = os.path.join(os.path.dirname(path), fr["still"])
+        png = False
+        if in_repo(still, want_file=True):
+            with open(still, "rb") as f:
+                png = f.read(8) == b"\x89PNG\r\n\x1a\n"
+        if not png:
+            problems.append(at + ": still %s is not a PNG in this repo" % still)
+    if len(problems) > before:
+        return None
+    return {"file": key.group(1), "list": path, "limit": limit, "frames": got["frames"]}
+
+
 def check(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -147,7 +207,7 @@ def check(path):
         return None, problems
     data = {}
 
-    d = fields(secs.get("Design system", []), DESIGN, "Design system", problems)
+    d = fields(secs.get("Design system", []), DESIGN, "Design system", problems, optional=FIGMA)
     kind = d.get("Kind")
     if kind is not None and kind not in KINDS:
         problems.append("Design system: Kind is one of %s, not %s" % (", ".join(KINDS), kind))
@@ -169,6 +229,8 @@ def check(path):
         problems.append("Design system: Look up parts is storybook, an https link or a path in "
                         "this repo, not " + look)
     data["designSystem"] = {"kind": kind, "package": pkg, "wrappers": wrap, "lookUp": look}
+    if any(k in d for k in FIGMA):
+        data["figma"] = figma(d.get("Source of truth"), d.get("Frames"), problems)
 
     approved, legacy = [], []
     for line in secs.get("Approved and legacy", []):
@@ -310,6 +372,10 @@ def addendum(data, path):
         "- Design system: %s Look parts up in %s." % (ds, d["lookUp"]),
         "- Copy these: %s." % ap,
     ]
+    if data.get("figma"):
+        fg = data["figma"]
+        lines.append("- Source of truth: the Figma file %s. Build a part from its frame in %s, and say why when "
+                     "the build departs from it." % (fg["file"], fg["list"]))
     if lg:
         lines.append("- Never copy these, even though they exist: %s." % lg)
     lines += [

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A project that started in Figma can be held to its frames (U52, the owner's ruling on 2026-12-21: "for those Atelier should try its best to honor that work"). Its host file says `- Source of truth: figma <file key>` and lists the frames in `- Frames: docs/figma/frames.json`, with an exported still for each. The Builder builds from those frames, and the render compares each part with its still. A part that drifts past the host's limit is a warning with its place and a side-by-side picture, answered like any other warning; it never fails a build. The Critic judges the picture by eye. A host without the line works exactly as before.
+  - `guardrails/host-check.py` checks both lines and the list, and `--write` puts the rule in `AGENTS.md`. `skills/figma-seam/SKILL.md` says how to make the list.
+  - The compare is by blocks of 8 px, so the way a browser draws letters doesn't count as drift. It can't see a small change of colour, or whether the Figma file moved on after the still was exported.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| Each part compared with its Figma frame, on hosts that started in Figma (U52) | Put the screenshot next to the frame and look | not tested on a real project. In the suites, a planted swapped image and a planted wrong layer order each warn with their place, and a clean build and slightly different lettering don't | One list with a still per part, and about a tenth of a second per part in a render |
+
 ## [2.10.0] - 2026-12-21
 
 Atelier learns from Canon without the owner carrying the lessons. The second audit of a Canon stretch (Canon PRs 52 to 67) found the work held up, and the weak spots were what piled up around it: 22 findings that never reached Atelier, an owed list that went from 8 to 31, proof tools that broke more often than the code, and CI that nothing required. This release closes those, and finishes the planned v2.10.0 work. The reach check now clicks, and on by default it caught all four replayed portfolio bugs. The trap ledger is split by area, so a build reads a fifth of it. Every sketch round starts from a named person and the way they come in, and a SPEC says how anything that comes and goes behaves. A release checks whether the model behind an agent changed. Eames and the Critic work to six principles. The sketch-pick parser reads a plain pick. From the audit: each audit carries the host's kept findings into Atelier as draft traps (13 so far), the owed list has a budget (a person owns only what needs a person), the walk checks itself before step one and its failures are Atelier's, a call the owner hands to Claude is marked in the PR, and the host CI kit runs the host file's commands and turns on required checks after a yes (Canon's are on). Stricter in five places: a sketch needs `User:` and `Arrives from:`, a SPEC with a toast or dialog needs its three behavior lines, a person-owned hand check must say what needs a person, a Claude-owned one needs a logged mock run, and the host status file refuses an owed line that hands a lesson to the Atelier project. A minor release: re-run nothing. Hosts with the CI kit can re-run the installer with `--force` to pick up their Commands. None of it has run on a real build yet beyond the reach check's replay; Canon's next stretch is the first test, and its audit scores them. PRs #225 to #239.

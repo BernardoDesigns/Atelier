@@ -16,6 +16,7 @@ import { checkServer } from './worktree.mjs';
 import { UNREACHABLE, reachWarnings } from './reach.mjs';
 import { FRAME_CONTROLS, probeShot, probeWarnings, frameWarnings } from './probe.mjs';
 import { spacingScript, spacingWarnings } from './spacing.mjs';
+import { checkFrames, compareFrames, frameDriftWarnings } from './frames.mjs';
 
 export class UnreachableError extends Error {}
 
@@ -532,6 +533,8 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   // N6: a host file sets the three widths and the spacing scale; with none, Atelier's widths and no spacing checks.
   const widths = host ? host.widths : BREAKPOINTS;
   const spacing = host ? host.spacing : null;
+  const figma = (host && host.figma) || null;
+  checkFrames(plan, figma);
   // Before the probe: a server from another checkout is refused without asking it for anything.
   const unsureServer = fixturesDir ? null : await checkServer(plan.baseUrl);
   if (!fixturesDir) await probe(plan.baseUrl);
@@ -643,6 +646,11 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 const found = await page.evaluate(spacingScript(spacing)).catch(() => null);
                 if (found && (found.offScale.length || found.proximity.length || found.partsLeftOut)) shot.spacing = found;
               }
+              // U52: the parts this target draws, against their Figma frames (frames.mjs). A warning only.
+              if (figma && target.frames && shot.status === 'ok') {
+                const found = await compareFrames({ page, browser, target, theme, bp, figma, slugDir });
+                if (found.length) shot.frames = found;
+              }
               // Controls that are drawn and cannot be reached (reach.mjs), then the click-through probe (probe.mjs).
               // Last, because they scroll and click. Warnings only: a page that breaks them gets no list, never a
               // failed shot. On by default since U47 (it caught all four replayed portfolio bugs); --no-reach skips it.
@@ -739,6 +747,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   warnings.push(...probeWarnings(shots));
   warnings.push(...frameWarnings(shots, frameOf, plan.targets.filter((t) => t.twin).map((t) => [t.state, t.twin])));
   warnings.push(...spacingWarnings(shots, spacing));
+  warnings.push(...frameDriftWarnings(shots, figma));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);
   const toolFailures = [];
@@ -751,7 +760,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   }
   const manifest = buildManifest({ plan, shots, axe: axe.totals, crossState: path.basename(crossStatePath), warnings });
   if (toolFailures.length) manifest.toolFailures = toolFailures;
-  if (host) manifest.host = { file: host.file, widths, spacing };
+  if (host) manifest.host = { file: host.file, widths, spacing, ...(figma ? { figma: { file: figma.file, list: figma.list, limit: figma.limit } } : {}) };
   const manifestPath = await writeManifest(slugDir, manifest);
   return { plan, slugDir, shots, manifest, manifestPath, axe, axePath, crossStatePath, excepted, widths };
 }
