@@ -156,6 +156,8 @@
 # this file can't check a body, so sourcing fails and each gate says so in its own way.
 # shellcheck source=paperwork-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/paperwork-lib.sh" || return 1
+# shellcheck source=tree-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/tree-lib.sh" || return 1
 
 # Prints the repo-relative paths changed on the branch or in the working tree.
 lane_changed_files() { # <toplevel>
@@ -851,10 +853,10 @@ def valflags: ["-t","--title","-B","--base","-H","--head","-a","--assignee","-l"
 # _dod_trim lives in paperwork-lib.sh.
 
 # The committer time of the last commit that touches anything but docs/atelier-*.md, the status
-# files and the findings file, which are committed after the tests and the walk (docs/PLAN.md, P1).
+# files and the findings file, and a sketch's built.png, all committed after the tests and the walk.
 # Empty with no such commit.
 dod_last_code_commit() { # <dir in the repo>
-    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-*.md' 2>/dev/null
+    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-*.md' ':(top,exclude,glob)docs/sketches/*/built.png' 2>/dev/null
 }
 
 # HEAD's tree less Atelier's own files, built in a throwaway index: the same tree run-tests.sh
@@ -864,7 +866,7 @@ dod_head_tree() { # <dir in the repo>
     idx=$(mktemp) || return 0
     rm -f "$idx"
     tree=$(GIT_INDEX_FILE="$idx" git -C "$1" read-tree HEAD 2>/dev/null \
-        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' >/dev/null 2>&1 \
+        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' ':(top,glob)**/docs/sketches/*/built.png' >/dev/null 2>&1 \
         && GIT_INDEX_FILE="$idx" git -C "$1" write-tree 2>/dev/null)
     rm -f "$idx"
     printf '%s' "$tree"
@@ -1160,6 +1162,48 @@ _dod_promises() { # <cwd> <spec path> <body>
     done < <({ echo "## Owed"; _dod_under Owed "$3"; } | DOD_DW="$fakes" awk "$DOD_DONE_WHEN_AWK")
 }
 
+# U58: a page built from a picked sketch shows both pictures in the PR, says what changed since the pick, and
+# says so when the blind walk struggled. Canon's Graph view matched its sketch in structure, came out far
+# louder, and was replaced within two hours of its merge.
+_dod_sketch_pair() { # <cwd> <spec path> <body>
+    local a="$1/.atelier" folder rec sec still why="" changed rough counts line walked
+    walked=$(dod_lane "$a")
+    case "$walked" in sketch-first|sketch-first-heavy) ;; *) return 0 ;; esac
+    folder=$(sed -n 's/^Sketch: \(docs\/sketches\/[a-z0-9-]*\).*/\1/p' "$2" | head -n 1)
+    [ -n "$folder" ] || return 0
+    rec="$a/sketch-pair.json"
+    still=$(jq -r --arg f "$folder" 'select(.folder == $f) | .still // empty' "$rec" 2>/dev/null)
+    sec=$(_dod_under "Sketch beside build" "$3")
+    if [ -z "$still" ]; then
+        why="nobody put the picked sketch in $folder beside the built page. Run ~/.claude/atelier/guardrails/sketch-pair.sh make $folder <still> <render png>, and commit built.png"
+    elif [ "$(jq -r '.tree // empty' "$rec")" != "$(dod_head_tree "$1")" ]; then
+        why="the build changed since built.png was made. Render again and run sketch-pair.sh make again"
+    elif ! git -C "$1" cat-file -e "HEAD:./$folder/built.png" 2>/dev/null || ! git -C "$1" diff --quiet HEAD -- "$folder/built.png" 2>/dev/null; then
+        why="$folder/built.png isn't committed as it is now, so the PR can't show it"
+    elif ! grep -Fq "$folder/$still" <<<"$sec" || ! grep -Fq "$folder/built.png" <<<"$sec"; then
+        why="no '## Sketch beside build' section with both pictures. Paste what sketch-pair.sh show <commit> prints"
+    fi
+    if [ -n "$why" ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- sketch pair: $why."
+        return 0
+    fi
+    changed=$(sed -n 's/^- Changed since the pick:[[:space:]]*//p' <<<"$sec" | head -n 1)
+    if [[ $changed == *"<"*">"* ]] || [ "$(wc -w <<<"$changed")" -lt 3 ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- sketch pair: say what changed, in three words or more: - Changed since the pick: <what a person would notice, colour, line weight, size and density included>, or: none, <reason>"
+    fi
+    [ "$walked" = sketch-first-heavy ] || return 0
+    rough=$(atelier_rough_walk "$a/walk/$(jq -r '.slug // empty' "$a/walk-plan.json" 2>/dev/null)/log.json")
+    [ -n "$rough" ] || return 0
+    counts=${rough%% <*}
+    line=$(grep -F -- "$counts" <<<"$sec" | head -n 1)
+    if [ -z "$line" ] || [[ $line == *"<"*">"* ]] || [ "$(wc -w <<<"${line#*"$counts"}")" -lt 3 ]; then
+        PR_BODY_MISSING="$PR_BODY_MISSING
+- sketch pair: the blind walk struggled, and the owner should know before the merge. Add under '## Sketch beside build': $rough"
+    fi
+}
+
 # Touch work (T4). When the PR changes a line that handles touch, "## Owed" carries the real phone by
 # default, because an emulator is a preview and never a phone. Once a person has tried it, the same line
 # goes under "Done when, proven" instead. The files come from git, so a quick fix with no SPEC is covered.
@@ -1397,6 +1441,7 @@ dod_pr_body() { # <cwd> <info-json>
         fi
         _dod_done_when "$cwd" "$specp" "$body"
         _dod_promises "$cwd" "$specp" "$body"
+        _dod_sketch_pair "$cwd" "$specp" "$body"
     fi
     PR_BODY_MISSING=$(printf '%s\n' "$PR_BODY_MISSING" | sed '/^$/d')
 }

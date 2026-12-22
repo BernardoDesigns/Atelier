@@ -46,6 +46,10 @@ Finding: <what bit. Instead: what to do>
 
 <The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>
 
+## Sketch beside build
+
+<Only when the SPEC's Sketch line names a folder. Paste what sketch-pair.sh show <commit> prints: the picked still and built.png side by side, then - Changed since the pick: what a person would notice, colour, line weight, size and density included, or none and why. After a walk that struggled, also its Rough walk line, with where it struggled. The PR gate blocks without them. Delete this section when there is no sketch.>
+
 ## Reversals
 
 <One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in docs/atelier-findings.md. The form is in disciplines/lanes.md. Delete this section when nothing flipped.>

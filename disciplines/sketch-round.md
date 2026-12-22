@@ -54,6 +54,7 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 - In an interactive round the structure is how the thing behaves: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
 - If you can't find as many as were asked for, draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
+- A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped that colour on phones only, because nobody had asked.
 - What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`, for example `Shared: home is the same in both`. One line at most.
 - A sheet that the cloud side or another thread has to see is committed and pushed in the host's `docs/sketches/<surface>/`. A file sent from a session on the Mac does not reach a project thread.
 

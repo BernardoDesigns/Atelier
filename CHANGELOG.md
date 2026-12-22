@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The owner sees the picked sketch beside the built page before a merge (U58, Canon audit 3, the owner's pick on 2026-12-22). Canon's Graph view kept its sketch's structure and nearly its number of lines, 23 and 25, but thin grey lines had become thick blue ones. The Critic named the departures in words, the blind walk hit a dead end and still counted as a pass, and the owner replaced the page within two hours of its merge. Now:
+  - `guardrails/sketch-pair.sh make` keeps the render of the state the picked still shows as `built.png` in the sketch's folder, and `show` prints both pictures side by side for the PR body.
+  - In both sketch first lanes the PR gate blocks a PR with no `## Sketch beside build` section, one made before the page last changed, or one that doesn't say what changed since the pick.
+  - A walk with a dead end, two unsure steps or two backtracks is reported as rough, with where it struggled, also when its task got done.
+  - A sketch round that gives a state a look at one width asks what the other widths show.
+  - Not tested on a real build yet.
+
 ### Fixed
 
 - A render test that still failed at random on CI after the 2.8.0 fix: "a scrolled still is the viewport a fresh browser shows there" (PR 230's first run). Chromium keeps drawing text at the sub-pixel offset it was first drawn at, and on a busy runner the test's own browser could scroll before its first drawing. Its letters then had slightly different edges from the harness's for as long as the page stayed open, so waiting longer never helped. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now wait for the first drawing before they scroll, as the harness already does. The compare is still byte for byte, and the harness itself didn't change: its stills came out the same 70 times out of 70 under the same load.
