@@ -108,7 +108,7 @@ Once the owner has answered the pick (kept some, `none`, or left them undecided 
 Never write accepted lines into the working tree of `~/.claude/atelier`. That checkout is live config and its `main` branch changes only through pull requests. Instead:
 
 1. In `~/.claude/atelier`, create a branch `learn/<yyyy-mm-dd>-<short-slug>` in a new git worktree (`git worktree add`). The worktree lives at `~/.claude/atelier/.claude/worktrees/learn-<yyyy-mm-dd>-<slug>` (that path is git-ignored locally in the Atelier checkout), never under a temp or scratch directory: a worktree in a folder that later gets cleaned leaves a dangling entry. Call it `WT` below.
-2. Apply the accepted lines in `WT`, in the item format each file documents in its own header and in `skills/taste-review/SKILL.md` ("What an item is"). A new item takes the next free number in its file (one above the highest `### F<n>`, `### C<n>` or `### T<n>` there, gaps from cut items are never reused) and `Status: draft`. It goes at the end of the file. In `taste.md` that is under the heading `## From builds`; if an older checkout lacks that heading, add it first. Every item carries a `Source:` line, and the check rejects free text. For an item born from a verdict in this session use the wrap form: `Source: wrap:<yyyy-mm-dd> finding <n>` or `Source: wrap:<yyyy-mm-dd> assumption A<n>`. For an item born from a kill line, the tag is `wrap:<yyyy-mm-dd> kill opt-<n>`, or `wrap:<yyyy-mm-dd> kill all` for a `kill all` verdict. When the kept line was offered as your generalisation of what the user said, in a kill reason or anywhere else, the tag ends with ` (my generalisation)`, for example `Source: wrap:2026-12-01 kill opt-3 (my generalisation)`; a line the owner reworded with `becomes` is the owner's and takes no marker. One filled example per file:
+2. Apply the accepted lines in `WT`, in the item format each file documents in its own header and in `skills/taste-review/SKILL.md` ("What an item is"). A new item takes the next free number in its file (one above the highest `### F<n>`, `### C<n>` or `### T<n>` there, gaps from cut items are never reused) and `Status: approved`, because the owner just kept it (U61). It is `Status: draft` only when it states something nobody has proven yet, and then a `Verify:` line says what. It goes at the end of the file. In `taste.md` that is under the heading `## From builds`; if an older checkout lacks that heading, add it first. Every item carries a `Source:` line, and the check rejects free text. For an item born from a verdict in this session use the wrap form: `Source: wrap:<yyyy-mm-dd> finding <n>` or `Source: wrap:<yyyy-mm-dd> assumption A<n>`. For an item born from a kill line, the tag is `wrap:<yyyy-mm-dd> kill opt-<n>`, or `wrap:<yyyy-mm-dd> kill all` for a `kill all` verdict. When the kept line was offered as your generalisation of what the user said, in a kill reason or anywhere else, the tag ends with ` (my generalisation)`, for example `Source: wrap:2026-12-01 kill opt-3 (my generalisation)`; a line the owner reworded with `becomes` is the owner's and takes no marker. One filled example per file:
 
 ```
 ### F<n>
@@ -117,7 +117,7 @@ Trap: A feature flag hides the button but the column built for it still renders.
 Shows up as: An empty column in production while the feature ships dark.
 Instead: Derive the layout from the flag, and test the flag-off render.
 Source: wrap:2026-11-19 finding 1
-Status: draft
+Status: approved
 ```
 
 ```
@@ -125,20 +125,20 @@ Status: draft
 In a segmented control, the default option is the first segment.
 Source: wrap:2026-11-19 finding 3
 Check: Is the default the first segment in every segmented control?
-Status: draft
+Status: approved
 ```
 
 ```
 ### T<n>
 A blocked row action keeps its trigger visible, and the dialog explains the block.
 Source: wrap:2026-11-19 finding 10
-Status: draft
+Status: approved
 Applied as: Don't flag a visible-but-blocked trigger as an extra round trip when the SPEC asks for it.
 ```
 
    A kept check proposal is applied differently. The proposal in step 4 only describes the check. When a kept one is applied here in the learning PR, write the check and its fixture in `WT`, in the style of the checks next to it. A check may only add a requirement. It never relaxes or removes an existing one. Run only the new check's own test, for a guardrail fixture `bash WT/guardrails/tests/run.sh <hook-name>` (for example `dod-gate`), because the wider suites can be red for other reasons. The prose item it retires is retired only in the same PR that ships a passing check with a test. If that test fails, commit neither the script nor the retirement, keep the prose item as it is, and list the check as "not shipped" in the PR body. To retire an item, keep its `### <id>` heading, `Name:` and `Source:`, drop the other prose fields, set `Status: retired`, and add one `Check:` line. That line names the script and the test as repo-relative paths, each in backticks, and each must exist in the repo (`skills/taste-review/tests/check.sh` enforces it). Never renumber, and the number is never reused. A retired item is not pending review.
 
-3. Regenerate the review state from the generator, so every new item enters `taste-review/state.json` as pending, and check the result:
+3. Regenerate the review state from the generator, so every new item enters `taste-review/state.json` with the status its file shows, and check the result:
 
 ```
 python3 -I -B WT/skills/taste-review/tests/gen-state.py WT > WT/taste-review/state.json
@@ -146,7 +146,7 @@ bash WT/skills/taste-review/tests/check.sh
 bash WT/packaging/tests/check.sh
 ```
 
-Do not commit until both checks pass. The packaging check builds the claude.ai bundles from the contract files, and it fails on wording that only works in Claude Code, such as a slash command name inside an item. If it fails on a line this PR added, reword that line (for example "the wrap review" for the command name), tell the user what changed, and run both checks again. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys as pending.
+Do not commit until both checks pass. The packaging check builds the claude.ai bundles from the contract files, and it fails on wording that only works in Claude Code, such as a slash command name inside an item. If it fails on a line this PR added, reword that line (for example "the wrap review" for the command name), tell the user what changed, and run both checks again. If the diff of `state.json` removes or changes any existing entry, other than a `pending` entry turning `retired` for an item this PR retires, stop: a review has started, so do not overwrite the file. Run `python3 -I -B WT/skills/taste-review/tests/gen-state.py --sync WT` instead, which only appends the new keys.
 4. Commit by file name: the changed contract file or files, `taste-review/state.json`, and for a check proposal its script and test files, each staged by name, never `git add -A`. Push the branch and open a PR in the Atelier repo. This PR is created from the build session too, so the PR gate reads its body like the build PR's. Write the body to a file first, with the Write tool: `.atelier/learning-pr-body.md` for `mine` or `unowned` (scratch: never stage or commit it), or a temp file outside any repo for `none` or `other`. The body holds the accepted lines and why, one line that names the build they came from, `Source build: <the host repo and its branch or PR>`, and the same two lines the build PR carries, `Merge danger:` and `How to undo:` (the form and the rules are in step 5). It carries no "Done when, proven" section: the gate reads the branch, and a PR that changes only the four contract files and `taste-review/state.json` is not asked for the build's proof. It is checked for the `Source build:` line and for every item being in `state.json`. A learning PR that also ships a check script and its test touches other files, so the gate treats it as a build PR and asks for the proof: carry the build's "Done when, proven" lines in that one. A learning PR is usually a two-way door: reverting it restores the old files. Give `--body-file` an absolute path, because the command may run from `WT`:
 
 ```

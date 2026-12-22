@@ -111,8 +111,8 @@ expect_fail(
     mutate_eames=in_working_style("Then hand off to `/spec`."),
 )
 expect_fail(
-    "bundled taste.md without the draft sentence", "is not there to remove",
-    mutate_taste=lambda t: t.replace("Every item is a draft until `/taste-review` approves it.\n\n", ""),
+    "bundled taste.md without the status sentence", "is not there to remove",
+    mutate_taste=lambda t: t.replace("`Status:` says who stands behind an item. `approved`: the owner said yes to it. `checked`: Claude checked it on the owner's word (2026-12-22), and it is in use without waiting for the owner. `draft`: something in it is still unproven, and its `Verify:` line says what.\n\n", ""),
 )
 
 # Disciplines section and the bundled discipline files.

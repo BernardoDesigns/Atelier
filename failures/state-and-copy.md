@@ -8,7 +8,7 @@ Trap: Generated copy that reads a coarser source than the fact belongs to goes w
 Shows up as: The wrong item named, a miscount, or a claim that spans more than it should.
 Instead: Bind every noun and number to the narrowest source that owns the fact.
 Source: log:A5
-Status: draft
+Status: checked
 
 ### F5
 Name: Cutting a line that carried a duty
@@ -16,7 +16,7 @@ Trap: Replacing a footer-style line with something else silently drops the job i
 Shows up as: A cleaned-up screen that no longer discloses or credits something it used to.
 Instead: Before cutting a line that reads as filler, name the job it may be doing, then decide on purpose whether something else takes it over.
 Source: log:A14
-Status: draft
+Status: checked
 
 ### F7
 Name: Commit by flag
@@ -24,7 +24,7 @@ Trap: Marking an item as committed with a flag means every code path has to hono
 Shows up as: A committed item that is still counted, hit-tested or dragged.
 Instead: Commit an item by removing it from the interactive collection.
 Source: log:E2
-Status: draft
+Status: checked
 
 ### F11
 Name: Totals that count an item twice
@@ -32,7 +32,7 @@ Trap: A total built over fluid and committed state counts an item in both places
 Shows up as: A count or sum that is off by one around the moment of a commit, or that ticks late after a confirmation beat.
 Instead: Sum a ledger incremented at commit plus a live scan of uncommitted items. Decrement a counter in the frame the item visibly leaves, not when the commit lands.
 Source: log:E2
-Status: draft
+Status: checked
 
 ### F12
 Name: Array length as an ID
@@ -40,7 +40,7 @@ Trap: Using `array.length` as the next ID collides after a delete.
 Shows up as: Two items with the same ID, or an edit that hits the wrong row after something was removed.
 Instead: Use `Math.max(...ids) + 1`.
 Source: log:E15
-Status: draft
+Status: checked
 
 ### F18
 Name: Word swap that doubles an article
@@ -48,7 +48,7 @@ Trap: Replacing a word with a phrase by plain find and replace loses case and br
 Shows up as: A doubled "the", a wrong "a" or "an", or a lowercase word at the start of a sentence.
 Instead: Make it a case-preserving swap and read the surrounding articles afterwards.
 Source: log:E15
-Status: draft
+Status: checked
 
 ### F25
 Name: Flag gates the control, not the layout
@@ -56,7 +56,7 @@ Trap: A feature flag hides the button but the column, header or skeleton cell bu
 Shows up as: An empty column or gap in production while the feature ships dark.
 Instead: Derive the layout from the flag (columns, headers, skeleton and message cells), and test the flag-off render.
 Source: wrap:2026-11-19 finding 1
-Status: draft
+Status: checked
 
 ### F27
 Name: Only the error branch is handled
@@ -64,7 +64,7 @@ Trap: A result type with more than success and error (loading, empty) gets handl
 Shows up as: A pending state that clears with no feedback.
 Instead: Treat every non-success result as the failed state, and test each branch.
 Source: wrap:2026-11-19 finding 8
-Status: draft
+Status: checked
 
 ### F32
 Name: An older result overwrites a newer one
@@ -72,7 +72,7 @@ Trap: Each press starts async work, and whichever settles last sets the message,
 Shows up as: A slow failure replaces a newer success, so the person is told something failed when it worked.
 Instead: Ignore results from older presses, and test two presses where the first settles last.
 Source: wrap:2026-11-23 finding 4
-Status: draft
+Status: checked
 
 ### F35
 Name: Another system's words shown as ours
@@ -80,7 +80,7 @@ Trap: An error screen shows whatever text came back, on the assumption that the 
 Shows up as: A Wi-Fi sign-in page, a host's error or raw server text appears as if the app said it.
 Instead: Show the API's words only when the reply is in the app's own error format, trimmed to one sentence. For anything else, one plain sentence of the app's own.
 Source: wrap:2026-11-24 assumption A7
-Status: draft
+Status: checked
 
 ### F37
 Name: Hidden status left out of date
@@ -88,7 +88,7 @@ Trap: A screen-reader status that announced a wait keeps its text after it has b
 Shows up as: Someone browsing with a screen reader reads "60 seconds" when 12 are left.
 Instead: Clear the status once it has been announced, and test what it holds part way through, not only at the start and end.
 Source: wrap:2026-11-24 finding 2
-Status: draft
+Status: checked
 
 ### F38
 Name: A known miss shown as normal
@@ -96,7 +96,7 @@ Trap: An example list or demo includes a case whose own test or eval is known to
 Shows up as: A bug that reads as the product working, such as a search miss shown as a correct handoff.
 Instead: Read each example's recorded result before choosing it. Leave failed ones out until they can be labelled as what they are.
 Source: wrap:2026-11-24
-Status: draft
+Status: checked
 
 ### F39
 Name: Deduplicated by wording alone
@@ -104,7 +104,7 @@ Trap: Two entries with the same words are treated as a duplicate and one is drop
 Shows up as: The pair that best proves versioning is cut from the list as a repeat.
 Instead: Compare the whole identity, such as the words and the date. Show both side by side, each labelled with what differs.
 Source: wrap:2026-11-24 assumption A5
-Status: draft
+Status: checked
 
 ### F54
 Name: A stub that is called when it shouldn't be
@@ -112,7 +112,7 @@ Trap: A test's own setup calls a stub by accident (a `beforeEach` arrow that ret
 Shows up as: A test that passes while exercising nothing, or a call count that is off by one.
 Instead: Make a stub that must not be called throw when called, so it also catches the test's own mistakes.
 Source: plan
-Status: draft
+Status: checked
 
 ### F91
 Name: A shared callback widened in one lane
@@ -120,7 +120,7 @@ Trap: A shared callback's values or shape are widened in one lane.
 Shows up as: The other lane's old handler takes the new value for an old one, and typecheck stays green.
 Instead: Add a new optional callback or a trailing argument, so the old caller keeps working until its lane adopts it.
 Source: wrap:2026-12-16
-Status: draft
+Status: checked
 
 ### F104
 Name: Back hands a page its old props
@@ -144,4 +144,20 @@ Trap: Something that used to be ready on load can now arrive late (an answer, a 
 Shows up as: The announcement still carries the numbers from before it arrived, so a screen reader hears "0 results" over a full list.
 Instead: When anything can arrive late, re-read every message it announces at the moment it arrives, and check the numbers in each against what is on screen.
 Source: wrap:2026-12-21 (my generalisation)
+Status: approved
+
+### F117
+Name: Two screens each decide which rules apply
+Trap: A second screen needs the same yes or no the first one works out (what is in force, what is visible, who may see it), and writes its own check.
+Shows up as: Counts match on today's data, and later one screen lists something the other leaves out.
+Instead: Call the function the first screen uses, and test that both give the same ids.
+Source: wrap:2026-12-22 (my generalisation)
+Status: approved
+
+### F121
+Name: AI text labeled on one screen only
+Trap: A new screen shows text that another screen already labels as written by AI, and the SPEC says only that it is already labeled.
+Shows up as: The same words carry the AI label on one screen and none on the other.
+Instead: Reuse the first screen's label part, and name that part in the SPEC line.
+Source: wrap:2026-12-22 (my generalisation)
 Status: approved

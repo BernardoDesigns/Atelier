@@ -69,7 +69,7 @@ for name, prefix in (("taste.md", "T"), ("conventions.md", "C"), ("failures.md",
            or not all(tag_ok(t.strip()) for t in i["fields"]["Source"].split(","))]
     check(name + " every item has a valid source tag", not bad, str(bad))
     # retired is only for failures.md: a trap a script now catches
-    allowed = ("draft", "approved", "retired") if name == "failures.md" else ("draft", "approved")
+    allowed = ("draft", "checked", "approved", "retired") if name == "failures.md" else ("draft", "checked", "approved")
     bad = [i["id"] for i in items if i["fields"].get("Status") not in allowed]
     check(name + " every item has Status " + ", ".join(allowed[:-1]) + " or " + allowed[-1], not bad, str(bad))
     need = {"taste.md": ["Applied as"], "conventions.md": ["Check"],
@@ -151,11 +151,11 @@ def edit(d, rel, old, new):
     with open(d + "/" + rel, "w", encoding="utf-8") as f:
         f.write(t.replace(old, new, 1))
 
-ledger_case("a trap missing from the index", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | draft\n", ""), "F3 is on failures/motion.md but missing from the index")
+ledger_case("a trap missing from the index", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | checked\n", ""), "F3 is on failures/motion.md but missing from the index")
 ledger_case("an index line with no page item", lambda d: edit(d, "failures.md", "## Index\n\n", "## Index\n\n- F0 Ghost | motion | draft\n"), "F0 is in the index but sits on no page")
 ledger_case("a trap on two pages", lambda d: edit(d, "failures/testing.md", "\n### F22", "\n### F3\nName: Key dismissal during a locked beat\nTrap: x\nShows up as: x\nInstead: x\nSource: plan\nStatus: draft\n\n### F22"), "F3 sits on more than one page")
 ledger_case("an index line naming the wrong page", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion |", "- F3 Key dismissal during a locked beat | testing |"), "F3 index says testing")
-ledger_case("a status that differs from the page", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | draft", "- F3 Key dismissal during a locked beat | motion | approved"), "F3 index says approved")
+ledger_case("a status that differs from the page", lambda d: edit(d, "failures.md", "- F3 Key dismissal during a locked beat | motion | checked", "- F3 Key dismissal during a locked beat | motion | approved"), "F3 index says approved")
 ledger_case("a page nobody lists", lambda d: open(d + "/failures/stray.md", "w").write("# Failures: Stray\n"), "page not listed in failures.md: failures/stray.md")
 ledger_case("a trap written into the index itself", lambda d: edit(d, "failures.md", "## Pages", "### F104\nName: x\n\n## Pages"), "holds a ### F block itself")
 
@@ -180,7 +180,7 @@ check("quality.md has G1 to G11 and P1 to P6",
 
 # ---------- 2. state.json ----------
 state = json.loads(read(root + "/taste-review/state.json"))
-STATUS = {"pending", "approved", "edited", "rewritten", "cut", "skipped", "retired"}
+STATUS = {"pending", "approved", "edited", "rewritten", "checked", "cut", "skipped", "retired"}
 check("state.json version is 1", state.get("version") == 1)
 check("state.json files list is the four contract files", state.get("files") == gen.FILES)
 items = state.get("items", {})
@@ -194,6 +194,17 @@ def entry_ok(k, e):
 bad = [k for k, e in items.items() if not entry_ok(k, e)]
 check("state.json entries match the schema", not bad, str(bad[:5]))
 
+# Claude's own check never passes for the owner's yes, and every line of the state agrees with
+# the status its file shows (U61).
+SAYS = {"approved": "approved", "edited": "approved", "rewritten": "approved", "checked": "checked",
+        "retired": "retired", "pending": "draft", "skipped": "draft"}
+bad = [i["key"] for i in gen.parse_all(root)
+       if i["key"] in items and SAYS.get(items[i["key"]]["status"]) != i["fields"].get("Status")]
+check("state.json and the files agree on every item's status", not bad, str(bad[:5]))
+# What still waits says what it waits for: a draft with no Verify line is a queue nobody works.
+bad = [i["key"] for i in gen.parse_all(root)
+       if i["fields"].get("Status") == "draft" and not i["fields"].get("Verify")]
+check("every draft says in its Verify line what is still unproven", not bad, str(bad[:5]))
 found = [i["key"] for i in gen.parse_all(root)]
 extra = [k for k in items if k not in found]
 missing = [k for k in found if k not in items]
@@ -324,7 +335,7 @@ if done:
     _, summ, _ = run(REC, fixwt, "--summary")
     print("     summary: " + summ.replace("\n", " | "))
     check("--summary counts are 1, 1, 1, 1, 1 and one pending",
-          summ.splitlines()[0] == "approved 1, edited 1, rewritten 1, cut 1, skipped 1, pending 1")
+          summ.splitlines()[0] == "approved 1, edited 1, rewritten 1, checked 0, cut 1, skipped 1, pending 1")
     check("--summary lists the IDs under each status",
           "cut: taste.md#T1" in summ and "skipped: conventions.md#C1" in summ and "pending: failures.md#F1" in summ)
 
@@ -524,7 +535,7 @@ for label, needle in [
     ("serves Check lines for conventions", "`Check:`"),
     ("covers G and P IDs", "G1 to G11"),
     ("state key format", "`<file>#<id>`"),
-    ("schema documented", "\"status\": \"pending | approved | edited | rewritten | cut | skipped\""),
+    ("schema documented", "\"status\": \"pending | approved | edited | rewritten | checked | cut | skipped\""),
     ("generator referenced", "gen-state.py"),
 ]:
     check("SKILL.md " + label, needle in skill, needle)

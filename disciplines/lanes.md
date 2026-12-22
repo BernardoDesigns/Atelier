@@ -97,7 +97,7 @@ Every lane leaves what it learned, quick fixes included, because the cause of on
 - **The next build reads the file before it starts**, and names the lines that touch its work.
 - Delete a line when the code makes its trap impossible, in the PR that does it.
 - Every PR adds to this file, so the one owner rule below doesn't cover it. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as a draft trap, through the Atelier build thread, with a `Source:` tag. The drafts still go through the taste review. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one. In Canon's second stretch the owner was that courier, and 22 findings reached Atelier's ledger as 0 traps.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as an approved trap, through the Atelier build thread, with a `Source:` tag. The owner's yes was the review, so nobody asks twice (U61). Findings nobody marked are not left behind (U59): every audit ends with one card that lists the findings Atelier doesn't have yet and asks the owner which to keep, one card per audit, never one per build. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one. In Canon's second stretch the owner was that courier, and 22 findings reached Atelier's ledger as 0 traps.
 
 ## What flipped
 

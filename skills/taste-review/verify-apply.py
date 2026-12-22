@@ -56,6 +56,9 @@ def main(argv):
             for name, val in e.get("fields", {}).items():
                 if it["fields"].get(name) != val:
                     bad.append(key + ": field " + name + " does not match the recorded text")
+        elif st == "checked":
+            if file_status != "checked":
+                bad.append(key + ": checked but Status is " + str(file_status))
         elif file_status != "draft":
             bad.append(key + ": " + st + " but Status is " + str(file_status))
     if bad:

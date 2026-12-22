@@ -8,7 +8,8 @@ Usage (python3 standard library only, run as: python3 -I -B record.py ...):
 
 <WT> is the taste-review worktree. The state file is <WT>/taste-review/state.json.
 <key> is "<file>#<id>", for example taste.md#T4. <status> is one of:
-pending, approved, edited, rewritten, cut, skipped.
+pending, approved, edited, rewritten, cut, skipped, checked. "checked" is Claude's own
+check, made on the owner's word, and never stands for the owner's approval.
 
 Record: validates the key and status, sets "updated" to today's ISO date, writes the
 file with the same serialisation gen-state.py uses (2-space indent, key order kept,
@@ -24,7 +25,7 @@ import datetime
 import json
 import sys
 
-STATUSES = ["approved", "edited", "rewritten", "cut", "skipped", "pending"]
+STATUSES = ["approved", "edited", "rewritten", "checked", "cut", "skipped", "pending"]
 
 
 def die(msg):
