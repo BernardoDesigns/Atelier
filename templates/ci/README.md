@@ -38,7 +38,7 @@ From the host repo's root, on a branch:
 
 ```sh
 python3 ~/.claude/atelier/templates/ci/install.py
-git add .github/workflows/checks.yml .github/workflows/paperwork.yml .github/atelier
+git add .github/workflows/checks.yml .github/workflows/paperwork.yml .github/workflows/nightly.yml .github/atelier
 ```
 
 Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
@@ -131,6 +131,25 @@ whether an Owed line for another lane reached that lane's status file. The PR
 gate checks those. A PR that is not a build, such as a dependency bump, still
 needs the three: `Lane: quick fix`, `none` under Owed, and six Floor lines
 that say `none` and why.
+
+## Checks that never ran
+
+GitHub cancels a job it finds no machine for, and shows it red like any other.
+It happens most on macOS, where a job can wait 15 minutes first. Nothing was
+tested, so it is neither a failure nor a pass: it never ran (U60).
+
+- `.github/workflows/nightly.yml` looks at the newest commit on the default
+  branch once a night, at 07:23 UTC, and asks GitHub to run those jobs again.
+  With several in one run it asks for one a night, because GitHub refuses a
+  second while the first is going. It covers every workflow in the repo, a
+  host's own Safari job included. When everything ran, it takes seconds.
+- `.github/atelier/never-ran.sh` is its script, copied from `guardrails/`. Run
+  it by hand on any commit: `never-ran.sh <owner/repo> <commit>`.
+
+It looks at the default branch only. A PR whose check never ran says so in its
+description and may merge on the other checks, and the night after covers it.
+GitHub turns scheduled workflows off after 60 days without activity in a
+public repo, and starts them late when it is busy.
 
 ## Vercel previews
 

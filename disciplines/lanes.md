@@ -87,6 +87,7 @@ Run the e2e against the production build where the host can. If it needs a serve
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did. An emulator is not a phone.
 - A commit after a recorded run makes it stale, so run it again.
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` got no machine from GitHub, so nothing was tested. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. The same tests passed on the owner's Mac`. It is not a failure and not a pass, and one more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
 
 ## The carry
 

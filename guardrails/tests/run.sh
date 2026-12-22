@@ -106,6 +106,7 @@ if [ -z "$only" ] || [ "$only" = lanes ]; then known=1; run_suite lanes.sh 1; fi
 if [ -z "$only" ] || [ "$only" = fix-proof ]; then known=1; run_suite fix-proof.sh 1; fi
 if [ -z "$only" ] || [ "$only" = conventions-parts ]; then known=1; run_suite conventions-parts.sh 1; fi
 if [ -z "$only" ] || [ "$only" = sketch-pair ]; then known=1; run_suite sketch-pair.sh 1; fi
+if [ -z "$only" ] || [ "$only" = never-ran ]; then known=1; run_suite never-ran.sh 1; fi
 if [ -z "$only" ] || [ "$only" = promise-check ]; then known=1; run_suite promise-check.sh 1; fi
 if [ -z "$only" ] || [ "$only" = host-check ]; then known=1; run_suite host-check.sh 1; fi
 if [ -z "$only" ] || [ "$only" = loop-gaps ]; then known=1; run_loop_gap_tests; fi

@@ -12,7 +12,9 @@ skipped. Checks package.json has that the host file doesn't list are named as
 left out.
 
 It also writes the PR paperwork check: .github/workflows/paperwork.yml and the
-two scripts it runs, copied from Atelier's guardrails into .github/atelier/.
+two scripts it runs, copied from Atelier's guardrails into .github/atelier/. And the
+nightly job that runs again what never got a machine: .github/workflows/nightly.yml
+with its script (U60).
 """
 import argparse
 import json
@@ -24,6 +26,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(".github", "workflows", "checks.yml")
 FROZEN = "e2e/frozen"
 GUARDRAILS = os.path.join(HERE, "..", "..", "guardrails")
+# The nightly pair (U60) lands the same way: a check GitHub had no machine for is asked again.
+NIGHTLY = [
+    (os.path.join(HERE, "nightly.yml"), os.path.join(".github", "workflows", "nightly.yml")),
+    (os.path.join(GUARDRAILS, "never-ran.sh"), os.path.join(".github", "atelier", "never-ran.sh")),
+]
 # PR paperwork (U40): where each file comes from, and where it lands in the host. The two
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -258,18 +265,18 @@ def main(argv):
         if os.path.exists(out) and not args.force:
             raise Refuse("%s already exists. Pass --force to overwrite it." % OUT)
         text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
-        paperwork = []
-        for src, dest in PAPERWORK:
+        copies = []
+        for src, dest in PAPERWORK + NIGHTLY:
             try:
                 with open(src) as f:
-                    paperwork.append((dest, f.read()))
+                    copies.append((dest, f.read()))
             except OSError:
-                raise Refuse("%s is missing from the Atelier checkout, so the PR paperwork check "
+                raise Refuse("%s is missing from the Atelier checkout, so the kit "
                              "can't be installed. Restore it (git checkout) and re-run." % os.path.normpath(src))
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
-    for dest, body in [(OUT, text)] + paperwork:
+    for dest, body in [(OUT, text)] + copies:
         path = os.path.join(args.root, dest)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
@@ -279,7 +286,8 @@ def main(argv):
     print("Checks: %s" % (", ".join(names) or "none yet, install only"))
     print("Skipped:%s" % ("\n  ".join([""] + skipped) if skipped else " nothing"))
     print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
-    print("PR paperwork: wrote %s" % ", ".join(d for d, _ in paperwork))
+    print("PR paperwork: wrote %s" % ", ".join(d for _, d in PAPERWORK))
+    print("Nightly: wrote %s" % ", ".join(d for _, d in NIGHTLY))
     print('Next: commit them on a branch, open a PR, then require "checks ok" and "paperwork" (%s). '
           "Once both have run, ask the owner before %s --branch %s --yes turns them on."
           % (os.path.join(HERE, "README.md"), os.path.join(HERE, "require.py"), args.branch))
