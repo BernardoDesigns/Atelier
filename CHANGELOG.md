@@ -15,9 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A walk with a dead end, two unsure steps or two backtracks is reported as rough, with where it struggled, also when its task got done.
   - A sketch round that gives a state a look at one width asks what the other widths show.
   - Not tested on a real build yet.
+- Eight traps from the third Canon audit, F117 to F124, all kept by the owner (U59): two screens that each decide which rules apply, a keyboard test that moves the focus itself, a late answer that removes the thing you are on, a focus fix for one reason out of two, AI text labeled on one screen only, a Back fix that passes once, contrast checked only at rest, and a test clock that starts at the real time. Every audit now ends with one card that asks which findings to keep, because builds had stopped offering them: 10 findings, none offered.
+
+### Changed
+
+- The review list is closed (U61). It had grown to 233 rules and traps marked "draft until reviewed", and they were in use the whole time. The owner approved the 14 taste rules left. Claude checked the other 219 on the owner's word: 190 are now `checked`, 26 are cut, and 3 stay drafts until someone tries them on a real device. `checked` never stands for the owner's approval.
+  - A lesson the owner keeps at a wrap or on an audit card comes in `approved`. Before this it went back on a list to be approved a second time.
+  - A draft has to say in its `Verify:` line what is still unproven, and a check holds that.
+  - Cut because Atelier doesn't build the thing they are about, or because they came from one past project or screen: C5, C28, C33, C40, C42, C43, C45 to C48, C50, C51, C54, C56, C59 to C62 and C68 to C70. Cut because another rule says it: C20 (C67), C31 (C98), C104 (`disciplines/lanes.md`), F62 (`disciplines/size.md`) and F71 (F33). The git history has every one.
 
 ### Fixed
 
+- Most conventions never reached the Builder's first note (U62). Claude Code shows a hook's text whole up to 10,000 characters, and past that only the first 2,000. The list had grown to about 14,000, so the note held roughly the first 14 rules of 105. The Builder is also told to follow the file itself, so it may have read the rest there. The list now goes in parts that fit, one per edit, and a test holds that every rule arrives.
 - A render test that still failed at random on CI after the 2.8.0 fix: "a scrolled still is the viewport a fresh browser shows there" (PR 230's first run). Chromium keeps drawing text at the sub-pixel offset it was first drawn at, and on a busy runner the test's own browser could scroll before its first drawing. Its letters then had slightly different edges from the harness's for as long as the page stayed open, so waiting longer never helped. The two plain browsers in `render/tests/motion-scrub.spec.mjs` now wait for the first drawing before they scroll, as the harness already does. The compare is still byte for byte, and the harness itself didn't change: its stills came out the same 70 times out of 70 under the same load.
 
 ## [2.11.0] - 2026-12-22

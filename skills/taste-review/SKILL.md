@@ -17,6 +17,8 @@ Be brief and peer-level. Show the item, ask, record, move on. No speeches betwee
 - Never edit `state.json` by hand. Every answer goes through `WT/skills/taste-review/record.py`, run as `python3 -I -B`.
 - Stopping at any point loses nothing: the state file is written, committed and pushed after every answer.
 - Never approve an item on the user's behalf. Never touch any other file.
+- An item marked `checked` was checked by Claude on the owner's word (U61). It is in use and not in the queue. The owner can still ask for one by its key and answer it like any other.
+- A lesson the owner already kept, at a wrap or on an audit card, comes in `approved` and is never asked about again.
 
 ## The five options
 
@@ -57,7 +59,7 @@ If the user wants to change another field (`Check:`, `Applied as:`, `Instead:`, 
   "files": ["quality.md", "taste.md", "conventions.md", "failures.md"],
   "items": {
     "<file>#<id>": {
-      "status": "pending | approved | edited | rewritten | cut | skipped",
+      "status": "pending | approved | edited | rewritten | checked | cut | skipped",
       "text": "<final main line, or null>",
       "updated": "<ISO date, or null>",
       "fields": { "<Field name>": "<final text>" }

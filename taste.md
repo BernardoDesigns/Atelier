@@ -4,7 +4,7 @@ Judgment, to be interpreted rather than followed word for word. Each item says w
 
 Each item is a `### T<n>` heading, the one-line judgment, then `Source:`, `Status:`, `Applied as:` and, optionally, `Verify:`. Items under `## From builds` came from build reviews.
 
-Every item is a draft until `/taste-review` approves it.
+`Status:` says who stands behind an item. `approved`: the owner said yes to it. `checked`: Claude checked it on the owner's word (2026-12-22), and it is in use without waiting for the owner. `draft`: something in it is still unproven, and its `Verify:` line says what.
 
 ### T1
 Feelings are the metric. The measure of a screen is what a person feels using it, so judge the result by feel before judging it by checklist.
@@ -236,83 +236,83 @@ Applied as: Don't flag a visible-but-blocked trigger as an extra round trip when
 ### T38
 A contrast or state fix for a shared primitive goes in the theme as the default for every instance, not as a one-off inside the feature's component.
 Source: wrap:2026-11-21
-Status: draft
+Status: approved
 Applied as: Flag a per-component override of a primitive's base state as a one-off when the problem would show on every instance.
 
 ### T39
 A short set of examples prefers variety: one feature takes at most two places.
 Source: wrap:2026-11-24
-Status: draft
+Status: approved
 Applied as: Don't fill a short list from one kind of case when another kind has no place yet.
 
 ### T40
 A dead-end state keeps one concrete action that matches its message. When the old action would only fail again, replace it, don't remove it.
 Source: wrap:2026-11-24 finding 4
-Status: draft
+Status: approved
 Applied as: Flag a state that says what to do but has no control that does it, or one whose only control contradicts the message.
 
 ### T41
 A message that explains why something is missing also says what that means for the person.
 Source: wrap:2026-11-24 assumption A2
-Status: draft
+Status: approved
 Applied as: Flag a reason that stops at the cause when it can add the consequence, such as "so it isn't showing any".
 
 ### T42
 A size built from the system's tokens, with its reason in a comment, is not a raw size.
 Source: wrap:2026-12-05 finding 3
-Status: draft
+Status: approved
 Applied as: Don't flag a token-derived size as a raw-size violation when a comment says why the component's own size doesn't fit. Flag it when the reason is missing.
 
 ### T43
 Movement that is 1:1 with the hand and has no easing is not reduced-motion animation.
 Source: wrap:2026-12-09 finding 1
-Status: draft
+Status: approved
 Applied as: Don't grade movement as a reduced-motion failure when it stops with the pointer and never eases.
 
 ### T44
 Display capitals that can wrap get a line height at which stacked lines do not touch, even when a tighter value looks better on one line.
 Source: wrap:2026-12-10 finding 6 (my generalisation)
-Status: draft
+Status: approved
 Applied as: Flag a display heading whose wrapped lines touch at the longest realistic title.
 
 ### T45
 What enters eases out. Easing in holds back the first moment, which is the one the person is watching.
 Source: read:emilkowalski/skills@2f93ed7 skills/review-animations/STANDARDS.md
-Status: draft
+Status: approved
 Applied as: Flag an ease-in on anything that appears. The render's tokens check catches one on an element that fades in. An exit may ease in.
 
 ### T46
 Hover styles sit behind `@media (hover: hover) and (pointer: fine)`. A tap leaves a hover stuck on a touch screen.
 Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
-Status: draft
+Status: approved
 Applied as: Flag a `:hover` rule in the diff with no such query around it. Tailwind v4's `hover:` already has the hover half. Touch gets its feedback from `:active`.
 
 ### T47
 Text in an input, textarea or select is at least 16px on touch. Under that, iOS zooms the page on focus and stays zoomed.
 Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
-Status: draft
+Status: approved
 Applied as: Flag a field under 16px at `sm`. A smaller size is fine where the pointer is fine.
 
 ### T48
 Zoom is never turned off. Blocking it to stop the iOS jump takes it away from the people who need it.
 Source: read:emilkowalski/skills@2f93ed7 skills/mobile-native/SKILL.md
-Status: draft
+Status: approved
 Applied as: Flag `user-scalable=no` or `maximum-scale=1` in a viewport tag, and fix the field's size instead.
 
 ### T49
 A transition names the properties it moves, never `all`. With `all`, a later style change animates by accident.
 Source: read:emilkowalski/skills@2f93ed7 skills/emil-design-eng/SKILL.md
-Status: draft
+Status: approved
 Applied as: Flag `transition: all` and Tailwind's `transition-all` in the diff.
 
 ### T50
 Nothing enters from `scale(0)`. Start near full size, about 0.9 or more, with a fade.
 Source: read:emilkowalski/skills@2f93ed7 skills/emil-design-eng/SKILL.md
-Status: draft
+Status: approved
 Applied as: Flag an entrance whose first keyframe is `scale(0)` in the diff or the first frame of the strip.
 
 ### T51
 A control that cannot work in a context is cut there. At each breakpoint and for each input, ask of every control: can it do anything here, and would this person want it here? Fitting everything is not the goal.
 Source: wrap:2026-12-18 (my generalisation)
-Status: draft
+Status: approved
 Applied as: Leave device preview icons off a phone and keyboard hints off a touch screen. Whatever can work there stays, and C100 says how it is reached.

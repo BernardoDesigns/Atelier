@@ -36,7 +36,9 @@ CONTRACT = (
     "and `conventions.md` (literal standards)."
 )
 # The one sentence the build removes from the bundled copies of taste.md and conventions.md.
-DRAFT_SENTENCE = "Every item is a draft until `/taste-review` approves it."
+STATUS_SENTENCE = ("`Status:` says who stands behind an item. `approved`: the owner said yes to it. `checked`: C"
+                   "laude checked it on the owner's word (2026-12-22), and it is in use without waiting for "
+                   "the owner. `draft`: something in it is still unproven, and its `Verify:` line says what.")
 failures = []
 
 
@@ -87,9 +89,9 @@ def scan(label, text, literals):
 
 
 def expected_bundled(source):
-    """The source with the one documented removal: the draft sentence and its paragraph break."""
-    assert DRAFT_SENTENCE + "\n\n" in source, "source has no draft sentence paragraph"
-    return source.replace(DRAFT_SENTENCE + "\n\n", "", 1)
+    """The source with the one documented removal: the status sentence and its paragraph break."""
+    assert STATUS_SENTENCE + "\n\n" in source, "source has no status sentence paragraph"
+    return source.replace(STATUS_SENTENCE + "\n\n", "", 1)
 
 
 print(f"slash commands scanned for: {', '.join(SLASH)}")
@@ -126,8 +128,8 @@ for name in ("eames", "rand", "design-director"):
                 data = archive.read(member).decode("utf-8")
                 with open(os.path.join(repo, bundled), encoding="utf-8", newline="") as handle:
                     want = expected_bundled(handle.read())
-                check(data == want, f"{member} is not the source minus the draft sentence")
-                check(DRAFT_SENTENCE not in data, f"{member} still has the draft sentence")
+                check(data == want, f"{member} is not the source minus the status sentence")
+                check(STATUS_SENTENCE not in data, f"{member} still has the status sentence")
                 check("\n\n\n" not in data, f"{member}: blank-line pileup")
                 scan(member, data, LITERAL_BUNDLED)
         if not router:

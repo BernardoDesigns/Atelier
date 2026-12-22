@@ -8,7 +8,7 @@ Trap: The `generate_diagram` tool can report success while producing an empty Fi
 Shows up as: A FigJam link that opens to a blank board after a successful tool response.
 Instead: Open the result and confirm it has content before reporting it done. If it is empty, rebuild the diagram by another route and say so.
 Source: plan
-Status: draft
+Status: checked
 
 ### F19
 Name: Tunneled Next.js dev app never hydrates
@@ -16,8 +16,7 @@ Trap: Next.js dev blocks cross-origin dev resources, so an app opened through a 
 Shows up as: A page that looks right and does nothing when clicked.
 Instead: Set `allowedDevOrigins` to include `*.trycloudflare.com`.
 Source: log:E16
-Status: draft
-Verify: the Next.js `allowedDevOrigins` requirement against the current version.
+Status: checked
 
 ### F21
 Name: Case mismatch that only breaks on Vercel
@@ -25,7 +24,7 @@ Trap: macOS is case-insensitive and Vercel is not, so a wrongly cased import or 
 Shows up as: A missing file or module on the deployed build that is fine on the laptop.
 Instead: Reference the exact committed case, and verify it with `git ls-files`.
 Source: log:E16
-Status: draft
+Status: checked
 
 ### F23
 Name: Stale assets through a quick tunnel
@@ -33,8 +32,7 @@ Trap: Cloudflare caches assets by URL when no cache headers are sent, so a quick
 Shows up as: A change that does not appear through the tunnel while the local server shows it.
 Instead: Bump `?v=N` on the asset URL, or send `no-store`.
 Source: log:E16
-Status: draft
-Verify: the Cloudflare quick-tunnel caching behavior against the current service.
+Status: checked
 
 ### F31
 Name: Dev server refuses the tunnel hostname
@@ -42,8 +40,7 @@ Trap: A dev server opened through the `devup` Cloudflare tunnel checks the Host 
 Shows up as: Localhost works, and the tunnel link shows a blocked message. Vite answers "Blocked request" and says the host is not allowed. Storybook answers "Invalid host" (seen on Storybook 10.6.8). Next serves the page but never hydrates, which is F19.
 Instead: Allow the tunnel domain in the host's dev config: `.trycloudflare.com` in Vite's `server.allowedHosts`, and in `core.allowedHosts` in `.storybook/main` (read only at startup, so restart Storybook). While a tunnel to Storybook is up, anyone with the link can reach its MCP endpoint.
 Source: log:F8
-Status: draft
-Verify: the Vite and Storybook option names and messages against current versions.
+Status: checked
 
 ### F64
 Name: Type baseline taken without the generated types
@@ -51,7 +48,7 @@ Trap: The type baseline is taken with bare `tsc --noEmit` on a Next.js repo whos
 Shows up as: The build opens with a baseline of type errors on a main branch whose CI typecheck is green.
 Instead: Run the project's own typecheck command (here `next typegen` first) before taking the baseline.
 Source: wrap:2026-12-11
-Status: draft
+Status: checked
 
 ### F67
 Name: Spec files that are not named SPEC.md count as source
@@ -59,7 +56,7 @@ Trap: The size count leaves out only files named SPEC.md, so specs kept under an
 Shows up as: A 119-line PR reads as 616 and fails G9.
 Instead: Land the spec files in their own PR first and stack the build on it, or get the owner's G9 exception before the build.
 Source: wrap:2026-12-11 finding 3
-Status: draft
+Status: checked
 
 ### F69
 Name: Pushing to a merged stack base
@@ -67,7 +64,7 @@ Trap: In a stack of PRs, the session keeps committing to a base branch whose PR 
 Shows up as: New spec or fix commits sit on a branch nobody will merge again, and the next PR targets a dead base.
 Instead: Fetch before any push. Put commits that are not on main yet on a fresh branch off main with its own PR, and merge main into the open build branch, with no rebase and no force push.
 Source: wrap:2026-12-11
-Status: draft
+Status: checked
 
 ### F95
 Name: The host page's window inside an editor canvas
@@ -75,7 +72,7 @@ Trap: A component drawn inside an editor canvas iframe reads the global `window`
 Shows up as: A press that scrolls, measures or matches a media query does nothing in the canvas and works on the public page. A "Back to top" button left the canvas where it was.
 Instead: Read the window and the document from the component's own element (`element.ownerDocument.defaultView`), and test the press inside the canvas.
 Source: wrap:2026-12-18 (my generalisation)
-Status: draft
+Status: checked
 
 ### F109
 Name: A new API route that only fails in the running app

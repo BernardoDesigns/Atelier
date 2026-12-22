@@ -8,7 +8,7 @@ Trap: A beat that freezes pointer input still lets a key such as Escape close th
 Shows up as: A console error or a stuck state a moment after dismissing a surface mid-beat with the keyboard.
 Instead: Block key dismissal for the length of the beat, and make timer callbacks safe when the surface is already gone.
 Source: log:A3
-Status: draft
+Status: checked
 
 ### F6
 Name: Entrance state that can strand UI invisible
@@ -16,7 +16,7 @@ Trap: Hiding elements with a class flip means that a missed recalc leaves them i
 Shows up as: Elements that never appear on some loads or devices, with no error anywhere.
 Instead: Rest elements visible in the stylesheet and run entrances as one-shot WAAPI animations with backwards fill, so a failed animation just appears instantly.
 Source: log:E2
-Status: draft
+Status: checked
 
 ### F20
 Name: Paint-timing bugs hidden by dev overhead
@@ -24,7 +24,7 @@ Trap: Dev-mode overhead masks paint-timing bugs, so a flash or wrong first frame
 Shows up as: A clean dev session followed by a flicker in the production build.
 Instead: Run visual QA on a production build, and make the bad state unpaintable rather than winning the race.
 Source: log:E16
-Status: draft
+Status: checked
 
 ### F24
 Name: Mid-animation frames without the OS setting
@@ -32,7 +32,7 @@ Trap: When the OS reduced-motion setting is off-limits, there is no easy way to 
 Shows up as: Animation frames that were never looked at before the build was called done.
 Instead: Boot the page in a same-origin `srcdoc` iframe with `matchMedia` stubbed, and step WAAPI `currentTime` to capture mid-animation frames.
 Source: log:E16
-Status: draft
+Status: checked
 
 ### F50
 Name: Motion that the harness can't film
@@ -40,7 +40,7 @@ Trap: A SPEC lists transitions under Motion to cover on a target the render harn
 Shows up as: "motion mode does not support Storybook targets yet" on every entry, and the session blocked on frame strips.
 Instead: When writing Motion to cover, check that the harness can film the target. If it can't, write the stated exception and the Playwright layout checks into the SPEC up front.
 Source: wrap:2026-12-05
-Status: draft
+Status: checked
 
 ### F85
 Name: A morph that only moves the box
@@ -48,7 +48,7 @@ Trap: A shared-element transition between elements of different shapes keeps eac
 Shows up as: Frames with the old element at its own size and the new one already at full size, with no size in between.
 Instead: Name the smallest shared thing (the type, not the row), let the group move it, and scale old and new together by the size ratio from a matching origin; check the sheet for in-between sizes before the Critic sees it.
 Source: wrap:2026-12-13
-Status: draft
+Status: checked
 
 ### F86
 Name: A ViewTransition boundary that never enters
@@ -56,7 +56,7 @@ Trap: A React `ViewTransition` sits inside a host element that mounts at the sam
 Shows up as: The exit plays and the enter never does, with no error.
 Instead: Wrap the parent that mounts, once, so the boundary is the outermost thing that enters.
 Source: wrap:2026-12-13
-Status: draft
+Status: checked
 
 ### F112
 Name: Filming where requests are rate limited

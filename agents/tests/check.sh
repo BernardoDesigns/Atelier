@@ -1085,7 +1085,7 @@ wrap_item_format() {
   grep -Fq 'in the item format each file documents in its own header' "$WRAP" \
     && grep -Fq '### F<n>' "$WRAP" && grep -Fq '### C<n>' "$WRAP" && grep -Fq '### T<n>' "$WRAP" \
     && ! grep -Eq '^### (F29|C71|T38)$' "$WRAP" \
-    && grep -Fq 'next free number' "$WRAP" && grep -Fq 'Status: draft' "$WRAP"
+    && grep -Fq 'next free number' "$WRAP" && grep -Fq 'Status: approved' "$WRAP"
 }
 wrap_source_tag() {
   grep -Fq 'Source: wrap:<yyyy-mm-dd> finding <n>' "$WRAP" && [ "$(grep -c '^Source: wrap:' "$WRAP")" -eq 3 ]

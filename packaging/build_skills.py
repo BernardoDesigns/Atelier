@@ -49,7 +49,9 @@ FORBIDDEN_BUNDLED = ("~/.claude/", ".atelier/")
 # taste.md and conventions.md say this on line 5. It is true in Claude Code and
 # not on claude.ai, where /taste-review does not exist. Sources keep it; the
 # bundled copies lose exactly this sentence.
-DRAFT_SENTENCE = "Every item is a draft until `/taste-review` approves it."
+STATUS_SENTENCE = ("`Status:` says who stands behind an item. `approved`: the owner said yes to it. `checked`: C"
+                   "laude checked it on the owner's word (2026-12-22), and it is in use without waiting for "
+                   "the owner. `draft`: something in it is still unproven, and its `Verify:` line says what.")
 
 # The Contract files sentence as the command sources word it today. quality.md
 # is the production bar for the Claude Code build loop (gates on .atelier files,
@@ -302,19 +304,19 @@ def translate_user_request(body, label):
     return "".join(kept).rstrip("\n") + "\n"
 
 
-def translate_draft_sentence(text, label):
-    """Targets: "Every item is a draft until `/taste-review` approves it." in taste.md and conventions.md.
+def translate_status_sentence(text, label):
+    """Targets: the "`Status:` says who stands behind an item" sentence in taste.md and conventions.md.
 
     Removes that sentence only. It sits as its own paragraph, so the paragraph
     break after it goes too, leaving one blank line between neighbours.
     """
-    if DRAFT_SENTENCE not in text:
-        sys.exit(f"{label}: the sentence {DRAFT_SENTENCE!r} is not there to remove; the file was reworded, update build_skills.py")
-    if DRAFT_SENTENCE + "\n\n" in text:
-        return text.replace(DRAFT_SENTENCE + "\n\n", "", 1)
-    if " " + DRAFT_SENTENCE in text:
-        return text.replace(" " + DRAFT_SENTENCE, "", 1)
-    return text.replace(DRAFT_SENTENCE, "", 1)
+    if STATUS_SENTENCE not in text:
+        sys.exit(f"{label}: the sentence {STATUS_SENTENCE!r} is not there to remove; the file was reworded, update build_skills.py")
+    if STATUS_SENTENCE + "\n\n" in text:
+        return text.replace(STATUS_SENTENCE + "\n\n", "", 1)
+    if " " + STATUS_SENTENCE in text:
+        return text.replace(" " + STATUS_SENTENCE, "", 1)
+    return text.replace(STATUS_SENTENCE, "", 1)
 
 
 def forbidden_slash_commands(repo):
@@ -418,7 +420,7 @@ def stage_skill(repo, name, folder):
         handle.write(skill_md(repo, name))
     for shipped in SKILL_CONFIG[name][1]:
         source = os.path.join(repo, shipped)
-        text = translate_draft_sentence(read_text(source), source)
+        text = translate_status_sentence(read_text(source), source)
         scan_forbidden(text, FORBIDDEN_BUNDLED, forbidden_slash_commands(repo), f"{source} (bundled copy)")
         with open(os.path.join(folder, shipped), "wb") as handle:
             handle.write(text.encode("utf-8"))
