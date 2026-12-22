@@ -235,13 +235,13 @@ Four files at the root hold the standards the agents work to:
 | `conventions.md` | Literal standards, each answerable yes or no |
 | `failures.md` | Known traps: things models get wrong, and tool behavior that bites |
 
-**These are drafts.** Every item in `taste.md`, `conventions.md` and `failures.md` and every threshold in `quality.md` is marked draft until I review it with `/taste-review`. They are working rules, not settled standards.
+**Who stands behind each one.** `approved` means I said yes to it. `checked` means Claude checked it on my word and it's in use without waiting for me. `draft` means something in it is still unproven, and its `Verify:` line says what. Every taste rule is approved. A lesson I keep at the end of a build or an audit comes in approved, so nothing asks me twice.
 
-The only way these files change is a pull request: `/wrap` proposes new items, and `/taste-review` walks the drafts.
+The only way these files change is a pull request: `/wrap` proposes new items, and `/taste-review` changes the ones I want changed.
 
 ### The failure ledger: `failures.md`
 
-Each entry has the trap, how it shows up, and what to do instead. There are 116 so far, most of them still drafts and 5 retired because a script now catches them. Since v2.10.0 `failures.md` is an index, one line per trap, and the entries sit on eight pages by area under `failures/` (motion, focus and input, layout and type, state and copy, testing, environment, design system, process). The Builder and the Critic read the index and only the pages a build touches, about 19 KB instead of 50 KB for a typical build. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
+Each entry has the trap, how it shows up, and what to do instead. There are 122 so far, 5 of them retired because a script now catches them. Since v2.10.0 `failures.md` is an index, one line per trap, and the entries sit on eight pages by area under `failures/` (motion, focus and input, layout and type, state and copy, testing, environment, design system, process). The Builder and the Critic read the index and only the pages a build touches, about 19 KB instead of 50 KB for a typical build. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
 ### Disciplines
 
@@ -408,11 +408,11 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `agents/critic.md` | Read-only critic, scores a build against the rubric and principles |
 | `agents/walker.md` | Blind task walker: a browser and one task, reports where it hesitated, went back or hit a dead end |
 | `agents/tests/check.sh` | Checks for the agents and the two commands, run with `bash agents/tests/check.sh` |
-| `quality.md` | Production-grade rubric (gates G1 to G11, principles P1 to P6), draft thresholds |
-| `taste.md` | Judgment items, each tagged with its source, draft |
-| `conventions.md` | Literal standards, each with a yes/no check, draft |
+| `quality.md` | Production-grade rubric (gates G1 to G11, principles P1 to P6) |
+| `taste.md` | Judgment items, each tagged with its source |
+| `conventions.md` | Literal standards, each with a yes/no check |
 | `global/CLAUDE.md` | Shared agent rules, imported from your own CLAUDE.md |
-| `failures.md`, `failures/` | Known traps and how to avoid them: the index, and one page per area. Read by the Critic and the Builder, draft |
+| `failures.md`, `failures/` | Known traps and how to avoid them: the index, and one page per area. Read by the Critic and the Builder |
 | `templates/SPEC.md` | SPEC template, ten headings |
 | `templates/assumptions.md`, `templates/critique.md` | Output formats for the Builder's assumptions log and the Critic's critique |
 | `templates/sketch.md` | The record of a sketch round: the inputs, the options, where existing UI came from, the pick and its settings |

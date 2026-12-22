@@ -118,15 +118,19 @@ def parse_all(root):
 def initial_state(root):
     """Every item is pending, except an item whose file says Status: retired. A retired
     item is a trap a script now catches (see failures.md). It stays in the state under its
-    key so the number is never reused, but it is never pending review."""
+    key so the number is never reused, but it is never pending review. An item whose
+    file already says approved or checked was answered before it got here (a lesson the
+    owner kept at /wrap or on an audit card), so it is not asked about a second time (U61)."""
     return {"version": 1, "files": FILES,
-            "items": {it["key"]: {"status": "retired" if it["fields"].get("Status") == "retired" else "pending",
+            "items": {it["key"]: {"status": it["fields"].get("Status")
+                                  if it["fields"].get("Status") in ("retired", "approved", "checked") else "pending",
                                   "text": None, "updated": None}
                       for it in parse_all(root)}}
 
 
 def sync(root):
-    """Write <root>/taste-review/state.json: create it, or add keys it lacks as pending.
+    """Write <root>/taste-review/state.json: create it, or add keys it lacks, with the
+    status initial_state gives them.
 
     Existing entries and their order are kept, including cut items whose items are gone
     from the files. New keys are appended. The one change to an existing entry: an item

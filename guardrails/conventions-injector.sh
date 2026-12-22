@@ -19,15 +19,18 @@
 # would have fired exits 2 with a message on stderr. A missing session-lib.sh exits 2
 # too, and install.sh wraps this script so a missing script exits 2 as well.
 #
-# Injects the full text once per session, then a one-line reminder, so a long
-# build session doesn't fill with repeats. The stamp is .atelier/conventions-injected
-# holding the hook input's session_id (always present here: no session_id means
-# this isn't the build session and the hook is already silent).
+# Claude Code shows a hook's text whole up to 10,000 characters. Past that the model gets
+# only the first 2,000 and a file path nobody asks it to open. So the list goes in parts
+# that fit, one per edit, and then a one-line reminder, so a long build session doesn't
+# fill with repeats. The stamp is .atelier/conventions-injected: the hook input's
+# session_id (always present here: no session_id means this isn't the build session and
+# the hook is already silent), with the number of rules sent so far after it while there
+# are more to come.
 #
 # Reads only the hook JSON on stdin, <cwd>/.atelier/session.json, the stamp and
 # conventions.md. Its one write is the stamp, inside .atelier/.
 
-LIMIT=12000
+LIMIT=9500 # for the rules; the lines around them stay under the 500 left
 REMINDER="Check the component manifest before creating any component. Check the manifest first: if a component exists, use it."
 
 input=$(cat)
@@ -57,12 +60,19 @@ esac
 
 atelier_is_build_session "$cwd/.atelier/session.json" "$input" || exit 0
 
-# Once per session: after the full text has gone in, later edits get a one-line
-# reminder. The stamp holds the session id.
+# Once every part has gone in, later edits get a one-line reminder.
 stamp="$cwd/.atelier/conventions-injected"
 sid=$(jq -r '.session_id' <<<"$input")
 seen=0
-[ -f "$stamp" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$sid" ] && seen=1
+sent=0
+if [ -f "$stamp" ]; then
+    was=$(cat "$stamp" 2>/dev/null)
+    if [ "$was" = "$sid" ]; then
+        seen=1
+    elif [[ "${was% *}" = "$sid" && "${was##* }" =~ ^[0-9]+$ ]]; then
+        sent=${was##* }
+    fi
+fi
 if [ "$seen" -eq 1 ]; then
     jq -n --arg ctx "Atelier conventions (conventions.md) are already in context for this session. Check the manifest before creating any component." '{
         hookSpecificOutput: {
@@ -83,21 +93,28 @@ fi
 # conventions.md items are blocks: a "### C<n>" heading, then the rule on the next
 # non-blank line, then Source / Check / Status / Verify lines. Emit one compact
 # "C<n>: <rule>" line per item and nothing else (not the intro, not the metadata).
-# If the list is over the cap, cut at a whole-item boundary and point at the file.
+# A list over the cap is cut at a whole item, and the next edit gets the part after it.
 # With no "### C<n>" headings at all, fall back to the first $LIMIT characters.
 items=$(awk '/^### C[0-9]+[[:space:]]*$/ { id = $2; want = 1; next }
              want && NF { sub(/^[[:space:]]+/, ""); print id ": " $0; want = 0 }' "$conv")
 head="Atelier conventions (conventions.md):"
+[ "$sent" -eq 0 ] || head="Atelier conventions (conventions.md), continued:"
+mark=$sid
 if [ -n "$items" ]; then
     text="$head"
-    truncated=0
+    n=0
     while IFS= read -r line; do
-        if [ $(( ${#text} + ${#line} + 1 )) -gt "$LIMIT" ]; then truncated=1; break; fi
+        n=$((n + 1))
+        [ "$n" -gt "$sent" ] || continue
+        if [ $(( ${#text} + ${#line} + 1 )) -gt "$LIMIT" ] && [ "$n" -gt $((sent + 1)) ]; then
+            mark="$sid $((n - 1))"
+            text="$text
+[more rules follow with your next edit; conventions.md has them all]"
+            break
+        fi
         text="$text
 $line"
     done <<<"$items"
-    [ "$truncated" -eq 0 ] || text="$text
-[truncated at a whole item, see conventions.md for the rest]"
 else
     text="$head
 $(cat "$conv")"
@@ -110,7 +127,7 @@ text="$text
 
 $REMINDER"
 
-printf '%s\n' "$sid" >"$stamp" 2>/dev/null
+printf '%s\n' "$mark" >"$stamp" 2>/dev/null
 
 jq -n --arg ctx "$text" '{
     hookSpecificOutput: {

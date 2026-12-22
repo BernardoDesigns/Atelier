@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 58 |
-| judgment | 53 |
+| script | 60 |
+| judgment | 57 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.
@@ -78,7 +78,6 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F59 SPEC colour on a surface the direction does not list | judgment | The direction's "only on" list is prose | |
 | F60 A closed palette still ships Tailwind's defaults | script | A string in the built CSS | When the direction closes the palette: the built CSS holds only token colours, and `@theme` starts with `--color-*: initial` |
 | F61 A named source swapped for another | judgment | What the owner named is in the conversation | |
-| F62 A size factor borrowed from another repo | judgment | Where a factor came from is not on the page | |
 | F63 A criterion that breaks the direction's own limit | judgment | The limits are prose, and a clash is a reading of both files | |
 | F64 Type baseline taken without the generated types | script | Which command ran is on record | Baseline: run the project's own typecheck script from `package.json`, and refuse a baseline taken with bare `tsc` when one exists |
 | F65 A Counts line that says counts do not apply | script | It is the gate's own parsing | Spec gate: read a Counts line that says counts do not apply and say what to write in its place |
@@ -87,7 +86,6 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F68 Promises asked without the limit | script | A sentence is in the interview file or it is not | Pin test: the interview's promise question says "up to three" |
 | F69 Pushing to a merged stack base | script | A PR is merged or it is not | PR gate or pre-push: the base branch's PR is still open |
 | F70 Sketch groupings dropped as "not asked" | judgment | Reading a sketch | |
-| F71 Packed lines under the stop line | script | Same measure as F33 | Same check as F33. The two could merge when one is retired |
 | F72 The keyboard promise that skips the first step | judgment | Walking the task on paper is a read. A keyboard-only walk is an agent run, not a yes or no | |
 | F73 A Core task that names its target loosely | judgment | Whether a word fits two things on a screen needs the screen and the sense of the word | |
 | F74 A parent's contract kept in the build log | judgment | What counts as a contract is a read of the code | |
@@ -133,6 +131,14 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F114 A library nav width kept without measuring | script | Whether a label fits is a measurement | Render: text inside a nav element that wraps or overflows its box. Rough |
 | F115 A dev server started with real keys for a hand check | script | Whether a file was copied and what the first answer says are both facts | Hand check record: the first answer of the run says `model: mock`, and the build's worktree has no `.env.local`. Rough |
 | F116 A known limit offered without its worst case | judgment | Whether a number was worked out honestly is a read |  |
+| F117 Two screens each decide which rules apply | judgment | Whether two checks answer the same question is a read |  |
+| F118 A keyboard test that moves the focus itself | script | The focus call after the press is in the test file | Scan keyboard tests for a `.focus()` after a press with no focus assertion between them. Rough |
+| F119 A late answer removes the thing you are on | judgment | Which answers come late, and what they take away, depends on the build |  |
+| F120 A focus fix for one reason out of two | judgment | The reasons a control can go are in the build's logic |  |
+| F121 AI text labeled on one screen only | judgment | Whether text came from a model is known only to the build |  |
+| F122 A Back fix that passes once | judgment | How many times a check was run isn't in the diff |  |
+| F123 Contrast checked only at rest | script | Hover and selected states can be set before the contrast check | Run the contrast check on hovered and selected rows in the render. Rough |
+| F124 A test clock that starts at the real time | script | The fake clock call and its start time are in the test file | Scan tests that use fake timers and advance them by an hour or more with no fixed start time. Rough |
 
 ## What this does not say
 
