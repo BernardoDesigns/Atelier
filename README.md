@@ -237,7 +237,7 @@ The only way these files change is a pull request: `/wrap` proposes new items, a
 
 ### The failure ledger: `failures.md`
 
-Each entry has the trap, how it shows up, and what to do instead. There are 103 so far, most of them still drafts. Since v2.10.0 `failures.md` is an index, one line per trap, and the entries sit on eight pages by area under `failures/` (motion, focus and input, layout and type, state and copy, testing, environment, design system, process). The Builder and the Critic read the index and only the pages a build touches, about 19 KB instead of 50 KB for a typical build. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
+Each entry has the trap, how it shows up, and what to do instead. There are 116 so far, most of them still drafts and 5 retired because a script now catches them. Since v2.10.0 `failures.md` is an index, one line per trap, and the entries sit on eight pages by area under `failures/` (motion, focus and input, layout and type, state and copy, testing, environment, design system, process). The Builder and the Critic read the index and only the pages a build touches, about 19 KB instead of 50 KB for a typical build. It's the file you add to when the same mistake happens twice. When a script can catch a trap, `/wrap` can propose the check, and the entry is retired once the check ships: F28 is the first, replaced by the overflow check in the definition of done.
 
 ### Disciplines
 
