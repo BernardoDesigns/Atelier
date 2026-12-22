@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-22
+
+Atelier can start from a drawing. A project that began in Figma is held to its frames, and a messy sketch sets the direction without being copied. Both were tried on real work before this release: a dashboard from a polished Figma frame, and a holiday card from a pen drawing. The models behind all three agents also changed on 2026-12-21, so one benchmark ticket was run again on the new ones.
+
+Model change: the Builder and the walker moved from the previous `sonnet` to Sonnet 5.6 and the Critic from the previous `opus` to Opus 5.6, through the aliases (which exact versions they pointed at before was never written down); reran ticket 04: the Critic caught 1 of 2 planted defects before (2026-12-02), and 1 of 2 and 2 of 2 in two runs now, with no noise.
+
+- The planted focus trap was caught as a blocker in both runs. The defect the runs differ on is D12, the two reds. Its answer key pointed at the light shots, where the two reds are the same colour. It now points at the dark ones, where they differ. The render and the Critic's prompt also changed since 2026-12-02, so the better score can't be put down to the model alone.
+- The new Builder built the ticket from nothing in one pass: 299 source lines, no invented component, every test green and no serious axe violation. The new Critic still sent it back with one major finding, and it was right: on a phone the "Retired" badge is cut off and reads "Retire", the same word as the button just pressed.
+- No agent or skill file was changed for the new models. Both followed their instructions, and nothing in the runs pointed at a line written around the old models.
+- Not tested: the walker on Sonnet 5.6, since ticket 04 has no core task to walk. The other four tickets were not rerun. The agent prompts were handed to general agents, as on 2026-12-02, so the guardrail hooks were not in play.
+
+Still owed: most of what 2.10.0 added has not been tried on real work, and Canon's next stretch is its test.
+
 ### Added
 
 - A project that started in Figma can be held to its frames (U52, the owner's ruling on 2026-12-21: "for those Atelier should try its best to honor that work"). Its host file says `- Source of truth: figma <file key>` and lists the frames in `- Frames: docs/figma/frames.json`, with an exported still for each. The Builder builds from those frames, and the render compares each part with its still. A part that drifts past the host's limit is a warning with its place and a side-by-side picture, answered like any other warning; it never fails a build. The Critic judges the picture by eye. A host without the line works exactly as before.
@@ -19,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Three traps are retired because a check already catches them (the owner's pick on 2026-12-22). F83 (shots from someone else's server) and F84 (the walk reads the wrong checkout) are held by the render harness's own checkout checks, and F87 (a critique with nothing to trace) by the critique check. Each keeps its number and names its script and test. Four more were read the same way and stay, since their checks cover only part of the trap: F50, F56, F79 and F93. `docs/trap-sort.md` says what is left for each, and its counts now include F104 to F116.
+
+### Fixed
+
+- Calibration defect D12 names the shots that show it. Its evidence said light, where the trigger and the confirm button are both `#e7000b`. In dark they are `#e7000b` and `#ff6467`.
+- `evals/calibration/SCORING.md` has its first rows, for ticket 04 on Opus 5.6, and says where the earlier runs are written down.
 
 ### Rivals
 
@@ -948,6 +966,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.11.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.11.0
 [2.10.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.10.0
 [2.9.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.9.0
 [2.8.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.8.0
