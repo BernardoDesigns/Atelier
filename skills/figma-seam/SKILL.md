@@ -35,6 +35,24 @@ Only for a host whose `docs/atelier-host.md` says `- Source of truth: figma <fil
 - Tokens still name the values. When the frame's value and the token's differ, that is a contradiction between the file and the code: ask the owner which one holds, and write the ruling in the host file. Never pick one quietly.
 - What the frames don't draw (a state, a width, how it moves) is still a question for the owner. The frame never answers it by silence.
 
+### A polished frame or a messy sketch
+
+Frames come in two kinds, and the file doesn't say which. The owner may draw either, or have Claude draw one from a prompt.
+
+- A polished frame is a blueprint. It has real words, real type and color, and one clear width. It goes in the list below and the build is compared with it.
+- A messy sketch is direction. Its order and intent count, its pixels don't. It never goes in the list, and it comes in through "In: Figma to SPEC" above.
+- Say which one you read it as, in one line, before building. When it could be either, ask the owner. A direction read as a blueprint copies accidents, and a blueprint read as a direction loses the work.
+
+Auto layout is not needed for either. A frame without it gives plain positions, and the build turns them into rows, columns and spacing. Never ask the owner to add it, and never add it to their file.
+
+A frame placed by hand has small wobbles: a title 1px higher than its neighbors, one gap of 22px in a row of 18px. Don't copy them, and don't fix them quietly.
+
+- Put the parts on one even grid, and list every nudge in the PR: the part, where the frame has it, where the build has it.
+- A nudge is a few pixels and never changes the order, the size of a part or what it says. Anything bigger is a question for the owner.
+- Evening a row out raises the drift number, because an evened wobble and a mistake look the same to it. Open the picture and match every marked area to a line in the list. A mark with no line is a mistake to fix.
+
+### The list of frames
+
 The frames a build is held to are listed in `docs/figma/frames.json`, with each still beside it:
 
 ```
@@ -45,9 +63,10 @@ The frames a build is held to are listed in `docs/figma/frames.json`, with each 
 ```
 
 - One entry per part, not per page: a small slip in a card is lost in a whole screen. Add the screen's own frame when layout matters too.
-- `width` and `height` are the node's size from `get_metadata`, in px at 1x. Export the still at 2x, with its background on, and commit it.
+- `width` and `height` are the node's size from `get_metadata`, in px at 1x. Export the still with its background on, at 2x when the export allows it, and commit it. The Figma MCP's `get_screenshot` stops at 1x, which is enough. It also leaves out the background of a part that has none of its own, so take the whole screen once and crop each part out of it. A cropped part's `width` and `height` are the crop's.
 - `theme` and `bp` say which render the frame was drawn for. A frame drawn between two of the host's breakpoints goes with the nearest one, and a part that stretches is better listed at the width it was drawn for.
 - `limit` is the percent of the part that may differ before the render says so, `1` unless the owner says otherwise.
+- Expect a little drift from lettering alone. The browser's copy of a font is rarely the exact version Figma has, so a line can end 1px to 4px early or late. On the first real screen that came to 0% to 2.2% of a part, with everything placed as drawn.
 - The content has to match: the build renders the same words and the same image the frame shows, through a story or a fixture. Otherwise the check measures the sample text.
 
 The render compares each part a plan names (`render/README.md`, `frames`). A part over the limit is a warning with a picture, answered in the assumptions log like any other. It never fails a build. The owner may move on in Figma: a newer frame is a new still, exported and committed, never a reason to ignore the old one.
@@ -94,6 +113,7 @@ A session that learns a new page, frame or mapping updates it in the same PR.
 - Binding a fill to a variable drops the paint's opacity. Bind first, then read the fills back and set the opacity again.
 - A cloned instance's inner layers only take a variable rebind in a second `use_figma` call after the clone. Pair the layers by child index, not by search order, when copying values across.
 - In an auto-layout frame, anything laid on top needs `layoutPositioning` set to absolute, or the layout swallows it.
+- An export through `use_figma` (`exportAsync` with `SVG_STRING`) brings icons and graphs in as real vectors when the download address is blocked. A group with only hidden layers refuses to export: export its visible children. One return holds about 64 KB.
 - A cloud container can't download from figma.com or the MCP's upload address. Check visuals with a node screenshot inside `use_figma`. Get a small image in as base64 in chunks of about 6,000 characters, then make the image inside Figma.
 
 ## What this skill can't see

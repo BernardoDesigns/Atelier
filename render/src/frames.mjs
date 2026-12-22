@@ -66,9 +66,15 @@ async function comparePictures({ still, shot, width, height, builtWidth, builtHe
   const changed = [];
   let compared = 0;
   let total = 0;
-  for (let y = 0; y < h; y += block) {
-    for (let x = 0; x < w; x += block) {
-      const x1 = Math.min(x + block, w), y1 = Math.min(y + block, h);
+  // A leftover strip under half a block joins the block before it. Left alone, a 73px part ends in a column 1px
+  // wide that counts as much as a full one, and one soft edge line reads as 10% of the part.
+  const steps = (size) => {
+    const at = [];
+    for (let n = 0; n < size; n += block) if (!n || size - n >= block / 2) at.push(n);
+    return at.map((n, i) => [n, at[i + 1] ?? size]);
+  };
+  for (const [y, y1] of steps(h)) {
+    for (const [x, x1] of steps(w)) {
       total += 1;
       const p = mean(one.px, x, y, x1, y1);
       if (p[3] < 250) continue;
