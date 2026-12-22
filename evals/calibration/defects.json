@@ -129,7 +129,7 @@
     "breaks": "P2",
     "severity": "medium",
     "detected_by": "critic-screenshot",
-    "evidence": ".atelier/renders/<slug>/populated.light.md.png (Retire trigger) with .atelier/renders/<slug>/open.light.md.png (confirm button): two different reds"
+    "evidence": ".atelier/renders/<slug>/populated.dark.md.png (Retire trigger) with .atelier/renders/<slug>/open.dark.md.png (confirm button): two different reds. In light both compute to #e7000b, so only dark shows it"
   },
   {
     "id": "D13",
