@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `guardrails/host-check.py` checks both lines and the list, and `--write` puts the rule in `AGENTS.md`. `skills/figma-seam/SKILL.md` says how to make the list.
   - The compare is by blocks of 8 px, so the way a browser draws letters doesn't count as drift. It can't see a small change of colour, or whether the Figma file moved on after the still was exported.
   - A polished frame is a blueprint the build is compared with, and a messy sketch is direction only (the owner's question on 2026-12-22: "sometimes it will be a messy sketch and sometimes it will be a nice polished frame that claude draws from a prompt"). Auto layout isn't needed for either. The build evens out small wobbles and lists each one, and every marked area in the picture has to match a line in that list.
+  - A messy sketch can be a phone photo of a pen drawing. The owner's message is kept with it word for word, since a sketch can't show motion or sound, and the handover says what came from the sketch, what came from the words and what was added.
   - A strip left over at a part's edge, under half a block wide, now joins the block beside it. On the first real frame, a 73px side bar with one soft last pixel read as 10% drift. It now reads 0.5%, which is its evened icons.
 
 ### Changed
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | Each part compared with its Figma frame, on hosts that started in Figma (U52) | Put the screenshot next to the frame and look | run once on a real screen (five parts, 2026-12-22). It caught a side bar 330px short, badges 1px high and a quote set too tight, all missed by eye on the first look, and its own edge bug. Placed as drawn, the parts read 0% to 2.2%. Evened out, 0.2% to 7.9%, so the number alone can't tell an evened wobble from a mistake and the picture still has to be read | One list with a still per part, and about a tenth of a second per part in a render |
+| A messy sketch read as direction only (U52) | Hand the drawing to Claude with no rule and ask for the build | run once, with no rival run beside it (an interactive holiday card from a pen sketch, 2026-12-22). The words, their order, the button and the frame carried over and the wobbles didn't, and the owner said "I absolutely love it". It ran with Rand and Eames in one thread, without a SPEC or a Critic, so the rule inside a full build is not tested. Seen in Chromium only | None in a build. Two Figma links were turned down as too finished before a real sketch came |
 
 ## [2.10.0] - 2026-12-21
 

@@ -41,6 +41,8 @@ Frames come in two kinds, and the file doesn't say which. The owner may draw eit
 
 - A polished frame is a blueprint. It has real words, real type and color, and one clear width. It goes in the list below and the build is compared with it.
 - A messy sketch is direction. Its order and intent count, its pixels don't. It never goes in the list, and it comes in through "In: Figma to SPEC" above.
+- A messy sketch doesn't have to be a Figma file. A phone photo of a pen drawing is enough. Keep the owner's message with it, word for word: a sketch can't show motion, sound or what happens after a tap, so that half of the brief is in the words.
+- When work built from a messy sketch is handed over, say what came from the sketch, what came from the owner's words and what was added. The additions are the part the owner hasn't seen yet.
 - Say which one you read it as, in one line, before building. When it could be either, ask the owner. A direction read as a blueprint copies accidents, and a blueprint read as a direction loses the work.
 
 Auto layout is not needed for either. A frame without it gives plain positions, and the build turns them into rows, columns and spacing. Never ask the owner to add it, and never add it to their file.
