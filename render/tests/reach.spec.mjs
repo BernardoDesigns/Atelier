@@ -29,7 +29,7 @@ test('a button under a see-through sheet is named, and one with a badge on its c
     expect(named(s)).toEqual(['button#save: covered by div.sheet']);
   }
   expect(reach(manifest)).toHaveLength(1);
-  expect(reach(manifest)[0]).toContain('default: button#save is drawn but cannot be reached at sm, md, lg: covered by div.sheet');
+  expect(reach(manifest)[0]).toContain('default: button#save is drawn but cannot be reached at sm, tablet, md, lg: covered by div.sheet');
   expect(reach(manifest)[0]).toContain('(8 shots, first default.light.sm.png)');
   expect(res.stdout).toContain('WARNING default: button#save is drawn but cannot be reached');
 });
@@ -57,7 +57,7 @@ test('a bar that hides what does not fit loses tools on a phone only, and says a
   for (const s of at('md')) expect(named(s)).toEqual(['button#t8: cut off by div#tools.bar']);
   for (const s of at('lg')) expect('unreachable' in s).toBe(false);
   const last = reach(manifest).find((w) => w.includes('button#t8'));
-  expect(last).toContain('cannot be reached at sm, md: cut off by div#tools.bar (4 shots');
+  expect(last).toContain('cannot be reached at sm, tablet, md: cut off by div#tools.bar (6 shots');
   expect(reach(manifest).find((w) => w.includes('button#t5'))).toContain('cannot be reached at sm: cut off');
 });
 
@@ -67,7 +67,7 @@ test('the same bar reached by swipe, hidden and disabled controls, a labelled ch
     { state: 'quiet', url: '/quiet.html' },
   ]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots).toHaveLength(12);
+  expect(manifest.shots).toHaveLength(16);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect('unreachable' in s).toBe(false);

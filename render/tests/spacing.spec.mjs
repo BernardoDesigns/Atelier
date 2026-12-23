@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { renderMotion, cleanupTmp, mkTmp } from './helpers.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const good = path.resolve(here, '../../guardrails/tests/fixtures/host-check/good-package.md');
@@ -59,7 +60,7 @@ test('the host file sets the widths, says so in the manifest, and with no host f
     edit: (s) => s.replace('- sm = 375px', '- sm = 390px').replace('- lg = 1280px', '- lg = 1440px'),
   });
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.host.widths).toEqual({ sm: 390, md: 768, lg: 1440 });
+  expect(manifest.host.widths).toEqual({ sm: 390, tablet: 744, md: 768, lg: 1440 });
   expect(manifest.host.spacing).toEqual({ scale: [0, 4, 8, 12, 16, 24, 32], unit: 'px', source: 'src/theme.ts' });
 
   const off = await render('no-host', '/planted.html', { host: false });

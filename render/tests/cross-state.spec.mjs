@@ -10,6 +10,7 @@ import { runCli, mkTmp, cleanupTmp, fixtures } from './helpers.mjs';
 import { candidates, crossStateMarkdown } from '../src/elements.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
 async function render(slug, query) {
   const dir = await mkTmp();

@@ -30,7 +30,7 @@ test('plan validation: a malformed motion block is a clear PlanError', () => {
   bad({ transitions: ok, primary: 3 }, /primary must be a non-empty CSS selector/);
   bad({ transitions: ok, shots: [] }, /shots must be a non-empty array/);
   bad({ transitions: ok, shots: [{ theme: 'blue', bp: 'sm' }] }, /theme must be one of light, dark/);
-  bad({ transitions: ok, shots: [{ theme: 'light', bp: 'xl' }] }, /bp must be one of sm, md, lg/);
+  bad({ transitions: ok, shots: [{ theme: 'light', bp: 'xl' }] }, /bp must be one of sm, tablet, md, lg/);
   bad({ transitions: ok, shots: [{ theme: 'light', bp: 'sm' }, { theme: 'light', bp: 'sm' }] }, /repeats light\.sm/);
   bad({ transitions: [{ trigger: 'load' }] }, /name must be letters, digits/);
   bad({ transitions: [{ name: 'a b', trigger: 'load' }] }, /name must be letters, digits/);

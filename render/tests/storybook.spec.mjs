@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { validatePlan } from '../src/plan.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, '..', 'cli.mjs');
@@ -57,7 +58,7 @@ test('produced plan is accepted by the harness against fixtures', async () => {
   const res = await runCli(['--plan', planFile, '--out', out, '--fixtures-dir', fx]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
   const files = await readdir(path.join(out, 'sb'));
-  expect(files.filter((f) => f.endsWith('.png')).length).toBe(18);
+  expect(files.filter((f) => f.endsWith('.png')).length).toBe(24);
   const manifest = JSON.parse(await readFile(path.join(out, 'sb', 'manifest.json'), 'utf8'));
   expect(manifest.shots.every((s) => s.status === 'ok')).toBe(true);
 });

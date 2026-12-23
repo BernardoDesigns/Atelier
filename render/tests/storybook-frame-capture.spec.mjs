@@ -130,7 +130,7 @@ test('full-page shots at the requested width; a fixed 100vh element stays viewpo
   const { res, out } = await render('fixedpos', [story('sheet', 'fixed--sheet'), story('long', 'tall--page')]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
   for (const [file, w] of [['sm', 375], ['tablet', 744], ['md', 768], ['lg', 1280]]) {
-    expect(size(await png(out, 'fixedpos', `sheet.light.${file}.png`))).toEqual({ w, h: 800 });
+    expect(size(await png(out, 'fixedpos', `sheet.light.${file}.png`))).toEqual({ w, h: file === 'tablet' ? 1133 : 800 });
     const tall = size(await png(out, 'fixedpos', `long.light.${file}.png`));
     expect(tall.w).toBe(w);
     expect(tall.h).toBeGreaterThan(2000);

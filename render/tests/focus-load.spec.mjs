@@ -25,13 +25,14 @@ test('a button inside a shadow root is found', async () => {
 });
 
 test('no focus on load, a layer focused with no ring, and focus a setup step asked for are all quiet', async () => {
+  test.setTimeout(60000); // 3 states x 8 shots
   const { res, manifest } = await render('quiet', [
     { state: 'quiet', url: '/quiet.html' },
     { state: 'layer', url: '/layer.html' },
     { state: 'tabbed', url: '/quiet.html', setup: [{ press: 'Tab' }] },
   ]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots).toHaveLength(18);
+  expect(manifest.shots).toHaveLength(24);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect('focusOnLoad' in s).toBe(false);

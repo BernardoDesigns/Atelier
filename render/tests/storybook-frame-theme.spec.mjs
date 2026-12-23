@@ -19,7 +19,7 @@ test('storyUrl sets the theme global, keeps other globals, replaces a theme alre
 test('theme comes from the URL global: dark and light shots of a class-stripping frame are ok', async () => {
   const { res, manifest } = await render('theme', [story('plain', 'plain--story')]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots.length).toBe(6);
+  expect(manifest.shots.length).toBe(8);
   expect(manifest.shots.every((s) => s.status === 'ok'), JSON.stringify(manifest.shots)).toBe(true);
 });
 
@@ -28,7 +28,7 @@ test('a story whose own globals override the theme fails the mismatching shots, 
   expect(res.code, res.stdout + res.stderr).toBe(0);
   const dark = manifest.shots.filter((s) => s.theme === 'dark');
   const light = manifest.shots.filter((s) => s.theme === 'light');
-  expect(dark.length).toBe(3);
+  expect(dark.length).toBe(4);
   for (const s of dark) {
     expect(s.status).toBe('error');
     expect(s.error).toMatch(/Theme mismatch: requested dark/);
@@ -39,14 +39,14 @@ test('a story whose own globals override the theme fails the mismatching shots, 
 test('parameters.harness.theme attribute form passes on a host that only sets the attribute, never a dark class', async () => {
   const { res, manifest } = await render('mantine', [story('m', 'mantine--story')]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots.length).toBe(6);
+  expect(manifest.shots.length).toBe(8);
   expect(manifest.shots.every((s) => s.status === 'ok'), JSON.stringify(manifest.shots)).toBe(true);
 });
 
 test('attribute form fails with a message naming the attribute and the value found', async () => {
   const { manifest } = await render('mantinewrong', [story('w', 'mantinewrong--story')]);
   const dark = manifest.shots.filter((s) => s.theme === 'dark');
-  expect(dark.length).toBe(3);
+  expect(dark.length).toBe(4);
   for (const s of dark) {
     expect(s.status).toBe('error');
     expect(s.error).toMatch(/Theme mismatch: requested dark but <html> data-mantine-color-scheme is "light", expected "dark"/);
@@ -56,14 +56,14 @@ test('attribute form fails with a message naming the attribute and the value fou
 
 test('attribute form maps theme names with values; a custom class name works', async () => {
   const { manifest } = await render('themeother', [story('n', 'nightday--story'), story('c', 'modeclass--story')]);
-  expect(manifest.shots.length).toBe(12);
+  expect(manifest.shots.length).toBe(16);
   expect(manifest.shots.every((s) => s.status === 'ok'), JSON.stringify(manifest.shots)).toBe(true);
 });
 
 test('attribute form also fails a light shot when the attribute still says dark', async () => {
   const { manifest } = await render('mantinedarkstuck', [story('s', 'mantinedarkstuck--story')]);
   const light = manifest.shots.filter((s) => s.theme === 'light');
-  expect(light.length).toBe(3);
+  expect(light.length).toBe(4);
   for (const s of light) {
     expect(s.status).toBe('error');
     expect(s.error).toMatch(/requested light but <html> data-mantine-color-scheme is "dark", expected "light"/);
@@ -80,7 +80,7 @@ test('the default class check names the class it looked for', async () => {
 for (const id of ['badstring', 'badboth', 'badnone', 'badnonstr', 'badvalues', 'badpadded', 'badclassws', 'badunknown', 'badclassvalues', 'badsamevalues']) {
   test(`a malformed parameters.harness.theme (${id}) marks the shot error, naming the parameter`, async () => {
     const { manifest } = await render(id, [story('b', `${id}--story`)]);
-    expect(manifest.shots.length, id).toBe(6);
+    expect(manifest.shots.length, id).toBe(8);
     for (const s of manifest.shots) {
       expect(s.status, id).toBe('error');
       expect(s.error, id).toMatch(/^parameters\.harness\.theme is malformed: /);
@@ -91,7 +91,7 @@ for (const id of ['badstring', 'badboth', 'badnone', 'badnonstr', 'badvalues', '
 
 test('attribute "data-theme" is rejected (case-insensitive) because the harness writes it itself', async () => {
   const { manifest } = await render('baddatatheme', [story('d', 'baddatatheme--story')]);
-  expect(manifest.shots.length).toBe(6);
+  expect(manifest.shots.length).toBe(8);
   for (const s of manifest.shots) {
     expect(s.status).toBe('error');
     expect(s.error).toMatch(/^parameters\.harness\.theme is malformed: the harness sets data-theme itself/);

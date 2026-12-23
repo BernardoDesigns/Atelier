@@ -56,7 +56,7 @@ test('edit mode that drops the site bar and footer of the page it edits is named
   for (const bp of ['sm', 'md', 'lg']) expect(at(manifest, 'stripped', 'light', bp).frameMissing).toEqual(['Name', 'Work', 'Photography']);
   for (const s of manifest.shots.filter((x) => x.state === 'framed')) expect(s).not.toHaveProperty('frameMissing');
   const line = manifest.warnings.find((w) => w.startsWith('stripped: drops'));
-  expect(line).toContain('stripped: drops 3 controls of the page it edits, page, at sm, md, lg: Name, Work, Photography');
+  expect(line).toContain('stripped: drops 3 controls of the page it edits, page, at sm, tablet, md, lg: Name, Work, Photography');
   expect(manifest.warnings.some((w) => w.startsWith('framed:'))).toBe(false);
 });
 
