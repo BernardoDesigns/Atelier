@@ -15,7 +15,7 @@ root, run python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketch
 - Surface: <the one surface, by name>
 - Real components: <names, split by commas, or: none, everything is new>
 - Look: <the named look, or: structure only>
-- Kind: <flat or interactive>
+- Kind: <flat or interactive, or promoted for a Sketch the owner validated (one option, disciplines/tracks.md)>
 - Sheet: <the sheet with every option on it: a file in this folder, or an https link>
 
 ## Options

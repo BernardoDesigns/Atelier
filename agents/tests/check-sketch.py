@@ -19,7 +19,8 @@ CHECKER = os.path.join(ROOT, "guardrails", "sketch-check.py")
 PARSER = os.path.join(HERE, "parse-kill-lines.sh")
 PNG = b"\x89PNG\r\n\x1a\n" + b"fixture"
 ROUNDS = {"edit-bar": (["opt-1", "opt-2", "opt-3"], ["pick-draft.png", "pick-failed.png"]),
-          "card-hover": (["opt-1", "opt-2"], ["pick.png"])}
+          "card-hover": (["opt-1", "opt-2"], ["pick.png"]),
+          "promoted": (["opt-1"], ["pick-phone.png", "pick-desktop.png"])}
 fails = total = 0
 
 
@@ -101,7 +102,7 @@ BAD = [
      "opt-2 has the same structure as opt-1"),
     ("an input is missing", EDIT, swap("- Look: structure only\n", ""), 'Inputs needs exactly one "- Look:" line'),
     ("a finish that is neither", EDIT, swap("Finish: wireframe", "Finish: rough"), "Finish is wireframe or polished"),
-    ("a kind that is neither", EDIT, swap("Kind: flat", "Kind: video"), "Kind is flat or interactive"),
+    ("a kind that is neither", EDIT, swap("Kind: flat", "Kind: video"), "Kind is flat, interactive or promoted"),
     ("a count the sheet does not match", EDIT, swap("Options: 3", "Options: 4"), "Inputs says 4 options"),
     ("a sheet that is not there", EDIT, swap("https://www.figma.com/design/fixture/edit-bar?node-id=1-2", "sheet.png"), "Sheet is neither"),
     ("no kill lines", EDIT, drop("kill-lines.md"), "no kill-lines.md"),
@@ -135,6 +136,29 @@ def alone(code, lines, want):
 for name, surface, edit, want in BAD:
     code, lines = run(surface, edit)
     report("sketch-check: " + name + " fails for that alone", alone(code, lines, want), str(lines))
+
+# U64: a Sketch the owner validated is promoted as one option; any other kind still needs two.
+PROMO = "promoted"
+OPT_2 = "- opt-2 | structure: a card that opens like a book | assumes: two pages fit on a phone\n"
+
+
+def two_options(folder):
+    swap("Options: 1", "Options: 2")(folder)
+    swap("one fixed path\n", "one fixed path\n" + OPT_2)(folder)
+
+
+# (name, edit, a line the output must hold, alone: that line is the only problem)
+BAD_PROMO = [
+    ("one option on an interactive round", swap("Kind: promoted", "Kind: interactive"), "a round needs two options or more", False),
+    ("one option on a flat round", swap("Kind: promoted", "Kind: flat"), "a round needs two options or more", True),
+    ("a promoted Sketch with two options", two_options, "a promoted Sketch is one option", False),
+    ("a promoted Sketch with no Source", swap("- Source: https://merry-christmas-mom-two.vercel.app\n", ""),
+     "Pick needs one Source: line", True),
+]
+for name, edit, want, only in BAD_PROMO:
+    code, lines = run(PROMO, edit)
+    ok = alone(code, lines, want) if only else code == 1 and any(want in l for l in lines)
+    report("sketch-check: U64: " + name + " fails", ok, str(lines))
 
 # From the first real round (2026-12-18): a pick drawn in a story names that file, and a note can cover every option.
 FIGMA_SOURCE = "Source: https://www.figma.com/design/fixture/edit-bar?node-id=1-3"

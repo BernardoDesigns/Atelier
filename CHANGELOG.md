@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Two tracks before any work starts: **Sketch** or **Build for real** (U64, the owner's idea and picks on 2026-12-23). The holiday card went from a pen drawing to a working card in about 8 minutes, with no SPEC, Critic or PR, and the owner expects most work to start that way. `disciplines/tracks.md`:
+  - Eames or Rand names the track in one line and waits, unless the ask names it. `/build` is Build for real only, and points a Sketch back to Eames or Rand.
+  - A Sketch only has to work: no SPEC, Builder, Critic, walk or PR. It opens with nothing red in the console at phone and desktop width, says what it faked and what it could not test, and is hosted when the owner wants to share it, never on the host's main or production address.
+  - The owner looks first, then others on his word. Each Sketch ends kept, promoted, or dropped with a one-line lesson, as a row in the new `sketches/log.md`. The holiday card is the first row.
+  - A promoted Sketch is rebuilt, never hardened: its code is a reference only. It is saved as the picked sketch with `Kind: promoted` and one option, counts as a polished frame for what the owner validated, and runs sketch first on its heavy setting. `guardrails/sketch-check.py` accepts one option for that kind only.
+  - The three lanes are unchanged and live only inside Build for real. Not tried on a real Sketch yet.
 - Off center on a tablet gets caught (U63, from two bugs the owner found on an iPad mini, his pick on 2026-12-22). A portfolio button sat 85px right of center and the case studies 55px left of it. Nothing overflowed, so no check spoke, and the 768px shot that already showed the button went by unremarked.
   - Every render also shoots an iPad mini held upright: `tablet`, 744 by 1133 with touch on. That is 8 shots a state instead of 6, about a third more time. Held sideways it showed nothing the 1280px shot didn't, so it was left out.
   - On windows narrower than 900px the render names a part that stands alone off center, with the room on its left and right. It is a warning and never fails a render.

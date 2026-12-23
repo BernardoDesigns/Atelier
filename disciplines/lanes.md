@@ -2,6 +2,8 @@
 
 Every build runs in one of three lanes. The lane says how much ceremony the work gets, so a picked colour doesn't go through a full review and a new screen doesn't skip one. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
 
+Lanes are for the Build for real track only. A Sketch, the quick try that finds out whether an idea is worth building, has no lane and never comes through here: `~/.claude/atelier/disciplines/tracks.md` (U64).
+
 ## Which lane
 
 | Lane | For | `--lane` | Line in the PR body |
@@ -13,7 +15,7 @@ Every build runs in one of three lanes. The lane says how much ceremony the work
 
 - Name the lane you would take and why, in one line, and wait for the answer. If the user's message already names a lane, take it and don't ask. With nobody to ask, take `sketch-first-heavy` when there is a SPEC, and stop when there is none.
 - A quick fix never chooses a new behaviour. If the fix needs one chosen (what happens on a second click, where the panel opens), ship the fix without it and put that choice to the user as a pick of its own.
-- Sketch first goes heavy when the user asks for it, when the sketch was a playable one, or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
+- Sketch first goes heavy when the user asks for it, when the sketch was a playable one or a promoted Sketch (`Kind: promoted`, `tracks.md`), or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
 
 ## What each lane runs
 
