@@ -22,7 +22,7 @@ test('theme markers are on <html> before the page scripts run (dark shot saw the
   expect(res.code, res.stdout + res.stderr).toBe(0);
   expect(manifest.shots.every((s) => s.status === 'ok')).toBe(true);
   expect(axe.totals).toEqual({ minor: 0, moderate: 0, serious: 0, critical: 0 });
-  expect(axe.shots.length).toBe(6);
+  expect(axe.shots.length).toBe(8);
 });
 
 test('a rerun with a renamed state leaves no stale PNG, manifest or axe from the first run', async () => {
@@ -32,7 +32,7 @@ test('a rerun with a renamed state leaves no stale PNG, manifest or axe from the
   expect(second.res.code).toBe(0);
   const files = await readdir(path.join(second.out, 'rerun'));
   expect(files.filter((f) => f.startsWith('alpha.'))).toEqual([]);
-  expect(files.filter((f) => f.endsWith('.png')).length).toBe(6);
+  expect(files.filter((f) => f.endsWith('.png')).length).toBe(8);
   expect(second.manifest.shots.every((s) => s.state === 'beta')).toBe(true);
   expect(second.axe.shots.every((s) => s.state === 'beta')).toBe(true);
 });
@@ -45,7 +45,7 @@ test('zero ok shots exits 2 with one stderr line; manifest and axe.json are stil
   expect(res.code).toBe(2);
   expect(res.stderr.split('\n').filter(Boolean).length).toBe(1);
   expect(res.stderr).toMatch(/No shot rendered ok/);
-  expect(manifest.shots.length).toBe(12);
+  expect(manifest.shots.length).toBe(16);
   expect(manifest.shots.every((s) => s.status === 'missing')).toBe(true);
   expect(axe).not.toBeNull();
 });
@@ -72,7 +72,7 @@ test('storybook frame that never renders is marked error with a reason, not ok',
   );
   expect(res.code, res.stdout + res.stderr).toBe(0);
   const stuck = manifest.shots.filter((s) => s.state === 'stuck');
-  expect(stuck.length).toBe(6);
+  expect(stuck.length).toBe(8);
   for (const s of stuck) {
     expect(s.status).toBe('error');
     expect(s.error).toMatch(/Storybook story did not render/);
@@ -101,7 +101,7 @@ test('--out must be relative without ".." unless --allow-outside (both subcomman
 test('strict CSP page (style-src self, no unsafe-inline): shots are ok, not error', async () => {
   const { res, manifest } = await render('strict-csp', 'csp', [{ state: 'page', url: '/index.html' }]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots.length).toBe(6);
+  expect(manifest.shots.length).toBe(8);
   expect(manifest.shots.every((s) => s.status === 'ok'), JSON.stringify(manifest.shots[0])).toBe(true);
 });
 

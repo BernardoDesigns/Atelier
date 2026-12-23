@@ -19,7 +19,13 @@
 import { readFile } from 'node:fs/promises';
 
 export const THEMES = ['light', 'dark'];
-export const BREAKPOINTS = { sm: 375, md: 768, lg: 1280 };
+// An iPad mini held upright: 744px sits between most repos' breakpoints. Always shot, whatever a host file says.
+export const TABLET = { width: 744, height: 1133 };
+export const BREAKPOINTS = { sm: 375, tablet: TABLET.width, md: 768, lg: 1280 };
+// The window a breakpoint is shot in: the tablet has its own height and a touch screen, the others are 800px tall.
+export const screen = (bp, width) => (bp === 'tablet'
+  ? { viewport: { ...TABLET }, hasTouch: true }
+  : { viewport: { width, height: 800 } });
 
 export class PlanError extends Error {}
 

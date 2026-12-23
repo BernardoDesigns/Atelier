@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Off center on a tablet gets caught (U63, from two bugs the owner found on an iPad mini, his pick on 2026-12-22). A portfolio button sat 85px right of center and the case studies 55px left of it. Nothing overflowed, so no check spoke, and the 768px shot that already showed the button went by unremarked.
+  - Every render also shoots an iPad mini held upright: `tablet`, 744 by 1133 with touch on. That is 8 shots a state instead of 6, about a third more time. Held sideways it showed nothing the 1280px shot didn't, so it was left out.
+  - On windows narrower than 900px the render names a part that stands alone off center, with the room on its left and right. It is a warning and never fails a render.
+  - Two rules: C106 keeps off center for wide screens unless the owner picks otherwise, and trap F125 is two rules that switch at two widths.
+  - Run on four pages of the live portfolio, it named both bugs and nothing on the page that had none. Not tested in a real build yet.
+
 ## [2.12.0] - 2026-12-22
 
 What the third Canon audit found, fixed. The owner sees the picked sketch next to the finished page before a merge, a check that never started is no longer mistaken for a failed one, and every rule reaches the Builder. The list of 233 rules waiting for a review is closed, and a kept lesson no longer goes back on it.

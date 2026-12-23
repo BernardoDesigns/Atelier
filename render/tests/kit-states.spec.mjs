@@ -14,14 +14,14 @@ const specFile = path.resolve(here, '..', '..', 'skills', 'spec', 'tests', 'fixt
 const VISIBLE = ['default', 'empty', 'least room', 'selected', 'shortest content'];
 
 test('every visible state of the kit SPEC is rendered, the planted empty field included', async ({ page }) => {
-  test.setTimeout(120000); // 5 states x 6 shots
+  test.setTimeout(160000); // 5 states x 8 shots
   const block = (await readFile(specFile, 'utf8')).split('## States to cover')[1].split('\n## ')[0];
   const states = block.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim());
   expect(states).toEqual(VISIBLE);
 
   const r = await renderMotion('title-field', states.map((s) => ({ state: s, url: `/index.html?state=${slugify(s)}` })), { fixtureDir: 'kit-states' });
   expect(r.res.code, r.res.stderr + r.res.stdout).toBe(0);
-  expect(r.manifest.shots.length).toBe(states.length * 6);
+  expect(r.manifest.shots.length).toBe(states.length * 8);
   for (const s of r.manifest.shots) expect(s.status, `${s.state}.${s.theme}.${s.bp}`).toBe('ok');
   for (const s of states) expect(await r.exists(`${slugify(s)}.light.sm.png`), s).toBe(true);
 

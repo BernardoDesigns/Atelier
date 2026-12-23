@@ -48,7 +48,7 @@ test('no fixtures dir and nothing on the port: exit 2, exactly one stderr line',
   expect(await answers(port)).toBe(false);
 });
 
-test('ok fixture run: shot count is targets x 6 and no port is opened', async () => {
+test('ok fixture run: shot count is targets x 8 and no port is opened', async () => {
   const port = await unusedPort();
   const targets = [
     { state: 'home', url: '/index.html' },
@@ -60,9 +60,9 @@ test('ok fixture run: shot count is targets x 6 and no port is opened', async ()
   expect(res.code, res.stdout + res.stderr).toBe(0);
 
   const pngs = (await readdir(path.join(out, 'ns'))).filter((f) => f.endsWith('.png'));
-  expect(pngs.length).toBe(targets.length * 6);
+  expect(pngs.length).toBe(targets.length * 8);
   const manifest = JSON.parse(await readFile(path.join(out, 'ns', 'manifest.json'), 'utf8'));
-  expect(manifest.shots.length).toBe(targets.length * 6);
+  expect(manifest.shots.length).toBe(targets.length * 8);
 
   // Fixtures were answered by route interception: nothing is listening on the plan's port.
   expect(await answers(port)).toBe(false);

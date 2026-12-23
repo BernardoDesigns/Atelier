@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { renderMotion, cleanupTmp, mkTmp } from './helpers.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const good = path.resolve(here, '../../guardrails/tests/fixtures/host-check/good-package.md');
@@ -27,7 +28,7 @@ const spacing = (m) => (m.warnings || []).filter((w) => /spacing scale|belong to
 test('a planted 13px gap and a card padded wider than the gap between cards are both named', async () => {
   const { res, manifest } = await render('planted', '/planted.html');
   expect(res.code, res.stdout + res.stderr).toBe(0); // a warning, not a failure
-  expect(manifest.shots).toHaveLength(6);
+  expect(manifest.shots).toHaveLength(8);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect(s.spacing.offScale).toEqual([
@@ -41,9 +42,9 @@ test('a planted 13px gap and a card padded wider than the gap between cards are 
   }
   const lines = spacing(manifest);
   expect(lines.find((w) => w.includes('column-gap'))).toContain(
-    "default: div.head has column-gap 13px, off the host's spacing scale (0, 4, 8, 12, 16, 24, 32 px) at sm, md, lg (6 shots, first default.light.sm.png)");
+    "default: div.head has column-gap 13px, off the host's spacing scale (0, 4, 8, 12, 16, 24, 32 px) at sm, tablet, md, lg (8 shots, first default.light.sm.png)");
   expect(lines.find((w) => w.includes('div#first.card'))).toContain(
-    'default: div#first.card holds 24px of padding inside it, wider than the 8px between it and its neighbour at sm, md, lg');
+    'default: div#first.card holds 24px of padding inside it, wider than the 8px between it and its neighbour at sm, tablet, md, lg');
   expect(res.stdout).toContain("WARNING default: div.head has row-gap 13px, off the host's spacing scale");
 });
 
@@ -59,7 +60,7 @@ test('the host file sets the widths, says so in the manifest, and with no host f
     edit: (s) => s.replace('- sm = 375px', '- sm = 390px').replace('- lg = 1280px', '- lg = 1440px'),
   });
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.host.widths).toEqual({ sm: 390, md: 768, lg: 1440 });
+  expect(manifest.host.widths).toEqual({ sm: 390, tablet: 744, md: 768, lg: 1440 });
   expect(manifest.host.spacing).toEqual({ scale: [0, 4, 8, 12, 16, 24, 32], unit: 'px', source: 'src/theme.ts' });
 
   const off = await render('no-host', '/planted.html', { host: false });

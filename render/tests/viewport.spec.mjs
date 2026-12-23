@@ -4,8 +4,9 @@ import { writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
-const WIDTH = { sm: 375, md: 768, lg: 1280 };
+const WIDTH = { sm: 375, tablet: 744, md: 768, lg: 1280 };
 const size = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
 
 async function render(slug, pages) {
@@ -118,7 +119,7 @@ test('scale 2 adds a 2x still per theme and breakpoint beside the 1x one; no sca
       expect('path2x' in shot(manifest, 'tall', theme, bp)).toBe(false);
     }
   }
-  expect(manifest.shots).toHaveLength(12); // the 2x stills are not extra shot entries
+  expect(manifest.shots).toHaveLength(16); // the 2x stills are not extra shot entries
 });
 
 test('scale must be 1 or 2', async () => {

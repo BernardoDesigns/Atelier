@@ -26,15 +26,15 @@ test('a target whose URL 404s is marked missing, the other target is ok', async 
   expect(res.code, res.stdout + res.stderr).toBe(0);
 
   const manifest = JSON.parse(await readFile(path.join(out, 'gap', 'manifest.json'), 'utf8'));
-  expect(manifest.shots.length).toBe(12);
+  expect(manifest.shots.length).toBe(16);
   const ghost = manifest.shots.filter((s) => s.state === 'ghost');
   const real = manifest.shots.filter((s) => s.state === 'real');
-  expect(ghost.length).toBe(6);
+  expect(ghost.length).toBe(8);
   expect(ghost.every((s) => s.status === 'missing' && /404/.test(s.error))).toBe(true);
-  expect(real.length).toBe(6);
+  expect(real.length).toBe(8);
   expect(real.every((s) => s.status === 'ok')).toBe(true);
 
   const pngs = (await readdir(path.join(out, 'gap'))).filter((f) => f.endsWith('.png'));
-  expect(pngs.length).toBe(6);
+  expect(pngs.length).toBe(8);
   expect(pngs.every((f) => f.startsWith('real.'))).toBe(true);
 });

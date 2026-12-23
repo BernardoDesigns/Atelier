@@ -10,6 +10,7 @@ import { runCli, mkTmp, cleanupTmp, fixtures } from './helpers.mjs';
 import { candidates, crossStateMarkdown } from '../src/elements.mjs';
 
 test.afterAll(cleanupTmp);
+test.setTimeout(60_000); // 8 shots a state: three states come close to the default 30s
 
 async function render(slug, query) {
   const dir = await mkTmp();
@@ -31,7 +32,7 @@ async function render(slug, query) {
 test('the harness writes elements.json and cross-state.md, and the manifest names the table', async () => {
   const { manifest, elements, table } = await render('gear-clean', 'clean');
   expect(manifest.crossState).toBe('cross-state.md');
-  expect(elements.shots.length).toBe(18);
+  expect(elements.shots.length).toBe(24);
   const retire = elements.shots.find((s) => s.state === 'populated' && s.theme === 'light' && s.bp === 'md').elements.find((e) => e.name === 'Retire');
   expect(retire).toMatchObject({ role: 'button', w: expect.any(Number), h: 40, background: '#b91c1c', color: '#ffffff', type: '14px/500 Arial' });
   expect(table).toContain('# Cross-state table: gear-clean');

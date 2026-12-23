@@ -139,6 +139,7 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F122 A Back fix that passes once | judgment | How many times a check was run isn't in the diff |  |
 | F123 Contrast checked only at rest | script | Hover and selected states can be set before the contrast check | Run the contrast check on hovered and selected rows in the render. Rough |
 | F124 A test clock that starts at the real time | script | The fake clock call and its start time are in the test file | Scan tests that use fake timers and advance them by an hour or more with no fixed start time. Rough |
+| F125 Two rules that switch at two widths | looks shipped | The off center warning catches the gap that shows at 744, not one between other widths | `offCenter` in the render, U63 |
 
 ## What this does not say
 

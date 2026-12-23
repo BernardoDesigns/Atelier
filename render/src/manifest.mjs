@@ -5,7 +5,7 @@
 //   "baseUrl": "<baseUrl>",
 //   "generatedAt": "<ISO time>",
 //   "shots": [
-//     { "state": "<slugged state>", "theme": "light|dark", "bp": "sm|md|lg",
+//     { "state": "<slugged state>", "theme": "light|dark", "bp": "sm|tablet|md|lg",
 //       "path": "<state>.<theme>.<bp>.png",   // relative to the manifest's folder
 //       "status": "ok|missing|error",
 //       "error": "<reason, only when status is not ok>",
@@ -20,6 +20,9 @@
 //       "spacing": { "offScale": [ { "element", "property", "value" } ], "proximity": [ { "element", "container",
 //                    "inside", "what": "padding" | "gap", "outside" } ], "offScaleMore": n, "proximityMore": n },
 //                                // only with --host, and only on a shot that found something. A warning, never a failure.
+//       "offCenter": [ { "element", "left": <px of room>, "right": <px of room> } ],
+//                                // only on a window under 900px, when a part that stands alone is off center
+//                                // (centering.mjs); at most 12, "offCenterMore": n for the rest. A warning.
 //       "frames": [ { "name", "node", "selector", "limit", "drift": <percent of blocks that differ>, "where"?: { x, y, right, bottom },
 //                    "size"?: { "frame": [w, h], "built": [w, h] }, "picture"?: "<...>.frame-<name>.png", "error"?: "<reason>" } ],
 //                                // only on a host whose source of truth is Figma, on the shot a frame was drawn for

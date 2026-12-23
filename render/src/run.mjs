@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, rm, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
-import { THEMES, BREAKPOINTS, validatePlan } from './plan.mjs';
+import { THEMES, BREAKPOINTS, TABLET, screen, validatePlan } from './plan.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { noteToolBug, watchResponses } from './preflight.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
@@ -16,11 +16,11 @@ import { checkServer } from './worktree.mjs';
 import { UNREACHABLE, reachWarnings } from './reach.mjs';
 import { FRAME_CONTROLS, probeShot, probeWarnings, frameWarnings } from './probe.mjs';
 import { spacingScript, spacingWarnings } from './spacing.mjs';
+import { NARROW, OFF_CENTER, centeringWarnings } from './centering.mjs';
 import { checkFrames, compareFrames, frameDriftWarnings } from './frames.mjs';
 
 export class UnreachableError extends Error {}
 
-const VIEWPORT_HEIGHT = 800;
 const NAV_TIMEOUT = 15000;
 const STEP_TIMEOUT = Number(process.env.ATELIER_RENDER_STEP_TIMEOUT_MS) || 5000;
 
@@ -497,7 +497,7 @@ const shotArea = (target, width, height) => (viewportStill(target) ? {} : { full
 async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, slugDir }) {
   const file = `${target.state}.${theme}.${bp}@2x.png`;
   const context = await browser.newContext({
-    viewport: { width, height: VIEWPORT_HEIGHT }, deviceScaleFactor: 2, colorScheme: theme, bypassCSP: true,
+    ...screen(bp, width), deviceScaleFactor: 2, colorScheme: theme, bypassCSP: true,
   });
   try {
     if (fixturesDir) await installFixtureRoutes(context, plan.baseUrl, fixturesDir);
@@ -515,9 +515,9 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
     await page.addStyleTag({ content: NO_TRANSITIONS });
     await page.evaluate(reapplyScript(theme));
     if (isStory) await assertStoryTheme(page, theme, 0);
-    let height = VIEWPORT_HEIGHT;
+    let { height } = screen(bp, width).viewport;
     try {
-      height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, VIEWPORT_HEIGHT);
+      height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, height);
     } catch {}
     await page.screenshot({ path: path.join(slugDir, file), ...shotArea(target, width, height), animations: 'allow' });
     return { path2x: file };
@@ -530,8 +530,9 @@ async function shoot2x(browser, { plan, target, theme, bp, width, fixturesDir, s
 
 export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, motionTokens = null, exceptions = [], reach: reachOn = true, host = null } = {}) {
   const plan = validatePlan(rawPlan);
-  // N6: a host file sets the three widths and the spacing scale; with none, Atelier's widths and no spacing checks.
-  const widths = host ? host.widths : BREAKPOINTS;
+  // N6: a host file sets sm, md, lg and the spacing scale; with none, Atelier's widths and no spacing checks.
+  // The upright tablet is shot either way.
+  const widths = host ? { ...host.widths, tablet: TABLET.width } : BREAKPOINTS;
   const spacing = host ? host.spacing : null;
   const figma = (host && host.figma) || null;
   checkFrames(plan, figma);
@@ -563,9 +564,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const widest = Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0];
   try {
     for (const theme of THEMES) {
-      for (const [bp, width] of Object.entries(widths)) {
+      for (const [bp, width] of Object.entries(widths).sort((a, b) => a[1] - b[1])) {
         const context = await browser.newContext({
-          viewport: { width, height: VIEWPORT_HEIGHT },
+          ...screen(bp, width),
           colorScheme: theme,
           // The animation-kill style is injected inline; a strict page CSP would block it.
           bypassCSP: true,
@@ -609,9 +610,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 // clip in document coordinates and trims it to the full page size.
                 // A measurement that throws (a page that patches getComputedStyle, say) leaves overflowX unset and
                 // the shot is still taken.
-                let height = VIEWPORT_HEIGHT;
+                let { height } = screen(bp, width).viewport;
                 try {
-                  height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, VIEWPORT_HEIGHT);
+                  height = Math.max(Number(await page.evaluate(PAGE_HEIGHT)) || 0, height);
                 } catch {}
                 try {
                   const m = await page.evaluate(`${MEASURE_PAGE}(${width})`);
@@ -645,6 +646,14 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               if (spacing && shot.status === 'ok') {
                 const found = await page.evaluate(spacingScript(spacing)).catch(() => null);
                 if (found && (found.offScale.length || found.proximity.length || found.partsLeftOut)) shot.spacing = found;
+              }
+              // C106: a part that stands alone off center on a narrow window (centering.mjs). A warning only.
+              if (width < NARROW && shot.status === 'ok') {
+                const room = await page.evaluate(OFF_CENTER).catch(() => null);
+                if (room && room.list.length) {
+                  shot.offCenter = room.list;
+                  if (room.more) shot.offCenterMore = room.more;
+                }
               }
               // U52: the parts this target draws, against their Figma frames (frames.mjs). A warning only.
               if (figma && target.frames && shot.status === 'ok') {
@@ -696,7 +705,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
               // Each motion capture gets its own context: the fake clock it installs belongs to the context
               // and would freeze the page timers (axe, the next target) of any page that shares it.
               const makeContext = async (extra = {}) => {
-                const c = await browser.newContext({ viewport: { width, height: VIEWPORT_HEIGHT }, colorScheme: theme, bypassCSP: true, ...extra });
+                const c = await browser.newContext({ ...screen(bp, width), colorScheme: theme, bypassCSP: true, ...extra });
                 try {
                   if (fixturesDir) await installFixtureRoutes(c, plan.baseUrl, fixturesDir);
                   await c.addInitScript(initScript(theme));
@@ -726,9 +735,10 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const crossStatePath = await writeCrossState(slugDir, plan.slug, elementShots);
   // Two states, one picture: a setup that did not take effect (a scroll that changed nothing, a click that
   // missed) gives the same PNG as another state. Said as a warning, since two states can honestly look alike.
+  // Not on the tablet: a touch screen has no hover, so a hover state looks like the default there.
   const warnings = unsureServer ? [unsureServer] : [];
   const seenPng = new Map();
-  for (const s of shots.filter((x) => x.status === 'ok')) {
+  for (const s of shots.filter((x) => x.status === 'ok' && x.bp !== 'tablet')) {
     const key = `${s.theme}.${s.bp}.${createHash('sha256').update(await readFile(path.join(slugDir, s.path))).digest('hex')}`;
     if (seenPng.has(key)) warnings.push(`${s.path} is pixel-identical to ${seenPng.get(key)}: two states, one picture. Check that the setup of "${s.state}" took effect.`);
     else seenPng.set(key, s.path);
@@ -747,6 +757,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   warnings.push(...probeWarnings(shots));
   warnings.push(...frameWarnings(shots, frameOf, plan.targets.filter((t) => t.twin).map((t) => [t.state, t.twin])));
   warnings.push(...spacingWarnings(shots, spacing));
+  warnings.push(...centeringWarnings(shots));
   warnings.push(...frameDriftWarnings(shots, figma));
   // A failed motion check the SPEC's G11 line excepts stays "fail" and carries the SPEC's reason beside it.
   const excepted = applyExceptions(shots, exceptions);

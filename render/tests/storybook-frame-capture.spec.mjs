@@ -11,7 +11,7 @@ test('waits for the finished phase: content added when play completes is in the 
   const { res, axe } = await render('slowplay', [story('slow', 'slowplay--story')]);
   expect(res.code).toBe(1);
   expect(res.stdout).toContain('FAIL slow.dark.sm: image-alt (critical)');
-  expect(axe.shots.length).toBe(6);
+  expect(axe.shots.length).toBe(8);
 });
 
 test('a play function error is a failed capture (status error), not a shot', async () => {
@@ -129,8 +129,8 @@ test('finite animations show their END state (not the base style); an infinite o
 test('full-page shots at the requested width; a fixed 100vh element stays viewport sized', async () => {
   const { res, out } = await render('fixedpos', [story('sheet', 'fixed--sheet'), story('long', 'tall--page')]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  for (const [file, w] of [['sm', 375], ['md', 768], ['lg', 1280]]) {
-    expect(size(await png(out, 'fixedpos', `sheet.light.${file}.png`))).toEqual({ w, h: 800 });
+  for (const [file, w] of [['sm', 375], ['tablet', 744], ['md', 768], ['lg', 1280]]) {
+    expect(size(await png(out, 'fixedpos', `sheet.light.${file}.png`))).toEqual({ w, h: file === 'tablet' ? 1133 : 800 });
     const tall = size(await png(out, 'fixedpos', `long.light.${file}.png`));
     expect(tall.w).toBe(w);
     expect(tall.h).toBeGreaterThan(2000);

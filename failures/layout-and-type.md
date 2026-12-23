@@ -152,3 +152,11 @@ Shows up as: The longest label wraps or is cut off, often only in one language o
 Instead: Before keeping the default, measure the longest real label at the default width and size the nav from it.
 Source: wrap:2026-12-21 (my generalisation)
 Status: approved
+
+### F125
+Name: Two rules that switch at two widths
+Trap: A default layout starts at one breakpoint and the rule that overrides it starts at a wider one.
+Shows up as: Between the two widths the override is ignored. Pages set to be centered sit off center on an upright iPad mini (744px) and look right at 375 and at 768.
+Instead: Change rules that depend on each other at one breakpoint. If two breakpoints leave a gap, give the gap a layout of its own and look at a shot inside it.
+Source: wrap:2026-12-22 (my generalisation)
+Status: approved

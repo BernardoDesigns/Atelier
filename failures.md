@@ -14,7 +14,7 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 
 - `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
 - `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (15)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (19)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (20)
 - `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (20)
 - `failures/testing.md`: Storybook, Playwright, the render harness and test records (20)
 - `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (11)
@@ -145,3 +145,4 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F122 A Back fix that passes once | testing | approved
 - F123 Contrast checked only at rest | testing | approved
 - F124 A test clock that starts at the real time | testing | approved
+- F125 Two rules that switch at two widths | layout-and-type | approved
