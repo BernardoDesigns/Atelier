@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling.
+
+Model change: none
+
+Still owed: none of this has run in a real build. The gap test's first run is the rebuild of a promoted Sketch or the next sketch first build. Its baseline is missing too: the assumptions logs of Canon's last five builds are not in its repo, so their counts have to come from the owner's Mac.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The gap test before a build (U65) | The Builder logs its guesses in `.atelier/assumptions.md` as it goes | not tested. It wins only if the logs get shorter than Canon's last five and the owner's round of questions stays under about 5 minutes | One extra Builder call with no code, and one round of questions |
+| The contract check on shared components (U65) | C71, and the Critic reading the diff | read back over 45 merged changes in Canon and the portfolio, it stopped 1, a prop that really went, and nothing else. All 167 props removed on purpose were seen, or still reached the component through another type. Not tested in a real build | 2 to 6 seconds per PR |
+| The size budget and the shouting lint (U65) | Trim a file by hand when it feels long | not tested over time. The first trims took `critic.md` from 39,158 to 30,597 bytes and `spec-writing.md` from 42,882 to 32,808 | Under a second per run |
+
+### Added
+
+- The gap test (U65, from article #132: a design system is only as complete as the questions it can answer without its designer). In the logic and sketch first lanes a fresh Builder reads everything a build reads, writes no code, and lists each question it would have to guess at. The owner answers them in one round, or says "your picks" after seeing the full list.
+  - The answers go in a `Gaps:` block under the SPEC's title. `session-open.sh` refuses a build with an open gap by name, and says `Ready for Development` when there is none. More than 10 gaps sends the SPEC back to its interview.
+  - `guardrails/gap-test.sh` compares the repo before and after, so a dry run that changed a file is refused. The steps are in `disciplines/gap-test.md`.
+  - An open build isn't asked again, and neither is `/tend` on a PR that is up. A SPEC with no block has to run the test before it opens, also one written before this.
+- Shared components are contracts (U65). C107: taking away a prop, a slot or a variant needs the owner's yes first, on one `Contract change:` line in the PR, one component per PR. F126 is the trap beside it: patching the app around the system.
+  - `guardrails/contract-check.sh` reads both sides of the branch with the host's own TypeScript, version 5 or 7, and the PR gate runs it. A vendor's package is never flagged. When it can't read them it says `not checked`, and the Critic reads for it. It can't see a narrower type, a prop that became required, or a changed default.
+- A size ceiling for each file an agent or command loads, and a lint for shouted words (U65): `tests/agent-files/`. A ceiling only goes down, and raising one takes the owner's yes, kept in `budget.json`. The rule and trap ledgers grow with every kept lesson, so there the ceiling is on the longest item and on the text around the items.
+
+### Changed
+
+- The Critic reads how to judge motion and a walk only when a build has them (`disciplines/critic-motion.md`, `critic-walk.md`). The SPEC interview does the same for shared controls and overlays, model output, outside data, motion and promise checks (`disciplines/spec-*.md`). Every rule moved word for word, and none was cut. Six shouted words are now said plainly.
+
 ## [2.13.0] - 2026-12-23
 
 Most work now starts as a quick Sketch, and only the ideas that win are built for real. Every render also shoots an upright tablet and names a part that sits alone off center.

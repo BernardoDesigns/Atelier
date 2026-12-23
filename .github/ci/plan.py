@@ -54,11 +54,13 @@ SUITES = {
         "skills/figma-seam/", "commands/", "setup.sh", "README.md"]),
     "skills-host-setup": ("bash skills/host-setup/tests/check.sh", None, [
         "skills/host-setup/", "templates/atelier-host.md", "agents/builder.md", "agents/critic.md",
-        "disciplines/spec-writing.md", "setup.sh", "README.md"]),
+        "disciplines/", "setup.sh", "README.md"]),
     "patterns-library": ("python3 -I patterns-library/tests/check.py", None, [
-        "patterns-library/", "commands/", "agents/critic.md", "disciplines/spec-writing.md"]),
+        "patterns-library/", "commands/", "agents/critic.md", "disciplines/"]),
     "aurora-profiles": ("bash tests/aurora-profiles/check.sh", None, [
         "aurora-usage/", "tests/aurora-profiles/"]),
+    "agent-files": ("bash tests/agent-files/check.sh", None, [
+        "agents/", "disciplines/", "commands/", "skills/", "global/", "tests/agent-files/"] + CONTRACTS),
     "release-notes": ("bash tests/release-notes/check.sh", None, [
         "README.md", "CHANGELOG.md", "tests/release-notes/"]),
 }

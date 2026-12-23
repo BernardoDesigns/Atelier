@@ -26,7 +26,7 @@ Planned changes that need a design before any rule or code. Each entry says what
 
 ## P2. What the system answers without its designer (U65)
 
-**Status:** designed 2026-12-23, not built. Next after U64. Build for real only, confirmed by the owner on 2026-12-23 ("yes" to "1 and 2 being Build for real only"). Effort: gap test M, contracts M, agent file checks S.
+**Status:** built 2026-12-23, waiting on the Done when below. Three things differ from the design: the rule and trap ledgers have a ceiling per item, because they grow with each lesson the owner keeps; the contract check covers the parts of the host's folder that two or more files use; and C107 stays an approved rule, whose removal half the script checks. Build for real only, confirmed by the owner on 2026-12-23 ("yes" to "1 and 2 being Build for real only"). Effort: gap test M, contracts M, agent file checks S.
 
 **Why.** Article #132 ("Design system to code with Claude Code: what 563 commits taught me"): a design system is only as complete as the questions it can answer without its designer. Atelier already answers a lot of them: the three behavior lines for toasts, sheets and dialogs (U50), the per-part Figma compare (U52), the host file, protected paths, and the rule for adding a prop (C71). Three holes are left. The Builder still finds its open questions while it builds, so they land in `.atelier/assumptions.md` as guesses the owner reads after the fact. A shared component can lose a prop, slot or variant with nobody asked, because C71 only covers adding one. And the agent files have no ceiling: `critic.md` is 39,158 bytes and `spec-writing.md` 42,882, the two biggest files Atelier loads.
 

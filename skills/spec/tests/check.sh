@@ -74,8 +74,16 @@ def without_block(text, replacement):
 
 entry = read(skill_p)
 interview = read(interview_p)
-# `skill` is the SPEC contract text the old assertions read: it now lives in spec-writing.md.
-skill = read(specw_p)
+# `skill` is the SPEC contract text the old assertions read: it now lives in spec-writing.md and the
+# parts it sends you to when a SPEC needs them (U65). Each part has to be pointed at from there.
+PARTS = ("criteria", "ai", "data", "motion", "promises")
+main_page = read(specw_p)
+skill = "\n".join([main_page] + [read(os.path.join(os.path.dirname(specw_p), "spec-%s.md" % part)) for part in PARTS])
+check("spec-writing.md points at each of its parts once, at the step that needs it",
+      all(main_page.count("`~/.claude/atelier/disciplines/spec-%s.md`" % part) == 1 for part in PARTS))
+check("spec-writing.md still asks the question that opens each part",
+      all(q in main_page for q in ("Does this feature show model output?", "Does this screen show data that comes from outside the page",
+                                   "Does anything on this screen move?", "What must never break for this person")))
 fm = re.match(r"^---\n(.*?)\n---\n", entry, flags=re.S)
 check("thin SKILL.md has frontmatter", bool(fm))
 fmt = fm.group(1) if fm else ""
@@ -208,7 +216,7 @@ check("a stricter step than reach and undo call for is allowed", spec_gate(stric
 only_irr = act.replace(NARROW + "\n", "").replace(BROAD + "\n", "").replace("- undo window\n", "")
 check("with only irreversible actions, no undo window is asked for", spec_gate(only_irr) == [], str(spec_gate(only_irr)))
 check("discipline: asks who does this by hand today and the unwritten rule, first, for an AI that acts",
-      "Who does this by hand today, and what rule do they follow that isn't written down?" in read(specw_p))
+      "Who does this by hand today, and what rule do they follow that isn't written down?" in skill)
 
 # The core task lines under Goal (the task walk). A new SPEC states its Core task or says it has none
 # (Canon rehearsal finding 27); the done-when line stays optional, and an old SPEC still builds.

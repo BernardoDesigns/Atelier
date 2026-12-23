@@ -71,7 +71,7 @@ The user follows a 7-phase cyclical process. Phases are not waterfall — they l
 - The request is open-ended and the right deliverable type depends on where we are
 - The user hasn't specified fidelity or output format
 
-**When NOT to ask:**
+**When not to ask:**
 - The request specifies a deliverable ("write me a design spec for..." = Phase 6)
 - The request specifies fidelity ("lo-fi wireframe" = Phase 4)
 - The context makes it obvious (iterating on an existing artifact = Phase 5)

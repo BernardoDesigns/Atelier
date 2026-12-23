@@ -1,0 +1,77 @@
+{
+  "ceilings": {
+    "agents/builder.md": 22581,
+    "agents/critic.md": 30597,
+    "agents/walker.md": 2884,
+    "commands/build.md": 24642,
+    "commands/design-director.md": 5172,
+    "commands/eames.md": 15043,
+    "commands/rand.md": 13258,
+    "commands/tend.md": 12394,
+    "commands/wrap.md": 28050,
+    "conventions.md": {
+      "around": 560,
+      "item": 958
+    },
+    "disciplines/critic-motion.md": 5802,
+    "disciplines/critic-walk.md": 3411,
+    "disciplines/critique-framing.md": 2211,
+    "disciplines/gap-test.md": 3674,
+    "disciplines/interview.md": 2103,
+    "disciplines/lanes.md": 19323,
+    "disciplines/size.md": 4896,
+    "disciplines/sketch-round.md": 9278,
+    "disciplines/spec-ai.md": 3241,
+    "disciplines/spec-criteria.md": 1956,
+    "disciplines/spec-data.md": 1364,
+    "disciplines/spec-motion.md": 2704,
+    "disciplines/spec-promises.md": 2581,
+    "disciplines/spec-writing.md": 32808,
+    "disciplines/tracks.md": 6674,
+    "failures.md": {
+      "around": 2392,
+      "item": 95
+    },
+    "failures/design-system.md": {
+      "around": 177,
+      "item": 621
+    },
+    "failures/environment.md": {
+      "around": 182,
+      "item": 803
+    },
+    "failures/focus-and-input.md": {
+      "around": 201,
+      "item": 746
+    },
+    "failures/layout-and-type.md": {
+      "around": 189,
+      "item": 777
+    },
+    "failures/motion.md": {
+      "around": 197,
+      "item": 617
+    },
+    "failures/process.md": {
+      "around": 189,
+      "item": 710
+    },
+    "failures/state-and-copy.md": {
+      "around": 210,
+      "item": 606
+    },
+    "failures/testing.md": {
+      "around": 184,
+      "item": 584
+    },
+    "global/CLAUDE.md": 3904,
+    "skills/article-intake/SKILL.md": 3951,
+    "skills/checkpoint/SKILL.md": 2089,
+    "skills/figma-seam/SKILL.md": 10774,
+    "skills/host-setup/SKILL.md": 8269,
+    "skills/setup-audit/SKILL.md": 3990,
+    "skills/spec/SKILL.md": 1368,
+    "skills/taste-review/SKILL.md": 12806
+  },
+  "raises": []
+}
