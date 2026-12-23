@@ -155,3 +155,19 @@ Shows up as: The test fails only late in the UTC day, when the run crosses midni
 Instead: Start the fake clock at a fixed time, such as noon UTC.
 Source: wrap:2026-12-22 (my generalisation)
 Status: approved
+
+### F128
+Name: A story test that moves on too early
+Trap: A test opens every story in turn and goes to the next as soon as the page has loaded.
+Shows up as: A story's own steps are still running, so one of its presses cancels the next page load, and the run fails now and then.
+Instead: Wait for each story's steps to finish before opening the next, and fail when the steps fail.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved
+
+### F131
+Name: Test runs that share a folder
+Trap: Two test runs go side by side to save time, and both write to one build or results folder, or a size is read while its part still moves.
+Shows up as: A test fails once, on a missing file or an odd size, and passes when run on its own.
+Instead: Give each run its own folder, wait for the movement to end before measuring, and rerun alone before you call it flaky.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

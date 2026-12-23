@@ -1,4 +1,6 @@
 Lane: sketch first, heavy
+Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, Critic
+Steps not run: none
 
 ## Owed
 

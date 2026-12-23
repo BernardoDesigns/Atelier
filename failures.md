@@ -13,13 +13,13 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 ## Pages
 
 - `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
-- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (15)
+- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (17)
 - `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (20)
-- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (20)
-- `failures/testing.md`: Storybook, Playwright, the render harness and test records (20)
-- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (11)
+- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (21)
+- `failures/testing.md`: Storybook, Playwright, the render harness and test records (22)
+- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (12)
 - `failures/design-system.md`: components, the direction, colours and tokens (7)
-- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (23)
+- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (24)
 
 ## Index
 
@@ -147,3 +147,10 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F124 A test clock that starts at the real time | testing | approved
 - F125 Two rules that switch at two widths | layout-and-type | approved
 - F126 Patching the app around the system | design-system | approved
+- F127 A jump link that reads as Back | focus-and-input | approved
+- F128 A story test that moves on too early | testing | approved
+- F129 A phone menu that stays open over the page | focus-and-input | approved
+- F130 A library menu that differs between server and browser | environment | approved
+- F131 Test runs that share a folder | testing | approved
+- F132 A short answer without its question | state-and-copy | approved
+- F133 A number the test mode can't produce | process | approved

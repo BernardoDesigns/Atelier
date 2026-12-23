@@ -2,7 +2,8 @@
 # (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
 # --force to refresh it, rather than editing this file by hand.
 #
-# Every PR's description carries a Lane: line, a "## Owed" section where each
+# Every PR's description carries a Lane: line, which of that lane's steps ran
+# and which did not (a quick fix needs neither), a "## Owed" section where each
 # line names its owner (or the one line "none"), and a "## Floor" section.
 # .github/atelier/pr-paperwork.sh reads it, with the same reader Atelier's PR
 # gate uses.
@@ -30,7 +31,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - name: The description carries Lane, Owed and Floor
+      - name: The description carries Lane, Steps, Owed and Floor
         env:
           # Passed as an environment variable, never pasted into the script.
           BODY: ${{ github.event.pull_request.body }}

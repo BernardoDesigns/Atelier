@@ -122,3 +122,19 @@ Shows up as: The fix holds in its own test, and the focus is lost when the contr
 Instead: Tie the focus rule to the control going, whatever made it go, and test each reason.
 Source: wrap:2026-12-22 (my generalisation)
 Status: approved
+
+### F127
+Name: A jump link that reads as Back
+Trap: A page gives the browser's Back button a meaning, and also has a link that jumps within the page, such as "Skip to main content" or a menu's placeholder `#`.
+Shows up as: The jump adds a history step, so the page takes it for Back and throws the person out of what they were reading.
+Instead: Ignore history steps that only change the part after `#`, give no control a bare `#` address, and test the skip link on the page that listens for Back.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved
+
+### F129
+Name: A phone menu that stays open over the page
+Trap: A menu sits beside the page on a computer and over it on a phone, and picking a page is only tried on the computer.
+Shows up as: On a phone the page changes behind the menu, and the person sees nothing happen.
+Instead: Close the menu on a pick at the widths where it covers the page, move the focus to the new page, and test it by tap and by Enter.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

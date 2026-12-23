@@ -66,6 +66,50 @@ dod_floor_paper() { # <name> <what the line says>
     fi
 }
 
+# U66: the steps each lane runs beyond the floor (disciplines/lanes.md, "What each lane runs"). A
+# quick fix has none. Each step is named once, on one of two lines, whoever opened the PR and
+# however the work was done:
+#   Steps run: <step>, <step>
+#   Steps not run: <step>, <step>. Why: <three words or more>
+DOD_STEPS_logic='SPEC, gap test, Builder, assumptions log, Critic'
+DOD_STEPS_sketch_first='SPEC, gap test, Builder, assumptions log, renders, sketch check'
+DOD_STEPS_sketch_first_heavy='SPEC, gap test, Builder, assumptions log, renders, walk, Critic'
+
+# Prints one line per problem with the two lines, for a lane as the Lane: line says it.
+dod_bad_steps() { # <lane words> <body>
+    local steps ran skipped why list step lines unnamed="" twice=""
+    case "$1" in
+        logic) steps=$DOD_STEPS_logic ;;
+        "sketch first") steps=$DOD_STEPS_sketch_first ;;
+        "sketch first, heavy") steps=$DOD_STEPS_sketch_first_heavy ;;
+        *) return 0 ;;
+    esac
+    lines=$(printf '%s\n' "$2" | tr -d '\r')
+    ran=$(_dod_trim "$(printf '%s\n' "$lines" | sed -n 's/^Steps run://p' | head -n 1)")
+    skipped=$(_dod_trim "$(printf '%s\n' "$lines" | sed -n 's/^Steps not run://p' | head -n 1)")
+    if [ -z "$ran" ] && [ -z "$skipped" ]; then
+        echo "- steps: nothing says which of this lane's steps ran. Add both lines, with each of these on one of them: $steps. 'Steps run: <the ones that ran>' and 'Steps not run: <the rest>. Why: <the reason>'"
+        return 0
+    fi
+    why=$(_dod_trim "$(printf '%s\n' "$skipped" | sed -n 's/.*[.] Why://p')")
+    skipped=${skipped%%. Why:*}
+    # ", <list>," in lower case, so a step is found whole.
+    ran=", $(printf '%s' "${ran%.}" | tr '[:upper:]' '[:lower:]'),"; list=", $(printf '%s' "${skipped%.}" | tr '[:upper:]' '[:lower:]'),"
+    while IFS= read -r step; do
+        case "$ran" in *", $(printf '%s' "$step" | tr '[:upper:]' '[:lower:]'),"*) ;; *)
+            case "$list" in *", $(printf '%s' "$step" | tr '[:upper:]' '[:lower:]'),"*) ;; *) unnamed="$unnamed${unnamed:+, }$step" ;; esac
+            continue ;;
+        esac
+        case "$list" in *", $(printf '%s' "$step" | tr '[:upper:]' '[:lower:]'),"*) twice="$twice${twice:+, }$step" ;; esac
+    done <<<"$(printf '%s\n' "$steps" | sed 's/, /\
+/g')"
+    [ -z "$unnamed" ] || echo "- steps: neither line names $unnamed. Put each on 'Steps run:' or on 'Steps not run:'"
+    [ -z "$twice" ] || echo "- steps: both lines name $twice. A step ran or it didn't"
+    case "$list" in ", ,"|", none,"|", nothing,") ;; *)
+        [[ $why != *"<"*">"* ]] && [ "$(printf '%s\n' "$why" | wc -w)" -ge 3 ] || echo "- steps: 'Steps not run:' needs its reason. End it with: . Why: <three words or more>" ;;
+    esac
+}
+
 # The paperwork every PR carries, going by the body's words alone. Sets PAPERWORK_MISSING to one
 # line per problem. What it cannot see: whether the lane is the one the build was opened in, and
 # whether a command a floor line names was run. The PR gate checks both on the machine that built it.
@@ -92,6 +136,8 @@ dod_paperwork() { # <body>
     PAPERWORK_MISSING=""
     body=$(printf '%s\n' "$1" | tr -d '\r')
     printf '%s\n' "$body" | grep -Eq "^Lane: ($DOD_LANE_WORDS)(\. .*)?[[:space:]]*$" || PAPERWORK_MISSING="- lane: no line that names the lane. Add one of: Lane: quick fix / Lane: logic / Lane: sketch first / Lane: sketch first, heavy"
+    PAPERWORK_MISSING="$PAPERWORK_MISSING
+$(dod_bad_steps "$(printf '%s\n' "$body" | sed -nE "s/^Lane: ($DOD_LANE_WORDS)(\. .*)?[[:space:]]*$/\1/p" | head -n 1)" "$body")"
     if ! printf '%s\n' "$body" | grep -q '^## Owed[[:space:]]*$'; then
         PAPERWORK_MISSING="$PAPERWORK_MISSING
 - owed: no '## Owed' section. Add it, with one line per thing still owed, or the one line: none"

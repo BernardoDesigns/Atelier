@@ -1323,6 +1323,8 @@ _dod_lane_line() { # <cwd> <body>
     esac
     printf '%s\n' "$2" | grep -Eq "^Lane: $say(\. .*)?[[:space:]]*$" || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: no line that names this build's lane. Add: Lane: $say"
+    PR_BODY_MISSING="$PR_BODY_MISSING
+$(dod_bad_steps "$say" "$2")"
     _dod_finding "$1" "$2"
     _dod_reversals "$1" "$2"
     dod_floor "$1" "$2"

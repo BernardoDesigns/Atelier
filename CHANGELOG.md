@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling.
+A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling.
 
 Model change: none
 
@@ -18,6 +18,7 @@ Still owed: none of this has run in a real build. The gap test's first run is th
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | The gap test before a build (U65) | The Builder logs its guesses in `.atelier/assumptions.md` as it goes | not tested. It wins only if the logs get shorter than Canon's last five and the owner's round of questions stays under about 5 minutes | One extra Builder call with no code, and one round of questions |
+| The two Steps lines in a PR (U66) | The Lane line alone | read against Canon PRs 79 to 97, which say nothing about their steps: the check stops 17 of 19, and the other two are quick fixes. Whether the lines stay honest is not tested | Two lines per PR |
 | The contract check on shared components (U65) | C71, and the Critic reading the diff | read back over 45 merged changes in Canon and the portfolio, it stopped 1, a prop that really went, and nothing else. All 167 props removed on purpose were seen, or still reached the component through another type. Not tested in a real build | 2 to 6 seconds per PR |
 | The size budget and the shouting lint (U65) | Trim a file by hand when it feels long | not tested over time. The first trims took `critic.md` from 39,158 to 30,597 bytes and `spec-writing.md` from 42,882 to 32,808 | Under a second per run |
 
@@ -27,9 +28,15 @@ Still owed: none of this has run in a real build. The gap test's first run is th
   - The answers go in a `Gaps:` block under the SPEC's title. `session-open.sh` refuses a build with an open gap by name, and says `Ready for Development` when there is none. More than 10 gaps sends the SPEC back to its interview.
   - `guardrails/gap-test.sh` compares the repo before and after, so a dry run that changed a file is refused. The steps are in `disciplines/gap-test.md`.
   - An open build isn't asked again, and neither is `/tend` on a PR that is up. A SPEC with no block has to run the test before it opens, also one written before this.
+- A PR says what ran (U66, the owner's pick on 2026-12-23). In every lane but a quick fix the body carries `Steps run:` and `Steps not run: <steps>. Why: <reason>`, and between them they name each of the lane's steps once. The PR gate and the host's paperwork check both read them, so it also covers a PR opened without `/build` or straight through GitHub's API. From Canon's fourth audit: 19 PRs merged with no sign of the build cycle, and nothing said so. It can't see whether a step named as run really ran. A host gets it by running the CI installer again with `--force`.
+- Seven traps from Canon's fourth audit, F127 to F133, all kept by the owner (U68).
 - Shared components are contracts (U65). C107: taking away a prop, a slot or a variant needs the owner's yes first, on one `Contract change:` line in the PR, one component per PR. F126 is the trap beside it: patching the app around the system.
   - `guardrails/contract-check.sh` reads both sides of the branch with the host's own TypeScript, version 5 or 7, and the PR gate runs it. A vendor's package is never flagged. When it can't read them it says `not checked`, and the Critic reads for it. It can't see a narrower type, a prop that became required, or a changed default.
 - A size ceiling for each file an agent or command loads, and a lint for shouted words (U65): `tests/agent-files/`. A ceiling only goes down, and raising one takes the owner's yes, kept in `budget.json`. The rule and trap ledgers grow with every kept lesson, so there the ceiling is on the longest item and on the text around the items.
+
+### Fixed
+
+- The off center warning no longer names text beside an icon, or a part within 16px of an edge (U67). On Canon it had flagged two correctly aligned notices.
 
 ### Changed
 

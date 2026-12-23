@@ -101,9 +101,12 @@ repo, and says so when GitHub refuses. `--branch <name>` for another branch,
 ## PR paperwork
 
 A second workflow, `paperwork.yml`, reads every PR's description and fails
-when one of three things is missing:
+when one of four things is missing:
 
 - a `Lane:` line: `quick fix`, `logic`, `sketch first` or `sketch first, heavy`
+- in every lane but `quick fix`, a `Steps run:` line and a `Steps not run:
+  <steps>. Why: <reason>` line that name each of the lane's steps once between
+  them (U66), so a skipped step shows whoever opened the PR
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or
@@ -125,8 +128,8 @@ seconds, without running the build again. That makes "paperwork" a second
 check to require: in the ruleset above, add `paperwork` beside `checks ok`. It
 shows in the picker after its first run.
 
-What it can't see, going by the words alone: whether the lane is the one the
-build was opened in, whether a command a Floor line names was really run, and
+What it can't see, going by the words alone: whether a step on
+`Steps run:` really ran, whether the lane is the one the build was opened in, whether a command a Floor line names was really run, and
 whether an Owed line for another lane reached that lane's status file. The PR
 gate checks those. A PR that is not a build, such as a dependency bump, still
 needs the three: `Lane: quick fix`, `none` under Owed, and six Floor lines
