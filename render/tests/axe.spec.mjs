@@ -23,7 +23,7 @@ test('clean fixture: axe.json written, totals zero, exit 0', async () => {
   const { res, axe, manifest } = await renderFixture('ok', 'clean', [{ state: 'detail', url: '/detail.html' }]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
   expect(axe.totals).toEqual({ minor: 0, moderate: 0, serious: 0, critical: 0 });
-  expect(axe.shots.length).toBe(6);
+  expect(axe.shots.length).toBe(8);
   expect(manifest.axe).toEqual(axe.totals);
 });
 
@@ -37,7 +37,7 @@ test('contrast fixture: exit 1, names the dark shot, files still written', async
   expect(manifest.axe).toEqual(axe.totals);
   expect(files).toContain('axe.json');
   expect(files).toContain('manifest.json');
-  expect(files.filter((f) => f.endsWith('.png')).length).toBe(6);
+  expect(files.filter((f) => f.endsWith('.png')).length).toBe(8);
   // Light shots stay clean.
   for (const s of axe.shots.filter((x) => x.theme === 'light')) expect(s.violations).toEqual([]);
 });
@@ -48,5 +48,5 @@ test('missing target is not an axe failure', async () => {
     { state: 'nope', url: '/nope.html' },
   ]);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(axe.shots.length).toBe(6);
+  expect(axe.shots.length).toBe(8);
 });

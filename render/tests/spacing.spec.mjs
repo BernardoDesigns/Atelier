@@ -27,7 +27,7 @@ const spacing = (m) => (m.warnings || []).filter((w) => /spacing scale|belong to
 test('a planted 13px gap and a card padded wider than the gap between cards are both named', async () => {
   const { res, manifest } = await render('planted', '/planted.html');
   expect(res.code, res.stdout + res.stderr).toBe(0); // a warning, not a failure
-  expect(manifest.shots).toHaveLength(6);
+  expect(manifest.shots).toHaveLength(8);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect(s.spacing.offScale).toEqual([
@@ -41,9 +41,9 @@ test('a planted 13px gap and a card padded wider than the gap between cards are 
   }
   const lines = spacing(manifest);
   expect(lines.find((w) => w.includes('column-gap'))).toContain(
-    "default: div.head has column-gap 13px, off the host's spacing scale (0, 4, 8, 12, 16, 24, 32 px) at sm, md, lg (6 shots, first default.light.sm.png)");
+    "default: div.head has column-gap 13px, off the host's spacing scale (0, 4, 8, 12, 16, 24, 32 px) at sm, tablet, md, lg (8 shots, first default.light.sm.png)");
   expect(lines.find((w) => w.includes('div#first.card'))).toContain(
-    'default: div#first.card holds 24px of padding inside it, wider than the 8px between it and its neighbour at sm, md, lg');
+    'default: div#first.card holds 24px of padding inside it, wider than the 8px between it and its neighbour at sm, tablet, md, lg');
   expect(res.stdout).toContain("WARNING default: div.head has row-gap 13px, off the host's spacing scale");
 });
 

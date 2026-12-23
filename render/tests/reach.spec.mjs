@@ -14,7 +14,7 @@ const named = (shot) => (shot.unreachable || []).map((u) => `${u.element}: ${u.w
 test('with --no-reach the check does not run: no unreachable key, no reach warning', async () => {
   const { res, manifest } = await render('off', [{ state: 'default', url: '/covered.html' }], false);
   expect(res.code, res.stdout + res.stderr).toBe(0);
-  expect(manifest.shots).toHaveLength(6);
+  expect(manifest.shots).toHaveLength(8);
   for (const s of manifest.shots) expect(s).not.toHaveProperty('unreachable');
   expect(reach(manifest)).toHaveLength(0);
   expect(res.stdout).not.toContain('cannot be reached');
@@ -23,14 +23,14 @@ test('with --no-reach the check does not run: no unreachable key, no reach warni
 test('a button under a see-through sheet is named, and one with a badge on its corner is not', async () => {
   const { res, manifest } = await render('covered', [{ state: 'default', url: '/covered.html' }]);
   expect(res.code, res.stdout + res.stderr).toBe(0); // a warning, not a failure
-  expect(manifest.shots).toHaveLength(6);
+  expect(manifest.shots).toHaveLength(8);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect(named(s)).toEqual(['button#save: covered by div.sheet']);
   }
   expect(reach(manifest)).toHaveLength(1);
   expect(reach(manifest)[0]).toContain('default: button#save is drawn but cannot be reached at sm, md, lg: covered by div.sheet');
-  expect(reach(manifest)[0]).toContain('(6 shots, first default.light.sm.png)');
+  expect(reach(manifest)[0]).toContain('(8 shots, first default.light.sm.png)');
   expect(res.stdout).toContain('WARNING default: button#save is drawn but cannot be reached');
 });
 

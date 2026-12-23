@@ -23,7 +23,7 @@ const okPlan = {
   ],
 };
 
-test('fixture plan with 2 targets writes 12 PNGs plus manifest', async () => {
+test('fixture plan with 2 targets writes 16 PNGs plus manifest', async () => {
   const dir = await tmp();
   const planFile = path.join(dir, 'plan.json');
   await writeFile(planFile, JSON.stringify(okPlan));
@@ -33,7 +33,7 @@ test('fixture plan with 2 targets writes 12 PNGs plus manifest', async () => {
 
   const files = (await readdir(path.join(out, 'ok'))).sort();
   const pngs = files.filter((f) => f.endsWith('.png'));
-  expect(pngs.length).toBe(okPlan.targets.length * 6);
+  expect(pngs.length).toBe(okPlan.targets.length * 8);
   expect(files).toContain('manifest.json');
   expect(pngs).toContain('home.dark.sm.png');
   expect(pngs).toContain('home-open.light.lg.png');
@@ -41,7 +41,7 @@ test('fixture plan with 2 targets writes 12 PNGs plus manifest', async () => {
   const manifest = JSON.parse(await readFile(path.join(out, 'ok', 'manifest.json'), 'utf8'));
   expect(manifest.slug).toBe('ok');
   expect(manifest.baseUrl).toBe(okPlan.baseUrl);
-  expect(manifest.shots.length).toBe(12);
+  expect(manifest.shots.length).toBe(16);
   for (const s of manifest.shots) {
     expect(s.status).toBe('ok');
     expect(pngs).toContain(s.path);

@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Off center</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font:16px/1.5 sans-serif;color:#111;background:#fff}
+  main{padding:0 40px} header{position:relative;height:300px}
+  .dot{position:absolute;top:120px;left:50%;width:48px;height:48px;transform:translateX(-50%)}
+  .ring{position:absolute;top:200px;left:30%;width:48px;height:48px;background:#111}
+  @media(min-width:700px){.dot{left:63%} .text{margin:0 25% 0 8%}}
+  @media(min-width:768px){.text{margin:0 12%}}
+</style>
+<header><button class="dot" aria-label="Scroll down">v</button><div aria-hidden="true"><div class="ring"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12" stroke="#fff"/></svg></div></div></header>
+<main><div class="text"><h1>Title</h1><p>One wrong column, named once.</p></div></main>
+</html>

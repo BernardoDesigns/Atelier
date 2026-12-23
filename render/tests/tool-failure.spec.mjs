@@ -13,7 +13,7 @@ test('a 429 during a render is a tool failure: a warning, toolFailures and a too
   });
   expect(res.code, res.stdout + res.stderr).toBe(0); // the shots are taken; the warning says they show the limit
   expect(manifest.toolFailures).toHaveLength(1);
-  expect(manifest.toolFailures[0].reason).toContain('429 (rate limited) 6 times during the render (/api/answer)');
+  expect(manifest.toolFailures[0].reason).toContain('429 (rate limited) 8 times during the render (/api/answer)');
   expect(manifest.warnings.some((w) => w.startsWith('Tool failure:') && w.includes('never to Owed'))).toBe(true);
   expect(await readFile(bugs, 'utf8')).toMatch(/^- .* \| render \| limited \| the app answered 429/);
 });

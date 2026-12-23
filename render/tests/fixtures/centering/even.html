@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lined up</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font:16px/1.5 sans-serif;color:#111;background:#fff}
+  main{padding:0 40px} header{position:relative;height:300px}
+  .mid{width:300px;margin:0 auto} .left{width:300px} .end{width:200px;margin-left:auto}
+  .row{display:flex;gap:16px;padding:0 10px} .row>*{width:120px}
+  .close{position:absolute;top:16px;right:16px;width:48px;height:48px} .a,.b{position:absolute;top:120px;width:48px;height:48px} .a{left:30%} .b{left:45%}
+  .sr{position:absolute;left:30%;width:1px;height:1px;overflow:hidden}
+</style>
+<header><button class="close" aria-label="Close">x</button><button class="a" aria-label="Back">a</button><button class="b" aria-label="Next">b</button><a class="sr" href="#m">Skip</a></header>
+<main id="m"><h1 class="mid">Centered</h1><p class="left">Flush left</p><p class="end">Flush right</p><div class="row"><span>One</span><span>Two</span></div><p>12<span style="display:inline-block;margin-left:60px">percent</span></p><ul><li>A list</li></ul></main>
+</html>

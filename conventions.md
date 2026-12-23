@@ -492,3 +492,9 @@ When a design is replaced, its editor fields go with it. The build that replaces
 Source: wrap:2026-12-19 (my generalisation)
 Check: Does the build that replaced a design list each field the old design saved, and is each one now read by the new page or removed?
 Status: checked
+
+### C106
+Off center is a choice for wide screens. On an upright tablet and anything narrower, content has equal room on both sides or lines up with an edge, and a control that stands alone is centered, unless the owner picks otherwise.
+Source: wrap:2026-12-22 (my generalisation)
+Check: In the `tablet` shots, does every main part have equal room on both sides or line up with an edge, and is every `offCenter` warning fixed or marked as the owner's choice?
+Status: approved

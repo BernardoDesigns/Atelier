@@ -5,7 +5,7 @@ import path from 'node:path';
 
 test.afterAll(cleanupTmp);
 
-const WIDTH = { sm: 375, md: 768, lg: 1280 };
+const WIDTH = { sm: 375, tablet: 744, md: 768, lg: 1280 };
 const size = (buf) => ({ w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) });
 
 async function render(slug, pages) {

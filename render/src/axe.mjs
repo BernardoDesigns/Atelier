@@ -4,7 +4,7 @@
 // {
 //   "slug": "<slug>",
 //   "shots": [
-//     { "state": "...", "theme": "light|dark", "bp": "sm|md|lg",
+//     { "state": "...", "theme": "light|dark", "bp": "sm|tablet|md|lg",
 //       "violations": [ { "id": "<rule id>", "impact": "minor|moderate|serious|critical",
 //                         "help": "<axe help text>", "nodes": <count of affected nodes> } ] }
 //   ],

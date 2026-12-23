@@ -52,7 +52,7 @@ test('the plan from the AI and data SPEC has a target for every ugly case and AI
 });
 
 test('rendering the fixture gives a shot for each ugly case and AI state, with the planted overflow at 375', async () => {
-  test.setTimeout(255000); // 17 states x 6 shots
+  test.setTimeout(340000); // 17 states x 8 shots
   const states = statesFromSpec(await readFile(specFile, 'utf8'));
   const dir = await mkTmp();
   const planFile = path.join(dir, 'plan.json');
@@ -67,7 +67,7 @@ test('rendering the fixture gives a shot for each ugly case and AI state, with t
 
   const folder = path.join(out, 'thread-summaries');
   const pngs = (await readdir(folder)).filter((f) => f.endsWith('.png'));
-  expect(pngs.length).toBe(states.length * 6);
+  expect(pngs.length).toBe(states.length * 8);
   for (const s of [...UGLY, 'empty', ...AI]) {
     expect(pngs, s).toContain(`${slugify(s)}.light.sm.png`);
     expect(pngs, s).toContain(`${slugify(s)}.dark.lg.png`);

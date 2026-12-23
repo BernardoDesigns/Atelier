@@ -2,7 +2,7 @@
 
 What "production grade" means for a prototype built with Atelier. The Builder works to it, the Critic scores against it, and `/wrap` reports on it. Each gate has a pass bar that a script or a reviewer can check. `checked` means Claude checked the line on the owner's word and it is in use; only the owner makes one `approved`.
 
-Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 768, `lg` 1280; protected paths `auth/`, `api/`, `payments/`, `lib/shared/`; motion defaults, load budget 600ms and layout-shift ceiling 0.05.
+Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `tablet` 744 by 1133 with touch on, `md` 768, `lg` 1280; protected paths `auth/`, `api/`, `payments/`, `lib/shared/`; motion defaults, load budget 600ms and layout-shift ceiling 0.05.
 
 ## Gates
 
@@ -13,7 +13,7 @@ Fixed values used below: themes `light` and `dark`; breakpoints `sm` 375, `md` 7
 | G3 | Lint/format | The host's eslint and prettier both exit 0 on changed files, using the host's own config. | Script | checked |
 | G4 | Tests | Every state named in the SPEC "States to cover" has a component test. Playwright e2e, run through the host's e2e script, covers the happy path and at least one error path. `.atelier/tests.json` reports "pass": true and is recorded by run-tests.sh, never written by hand. | Script | checked |
 | G5 | Accessibility | axe reports 0 serious or critical violations in every shot. The full flow is reachable by keyboard alone. Focus is visible on every interactive element. Text and UI contrast meet WCAG AA in both `light` and `dark`. | Script for axe, reviewer for keyboard, focus and contrast | checked |
-| G6 | Visual | Render shots exist for every SPEC state in `light` and `dark` at `sm` 375, `md` 768 and `lg` 1280, and each matches the SPEC "Visual baseline". | Reviewer (Critic cites each shot path) | checked |
+| G6 | Visual | Render shots exist for every SPEC state in `light` and `dark` at `sm` 375, `tablet` 744, `md` 768 and `lg` 1280, and each matches the SPEC "Visual baseline". | Reviewer (Critic cites each shot path) | checked |
 | G7 | Lane | No changed file sits under `auth/`, `api/`, `payments/` or `lib/shared/`, unless the SPEC lists that path as in scope. | Script (lane guard, or a diff check) | checked |
 | G8 | Readability | Code follows the host conventions. No dead code, commented-out code or unused exports. Every name can be understood without reading the SPEC. | Reviewer | checked |
 | G9 | PR hygiene | The diff is under the size cap, counted as the size rule in `disciplines/size.md` says, or a split is proposed in the PR. The PR template is complete. Until preview deployments arrive in v2.1, the PR lists or links the render shots for every state as its preview. New features ship behind a feature flag; with the flag off, the screen is exactly as it was before, layout included. | Reviewer, with a script for the line count | checked |

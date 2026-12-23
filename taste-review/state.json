@@ -1527,6 +1527,16 @@
       "status": "approved",
       "text": null,
       "updated": "2026-12-22"
+    },
+    "failures.md#F125": {
+      "status": "approved",
+      "text": null,
+      "updated": "2026-12-22"
+    },
+    "conventions.md#C106": {
+      "status": "approved",
+      "text": null,
+      "updated": "2026-12-22"
     }
   }
 }
