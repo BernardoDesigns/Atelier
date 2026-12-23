@@ -8,6 +8,7 @@ Whoever is running the session (Eames or Rand) runs the round in their own voice
 
 - For something new that a person will look at. Offer it in one line before the spec interview, and start only on a yes. When the owner asks for sketches outright, start.
 - Not for logic with nothing to see, and not for a small fix whose value is already picked.
+- A sketch round is the Sketch track (`~/.claude/atelier/disciplines/tracks.md`) with two or more options side by side. One working sketch, hosted to share, is the same track with one. A promoted Sketch is recorded here with `Kind: promoted` and its one option.
 
 ## Who, and from where
 

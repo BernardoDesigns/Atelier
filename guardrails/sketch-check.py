@@ -6,7 +6,9 @@
 The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
   - U49: who it is for and where they come from, "User:" (a real person and their situation, never
     just "users") and "Arrives from:" (the link, page or state, and whether they are signed in);
-  - the five inputs, the kind and the sheet; two options or more, as many as the Options input says;
+  - the five inputs, the kind and the sheet; two options or more, as many as the Options input says,
+    or exactly one when the kind is "promoted": a Sketch from the Sketch track that the owner
+    validated and wants built for real (U64, disciplines/tracks.md);
   - every option has a structure no other option repeats word for word, and at least one assumption;
     one "Shared: <text>" line may say what every option has in common;
   - P47: every real component named has a line saying where it came from and which states are shown,
@@ -127,8 +129,9 @@ def check(folder):
     bad += user_problems(inputs["User"], inputs["Arrives from"])
     if inputs["Finish"] not in ("wireframe", "polished"):
         bad.append("Finish is wireframe or polished: " + inputs["Finish"])
-    if inputs["Kind"] not in ("flat", "interactive"):
-        bad.append("Kind is flat or interactive: " + inputs["Kind"])
+    if inputs["Kind"] not in ("flat", "interactive", "promoted"):
+        bad.append("Kind is flat, interactive or promoted: " + inputs["Kind"])
+    promoted = inputs["Kind"] == "promoted"
     if not (is_link(inputs["Sheet"]) or local(folder, inputs["Sheet"])):
         bad.append("Sheet is neither an https link nor a file in the folder: " + inputs["Sheet"])
 
@@ -152,7 +155,9 @@ def check(folder):
         return bad  # a line it can't read would only repeat itself in the counts below
     if len(set(options)) != len(options):
         bad.append("an option id is used twice")
-    if len(options) < 2:
+    if promoted and len(options) != 1:
+        bad.append("a promoted Sketch is one option, the one the owner validated; a round of several is flat or interactive")
+    elif not promoted and len(options) < 2:
         bad.append("a round needs two options or more on one sheet; one picture is nothing to choose between")
     if inputs["Options"] != str(len(options)):
         bad.append(f"Inputs says {inputs['Options']} options, the Options section has {len(options)}")
@@ -233,7 +238,7 @@ def main(argv):
         print("sketch: " + p)
     if problems:
         print("Accepts: the shape of templates/sketch.md beside kill-lines.md: the inputs, two options or more "
-              "that each differ in structure, a line for every real component, one kept option, "
+              "that each differ in structure (one for a promoted Sketch), a line for every real component, one kept option, "
               "and the pick's stills in the folder.")
     else:
         print("sketch: ok")

@@ -20,3 +20,4 @@ global/CLAUDE.md|/rand|2|the rule text lists the commands, and names the router'
 global/CLAUDE.md|/tend|1|the rule text lists the commands, it invokes nothing
 global/CLAUDE.md|/wrap|2|the rule text lists the commands, and gives "type /wrap next" as the example of not invoking
 disciplines/spec-writing.md|/build|1|says an older SPEC is still a valid input to the command the user types next
+disciplines/tracks.md|/build|3|the Build for real track is /build; a Sketch never runs through it (U64)

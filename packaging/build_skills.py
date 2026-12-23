@@ -79,7 +79,8 @@ USER_REQUEST_BODY = "$ARGUMENTS"
 # Disciplines. interview.md and critique-framing.md are plain files under
 # <repo>/disciplines/ and are bundled flat next to SKILL.md. spec-writing.md and
 # sketch-round.md are Claude Code only (a SPEC needs a repo and the build loop, a
-# sketch round leaves its record in a repo) and are not bundled.
+# sketch round leaves its record in a repo) and are not bundled. tracks.md is
+# Claude Code only too: it hosts Sketches and hands winners to /build.
 # They get the same forbidden scan as the contract files, plus the strings that
 # only exist in Claude Code.
 BUNDLED_DISCIPLINES = ("interview.md", "critique-framing.md")
@@ -97,6 +98,9 @@ DISCIPLINES_SOURCE = (
     "Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. "
     "Read one when the work calls for it.\n"
     "\n"
+    "- **A track before anything else.** Before any work starts, name the track you would take, Sketch or Build for real, "
+    "and why, in one line, and wait, unless the message names it. Read `~/.claude/atelier/disciplines/tracks.md` first. "
+    "A Sketch you run yourself: it only has to work, and it is hosted when the owner wants to share it.\n"
     "- **A sketch round before a SPEC.** When the work is something new that a person will look at, offer a sketch round "
     "in one line before any SPEC, and start it only on a yes, or straight away when the user asks for sketches. "
     "Read `~/.claude/atelier/disciplines/sketch-round.md` first and run it yourself, in your own voice. "
