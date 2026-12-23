@@ -36,6 +36,7 @@
 #   - a lane lighter than the open marker's: exit 1. A build moves up a lane, never down
 #   - marker owned by another session: never touched, exit 1, says so
 #   - a SPEC that shipped or was superseded: exit 1, spec-status.sh says which
+#   - a logic or sketch first build of a SPEC with a gap nobody answered, or with no gap test: exit 1 (U65)
 #   - no claim at all: exit 1 (the enforce hooks aren't installed, or the command
 #     wasn't the bare script call); nothing is written
 #
@@ -144,9 +145,27 @@ if [ -f "$marker" ]; then
     fi
 fi
 
+# U65: the gap test. What the Builder would have had to guess is asked and answered before a build opens. A
+# refresh doesn't ask again. A quick fix has no SPEC and diverge mode has no lane, so neither is asked. A SPEC
+# with a shipped line is built and its PR is open (/tend), so it isn't asked either.
+if [ "$spec" != none ] && [ -n "$lane" ] && { [ ! -f "$marker" ] || [ "$mspec" != "$spec" ]; }; then
+    gapspec=$spec; case "$spec" in /*) ;; *) gapspec="$dir/$spec" ;; esac
+    if [ -f "$gapspec" ] && ! sed '/^## /,$d' "$gapspec" | grep -q '^Status: shipped '; then
+        # The script ends its refusal with the Accepts: line, so $said carries it.
+        said=$(python3 -I -B "$here/../skills/spec/tests/spec_gate.py" --gaps "$gapspec" 2>&1) \
+            || { printf '%s\n' "session-open: not ready for development, so no build was opened. Run the gap test in /build, then ask the user what is open:" "$said" >&2; exit 1; }
+        dry=$(jq -r --arg s "$spec" 'select(.spec == $s) | .result // empty' "$a/gap-test.json" 2>/dev/null)
+        case "$dry" in
+            changed) stop 1 "the gap test's dry run changed something, so its list can't be trusted: $(jq -r '.changed' "$a/gap-test.json" | paste -sd, -)" "a dry run that changed nothing: gap-test.sh before, the dry run, gap-test.sh after." ;;
+            "not compared") stop 1 "nobody checked whether the gap test's dry run changed a file." "the same command after gap-test.sh after says no file changed." ;;
+        esac
+        echo "$said"
+    fi
+fi
+
 if [ ! -f "$marker" ] && [ -d "$a" ]; then
-    # The claim is already consumed above, so anything left is an earlier build's.
-    left=$(find "$a" -mindepth 1 -maxdepth 1 ! -name archive 2>/dev/null | head -n 1)
+    # The claim is already consumed above, so anything left is an earlier build's, but for this build's gap test.
+    left=$(find "$a" -mindepth 1 -maxdepth 1 ! -name archive ! -name gap-test.json 2>/dev/null | head -n 1)
     if [ -n "$left" ]; then
         cb=""
         [ -f "$a/session.closed.json" ] && cb=$(jq -r 'if (.branch | type) == "string" then .branch else "" end' "$a/session.closed.json" 2>/dev/null)
@@ -164,7 +183,7 @@ if [ ! -f "$marker" ] && [ -d "$a" ]; then
             mv "$entry" "$a/archive/$name/" || {
                 stop 2 "couldn't move $entry into $a/archive/$name/. No build was opened. Part of the old artefacts may already be in that folder; sort it out by hand, then open again." "the same command once nothing but archive/ is left in $a."
             }
-        done < <(find "$a" -mindepth 1 -maxdepth 1 ! -name archive)
+        done < <(find "$a" -mindepth 1 -maxdepth 1 ! -name archive ! -name gap-test.json)
         echo "archived the previous build's artefacts to .atelier/archive/$name/"
     fi
 fi

@@ -9,7 +9,8 @@
 #                               find the body in. dod_missing and the Stop nudge never run it.
 #                               See the comment above the function, at the end of this file.
 #                               It also holds the SPEC's promises to their checks (_dod_promises)
-#                               and touch work to a real phone (_dod_touch).
+#                               touch work to a real phone (_dod_touch), and
+#                               a shared component's lost prop to the owner's yes (_dod_contract).
 #
 # LANES. "lane" in session.json decides which of the requirements below a build owes:
 #   quick-fix            overflow (in shots it took), tests, lane
@@ -1228,6 +1229,20 @@ _dod_touch() { # <cwd> <body>
     fi
 }
 
+# C107 (U65): a prop, slot or variant that leaves a shared component needs the owner's yes, on a
+# "Contract change:" line. contract-check.sh reads both sides with the host's own TypeScript. When it
+# can't, it says so and passes, and the Critic reads for it under C107.
+_dod_contract() { # <cwd> <body>
+    local tmp out code
+    tmp=$(mktemp) || return 0
+    printf '%s\n' "$2" >"$tmp"
+    out=$(cd "$1" && "$(dirname "${BASH_SOURCE[0]}")/contract-check.sh" --body "$tmp" 2>/dev/null); code=$?
+    rm -f "$tmp"
+    [ "$code" -eq 1 ] || return 0
+    PR_BODY_MISSING="$PR_BODY_MISSING
+$(grep '^- ' <<<"$out" | sed 's/^- /- contract: /')"
+}
+
 # Motion-lab finding 31: a learning PR is not the build. It is opened from the build session, in
 # the Atelier repo, and changes only contract files, so the SPEC's done-when and Not checked
 # lines are not its to carry. Returns 0 when the PR this command creates is one, and then sets
@@ -1424,6 +1439,7 @@ dod_pr_body() { # <cwd> <info-json>
         _dod_owed_budget "$body"
         _dod_owed "$cwd" "$body"
         _dod_touch "$cwd" "$body"
+        _dod_contract "$cwd" "$body"
     fi
     if [ -n "$specp" ] && [ -r "$specp" ]; then
         while IFS="$(printf '\037')" read -r nrow nname _ _ _ nrest; do

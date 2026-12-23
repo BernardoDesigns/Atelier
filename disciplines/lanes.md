@@ -22,6 +22,7 @@ Lanes are for the Build for real track only. A Sketch, the quick try that finds 
 | | Quick fix | Logic | Sketch first | Heavy |
 |---|---|---|---|---|
 | SPEC | none | short | short, with its states | short, with its states |
+| Gap test, before the build opens | no | yes | yes | yes |
 | Who builds | this session | Builder | Builder | Builder |
 | Tests, recorded by `run-tests.sh` | yes | yes, they are the proof | yes | yes |
 | The floor (below) | yes | yes | yes | yes |
@@ -32,6 +33,8 @@ Lanes are for the Build for real track only. A Sketch, the quick try that finds 
 | Critic | no | code only | no | full |
 
 A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`. A logic SPEC also says `Nothing visible: <reason>` above its states and `Sketch: none, <reason>`.
+
+**The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before the build opens, not after it is built. The steps are in `~/.claude/atelier/disciplines/gap-test.md`.
 
 **Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
 

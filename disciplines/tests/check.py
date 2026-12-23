@@ -41,7 +41,7 @@ def degrades(text):
 # claude.ai must contain none of them.
 FORBIDDEN = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
 BUNDLED = ("interview.md", "critique-framing.md")
-DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md", "lanes.md", "tracks.md")
+DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md", "lanes.md", "tracks.md", "gap-test.md")
 SEVERITIES = ("blocker", "major", "minor")
 TILDE_PATH = re.compile(r"~/\.claude/([A-Za-z0-9_./-]*)")
 
