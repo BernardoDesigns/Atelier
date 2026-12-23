@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-23
+
+Most work now starts as a quick Sketch, and only the ideas that win are built for real. Every render also shoots an upright tablet and names a part that sits alone off center.
+
+Model change: none
+
+Still owed: no new idea has run through the Sketch track yet, the tablet shot and its warning have not run in a real build, and the render timing file is not refreshed for the two extra shots. The owed items from 2.12.0 still stand: the sketch beside the page and the rules in parts in a real build, the nightly retry in a host, the walker on Sonnet 5.6, and the holiday card on a real iPhone.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The track question before any work (U64) | Every piece of work goes to `/build` and picks a lane | not tested, no new idea has run through it. The plain version cost the holiday card nothing only because it skipped `/build` entirely: about 8 minutes from drawing to card | One line asked, once per piece of work. A Sketch then skips the SPEC, Builder, Critic, walk and PR |
+| The upright tablet shot and the off center warning (U63) | Shots at the existing widths, read by eye | on four live portfolio pages it named both real bugs and nothing on the page that had none; the 768px shot had shown the button and nobody was told. Not tested in a real build | 2 more shots a state, 8 instead of 6, about a third more render time |
+
 ### Added
 
 - Two tracks before any work starts: **Sketch** or **Build for real** (U64, the owner's idea and picks on 2026-12-23). The holiday card went from a pen drawing to a working card in about 8 minutes, with no SPEC, Critic or PR, and the owner expects most work to start that way. `disciplines/tracks.md`:
@@ -1023,6 +1038,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.13.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.13.0
 [2.12.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.12.0
 [2.11.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.11.0
 [2.10.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.10.0
