@@ -44,6 +44,17 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 
 **Heavy.** Every step of the build command, as written there.
 
+**Say what ran (U66).** In every lane but a quick fix, also without the build command, two lines name each step once:
+
+- Logic: SPEC, gap test, Builder, assumptions log, Critic
+- Sketch first: the same, with renders and sketch check for the Critic
+- Heavy: the same as logic, with renders and walk
+
+`Steps run: SPEC, Builder, assumptions log, Critic`
+`Steps not run: gap test. Why: the SPEC changed no behaviour`
+
+All ran: `Steps not run: none`.
+
 ### The pick beside the page (U58)
 
 A build from a picked sketch is not merged on words alone. In both sketch first lanes, once the last pass is committed, run `~/.claude/atelier/guardrails/sketch-pair.sh make <sketch folder> <still> <render png>`, show the owner both pictures, and commit `built.png`. The PR body carries them under `## Sketch beside build`, printed by `sketch-pair.sh show <commit>`, with two lines:
@@ -51,7 +62,7 @@ A build from a picked sketch is not merged on words alone. In both sketch first 
 - `Changed since the pick:` what a person would notice, colour, line weight, size and density included, even when the sketch was `structure only`. A SPEC that asked for the change doesn't take it off this line.
 - `Rough walk:` only when the blind walk hit a dead end, was unsure twice or went back twice, with where it struggled. A task that got done in the end was still hard to do.
 
-Source: Canon's Graph view. The sketch had 23 lines and the build 25, but thin grey ones had become thick blue ones, one sensible step at a time. The walk needed 10 steps and hit a dead end. Both were reported as fine, and the owner replaced the page within two hours of its merge.
+Source: Canon's Graph view, whose thin grey lines had become thick blue ones. The owner replaced it within two hours of its merge.
 
 ### Show the bug first
 
@@ -112,7 +123,7 @@ Every lane leaves what it learned, quick fixes included, because the cause of on
 - **The next build reads the file before it starts**, and names the lines that touch its work.
 - Delete a line when the code makes its trap impossible, in the PR that does it.
 - Every PR adds to this file, so the one owner rule below doesn't cover it. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as an approved trap, through the Atelier build thread, with a `Source:` tag. The owner's yes was the review, so nobody asks twice (U61). Findings nobody marked are not left behind (U59): every audit ends with one card that lists the findings Atelier doesn't have yet and asks the owner which to keep, one card per audit, never one per build. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one. In Canon's second stretch the owner was that courier, and 22 findings reached Atelier's ledger as 0 traps.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as an approved trap, through the Atelier build thread, with a `Source:` tag. The owner's yes was the review, so nobody asks twice (U61). Findings nobody marked are not left behind (U59): every audit ends with one card that lists the findings Atelier doesn't have yet and asks the owner which to keep, one card per audit, never one per build. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one.
 
 ## What flipped
 
@@ -155,7 +166,7 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 
 ### A budget for the owed list (U55)
 
-Canon's owed list grew from 8 to 31 in one stretch. Of the 19 lines handed to the owner, 9 were "try it signed in on the live page", and Claude had run exactly that path itself in mock mode on two earlier PRs. So:
+Canon's owed list grew from 8 to 31 in one stretch, and 9 of the owner's 19 lines were checks Claude could run itself. So:
 
 - **Only three kinds go to a person:** a real phone, by ear, and real time (a clock, a limit that lifts, a day that turns). The line says which, in those words. The PR gate refuses a person-owned check that names none of them.
 - **Everything else is Claude's.** Run it, signed in on mock mode when it needs an account, and log the result in the line: `- "a return can never be lost": only checked against a fake, so I closed one signed in, mock run 2026-12-21: the rental stayed on the list. Owner: Claude, this lane.` The gate refuses a Claude-owned check with no `mock run <date>: <what you saw>`.
@@ -164,7 +175,7 @@ Canon's owed list grew from 8 to 31 in one stretch. Of the 19 lines handed to th
 
 ### A hand check is run first (U42)
 
-A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. Canon PR 50's check got the owner stuck twice, for about 20 minutes, and was fixed only once the steps were run by someone who saw where they went wrong. So the PR body carries a `## Hand check` section:
+A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. Canon PR 50's check got the owner stuck twice. So the PR body carries a `## Hand check` section:
 
 ```
 ## Hand check

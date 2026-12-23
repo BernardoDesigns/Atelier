@@ -1,4 +1,6 @@
 Lane: logic
+Steps run: SPEC, gap test, Builder, assumptions log, Critic
+Steps not run: none
 
 Nothing is owed, said in passing and not under a heading.
 

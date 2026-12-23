@@ -89,3 +89,11 @@ Shows up as: The check runs against the real model and the real keys, which cost
 Instead: Start it in mock mode, never copy `.env.local`, and confirm the first answer says `model: mock` before going on.
 Source: wrap:2026-12-21 (my generalisation)
 Status: approved
+
+### F130
+Name: A library menu that differs between server and browser
+Trap: A component library prints a closed menu or dialog in the server's HTML, and the browser leaves it out.
+Shows up as: React throws the page away and draws it again on every load, with errors only the console shows.
+Instead: Draw the menu only while it is open, read the running app's console on each new page, and test that the server's HTML has no menu in it.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

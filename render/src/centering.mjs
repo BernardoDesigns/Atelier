@@ -5,7 +5,8 @@
 // For one shot, in the state the PNG shows, it walks down from <body> and names a part that stands alone in its
 // row and is neither centered nor lined up with an edge:
 //   - in the flow: its left and right room, inside its parent's content box, differ by 16px or more, and it
-//     touches neither side. A part flush with an edge is lined up on purpose, so it is left alone.
+//     sits more than 16px from both sides. A part at an edge is lined up on purpose, so it is left alone, and so
+//     is text beside an icon (Canon's yellow notices gave both false alarms).
 //   - positioned (absolute or fixed): only a control, or a filled or outlined shape that holds an icon or words,
 //     with no words or control beside it, measured against the window, and not when it is parked in a corner
 //     (within a tenth of the window from either side). aria-hidden doesn't excuse it: the eye still sees it, and
@@ -22,6 +23,7 @@ export const OFF_CENTER_CAP = 12;
 
 // Runs in the page. Kept as a real function so it reads as code; its source is sent with evaluate().
 function measureRoom(describe, cap) {
+  const INSET = 16; // a part this near a side is lined up with it, with a little padding (U67)
   const W = document.documentElement.clientWidth;
   const CONTROL = 'a[href],button,input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"]';
   const SKIP = ['SCRIPT', 'STYLE', 'TEMPLATE', 'BR', 'IFRAME'];
@@ -32,6 +34,8 @@ function measureRoom(describe, cap) {
     // Text kept for screen readers is a 1px box.
     return r.width > 2 && r.height > 2;
   };
+  // An icon drawn beside a part is in its row too (U67): text after a warning sign isn't alone.
+  const icon = (el) => el.tagName.toLowerCase() === 'svg' && el.getBoundingClientRect().width > 2;
   const positioned = (el) => ['absolute', 'fixed'].includes(getComputedStyle(el).position);
   const sameRow = (a, b) => {
     const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
@@ -50,11 +54,12 @@ function measureRoom(describe, cap) {
     if (to - from < W / 2) return;
     const flat = (el) => [...el.children].flatMap((k) => (getComputedStyle(k).display === 'contents' ? flat(k) : [k]));
     const kids = flat(parent).filter((k) => shown(k) && !positioned(k) && !k.closest('[aria-hidden="true"]'));
+    const icons = [...parent.children].filter((k) => icon(k) && !positioned(k));
     for (const el of kids) {
       const r = el.getBoundingClientRect();
       const left = r.left - from, right = to - r.right;
-      const alone = getComputedStyle(el).display !== 'inline' && !kids.some((k) => k !== el && sameRow(k, el));
-      if (alone && left > 2 && right > 2 && Math.abs(left - right) >= 16) note(el, left, right);
+      const alone = getComputedStyle(el).display !== 'inline' && ![...kids, ...icons].some((k) => k !== el && sameRow(k, el));
+      if (alone && left > INSET && right > INSET && Math.abs(left - right) >= 16) note(el, left, right);
       else walk(el);
     }
   };

@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, and F127 to F133 from Canon's fourth audit (U68). F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 60 |
-| judgment | 58 |
+| script | 62 |
+| judgment | 63 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.
@@ -141,6 +141,13 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F124 A test clock that starts at the real time | script | The fake clock call and its start time are in the test file | Scan tests that use fake timers and advance them by an hour or more with no fixed start time. Rough |
 | F125 Two rules that switch at two widths | looks shipped | The off center warning catches the gap that shows at 744, not one between other widths | `offCenter` in the render, U63 |
 | F126 Patching the app around the system | judgment | An override can be right for one screen; only a reader can tell a patch from a choice | |
+| F127 A jump link that reads as Back | script | The placeholder address and the history listener are both in the code | Scan for a bare `#` address in files under a page that listens for `popstate` or `hashchange`. Rough |
+| F128 A story test that moves on too early | judgment | Whether a sweep waits for the steps is seen by reading the test |  |
+| F129 A phone menu that stays open over the page | judgment | Which menus cover the page is known only to the design |  |
+| F130 A library menu that differs between server and browser | script | React names the mismatch in the console | Render: fail on a hydration error in the console of the running app, not only in Storybook |
+| F131 Test runs that share a folder | judgment | Two runs side by side aren't in the diff |  |
+| F132 A short answer without its question | judgment | Whether an answer stands alone is a reading of its words |  |
+| F133 A number the test mode can't produce | judgment | What a fake can and can't do is known only to its author |  |
 
 ## What this does not say
 

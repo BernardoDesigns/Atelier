@@ -307,10 +307,13 @@ def paperwork(body):
     return q.returncode, q.stdout + q.stderr
 
 
-for body in ("full", "full-owed-none", "full-claudes-call"):
+for body in ("full", "full-owed-none", "full-claudes-call", "full-steps-skipped"):
     code, out = paperwork(body)
     check("paperwork: %s passes" % body, code == 0 and "paperwork: ok" in out, out)
-for body, want in [("bad-no-lane", "- lane: no line that names the lane"),
+for body, want in [("bad-steps-missing", "- steps: nothing says which of this lane's steps ran"),
+                   ("bad-steps-unnamed", "- steps: neither line names assumptions log."),
+                   ("bad-steps-no-why", "- steps: 'Steps not run:' needs its reason"),
+                   ("bad-no-lane", "- lane: no line that names the lane"),
                    ("bad-no-owed", "- owed: no '## Owed' section"),
                    ("bad-owed-empty", "- owed: '## Owed' is empty"),
                    ("bad-owed-no-owner", "doesn't say who owes it: - The cms field for the summary width."),

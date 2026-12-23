@@ -183,3 +183,11 @@ Shows up as: The owner says yes to the words, and the worst case turns out far w
 Instead: Before offering the limit, work out its worst case in numbers, and put that number in the question.
 Source: wrap:2026-12-21 (my generalisation)
 Status: approved
+
+### F133
+Name: A number the test mode can't produce
+Trap: A plan promises a score, and nobody checks that the free or fake mode it will run in can produce it.
+Shows up as: The piece is half built when the number turns out to need paid runs, or always comes out the same.
+Instead: Before the SPEC promises a number, produce it once by hand in the mode it names, and put the cost in the SPEC when that mode can't.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

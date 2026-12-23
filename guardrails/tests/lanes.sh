@@ -99,8 +99,9 @@ record() {
 LESSONS="Lessons: none to offer, nothing new came up"
 HC_OK=$'## Hand check\n\nRun first: Claude, 2026-12-19 20:10, in Bernardo\'s browser\nStart: signed out, in a fresh window\n1. [Tab A] Open the desk and close one rental with the save failing.\n2. [Tab A] See the rental still on the list.'
 HANDCHECK=$HC_OK
+STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none'
 pr() {
-    local r lane=$1; shift
+    local r lane=$1; shift; set -- "$STEPS" "$@"
     r=$(newrepo); mkdir -p "$r/.atelier"
     record "$r" e2e "npm run e2e"; record "$r" build "npm run build"; set -- "$FOUND" "$@" "$FLOOR" "$LESSONS" "$HANDCHECK"
     jq -n --arg l "$lane" '{spec: (if $l == "quick-fix" then "none" else "SPEC.md" end), branch: "feat/x", sessionId: "sess-A", lane: $l}' >"$r/.atelier/session.json"
@@ -124,6 +125,11 @@ pr quick-fix "Lane: quick fix"
 expect "pr: a quick fix with its lane named and tests passed goes through" "$([ $code -eq 0 ]; echo $?)" "exit $code: $err"
 pr quick-fix "A fix."
 expect "pr: no Lane line is blocked, and the message gives it" "$([ $code -eq 2 ] && grep -Fxq -- "- pr body: no line that names this build's lane. Add: Lane: quick fix" <<<"$err"; echo $?)" "exit $code: $err"
+KEEP_STEPS=$STEPS; STEPS=""; pr logic "Lane: logic" "## Done when, proven" "$PROOF"
+expect "pr: a build that doesn't say which steps ran is blocked, and gets the list (U66)" "$([ $code -eq 2 ] && grep -q "steps: nothing says which of this lane's steps ran.*SPEC, gap test, Builder, assumptions log, Critic" <<<"$err"; echo $?)" "exit $code: $err"
+pr quick-fix "Lane: quick fix"
+expect "pr: a quick fix has no such steps and owes no line" "$([ $code -eq 0 ]; echo $?)" "exit $code: $err"
+STEPS=$KEEP_STEPS
 pr logic "Lane: quick fix" '## Owed' '- "42 rows": no seeded data here yet'
 expect "pr: a Lane line that isn't the marker's is blocked" "$([ $code -eq 2 ] && grep -q 'Add: Lane: logic$' <<<"$err"; echo $?)" "exit $code: $err"
 PROOF='- "42 rows": `npm test -- export` printed `42 rows`'

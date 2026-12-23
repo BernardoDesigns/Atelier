@@ -161,3 +161,11 @@ Shows up as: The same words carry the AI label on one screen and none on the oth
 Instead: Reuse the first screen's label part, and name that part in the SPEC line.
 Source: wrap:2026-12-22 (my generalisation)
 Status: approved
+
+### F132
+Name: A short answer without its question
+Trap: A person's written answer is saved and shown to a model without the question it answered.
+Shows up as: "We changed it to 7 days" reaches the model with nothing saying what "it" is, so it guesses or gives up.
+Instead: Keep the question with the answer, hand the model both, and test with an answer that makes no sense alone.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved
