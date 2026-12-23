@@ -53,6 +53,56 @@ r=$(newrepo)
 call "$r" sess-A "$OPEN" none fix/x --lane quick-fix; code=$?
 expect "lock: a quick fix has no SPEC and no lock" "$([ $code -eq 0 ] && [ ! -e "$r/.atelier/promise-lock.json" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 
+# 0b. U65: a build opens only once the gap test ran and every gap has the owner's answer
+gapspec() { printf '# SPEC: Returns\n\n%s\n\n## Goal\n\nReturns stay put.\n- Gap 9: a line under a heading is not a gap\n' "$1" >"$r/SPEC.md"; }
+gapopen() { rm -rf "$r/.atelier/session.json"; call "$r" sess-A "$OPEN" SPEC.md feat/x "$@"; code=$?; }
+refused() { # <name> <text>
+    expect "gaps: $1" "$([ $code -ne 0 ] && [ ! -e "$r/.atelier/session.json" ] && grep -Fq -- "$2" "$ROOT/call.err" && grep -q '^Accepts: ' "$ROOT/call.err"; echo $?)" "exit $code: $(cat "$ROOT/call.err")"; }
+opened() { # <name> <text>
+    expect "gaps: $1" "$([ $code -eq 0 ] && grep -Fq -- "$2" "$ROOT/call.out"; echo $?)" "exit $code: $(cat "$ROOT/call.out" "$ROOT/call.err")"; }
+r=$(newrepo); A1='- Gap 1: What does the empty list say? | answer: "Nothing here yet" | Bernardo, 2026-12-24 09:10'
+gapspec ""; gapopen --lane logic; refused "a SPEC with no gap test is refused" "the gap test has not run"
+gapopen; opened "with no lane, as in diverge mode, it isn't asked" "opened: "
+gapspec "<!-- Gaps: 0 -->"; gapopen --lane logic; refused "a commented line is not one" "the gap test has not run"
+gapspec "Gaps: 0"; gapopen --lane sketch-first; opened "no gaps is ready" "Ready for Development: no gaps"
+gapspec "Gaps: 1, 1 answered
+$A1"; gapopen --lane sketch-first-heavy; opened "every gap answered is ready" "Ready for Development: 1 gap, all answered"
+gapspec "Gaps: 2, 1 answered
+$A1
+- Gap 2: Which icon for archived?"; gapopen --lane logic; refused "an open gap is refused by name" "Gap 2 has no answer: Which icon for archived?"
+gapspec "Gaps: 0"; gapopen --lane logic; gapspec "Gaps: 1, 0 answered
+- Gap 1: Which icon for archived?"; call "$r" sess-A "$OPEN" SPEC.md feat/x --lane logic; code=$?
+expect "gaps: a build that is already open isn't asked again" "$code" "$(cat "$ROOT/call.err")"
+gapspec "Gaps: 1, 1 answered
+- Gap 1: Which icon for archived? | answer: your picks, shown the full list: the outlined box | Bernardo, 2026-12-24 09:11"; gapopen --lane logic; opened "your picks is an answer" "all answered"
+gapspec "Gaps: 1, 1 answered
+- Gap 1: Which icon for archived? | answer: the outlined box | the Builder, 2026-12-24 09:11"; gapopen --lane logic; refused "the Builder can't answer its own gap" "only the owner answers a gap"
+gapspec "Gaps: 1, 1 answered
+- Gap 1: Which icon for archived? | answer: the outlined box"; gapopen --lane logic; refused "an answer with nobody's name is refused" "doesn't say who answered"
+gapspec "Gaps: 2, 2 answered
+$A1"; gapopen --lane logic; refused "a count that doesn't match the list is refused" "the count says 2 and the list has 1"
+gapspec "Gaps: 11, 0 answered"; gapopen --lane logic; refused "more than 10 goes back to the SPEC" "Take the list back to /spec"
+# A SPEC whose PR is open isn't asked, as /tend does: lanes.sh, "so a session can open on it".
+
+GAP="$G/gap-test.sh"; r=$(newrepo); gapspec "Gaps: 0"; printf '.atelier/\nsecret\n' >"$r/.gitignore"; echo a >"$r/a.txt"
+git -C "$r" add -A; git -C "$r" -c user.name=t -c user.email=t@t commit -qm base; echo mine >"$r/untracked.txt"; before=$(git -C "$r" status --porcelain)
+gap() { out=$(cd "$r" && bash "$GAP" "$@" 2>&1); code=$?; }
+gap before SPEC.md; gapopen --lane logic; refused "a dry run nobody compared is refused" "nobody checked whether"
+gap after; expect "dry run: a clean one says so, also with the user's own edits lying around" "$([ $code -eq 0 ] && [ "$out" = "gap test: no file changed" ] && [ "$(git -C "$r" status --porcelain)" = "$before" ]; echo $?)" "$out"
+gapspec "Gaps: 1, 1 answered
+$A1"; gapopen --lane logic; opened "after a clean dry run it opens, with the block written since" "all answered"
+expect "dry run: opening archives nothing for its note" "$([ ! -e "$r/.atelier/archive" ]; echo $?)"
+gap before SPEC.md; echo b >"$r/a.txt"; echo n >"$r/new.txt"; gap after
+expect "dry run: a changed and a new file are named" "$([ $code -eq 1 ] && grep -q '^a.txt$' <<<"$out" && grep -q '^new.txt$' <<<"$out" && grep -q '^Accepts: ' <<<"$out"; echo $?)" "$out"
+gapopen --lane logic; refused "a dry run that changed a file is refused at the open too" "a.txt,new.txt"
+gap before SPEC.md; git -C "$r" checkout -qb build/x; gap after
+expect "dry run: a new branch is a change" "$([ $code -eq 1 ] && grep -q 'the branch or commit' <<<"$out"; echo $?)" "$out"
+gap before SPEC.md; echo x >"$r/.atelier/notes.md"; gap after
+expect "dry run: scratch in .atelier/ is not the repo" "$code" "$out"
+r=$(newrepo); mkdir "$r/sub"; echo x >"$r/SPEC.md"; gap after
+expect "dry run: after with no before is a usage error" "$([ $code -eq 2 ]; echo $?)" "$out"
+gap before SPEC.md; gap after; expect "dry run: works in a repo with no commit yet" "$code" "$out"
+
 # 1. claim of an unowned (absent) marker
 r=$(newrepo)
 call "$r" sess-A "$OPEN" SPEC.md feat/x; code=$?

@@ -14,15 +14,15 @@ Preflight, before anything else. First run `~/.claude/atelier/guardrails/live-ch
 Before the Builder starts, bind a marker to this session. Skip this in diverge mode: there the main checkout gets no marker and each option worktree gets its own (see Diverge mode).
 
 1. Pick the branch name: the current branch (`git branch --show-current`) unless it is `main` or `master`, then `build/<short-slug-from-the-SPEC-name>`. The Builder will use that name.
-2. Run exactly this, as the only command on the line (no `&&`, no pipe, no quotes around the whole thing), with the SPEC path (the word `none` in a quick fix), the branch name and the lane (`quick-fix`, `logic`, `sketch-first` or `sketch-first-heavy`) filled in:
+2. In the logic and sketch first lanes, run the gap test (U65): read `~/.claude/atelier/disciplines/gap-test.md` and do what "Around the dry run" there says. A fresh `builder` lists what it would have to guess, and the user answers before the build opens. Skip it when the SPEC already has a `Gaps:` line or a `Status: shipped` line under its title. Never answer a gap yourself. The next step refuses a SPEC with an open gap, and says `Ready for Development` when there is none.
+3. Run exactly this, as the only command on the line (no `&&`, no pipe, no quotes around the whole thing), with the SPEC path (the word `none` in a quick fix), the branch name and the lane (`quick-fix`, `logic`, `sketch-first` or `sketch-first-heavy`) filled in:
 
 ```
 ~/.claude/atelier/guardrails/session-open.sh <SPEC path> <branch> --lane <lane>
 ```
 
    The guardrail hook notes which session runs it, and the script writes `.atelier/session.json` as `{"spec":...,"branch":...,"sessionId":...,"lane":...}`. The gates read the `lane` to know what this build owes. The `sessionId` is what makes the gates apply to this session and no other. If an earlier build left artefacts in `.atelier/`, the script moves them to `.atelier/archive/` when it opens the new build, so nothing from an earlier build can satisfy the gates. It also records the commit the build started from and a baseline of the repo's existing type errors (one `baseline:` line says how many), so the fast gate reports only errors the Builder adds. If the baseline couldn't be taken the build still opens and the gate reports every error in changed files.
-3. If it exits non-zero, stop and tell the user what it printed. "Already open ... belongs to another session" means someone else's build is open in this checkout: do not touch it. "Couldn't tell which session is calling" means the enforce hooks aren't installed (`guardrails/install.sh --enforce`).
-4. Read the marker back: `jq -r '.sessionId // empty' .atelier/session.json`. If that prints nothing, stop and tell the user the build session is not bound to this session, so the gates would not apply. Do not start the Builder.
+4. If it exits non-zero, stop and tell the user what it printed. "Already open ... belongs to another session" means someone else's build is open in this checkout: do not touch it. "Couldn't tell which session is calling" means the enforce hooks aren't installed (`guardrails/install.sh --enforce`). Read the marker back: `jq -r '.sessionId // empty' .atelier/session.json`. If that prints nothing, stop and tell the user the build session is not bound to this session, so the gates would not apply. Do not start the Builder.
 
 ## Loop
 

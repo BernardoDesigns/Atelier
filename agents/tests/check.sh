@@ -22,6 +22,9 @@ FIX="$HERE/fixtures"
 
 BUILDER="${BUILDER:-$ROOT/agents/builder.md}"
 CRITIC="${CRITIC:-$ROOT/agents/critic.md}"
+# What the Critic reads only when a build has it (U65): motion in the SPEC, a walk log.
+CRITIC_MOTION="${CRITIC_MOTION:-$ROOT/disciplines/critic-motion.md}"
+CRITIC_WALK="${CRITIC_WALK:-$ROOT/disciplines/critic-walk.md}"
 WALKER="${WALKER:-$ROOT/agents/walker.md}"
 WRAP="${WRAP:-$ROOT/commands/wrap.md}"
 BUILD="${BUILD:-$ROOT/commands/build.md}"
@@ -671,6 +674,7 @@ check_not "self-test: builder missing the Storybook entry fails" \
 # ---- contract paths and rules in the agent text -----------------------------
 
 has() { grep -Fq -- "$2" "$1"; }
+critic_says() { cat "$CRITIC" "$CRITIC_MOTION" "$CRITIC_WALK" | grep -F -- "$1" >/dev/null; }
 check "builder: names .atelier/session.json"     has "$BUILDER" ".atelier/session.json"
 check "builder: names .atelier/assumptions.md"   has "$BUILDER" ".atelier/assumptions.md"
 check "builder: names .atelier/render-plan.json" has "$BUILDER" ".atelier/render-plan.json"
@@ -683,7 +687,7 @@ builder_write_rule() {
 }
 builder_size_rule() {
   has "$BUILDER" 'run its two counts' && has "$BUILDER" "Before every hand-back" \
-    && has "$BUILDER" "INSTEAD of continuing" && has "$BUILDER" "revise pass" && has "$BUILDER" "PR 1" \
+    && has "$BUILDER" "instead of continuing" && has "$BUILDER" "revise pass" && has "$BUILDER" "PR 1" \
     && has "$BUILDER" "changed-line count" && has "$BUILDER" "the stop line the SPEC's G9 names"
 }
 build_reports_lines() {
@@ -873,7 +877,7 @@ check "critic, template, eames and spec homework read the Motion stack line: fil
   bash -c 'grep -Fq "When \`docs/direction.md\` has a \`Motion stack:\` line, read it before the checks" "$0" && grep -Fq "Never write that such motion was checked" "$0" \
     && grep -Fq "lists under \`filmed only:\` or \`partly checked:\` says so in the last column and is never called checked" "$1" \
     && grep -Fq "motion built on the stack its \`Motion stack:\` line names" "$2" && grep -Fq "Its \`Motion stack:\` line feeds Motion to cover" "$3"' \
-  "$CRITIC" "$CRITIQUE_TEMPLATE" "$ROOT/commands/eames.md" "$SPECW"
+  "$CRITIC_MOTION" "$CRITIQUE_TEMPLATE" "$ROOT/commands/eames.md" "$SPECW"
 check "rand: a new identity sitting ends in docs/direction.md on a yes, two counted passes, then the checker" \
   bash -c 'grep -Fq "Only when the sitting is for a new visual identity" "$0" && grep -Fq "write it only on a yes" "$0" \
     && grep -Fq "\`Moodboard pass: <n> lines read, <m> cut.\`" "$0" && grep -Fq "Read the ambiguity pass section of \`~/.claude/atelier/disciplines/spec-writing.md\`" "$0" \
@@ -913,8 +917,8 @@ builder_motion_baseline() {
   has "$BUILDER" '## Motion' && has "$BUILDER" 'Only when the SPEC lists transitions under `Motion to cover`' \
     && has "$BUILDER" 'Put a `motion` block on the render-plan target' \
     && has "$BUILDER" '--motion-tokens atelier.motion.json' && has "$BUILDER" 'at the host repo root' \
-    && has "$BUILDER" 'Make the baseline ONLY when `.atelier/motion-baseline/` holds no manifest for this plan'"'"'s slug' \
-    && has "$BUILDER" 'BEFORE you edit any source, render the same plan once into it' \
+    && has "$BUILDER" 'Make the baseline only when `.atelier/motion-baseline/` holds no manifest for this plan'"'"'s slug' \
+    && has "$BUILDER" 'before you edit any source, render the same plan once into it' \
     && has "$BUILDER" 'never render over it and never edit or delete it' \
     && has "$BUILDER" 'a later pass would bake its own failures into it' \
     && has "$BUILDER" 'node ~/.claude/atelier/render/cli.mjs --plan .atelier/render-plan.json --out .atelier/motion-baseline' \
@@ -1002,32 +1006,35 @@ critic_four_evidence_kinds() {
   ! printf '%s\n' "$text" | grep -Eq '^(Motion|Video|Trace|Recording|Clip|Gif):'
 }
 critic_motion_duties() {
-  has "$CRITIC" '## Motion' && has "$CRITIC" 'Read the SPEC heading "Motion to cover"' \
-    && has "$CRITIC" 'Open its `contactSheet` with Read' \
-    && has "$CRITIC" 'does the transition the SPEC names happen, in the stated order, and does anything block the primary action' \
-    && has "$CRITIC" 'names the element, the property and the value from the violation' \
-    && has "$CRITIC" 'with one `Frames:` line' \
-    && has "$CRITIC" 'a new `fail` on tokens, reduced-motion or layout-shift is at least `major`' \
-    && has "$CRITIC" 'A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable' \
-    && has "$CRITIC" 'still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest"' \
-    && has "$CRITIC" 'Copy the manifest'"'"'s `contactSheet` value verbatim' && has "$CRITIC" 'never build the path from a pattern' \
-    && has "$CRITIC" 'cite the first frame file from the manifest instead' \
-    && has "$CRITIC" 'Frames is the evidence kind for a failed motion check, never `Diff:`' \
-    && has "$CRITIC" 'If the Read fails, say so in the last column and do not describe frames you did not see' \
-    && has "$CRITIC" '`.atelier/motion-baseline/<slug>/manifest.json`, when it exists' \
-    && has "$CRITIC" 'is PRE-EXISTING' && has "$CRITIC" 'do not let it force `revise`' \
-    && has "$CRITIC" 'With no baseline, every failure is treated as new' \
-    && has "$CRITIC" 'Say plainly what was not verified' && has "$CRITIC" '`not-checked`' && has "$CRITIC" 'details.unchecked' \
-    && has "$CRITIC" 'None of these is ever called fine or passing' \
-    && has "$CRITIC" 'is drift from the SPEC: name the transition in Spec drift' \
-    && has "$CRITIC" 'You do not score whether the motion feels right' \
-    && has "$CRITIC" 'the literal `n/a`' && has "$CRITIC" '`n/a` is never a score for any other gate' \
-    && has "$CRITIC" 'an older SPEC with no "Motion to cover" heading' \
-    && has "$CRITIC" 'Score every rubric gate (`G1` to `G11`'
+  critic_says '## Motion' && critic_says 'Read the SPEC heading "Motion to cover"' \
+    && critic_says 'Open its `contactSheet` with Read' \
+    && critic_says 'does the transition the SPEC names happen, in the stated order, and does anything block the primary action' \
+    && critic_says 'names the element, the property and the value from the violation' \
+    && critic_says 'with one `Frames:` line' \
+    && critic_says 'a new `fail` on tokens, reduced-motion or layout-shift is at least `major`' \
+    && critic_says 'A new `fail` on load-budget is `major`, or `blocker` when the primary action is never usable' \
+    && critic_says 'still write its Motion table row, all four checks `not-checked`, Deterministic `null`, and "no entry in the manifest"' \
+    && critic_says 'Copy the manifest'"'"'s `contactSheet` value verbatim' && critic_says 'never build the path from a pattern' \
+    && critic_says 'cite the first frame file from the manifest instead' \
+    && critic_says 'Frames is the evidence kind for a failed motion check, never `Diff:`' \
+    && critic_says 'If the Read fails, say so in the last column and do not describe frames you did not see' \
+    && critic_says '`.atelier/motion-baseline/<slug>/manifest.json`, when it exists' \
+    && critic_says 'is PRE-EXISTING' && critic_says 'do not let it force `revise`' \
+    && critic_says 'With no baseline, every failure is treated as new' \
+    && critic_says 'Say plainly what was not verified' && critic_says '`not-checked`' && critic_says 'details.unchecked' \
+    && critic_says 'None of these is ever called fine or passing' \
+    && critic_says 'is drift from the SPEC: name the transition in Spec drift' \
+    && critic_says 'You do not score whether the motion feels right' \
+    && critic_says 'the literal `n/a`' && critic_says '`n/a` is never a score for any other gate' \
+    && critic_says 'an older SPEC with no "Motion to cover" heading' \
+    && critic_says 'Score every rubric gate (`G1` to `G11`'
 }
 check "critic: reads Data to cover, checks the matching shots, cites the shot path" critic_ugly_data
 check "critic: asks the three AI output questions across the six AI states, a real control for out of scope, working controls for answers with actions" critic_ai_output
 check "critic: exactly four evidence kinds, Screenshot, Diff, Frames and Walk" critic_four_evidence_kinds
+check "critic: points at its motion and walk pages before it needs them, and says what to write without them" \
+  bash -c 'grep -Fq "If it lists transitions, read \`~/.claude/atelier/disciplines/critic-motion.md\` first" "$1" && grep -Fq "With a log, read \`~/.claude/atelier/disciplines/critic-walk.md\` before you open its shots" "$1" \
+    && grep -Fq "write the one-line Motion section \"No motion in the SPEC\" and score G11 \`n/a\`" "$1" && grep -Fq "With no log, the single line \`Not walked: <reason>\`" "$1" && [ -s "$2" ] && [ -s "$3" ]' _ "$CRITIC" "$CRITIC_MOTION" "$CRITIC_WALK"
 check "critic: motion duties (read the manifest, open the sheet, findings from fails, unverified stays unverified, no taste score, drift, n/a on G11)" critic_motion_duties
 check "critic: the output shape lists the Motion section after Spec drift" \
   has "$CRITIC" 'Principle scores, Spec drift, Trace, Walk, Proof (a visual-only build only), Motion, Direction (only with a direction file), Sketch (only with a picked sketch), then a last line'
@@ -2068,32 +2075,32 @@ critic_walk_duties() {
   local trace walk motion
   trace=$(grep -n '^## Trace' "$CRITIC" | cut -d: -f1); walk=$(grep -n '^## Walk' "$CRITIC" | cut -d: -f1); motion=$(grep -n '^## Motion' "$CRITIC" | cut -d: -f1)
   [ -n "$trace" ] && [ -n "$walk" ] && [ -n "$motion" ] && [ "$trace" -lt "$walk" ] && [ "$walk" -lt "$motion" ] \
-    && has "$CRITIC" 'The walk is a pre-filter for real user sessions, never a replacement' \
-    && has "$CRITIC" 'Never write that a person "would" struggle on the strength of the walk alone' \
-    && has "$CRITIC" 'A clean walk is not evidence that the screen is easy, and it never raises a score' \
-    && has "$CRITIC" 'the single line `Not walked: <reason>`' \
-    && has "$CRITIC" '`Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked' \
-    && has "$CRITIC" 'A SPEC that says `Core task: none, visual-only` is never walked: write `Not walked: visual-only, proof is <its Proof: line>`' \
-    && has "$CRITIC" 'A state the SPEC marks `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` has no shot and is not scored. Its missing shot is not a finding.' \
+    && critic_says 'The walk is a pre-filter for real user sessions, never a replacement' \
+    && critic_says 'Never write that a person "would" struggle on the strength of the walk alone' \
+    && critic_says 'A clean walk is not evidence that the screen is easy, and it never raises a score' \
+    && critic_says 'the single line `Not walked: <reason>`' \
+    && critic_says '`Not walked` is never drift and never a finding, and an older SPEC with no `Core task:` line is simply not walked' \
+    && critic_says 'A SPEC that says `Core task: none, visual-only` is never walked: write `Not walked: visual-only, proof is <its Proof: line>`' \
+    && critic_says 'A state the SPEC marks `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` has no shot and is not scored. Its missing shot is not a finding.' \
     && has "$BUILDER" 'A state marked `| not applicable until <ticket>: <reason>` or `| does not apply: <reason>` is the one exception: build nothing for it and give it no render target.' \
     && has "$BUILDER" '`least room` is rendered in the narrowest place the piece really sits in' && has "$BUILDER" 'An empty field keeps its width and its target size.' \
-    && has "$CRITIC" '`unknown` when `given` is true and `met` is null with no `invalid` (the walk ended before the check could run)' \
-    && has "$CRITIC" 'One finding per root cause holds across evidence kinds: when the same misleading label shows in a state shot and in the walk, write one finding with its best evidence line' \
-    && has "$CRITIC" 'promises something the screen it leads to does not deliver, or the controls sit somewhere no label points to, and that breaks an acceptance criterion or something the person relies on to finish the task (name which' \
-    && has "$CRITIC" 'A wrong turn where the labels are fair and the walker simply chose the other reasonable entry is `minor`, or nothing' \
-    && has "$CRITIC" '`Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid|unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`' \
-    && has "$CRITIC" 'The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`' \
-    && has "$CRITIC" 'gets the facts line and one sentence, no table' \
-    && has "$CRITIC" '`Outcome: done` with `Done check: not met` is always reported in the section' \
-    && has "$CRITIC" 'open `step-NN.png` (the state after that step) and the one before it' \
-    && has "$CRITIC" 'Do not take the walker'"'"'s word, because it reads labels literally and can be wrong' \
-    && has "$CRITIC" 'Do not judge a step whose shot you did not open' \
-    && has "$CRITIC" 'one `Walk:` evidence line, the shot of the step that shows the problem' \
-    && has "$CRITIC" 'the shots show a person at the screen would be stopped too: `blocker`' \
-    && has "$CRITIC" 'So is a single hesitation with no detour' \
-    && has "$CRITIC" 'say so in the Walk section and write no finding' \
-    && has "$CRITIC" 'There is no gate of its own for the Walk' \
-    && has "$CRITIC" '`.atelier/walk/<slug>/log.json`'
+    && critic_says '`unknown` when `given` is true and `met` is null with no `invalid` (the walk ended before the check could run)' \
+    && critic_says 'One finding per root cause holds across evidence kinds: when the same misleading label shows in a state shot and in the walk, write one finding with its best evidence line' \
+    && critic_says 'promises something the screen it leads to does not deliver, or the controls sit somewhere no label points to, and that breaks an acceptance criterion or something the person relies on to finish the task (name which' \
+    && critic_says 'A wrong turn where the labels are fair and the walker simply chose the other reasonable entry is `minor`, or nothing' \
+    && critic_says '`Outcome: <done|stuck|step-cap|abandoned> | Done check: <met|not met|not given|invalid|unknown> | Steps: <n> | Unsure: <n> | Backtracks: <n> | Dead ends: <n> | Rejected: <n>`' \
+    && critic_says 'The table has one row per step that was unsure, a backtrack, a dead end or an error, with the columns `Step | What the walker did | Why it says it did | What the shot shows`' \
+    && critic_says 'gets the facts line and one sentence, no table' \
+    && critic_says '`Outcome: done` with `Done check: not met` is always reported in the section' \
+    && critic_says 'open `step-NN.png` (the state after that step) and the one before it' \
+    && critic_says 'Do not take the walker'"'"'s word, because it reads labels literally and can be wrong' \
+    && critic_says 'Do not judge a step whose shot you did not open' \
+    && critic_says 'one `Walk:` evidence line, the shot of the step that shows the problem' \
+    && critic_says 'the shots show a person at the screen would be stopped too: `blocker`' \
+    && critic_says 'So is a single hesitation with no detour' \
+    && critic_says 'say so in the Walk section and write no finding' \
+    && critic_says 'There is no gate of its own for the Walk' \
+    && critic_says '`.atelier/walk/<slug>/log.json`'
 }
 check "critic: Walk duties (a pre-filter, facts line, table, open the shots, Walk evidence, severity from the shots, not walked is never a finding, no new gate), between Trace and Motion" critic_walk_duties
 template_walk_section() {
@@ -2277,7 +2284,7 @@ check "critic, template and build: an excepted motion failure stays fail, says e
     && grep -Fq "covers the one check its reason names (tokens, reduced-motion, layout-shift or load-budget), and no other" "$0" \
     && grep -Fq "is marked \"excepted\" with the SPEC'"'"'s reason in the last column, and gets no finding" "$1" \
     && grep -Fq "On every pass, end the command with \`--spec\` and the SPEC'"'"'s path" "$2" \
-    && grep -Fq "\`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md --spec <SPEC path>\`" "$2"' "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILD"
+    && grep -Fq "\`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md --spec <SPEC path>\`" "$2"' "$CRITIC_MOTION" "$CRITIQUE_TEMPLATE" "$BUILD"
 check "build: names the direction file to the critique check when the SPEC has a Direction: line" \
   bash -c 'grep -Fq "When the SPEC has a \`Direction:\` line, add \`--direction\` and the file it names to that command: \`bash ~/.claude/atelier/agents/tests/check.sh --validate-critique .atelier/critique.md --direction docs/direction.md\`" "$0"' "$BUILD"
 # Cross-state pass: the Critic reads the render's cross-state table, never compares states by eye.
@@ -2734,11 +2741,35 @@ check "critic, template and builder know the logic lane" \
   bash -c 'grep -Fq "## Code-only review" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$1" && grep -Fq "G5, G6, G10, G11, P1, P3 and P5" "$2" \
     && grep -Fq "in \`logic\` skip Render loop, Motion and Walk plan" "$3"' _ "$CRITIC" "$CRITIQUE_TEMPLATE" "$BUILDER"
 
+# ---- the gap test and component contracts (U65) ------------------------------
+
+GAPT="$ROOT/disciplines/gap-test.md"
+gap_wired() {
+  has "$BUILD" 'read `~/.claude/atelier/disciplines/gap-test.md` and do what "Around the dry run" there says' && has "$BUILD" 'Never answer a gap yourself' \
+    && has "$BUILDER" 'When your prompt starts with `Gap test:` and a SPEC path' && has "$BUILDER" 'do what "The dry run" there says' && has "$BUILDER" 'Create, change and commit nothing' \
+    && has "$LANES" '| Gap test, before the build opens | no | yes | yes | yes |' && has "$ROOT/templates/SPEC.md" '"Gaps: 0" when there was none'
+}
+check "gap test: the build command, the Builder, the lanes and the template all know it" gap_wired
+gap_order() { local g o; g=$(grep -n 'gap-test.md' "$BUILD" | head -n 1 | cut -d: -f1); o=$(grep -n 'session-open.sh <SPEC path>' "$BUILD" | head -n 1 | cut -d: -f1); [ "$g" -lt "$o" ]; }
+check "gap test: it comes before the build opens" gap_order
+gap_page() {
+  has "$GAPT" '## Around the dry run' && has "$GAPT" '## The dry run' && has "$GAPT" 'gap-test.sh before <SPEC path>' && has "$GAPT" 'gap-test.sh after' \
+    && has "$GAPT" 'More than 10 gaps means the SPEC isn'"'"'t done' && has "$GAPT" 'Never answer one yourself' && has "$GAPT" 'goes into the SPEC'"'"'s own section too'
+}
+check "gap test: the page says who runs what, the limit of 10, and that only the user answers" gap_page
+gap_example() { # the block the page shows is one the gate takes
+  local t out; t=$(mktemp); { echo '# SPEC: x'; sed -n '/^   Gaps: 2, 2 answered/,/^   ```/p' "$GAPT" | sed 's/^   //; /^```/d'; echo '## Goal'; } >"$t"
+  out=$(python3 -I -B "$ROOT/skills/spec/tests/spec_gate.py" --gaps "$t"); rm -f "$t"; [ "$out" = "Ready for Development: 2 gaps, all answered" ]
+}
+check "gap test: the example block passes the gate that reads it" gap_example
+check "contracts: C107 names the PR line the script reads, and the PR gate runs the script" \
+  bash -c 'grep -Fq "\`Contract change: <Component> drops <prop> | \"<the owner'"'"'s words>\" | <yyyy-mm-dd hh:mm>\`" "$1/conventions.md" && grep -Fq "contract-check.sh" "$1/guardrails/dod-check.sh" && grep -Fq "### F126" "$1/failures/design-system.md"' _ "$ROOT"
+
 # ---- no em dashes, and rule-file mentions ------------------------------------
 
 no_em_dash() { ! grep -q '—' "$@"; }
 check "no em dashes in agents, templates, commands" \
-  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$TEND" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE" "$PR_TEMPLATE" "$LANES"
+  no_em_dash "$BUILDER" "$CRITIC" "$WRAP" "$BUILD" "$TEND" "$CRITIQUE_TEMPLATE" "$ASSUMPTIONS_TEMPLATE" "$PR_TEMPLATE" "$LANES" "$GAPT" "$CRITIC_MOTION" "$CRITIC_WALK" "$ROOT"/disciplines/spec-*.md
 check "no em dashes in the diverge fixtures or the new test scripts" \
   bash -c '! grep -rq "—" "$1" "$2" "$3"' _ "$DIVERGE" "$PK" "$HERE/check-diverge-fixtures.py"
 check "no em dashes in the walk-build fixtures, the walk critique fixtures or the walker" \

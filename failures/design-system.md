@@ -49,3 +49,11 @@ Shows up as: The Critic breaks the Palette line on every new place and the Build
 Instead: When a SPEC adds a piece that draws a color, put the direction's palette lines in scope from the start, and have the Builder name every place in the first pass.
 Source: wrap:2026-12-11 (my generalisation)
 Status: checked
+
+### F126
+Name: Patching the app around the system
+Trap: A shared component is wrong, and the build fixes it in the app, with an override, a wrapper around a wrapper or a one-off class.
+Shows up as: The next screen hits the same bug, and two screens show the same part two ways.
+Instead: Fix it in the host's own design system first, in its own PR when it takes something away (C107). When an app patch can't wait, log it in the PR under `## Owed` with an owner, naming the system fix it is waiting for. A vendor's package is not yours to fix, so there the fix goes in the host's own wrapper.
+Source: plan
+Status: approved

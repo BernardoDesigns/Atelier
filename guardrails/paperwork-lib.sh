@@ -78,6 +78,15 @@ dod_bad_calls() { # <body>
     printf '%s\n' "$1" | tr -d '\r' | grep -E "^Claude[’']s call:" | grep -Ev "$DOD_CALL_RE"
 }
 
+# C107 (U65): a prop, slot or variant that leaves a shared component is named in the PR body:
+#   Contract change: <Component> drops <prop> | "<the owner's words>" | <yyyy-mm-dd hh:mm>
+# Prints each "Contract change:" line in another shape. contract-check.py reads the same shape and
+# checks it against the code, which this can't.
+DOD_CONTRACT_RE='^(- )?Contract change: [^[:space:]]+ drops [^|]*[^|[:space:]] [|] ["“][^<>]*[^<>[:space:]"”][^<>]*["”] [|] [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}[[:space:]]*$'
+dod_bad_contracts() { # <body>
+    printf '%s\n' "$1" | tr -d '\r' | grep -E '^(- )?Contract change:' | grep -Ev "$DOD_CONTRACT_RE"
+}
+
 dod_paperwork() { # <body>
     local body lane line sec name key why
     PAPERWORK_MISSING=""
@@ -109,5 +118,9 @@ dod_paperwork() { # <body>
         [ -n "$line" ] && PAPERWORK_MISSING="$PAPERWORK_MISSING
 - claude's call: this line doesn't quote what the owner said when they handed it over: $line. Write it as: Claude's call: <what Claude decided>. Handed over: \"<the owner's words>\""
     done <<<"$(dod_bad_calls "$body")"
+    while IFS= read -r line; do
+        [ -n "$line" ] && PAPERWORK_MISSING="$PAPERWORK_MISSING
+- contract change: this line doesn't say who agreed and when: $line. Write it as: Contract change: <Component> drops <prop> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>"
+    done <<<"$(dod_bad_contracts "$body")"
     PAPERWORK_MISSING=$(printf '%s\n' "$PAPERWORK_MISSING" | sed '/^$/d')
 }

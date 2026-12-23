@@ -498,3 +498,9 @@ Off center is a choice for wide screens. On an upright tablet and anything narro
 Source: wrap:2026-12-22 (my generalisation)
 Check: In the `tablet` shots, does every main part have equal room on both sides or line up with an edge, and is every `offCenter` warning fixed or marked as the owner's choice?
 Status: approved
+
+### C107
+A shared UI component is a contract (a `components/ui` file, or the folder the host file's `- Wrappers:` line names). Taking away or renaming a prop, a slot or a variant needs the owner's yes before the change, and the PR body names it on one line: `Contract change: <Component> drops <prop> | "<the owner's words>" | <yyyy-mm-dd hh:mm>`. One shared component's contract change per PR. Adding a prop stays under C71. A vendor's package is never yours to change, so this covers the host's own wrappers around it, and a host with no design system has nothing to protect.
+Source: plan
+Check: The PR gate runs `guardrails/contract-check.sh`, so a drop it can see is its to catch. Did the owner say yes before the change, and not after it was built? Where the script says `not checked`, and for what it can't see (a narrower type, a prop that became required, a changed default), does the diff take anything away from a shared component?
+Status: approved

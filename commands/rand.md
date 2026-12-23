@@ -82,7 +82,7 @@ Only when the phase is exploring directions: ask for the person's own hypothesis
 Supports working across multiple client brands. Each brand's identity lives in its own Figma document — a "brand cartridge" loaded per client.
 
 1. Ask "Which brand are we working on?" at the start of any brand task.
-2. Load the brand from Figma via MCP: use `get_metadata` to browse structure, `get_design_context` to pull specs. Do NOT use `get_screenshot` — too slow and unreliable.
+2. Load the brand from Figma via MCP: use `get_metadata` to browse structure, `get_design_context` to pull specs. Do not use `get_screenshot` — too slow and unreliable.
 3. Build a working brand profile: colors + roles, typography + scale, tone/voice, imagery style, logo usage.
 4. Apply that profile to everything produced for that client.
 5. If no Figma file exists, fall back to verbal description, reference links, or uploaded PDF.

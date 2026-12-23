@@ -30,6 +30,12 @@ The user handed the pick of that list to the interviewer right after the full li
 Only the words "your picks" do that, so they have to be between the quotes.
 The gate checks the form. Whether the list was shown is in the transcript, not in the SPEC.
 
+The gap test (U65) leaves one block in the same place, under the title and above ## Goal:
+    Gaps: 2, 2 answered                                      or Gaps: 0
+    - Gap 1: <question> | answer: <answer> | <who answered>, <yyyy-mm-dd hh:mm>
+A gap with no answer yet stops after its question. --gaps reads the block for session-open.sh. The
+gate itself doesn't ask for it, because the test runs after the SPEC is written.
+
 An AI that acts (files, sends, changes, deletes) carries an AI actions block under Goal (U15):
     AI actions:
     - <action> | narrow, reversible | runs, then reports
@@ -72,6 +78,10 @@ DONE_WHEN = "Core task done when:"
 NOT_WALKED = "not walked: the walk plan does not match the SPEC's Core task line"
 NA_RE = re.compile(r"not applicable until (?P<ticket>[^:]*): ?(?P<reason>.*)")
 DNA_RE = re.compile(r"does not apply: ?(?P<reason>.*)")
+# U65: the gap test's count line, and one gap. More than MAX_GAPS and the SPEC goes back to /spec.
+MAX_GAPS = 10
+GAPS_RE = re.compile(r"Gaps: (?:0|(?P<n>[1-9]\d*), (?P<m>\d+) answered)")
+GAP_RE = re.compile(r"- Gap (?P<i>\d+): (?P<q>[^|]*[^|\s])(?: \| answer:(?P<answer>[^|]*?)(?: \| (?P<who>[^|,]*[^|,\s]), \d{4}-\d\d-\d\d \d\d:\d\d)?)?")
 COVERED_RE = re.compile(r"\b0 covered by (?P<state>[^:;]+?): ?(?P<reason>[^;]*)")
 NOT_FILMABLE = "not filmable:"
 # F42: a done-when that names who reads the screen, or what they conclude, is an answer, not
@@ -726,6 +736,41 @@ def approvals(text):
     return problems, found
 
 
+def gaps(text):
+    """(problems, how many gaps) for the Gaps block under the title (U65): what the build would have had to
+    guess, and the owner's answers. The form is checked here. Whether an answer is a good one is not."""
+    head = re.sub(r"<!--.*?-->", "", re.split(r"^## ", text, maxsplit=1, flags=re.M)[0], flags=re.S)
+    lines = [l.strip() for l in head.splitlines()]
+    counts = [l for l in lines if l.startswith("Gaps:")]
+    if len(counts) != 1:
+        return ["Gaps: " + ("two count lines, and there is one" if counts else "no Gaps: line under the title, so the gap test has not run on this SPEC")], 0
+    m = GAPS_RE.fullmatch(counts[0])
+    if not m:
+        return ["Gaps: write the count as Gaps: 0, or Gaps: <n>, <m> answered: " + counts[0]], 0
+    want, said = int(m.group("n") or 0), int(m.group("m") or 0)
+    if want > MAX_GAPS:
+        return [f"Gaps: {want} is more than {MAX_GAPS}, so the SPEC is not done. Take the list back to /spec"], want
+    problems, answered = [], 0
+    rows = [l for l in lines if re.match(r"(- )?Gap\b", l)]
+    for i, row in enumerate(rows, 1):
+        g = GAP_RE.fullmatch(row)
+        if not g or int(g.group("i")) != i:
+            problems.append(f"Gaps: write this one as - Gap {i}: <question> | answer: <answer> | <who answered>, <yyyy-mm-dd hh:mm>: " + row)
+        elif not (g.group("answer") or "").strip():
+            problems.append(f"Gaps: Gap {i} has no answer: " + g.group("q"))
+        elif not g.group("who"):
+            problems.append(f"Gaps: Gap {i} doesn't say who answered and when: " + row)
+        elif re.fullmatch(r"(the )?(claude|builder|critic|eames|rand)", g.group("who").strip(), flags=re.I):
+            problems.append(f"Gaps: Gap {i} was answered by {g.group('who').strip()}, and only the owner answers a gap: " + row)
+        else:
+            answered += 1
+    if len(rows) != want:
+        problems.append(f"Gaps: the count says {want} and the list has {len(rows)}")
+    elif not problems and said != answered:
+        problems.append(f"Gaps: the count says {said} answered and {answered} are")
+    return problems, want
+
+
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
     need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
@@ -870,9 +915,21 @@ def main(argv):
         print(json.dumps([{"criterion": c, **{k[:-1].lower().replace(" ", "_"): v[0] for k, v in a.items() if v},
                            "seconds": stays_seconds((a.get("Stays:") or [""])[0])} for c, a in got]))
         return 0
+    if len(argv) == 3 and argv[1] == "--gaps" and os.path.isfile(argv[2]):
+        # U65: what session-open.sh asks before a build opens.
+        with open(argv[2], encoding="utf-8") as f:
+            problems, n = gaps(f.read())
+        for p in problems:
+            print(p)
+        if problems:
+            print("Accepts: under the SPEC's title, Gaps: 0, or Gaps: <n>, <n> answered and one line per gap: "
+                  "- Gap 1: <question> | answer: <answer> | <who answered>, <yyyy-mm-dd hh:mm>")
+            return 1
+        print("Ready for Development: " + (f"{n} gap{'s' if n > 1 else ''}, all answered" if n else "no gaps"))
+        return 0
     if len(argv) != 2 or not os.path.isfile(argv[1]):
-        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --behavior <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
-        print("Accepts: one of those five forms, with a SPEC file that is there.")
+        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --behavior <SPEC.md> | --gaps <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
+        print("Accepts: one of those six forms, with a SPEC file that is there.")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()

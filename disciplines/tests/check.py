@@ -41,7 +41,8 @@ def degrades(text):
 # claude.ai must contain none of them.
 FORBIDDEN = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
 BUNDLED = ("interview.md", "critique-framing.md")
-DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md", "lanes.md", "tracks.md")
+DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md", "lanes.md", "tracks.md", "gap-test.md",
+               "spec-criteria.md", "spec-ai.md", "spec-data.md", "spec-motion.md", "spec-promises.md", "critic-motion.md", "critic-walk.md")
 SEVERITIES = ("blocker", "major", "minor")
 TILDE_PATH = re.compile(r"~/\.claude/([A-Za-z0-9_./-]*)")
 
@@ -259,7 +260,7 @@ check("no command file mentions /spec or /taste-review in another command",
       str([m for m in seen_mentions if m[1] in ("/spec", "/taste-review")]))
 
 # 3. Disciplines exist, and the two bundled ones carry no Claude Code only string.
-check("the five disciplines exist", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
+check("every discipline exists", all(os.path.isfile(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES))
 
 # The matcher itself: a bracket, a quote, `*` or `:` in front of a command still counts.
 check("negative: (/spec) in brackets is caught", len(mentions("see (/spec) here", names)) == 1)
@@ -308,6 +309,8 @@ check("critique-framing.md carries the three severity definitions verbatim from 
 entry = read(repo, "skills", "spec", "SKILL.md")
 specw_path = os.path.join(repo, "disciplines", "spec-writing.md")
 specw = read(specw_path) if os.path.isfile(specw_path) else ""
+# The parts it sends you to when a SPEC needs them (U65).
+specw += "".join(read(repo, "disciplines", d) for d in DISCIPLINES if d.startswith("spec-") and d != "spec-writing.md")
 check("skills/spec/SKILL.md names both discipline paths",
       "~/.claude/atelier/disciplines/interview.md" in entry and "~/.claude/atelier/disciplines/spec-writing.md" in entry)
 check("skills/spec/SKILL.md is thin (under 20 lines)", len(entry.splitlines()) < 20, str(len(entry.splitlines())))
@@ -353,7 +356,7 @@ check("everything the commands, skills and agents point at resolves through the 
 # The disciplines must be reached through that crawl, or it proves nothing about them.
 want = [os.path.realpath(os.path.join(repo, "disciplines", d)) for d in DISCIPLINES]
 not_reached = [os.path.basename(w) for w in want if w not in visited]
-check("the upgrade crawl visits all five disciplines by path", not not_reached, "not visited: " + ", ".join(not_reached))
+check("the upgrade crawl visits every discipline by path", not not_reached, "not visited: " + ", ".join(not_reached))
 
 # Negative controls: the crawl must be able to fail.
 fixture_dir = os.path.join(home, "fixture")

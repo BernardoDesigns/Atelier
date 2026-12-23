@@ -18,7 +18,7 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (20)
 - `failures/testing.md`: Storybook, Playwright, the render harness and test records (20)
 - `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (11)
-- `failures/design-system.md`: components, the direction, colours and tokens (6)
+- `failures/design-system.md`: components, the direction, colours and tokens (7)
 - `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (23)
 
 ## Index
@@ -146,3 +146,4 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F123 Contrast checked only at rest | testing | approved
 - F124 A test clock that starts at the real time | testing | approved
 - F125 Two rules that switch at two widths | layout-and-type | approved
+- F126 Patching the app around the system | design-system | approved

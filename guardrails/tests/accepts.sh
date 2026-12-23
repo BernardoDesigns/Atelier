@@ -25,7 +25,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
-parse-verdict spec_gate check_transcript pr-paperwork host-check"
+parse-verdict spec_gate check_transcript pr-paperwork host-check contract-check gap-test"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -85,6 +85,13 @@ refuse run-tests no-command bash "$G/run-tests.sh"
 refuse run-tests bad-as bash "$G/run-tests.sh" --as lint true
 refuse promise-check no-spec bash "$G/promise-check.sh"
 (cd "$tmp/bare" && : >SPEC.md && refuse promise-check no-atelier bash "$G/promise-check.sh" SPEC.md)
+
+refuse gap-test no-verb bash "$G/gap-test.sh"
+refuse gap-test no-spec bash "$G/gap-test.sh" before nosuch.md
+refuse gap-test no-before bash "$G/gap-test.sh" after
+(cd "$tmp/bare" && refuse gap-test not-a-repo bash "$G/gap-test.sh" after)
+refuse contract-check bad-flag bash "$G/contract-check.sh" --nope
+refuse contract-check no-body bash "$G/contract-check.sh" --body nosuch.md
 
 refuse sketch-check no-record python3 -I -B "$G/sketch-check.py" empty-sketch
 refuse sketch-check no-folder python3 -I -B "$G/sketch-check.py"
