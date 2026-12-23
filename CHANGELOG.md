@@ -13,7 +13,7 @@ Most work now starts as a quick Sketch, and only the ideas that win are built fo
 
 Model change: none
 
-Still owed: no new idea has run through the Sketch track yet, the tablet shot and its warning have not run in a real build, and the render timing file is not refreshed for the two extra shots. The owed items from 2.12.0 still stand: the sketch beside the page and the rules in parts in a real build, the nightly retry in a host, the walker on Sonnet 5.6, and the holiday card on a real iPhone.
+Still owed: no new idea has run through the Sketch track yet, and the tablet shot and its warning have not run in a real build. The owed items from 2.12.0 still stand: the sketch beside the page and the rules in parts in a real build, the nightly retry in a host, the walker on Sonnet 5.6, and the holiday card on a real iPhone.
 
 ### Rivals
 
