@@ -75,6 +75,99 @@ Planned changes that need a design before any rule or code. Each entry says what
 - A planted PR that drops a prop from a shared component fails the contract check, and the same PR with a `Contract change:` line passes. On a vendor host, a change inside the package's folder is never flagged.
 - `tests/agent-files/check.sh` passes on main, `critic.md` and `spec-writing.md` sit at or under their new ceilings, and the lint finds nothing.
 
+## P3. Walk the house before a sketch is picked (U72)
+
+**Status:** designed 2026-12-24, not built. The owner said yes to designing it ("Yes", 2026-12-24 00:13 ET); building it needs a separate yes. Not timed to any one host: Canon's front door is the worked example below, and the first real run can be whatever new surface comes next. Effort: S for the discipline and the template, S for the sketch check.
+
+**Why.** Atelier inspects every room and never walks the house. Each piece gets its states: the SPEC's five (default, empty, least room, selected, shortest content), the gap test's questions, Rand's prompts on button states and long headlines, Eames's possible, meaningful and reachable check. Two questions are asked by nobody, and both come before the sketch, where an answer is cheapest:
+
+- **How does the whole view live?** The sketch round asks where a person arrives from (`Arrives from:`), and says itself that a playable sketch "says nothing about the empty, crowded or failed state". Nothing asks how a view grows from empty to its first item to crowded to broken, and what the person can do next at each stop. So the options on a sheet differ in layout but all assume the happy middle, and the SPEC's `empty` state is the empty state of each piece, not of the view.
+- **What is each part's job across the product?** C71 and C107 guard a component's props. Nothing asks what a part is for, where else it will live, or what it must never do, so a part grows a second job on its second screen and nobody chose it.
+
+For a view whose empty state is the product (a demo that starts with nothing, a first-run screen, an inbox), the first question is the whole design.
+
+**Not in scope.** A quick fix, and logic with nothing to see. Both never had a sketch, so they never walk.
+
+### 1. The walk: two short blocks, written before anything is drawn
+
+Eames runs it for product views, Rand for brand surfaces (a landing page, an email, a campaign page). It sits in the sketch round right after the `User:` and `Arrives from:` lines and before the five inputs, and on the Sketch track with one working sketch, before the first line of code. It's a conversation like the rest of the round: say back what the session knows, ask only what's missing, one question at a time, each with a `Recommended:` line. The owner's time: about 5 minutes for a new view, less for a change.
+
+**Life: the view from its first visit to its worst day.** Six stops, always these six, in this order. Each line says what the person sees, what they can do next, and how they should feel there (Eames's emotional register, one word or a short phrase):
+
+```
+## Life
+- Arrive: <what is there before they do anything> | next: <what they can do> | feels: <word>
+- Empty: <the view with nothing in it yet, or "same as Arrive"> | next: ... | feels: ...
+- First: <the moment the first thing lands: the first success> | next: ... | feels: ...
+- Crowded: <the view at the real "many", with the number> | next: ... | feels: ...
+- Broken: <each way it fails, split by semicolons> | next: ... | feels: ...
+- Return: <coming back later: what is kept, what is gone> | next: ... | feels: ...
+```
+
+- **No dead ends.** Every stop has a `next:`. `next: nothing` is refused, because a stop with no way forward and no way out is the bug this step exists to catch. The way out counts as a next.
+- **A stop that can't happen says why.** `- Return | does not happen: <reason, three words or more>`, on the owner's yes. Same shape as the SPEC's `does not apply`.
+- **Crowded carries a number.** The real "many", from the owner, never from the size of a seed file (the spec interview's rule, moved earlier). Unknown is allowed here as `Crowded: many = unknown, asked in the SPEC`.
+- **Broken lists the real failures, not "error".** A file it can't read, a network drop, a model with no answer, a limit hit. One stop, as many failures as it has.
+- **Rand's version** reads the stops for a brand surface: Empty is the page before its images or content arrive, First is the hero loaded, Crowded is the longest headline and the most cards, Broken is a missing image or an email client that strips styles. Same six names, so one check reads both.
+
+**Jobs: what each part is for, here and elsewhere.** One line per new or changed part on the view. Parts that already exist and don't change their job are left out.
+
+```
+## Jobs
+- <part> | job: <one verb phrase> | also on: <other views it lives on or will, or "this view only"> | never: <what it must never do>
+```
+
+- **One job.** A part whose job needs "and" gets a question: split it, or say which job wins.
+- **Also on is a promise to the system.** A part that will live on a second view is designed for both now, or the sheet says `also on: <view>, designed later` so the second view starts from a question, not a surprise. This is Eames's "Systems over one-offs" put on a line.
+- **A part that already exists with a different job** is named and asked about before anything is drawn: reuse it as it is, change its job (a contract change, C107), or make a new part.
+
+### 2. What the walk changes downstream
+
+- **The sheet.** Each option's first frame is still the arrival. Each option also draws the one stop the walk marked hardest (`Hardest: <stop>, because <reason>` under the Life block), so the owner picks between options on the day they're most likely to fail, not only on the happy middle. Options may disagree about how they handle a stop; that's a structure difference and counts as an option.
+- **The pick.** The picked option's folder gets a still for every stop that happens (six at most), before the SPEC is written. A stop the sketch fakes says so on a `Faked:` line, as the Sketch track already does.
+- **The SPEC.** The homework reads `## Life` and says back each stop as a state it maps to (`Found: Broken → error, upload-refused (docs/sketches/<surface>/sketch.md)`), so the stops become states without being asked twice. The five visible states stay: they're per piece, the walk is per view.
+- **The gap test.** A stop with no still and no SPEC line is a gap, and so is a `Jobs` line whose `also on:` view the host file doesn't know.
+- **The Sketch track.** The same two blocks, in the hand-over, above the `Faked:` lines. Its small floor adds one check: the sketch opens empty (the `Empty` stop) without a red line in the console.
+
+### 3. Where it lands
+
+- `disciplines/walk-the-house.md` (new, about 3 KB): the two blocks, the rules above, and Rand's reading of the stops.
+- `disciplines/sketch-round.md`: one paragraph after "Who, and from where" pointing to it, and the `Hardest:` frame under "Draw the options".
+- `disciplines/tracks.md`: one line in the Sketch track, and the empty check in its small floor.
+- `templates/sketch.md`: `## Life` and `## Jobs` between Inputs and Options.
+- `guardrails/sketch-check.py`: all six stops present in order, each with `next:` and `feels:` or a `does not happen:` reason of three words or more; `next: nothing` refused; a `Hardest:` line naming one of the six; each Jobs line with `job:`, `also on:` and `never:`. A record written before this lands (no `## Life`) still passes, the way older SPECs do.
+- `disciplines/spec-writing.md` (homework, one bullet) and `disciplines/gap-test.md` (one bullet).
+- `commands/eames.md` and `commands/rand.md`: one Disciplines bullet each. Both files have a size ceiling (U65 part 3), so each bullet is paid for by a trim in the same file, or the owner says yes to raising the ceiling.
+
+### 4. Worked example: Canon's front door
+
+A drag and drop screen where the demo starts empty, takes uploads, then answers truthfully from them. These lines are this design's guess, to show the shape; Canon's own round writes the real ones.
+
+```
+## Life
+- Arrive: an empty room with one drop zone and one line on what Canon does | next: drop files or pick them | feels: invited, not tested
+- Empty: same as Arrive
+- First: one file in, reading progress, then the ask box wakes with a suggested question from that file | next: ask | feels: it worked
+- Crowded: many = unknown, asked in the SPEC; the list of files folds, the ask box stays in reach | next: ask, remove a file | feels: in control
+- Broken: a scanned PDF with no text; a file over the size limit; a type it can't read; reading fails halfway; a question the files can't answer | next: each failure names the file and one fix, and "not in your documents" is an answer, not an error | feels: told the truth
+- Return | does not happen: the demo forgets on purpose
+Hardest: Broken, because "answers truthfully" is the product, and the no-answer case is where it proves it
+
+## Jobs
+- Drop zone | job: take files in | also on: the files list, as "add more", designed later | never: hide the files already in
+- Ask box | job: take a question | also on: this view only | never: wake before there is something to ask about
+```
+
+What the walk already caught in a guess: Return has to be an owner call (the demo forgetting on purpose is a design decision, and it should say so on screen), the drop zone has a second home coming, and the hardest stop isn't the empty state at all but the honest "not in your documents".
+
+**Rivals row.** Mechanism: the two blocks before the sketch, the hardest stop on every option, a still per stop. Plain version: today's `Arrives from:` frame plus the SPEC's five states per piece. Compared on: the view-level state findings that land after the pick (gap test gaps about a stop, Critic findings about an empty, crowded, failed or returning view, and fix PRs for them after merge), counted per new surface. Baseline: the same count on the last three new surfaces in Canon or the portfolio, counted by the audit thread before the first run. Cost: about 5 minutes of the owner's time per new view, and one extra frame per option. It wins if those findings drop and the owner says the hardest-stop frame changed or confirmed a pick at least once in the first three runs.
+
+**Done when.**
+
+- The next new surface in any host runs the walk: its `sketch.md` has `## Life` and `## Jobs`, `sketch-check.py` passes it, and every option on its sheet shows its hardest stop.
+- Its SPEC's states trace back to the stops, and its gap test finds no gap about a stop.
+- A planted `sketch.md` with `next: nothing`, a missing stop or a Jobs line with no `never:` fails the check, and one written before this lands still passes.
+
 ## Later
 
 Approved as later on 2026-12-06 (Canon rehearsal R5). Not designed yet.
