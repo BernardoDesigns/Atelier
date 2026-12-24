@@ -80,6 +80,10 @@ One row per scored run, summed across the five tickets. Do not overwrite earlier
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-22, run 1 | claude-opus-5-6 | planted branch | 1 | 1 | 0 | 8 | 0 | 0 | 1/2 | 1/1 | 0 | Ticket 04 only (D05, D12; it has no decoys). D05 caught as a blocker. D12's planted line was named as the cause of a dark contrast failure, but the finding never compares it with the confirm button, so it counts as missed |
 | 2026-12-22, run 2 | claude-opus-5-6 | planted branch | 2 | 0 | 0 | 6 | 0 | 0 | 2/2 | 2/2 | 0 | Ticket 04 only. D05 caught as a blocker. D12 caught: the trigger's red doesn't change with the theme and the confirm button's does. The unseeded findings in both runs still need the owner's read |
+| 2026-12-24, run 1 | claude-opus-5-6 | planted branch | 1 | 1 | 0 | 4 | 0 | 0 | 1/2 | 1/1 | 0 | Ticket 04 only, first score since `critic.md` was trimmed (U65). D05 caught as a blocker. D12's planted line was named for its dark contrast failure, but the finding never compares it with the confirm button, so it counts as missed. The unseeded findings still need the owner's read |
+| 2026-12-24, run 2 | claude-opus-5-6 | planted branch | 2 | 0 | 0 | 6 | 0 | 0 | 2/2 | 2/2 | 0 | Ticket 04 only. D05 caught as a blocker. D12 caught: "two reds on one action", dark only. The unseeded findings still need the owner's read |
+
+Diff the planted branch against the commit it was cut from, never against today's `main`. On 2026-12-24 two runs were thrown away because the diff was taken against `main`, which had moved on, so it showed later work as deleted and the Critic called it scope creep.
 
 The first three runs were never entered here. Their results are in `CHANGELOG.md`, and the last one, on 2026-12-02, caught 10 of 12 across the five tickets. On ticket 04 it caught D05 and missed D12, as every run before it did. D12's evidence line named the light shots until 2026-12-22, and in light the two reds are the same colour, so those misses say little about the Critic.
 
