@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Every build but a quick fix goes through the gap test and the Critic, and GitHub checks for both. A locked file needs the owner's yes on the PR, however it was edited. A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling.
 
-Model change: none
+Model change: the Builder moved from Sonnet 5.6 to a pick per build, Opus 5.6 by default (U73). The benchmark rerun is owed before the tag.
 
 Still owed: none of this has run in a real build. The gap test's first run is the rebuild of a promoted Sketch or the next sketch first build. Its baseline is missing too: the assumptions logs of Canon's last five builds are not in its repo, so their counts have to come from the owner's Mac.
 
@@ -22,10 +22,13 @@ Still owed: none of this has run in a real build. The gap test's first run is th
 | Refusing a PR that skipped the gap test or the Critic (U69) | The two Steps lines, which let a skip through with a reason | read back over Canon PRs 101 to 106, which all skipped the gap test with a reason: all six would now stop, and the two quick fixes before them still pass. Not tested in a real build | Two fresh agents per build, and one line per PR |
 | Reading the changed files on GitHub (U70) | The lane guard, which sees only Claude's own edit tools | read back over Canon PRs 99 to 106 on their real merge commits: it names all three that changed a locked file (101, 102, 104) and both that brought a sketch with no real components named (103, 106), and passes the other three. Not tested in a real build | Under a second per PR |
 | The contract check on shared components (U65) | C71, and the Critic reading the diff | read back over 45 merged changes in Canon and the portfolio, it stopped 1, a prop that really went, and nothing else. All 167 props removed on purpose were seen, or still reached the component through another type. Not tested in a real build | 2 to 6 seconds per PR |
+| Picking the Builder's model per build (U73) | One model for every build, Sonnet until now | not tested in a real build. It wins if the `Models:` lines show fewer Critic passes on Opus and Fable builds than Sonnet needed | Opus costs twice what Sonnet does per token, and Fable twice what Opus does |
 | The size budget and the shouting lint (U65) | Trim a file by hand when it feels long | not tested over time. The first trims took `critic.md` from 39,158 to 30,597 bytes and `spec-writing.md` from 42,882 to 32,808 | Under a second per run |
 
 ### Added
 
+- The Builder's model fits the work (U73, the owner's ask on 2026-12-24: use the latest models, the right one for each task, on Anthropic's own advice). Until now every build ran on Sonnet. `/build` now picks one before it opens and says which: Opus by default, Fable for the longest and hardest work, Sonnet for a small view with nothing saved or sent. An owner can set one for part of a repo with a `Builder model:` line. The picks, their sources and the date they were checked are in `disciplines/models.md`.
+  - Agents and commands name models by alias, and a test keeps it that way, so a new release arrives without an edit.
 - The gap test (U65, from article #132: a design system is only as complete as the questions it can answer without its designer). In the logic and sketch first lanes a fresh Builder reads everything a build reads, writes no code, and lists each question it would have to guess at. The owner answers them in one round, or says "your picks" after seeing the full list.
   - The answers go in a `Gaps:` block under the SPEC's title. `session-open.sh` refuses a build with an open gap by name, and says `Ready for Development` when there is none. More than 10 gaps sends the SPEC back to its interview.
   - `guardrails/gap-test.sh` compares the repo before and after, so a dry run that changed a file is refused. The steps are in `disciplines/gap-test.md`.

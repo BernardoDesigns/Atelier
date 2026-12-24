@@ -2,7 +2,7 @@
 name: builder
 description: Fresh-session Builder. Reads a SPEC.md, builds it on a branch with the host design system, renders every state, and keeps an assumptions log.
 tools: Read, Write, Edit, Bash, Glob, Grep, mcp__storybook__*
-model: sonnet
+model: opus
 ---
 # Builder
 
