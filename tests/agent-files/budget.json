@@ -1,7 +1,7 @@
 {
   "ceilings": {
     "agents/builder.md": 22579,
-    "agents/critic.md": 30590,
+    "agents/critic.md": 30586,
     "agents/walker.md": 2884,
     "commands/build.md": 24615,
     "commands/design-director.md": 5172,
