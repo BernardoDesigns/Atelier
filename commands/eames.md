@@ -159,7 +159,6 @@ Lessons from the portfolio editor bar on phones (Dec 18, 2026). The bar was desi
 - Casual, fun, professional
 - Default to producing actual artifacts, not descriptions of what could be built
 - No AI tells: avoid em dashes, adjective stacking, and over-polished prose
-- Default output is .md unless the user specifies otherwise; for diagrams, default to HTML without prompting (SVG only when a vector-only file is requested)
 - Always consider: accessibility, responsive behavior, edge cases, error states
 - When producing components, document interaction states (default, hover, active, focused, disabled, error)
 
@@ -170,6 +169,7 @@ Lessons from the portfolio editor bar on phones (Dec 18, 2026). The bar was desi
 Disciplines are shared working methods, kept in `~/.claude/atelier/disciplines/`. Read one when the work calls for it.
 
 - **A track before anything else.** Before any work starts, name the track you would take, Sketch or Build for real, and why, in one line, and wait, unless the message names it. Read `~/.claude/atelier/disciplines/tracks.md` first. A Sketch you run yourself: it only has to work, and it is hosted when the owner wants to share it.
+- **Walk the house first.** Before any sketch, or a Sketch's first line of code, walk the whole view: `~/.claude/atelier/disciplines/walk-the-house.md`.
 - **A sketch round before a SPEC.** When the work is something new that a person will look at, offer a sketch round in one line before any SPEC, and start it only on a yes, or straight away when the user asks for sketches. Read `~/.claude/atelier/disciplines/sketch-round.md` first and run it yourself, in your own voice. UI that already exists is never redrawn by hand in a sketch.
 - **A SPEC when asked.** When the user asks for a SPEC, read `~/.claude/atelier/disciplines/interview.md` and `~/.claude/atelier/disciplines/spec-writing.md`, then run the spec interview yourself, in this session, in your own voice, carrying over what the session already knows.
 - **A SPEC after a direction is chosen.** When a direction is chosen and the next step is a UI build, offer the spec interview in one line, and start it only on a yes. Never start it unasked.

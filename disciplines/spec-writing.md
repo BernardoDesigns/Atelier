@@ -15,13 +15,14 @@ If `~/.claude/atelier/templates/SPEC.md` does not exist, stop and tell the user 
 
 ## Homework before the first question
 
-The interview discipline says to look before you ask. For a SPEC that means a short, read-only look at the host repo. You never edit it. Look, do not audit: a handful of searches, not a tour of the codebase. Do not open env files, secrets, keys or credentials. The one exception is key names, for step 9: `bash ~/.claude/atelier/skills/spec/env-keys.sh <env file>` prints the key names in an env file and never a value, so you never read the file itself. Quote a longest value by its field and length. If it looks like a real person's data (a name, an address, an email, a phone number in what may be a production export), give the field and the length only, and say where it is.
+The interview discipline says to look before you ask. For a SPEC that means a short, read-only look at the host repo. You never edit it. Look, don't audit: a few searches, not a tour. Do not open env files, secrets, keys or credentials. The one exception is key names, for step 9: `bash ~/.claude/atelier/skills/spec/env-keys.sh <env file>` prints the key names in an env file and never a value, so you never read the file itself. Quote a longest value by its field and length. If it looks like a real person's data (a name, an email, a phone number), give the field and length only, and say where it is.
 
 What to look for, and the heading each answer feeds:
 
 - The host's design system: a component manifest or component folder, and tokens. Feeds States to cover, Definition of done (G1), and which existing components fit.
 - An existing screen or component like the one asked for, and the states it already has. Feeds States to cover.
-- Every page that uses the control this build adds or changes, when it lives on more than one: search for its import and its tag, and name each page. Say also whether a parity test for it exists. Feeds Acceptance criteria.
+- The sketch's `## Life` (U72): each stop as the state it maps to. Feeds States to cover.
+- Every page using the control this build adds or changes, when there are several: search its import and tag, and name each page. Say also whether a parity test for it exists. Feeds Acceptance criteria.
 - Data shapes: types, schemas, API response fixtures, seed or mock data. From real fixtures take the longest real value of each text field and its length, which fields are optional, and what the counts look like. Feeds Data to cover, including where the fixtures come from.
 - Motion: an `atelier.motion.json` tokens file, and the transitions of this screen or the ones the ticket names. Feeds Motion to cover.
 - A visual baseline: existing render shots, stories or screenshots of the screen being changed. Feeds Visual baseline.

@@ -13,7 +13,8 @@
 #    checking: that file, .github/atelier/ and the paperwork workflow.
 #    A host with no such file has no locks here.
 # 2. A new folder under docs/sketches/ names the real components it is drawn from, or says that
-#    everything in it is new (sketch-check.py --components, P47). Older sketches are left alone.
+#    everything in it is new (P47), and walks the house: ## Life and ## Jobs (U72). Both come from
+#    sketch-check.py --new. Older sketches are left alone.
 #
 # 3. "Nothing built:" (U69) holds only when the PR changes no code. Stories and docs/ don't count.
 #
@@ -77,7 +78,7 @@ while IFS= read -r folder; do
     [ -n "$folder" ] || continue
     git cat-file -e "$base:$folder" 2>/dev/null && continue
     git cat-file -e "HEAD:$folder" 2>/dev/null || continue
-    out=$(python3 -I -B "$here/sketch-check.py" --components "$folder" 2>&1); code=$?
+    out=$(python3 -I -B "$here/sketch-check.py" --new "$folder" 2>&1); code=$?
     [ "$code" -eq 0 ] && continue
     { [ "$code" -eq 1 ] && grep -q '^sketch: ' <<<"$out"; } || stop "sketch-check.py couldn't run: $out" "the same command once sketch-check.py is beside this script and python3 is installed."
     while IFS= read -r line; do
@@ -91,5 +92,5 @@ if [ -n "$code_files" ] && grep -q '^Nothing built:' <<<"$body"; then
 fi
 
 [ -z "$missing" ] || { printf '%s\n' "The files this PR changes need more than its description says:" "${missing%$'\n'}" \
-    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body that names each rule. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both. For 'Nothing built:', a PR with no code in it. Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
+    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body that names each rule. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it. Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
 echo "files: ok"

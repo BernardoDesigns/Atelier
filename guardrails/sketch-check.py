@@ -2,7 +2,8 @@
 """Checks the record a sketch round leaves in a host repo (N12).
 
     python3 -I -B sketch-check.py docs/sketches/<surface>      run from the host repo's root
-    python3 -I -B sketch-check.py --components docs/sketches/<surface>   only P47, for a host's CI (pr-files.sh)
+    python3 -I -B sketch-check.py --components docs/sketches/<surface>   only P47
+    python3 -I -B sketch-check.py --new docs/sketches/<surface>          P47 and the walk (U72), for a host's CI (pr-files.sh)
 
 The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
   - U49: who it is for and where they come from, "User:" (a real person and their situation, never
@@ -16,7 +17,13 @@ The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh 
     and that place is an https link or a path inside the repo;
   - kill-lines.md has one line per option, exactly one kept, and the pick is that one;
   - the pick's stills are in the folder, an interactive pick has its .html page and its settings;
-    a flat pick's Source is an https link, a file in the folder, or a file elsewhere in the repo.
+    a flat pick's Source is an https link, a file in the folder, or a file elsewhere in the repo;
+  - U72, the walk (disciplines/walk-the-house.md): "## Life" and "## Jobs" between Inputs and Options.
+    Life has the six stops in order, each with "next:" (never nothing) and "feels:", or a reason it
+    does not happen; one "Hardest:" line names a stop that happens. Jobs has one line per new part with
+    job, also on and never. With a Life section, every stop that happens has a still tagged
+    " | stop: <stop>" or a "- Faked: <stop> | <what>" line. A record with neither section is older
+    and still passes; --new (a host's CI, for new folders) refuses one without them.
 It can't see whether a component was redrawn by hand, whether two options are a repaint, or whether
 each option's first frame really shows the arrival.
 Prints "sketch: ok", or one "sketch: <problem>" line each and exits 1.
@@ -28,6 +35,15 @@ import re
 import sys
 
 SECTIONS = ["Inputs", "Options", "Existing UI", "Pick"]
+WALKED = ["Inputs", "Life", "Jobs", "Options", "Existing UI", "Pick"]  # U72
+STOPS = ["Arrive", "Empty", "First", "Crowded", "Broken", "Return"]
+STOP_LINE = re.compile(r"- (\w+): (\S.*?) \| next: (\S.*?) \| feels: (\S.*)")
+STOP_SKIP = re.compile(r"- (\w+) \| does not happen: (\S.*)")
+SAME = re.compile(r"- Empty: same as Arrive\.?", re.I)
+HARDEST = re.compile(r"Hardest: (\w+), because (\S.*)")
+JOB = re.compile(r"- (\S.*?) \| job: (\S.*?) \| also on: (\S.*?) \| never: (\S.*)")
+NO_PARTS = "none, no new parts"
+DEAD_END = {"nothing", "none", "-", "n/a", "no next step"}
 INPUTS = ["User", "Arrives from", "Options", "Finish", "Surface", "Real components", "Look", "Kind", "Sheet"]
 # U49: a User line that names nobody in particular. Leading words such as "the" or "our" are ignored.
 GENERIC_USERS = {"user", "users", "people", "person", "everyone", "everybody", "anyone", "anybody", "someone",
@@ -129,6 +145,64 @@ def component_problems(names, lines):
     return bad, False
 
 
+def walk_problems(life, jobs):
+    """U72: the view from its first visit to its worst day, and what each new part is for.
+    The problems, and the stops that happen (each needs a still or a Faked: line)."""
+    bad, happens, seen = [], [], []
+    hardest = [l for l in life if l.startswith("Hardest:")]
+    for line in (l for l in life if not l.startswith("Hardest:")):
+        m, skip = STOP_LINE.fullmatch(line), STOP_SKIP.fullmatch(line)
+        if SAME.fullmatch(line):
+            seen.append("Empty")
+        elif m and m.group(1) in STOPS:
+            seen.append(m.group(1))
+            happens.append(m.group(1))
+            if m.group(3).strip().lower().rstrip(".") in DEAD_END:
+                bad.append(f"{m.group(1)} is a dead end: next says what they can do there, and the way out counts")
+        elif skip and skip.group(1) in STOPS:
+            seen.append(skip.group(1))
+            if skip.group(1) == "Arrive":
+                bad.append("Arrive always happens: say what is there before they do anything")
+            elif len(skip.group(2).split()) < 3:
+                bad.append(f"{skip.group(1)}: say why it does not happen, three words or more")
+        else:
+            bad.append('write a stop as "- <stop>: <what they see> | next: <..> | feels: <..>", '
+                       '"- <stop> | does not happen: <reason>", or "- Empty: same as Arrive": ' + line)
+    if bad and len(seen) < len([l for l in life if not l.startswith("Hardest:")]):
+        return bad, happens
+    if seen != STOPS:
+        bad.append("Life has the six stops once each, in this order: " + ", ".join(STOPS))
+    if len(hardest) != 1:
+        bad.append('Life needs one "Hardest: <stop>, because <reason>" line')
+    else:
+        h = HARDEST.fullmatch(hardest[0])
+        if not h:
+            bad.append('write the hardest stop as "Hardest: <stop>, because <reason>": ' + hardest[0])
+        elif h.group(1) not in happens:
+            bad.append(f"Hardest names {h.group(1)}, which is not a stop that happens here")
+    if jobs != [NO_PARTS] and jobs != ["- " + NO_PARTS]:
+        if not jobs:
+            bad.append('Jobs is empty: one line per new part, or "' + NO_PARTS + '"')
+        for line in jobs:
+            if not JOB.fullmatch(line):
+                bad.append('write a part as "- <part> | job: <..> | also on: <..> | never: <..>": ' + line)
+    return bad, happens
+
+
+def walk_only(folder):
+    """U72: a new sketch folder in a host's CI walks the house, whatever else its record holds."""
+    text = read(os.path.join(folder, "sketch.md"))
+    if text is None:
+        return ["cannot read " + os.path.join(folder, "sketch.md")]
+    parts = {}
+    for name in ("Life", "Jobs"):
+        m = re.search(r"^## " + name + r" *\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        if m is None:
+            return ["no ## Life and ## Jobs sections: walk the house before the sketch (disciplines/walk-the-house.md)"]
+        parts[name] = [l.strip() for l in m.group(1).splitlines() if l.strip()]
+    return walk_problems(parts["Life"], parts["Jobs"])[0]
+
+
 def components_only(folder):
     """T45: the part a host's CI holds every new sketch to, whatever shape the rest of its record has."""
     text = read(os.path.join(folder, "sketch.md"))
@@ -158,8 +232,13 @@ def check(folder):
             body[order[-1]].append(line)
     if not re.match(r"# Sketch: \S", text):
         bad.append('the first line must be "# Sketch: <surface>"')
-    if order != SECTIONS:
-        return bad + ["the sections must be ## " + ", ## ".join(SECTIONS) + ", in that order"]
+    if order not in (SECTIONS, WALKED):
+        return bad + ["the sections must be ## " + ", ## ".join(WALKED) + ", in that order "
+                      "(an older record without ## Life and ## Jobs still passes)"]
+    happens = []
+    if order == WALKED:
+        more, happens = walk_problems(body["Life"], body["Jobs"])
+        bad += more
 
     got, other = fields(body["Inputs"], INPUTS)
     bad += ["Inputs: not one of its lines: " + l for l in other]
@@ -222,12 +301,26 @@ def check(folder):
         if len(kept) != 1:
             bad.append(f"a round ends with one option kept; kill-lines.md keeps {len(kept)}")
 
-    pick, other = fields(body["Pick"], ["Pick", "Shot", "Source", "Setting", "Settings"])
+    pick, other = fields(body["Pick"], ["Pick", "Shot", "Source", "Setting", "Settings", "Faked"])
     bad += ["Pick: not one of its lines: " + l for l in other]
     if len(pick["Pick"]) != 1 or (len(kept) == 1 and pick["Pick"] != kept):
         bad.append("Pick must name the one option kill-lines.md keeps")
     if not pick["Shot"]:
         bad.append("Pick has no Shot: line; the build and the Critic need a still of it")
+    stops_shown = set()
+    for i, shot in enumerate(pick["Shot"]):
+        m = re.fullmatch(r"(\S.*?) \| stop: (\w+)", shot)
+        if m:
+            shot, pick["Shot"][i] = m.group(1), m.group(1)
+            stops_shown.add(m.group(2))
+    for fake in pick["Faked"]:
+        m = re.fullmatch(r"(\w+) \| (\S.*)", fake)
+        if m and m.group(1) in STOPS:
+            stops_shown.add(m.group(1))
+        else:
+            bad.append('write a faked stop as "- Faked: <stop> | <what the sketch fakes>": ' + fake)
+    bad += [f'{stop} happens and has no still: add "- Shot: <file> | stop: {stop}", or "- Faked: {stop} | <what>"'
+            for stop in happens if stop not in stops_shown]
     for shot in pick["Shot"]:
         if not local(folder, shot, ".png") or not is_png(os.path.join(folder, shot)):
             bad.append("Shot is not a .png in the folder: " + shot)
@@ -254,16 +347,20 @@ def check(folder):
 
 
 def main(argv):
-    if len(argv) == 3 and argv[1] == "--components":
+    if len(argv) == 3 and argv[1] in ("--components", "--new"):
         problems = components_only(argv[2])
+        if argv[1] == "--new":
+            problems += walk_only(argv[2])
         for p in problems:
             print("sketch: " + p)
         print('Accepts: a "- Real components:" line under ## Inputs, and one line for each under ## Existing UI: '
               '"- <name> | from: <path or link> | states: <..>". With nothing real in it, both say: ' + ALL_NEW + "."
+              + (" And ## Life and ## Jobs from templates/sketch.md: six stops, each with next and feels, one Hardest: line, "
+                 "and a line per new part." if argv[1] == "--new" else "")
               if problems else "sketch: ok")
         return 1 if problems else 0
     if len(argv) != 2:
-        print("usage: sketch-check.py docs/sketches/<surface> | --components docs/sketches/<surface>")
+        print("usage: sketch-check.py docs/sketches/<surface> | --components docs/sketches/<surface> | --new docs/sketches/<surface>")
         print("Accepts: one folder, the sketch round's record, such as docs/sketches/edit-bar.")
         return 2
     problems = check(argv[1])
@@ -272,7 +369,8 @@ def main(argv):
     if problems:
         print("Accepts: the shape of templates/sketch.md beside kill-lines.md: the inputs, two options or more "
               "that each differ in structure (one for a promoted Sketch), a line for every real component, one kept option, "
-              "and the pick's stills in the folder.")
+              "and the pick's stills in the folder. With ## Life and ## Jobs: six stops in order, each with next and feels, "
+              "one Hardest: line, a line per new part, and a still or a Faked: line for every stop that happens.")
     else:
         print("sketch: ok")
     return 1 if problems else 0

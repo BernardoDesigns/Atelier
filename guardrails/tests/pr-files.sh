@@ -40,11 +40,14 @@ start; put auth/x.ts 'x\n'; commit; try "Atelier's own defaults count" 1 "under 
 
 S=docs/sketches/new/sketch.md
 HEADS='# Sketch: new\n\n## Inputs\n\n- Look: hand-drawn\n'
+WALK='\n## Life\n\n- Arrive: one drop zone | next: drop a file | feels: invited\n- Empty: same as Arrive\n- First: one file in | next: ask | feels: it worked\n- Crowded: 40 files, folded | next: ask | feels: in control\n- Broken: a scan with no text | next: name the file and a fix | feels: told the truth\n- Return | does not happen: the demo forgets\nHardest: Broken, because the truth is the product\n\n## Jobs\n\nnone, no new parts\n'
 start; put $S "$HEADS"; commit; try "a new sketch that names no parts is refused" 1 "docs/sketches/new: no \"- Real components:\" line"
 start; put $S "$HEADS- Real components: Card\n\n## Pick\n"; commit; try "a named part needs its source" 1 "no ## Existing UI section"
 start; put $S "$HEADS- Real components: Card\n\n## Existing UI\n\n- Card | from: components/Gone.tsx | states: default\n"; commit; try "a source that isn't there is refused" 1 "nothing at components/Gone.tsx"
-start; put $S "$HEADS- Real components: Card\n\n## Existing UI\n\n- Card | from: components/Card.tsx | states: default\n"; commit; try "real parts go through, whatever the rest looks like" 0 "files: ok"
-start; put $S "$HEADS- Real components: none, everything is new\n\n## Existing UI\n\nnone, everything is new\n"; commit; try "all new goes through" 0 "files: ok"
+start; put $S "$HEADS- Real components: Card\n\n## Existing UI\n\n- Card | from: components/Card.tsx | states: default\n$WALK"; commit; try "real parts go through, whatever the rest looks like" 0 "files: ok"
+start; put $S "$HEADS- Real components: none, everything is new\n\n## Existing UI\n\nnone, everything is new\n$WALK"; commit; try "all new goes through" 0 "files: ok"
+start; put $S "$HEADS- Real components: none, everything is new\n\n## Existing UI\n\nnone, everything is new\n"; commit; try "U72: a new sketch that never walked the house is refused" 1 "no ## Life and ## Jobs"
+start; put $S "$HEADS- Real components: none, everything is new\n\n## Existing UI\n\nnone, everything is new\n${WALK/next: ask | feels: it worked/next: nothing | feels: it worked}"; commit; try "U72: a dead end in a new sketch is refused" 1 "First is a dead end"
 start; put docs/sketches/new/pick.png 'x'; commit; try "a sketch with no record is refused" 1 "cannot read docs/sketches/new/sketch.md"
 start; put docs/sketches/old/sketch.md '# Sketch: old, touched\n'; commit; try "an older sketch is left alone" 0 "files: ok"
 

@@ -1,6 +1,6 @@
 # Sketch round
 
-Several cheap sketches of one surface, side by side, before anyone writes a SPEC. The owner kills most of them, and the one that is left feeds the SPEC. Think of it as paper models before the foundation is poured: moving a wall costs nothing here.
+Several cheap sketches of one surface, side by side, before anyone writes a SPEC. The owner kills most, and the one left feeds the SPEC. Paper models before the foundation is poured: moving a wall costs nothing here.
 
 Whoever is running the session (Eames or Rand) runs the round in their own voice. How you ask is in `~/.claude/atelier/disciplines/interview.md`.
 
@@ -17,7 +17,11 @@ Every round opens with two lines, before the five inputs and before anything is 
 - `User:` a real person and their situation, for example `User: a recruiter skimming the index on a laptop between calls`. Never just "users", "people" or "customers". The interview asks about the person later; the sketches come first, so they have to start from someone.
 - `Arrives from:` the link, page or state they come in from, and whether they are signed in, for example `Arrives from: a link in an email to the home page, no sign-in`.
 
-Say both back and ask only for what the session doesn't know, with a `Recommended:` line. The first frame of every option shows that arrival: the state the person lands in, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
+Say both back and ask only for what the session doesn't know, with a `Recommended:` line. The first frame of every option shows that arrival, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
+
+## Walk the house
+
+Before the five inputs, walk the view as `~/.claude/atelier/disciplines/walk-the-house.md` says. It writes `## Life` and `## Jobs` (U72).
 
 ## The five inputs
 
@@ -36,13 +40,13 @@ Pick by what has to be judged, and say which one and why.
 - **Flat,** for layout and hierarchy: Figma frames, or Claude Code's `/design` artboards. `/design` is a preview and its picks are saved by hand.
 - **Interactive,** when motion or feel is the question: one self-contained HTML page with the options on it and a control for every value worth tuning (duration, distance, easing, size). Each control shows its current value, so the owner can read the pick's settings off the page. Give the owner the file to open. Never start a server for it.
 
-A playable sketch settles feel, not edges. It says nothing about the empty, crowded or failed state, so the SPEC after it still lists its states and the Critic still runs on the build.
+A playable sketch settles feel, not edges: the walk's stills cover the other stops, the SPEC still lists its states, and the Critic still runs on the build.
 
 ## Hard rule: UI that already exists is never redrawn
 
 A sketch that shows UI which already exists is built from the real components, state by state. Drawing by hand is only for the parts that are new.
 
-- Real means the component itself: imported from the host's code, its story, its instance from the Figma library, or a capture of the running build. A lookalike made from boxes and text is a redraw, however close it is.
+- Real means the component itself: imported from the host's code, its story, its Figma library instance, or a capture of the running build. A lookalike of boxes and text is a redraw, however close.
 - List every existing component on the sheet with where it came from and which states are shown.
 - If you can't get at the real one, say so and stop. Leave it out and label the gap, or ask the owner for a way in. Never fill the gap by hand.
 
@@ -50,14 +54,14 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 
 ## Draw the options
 
-- Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on. Each option's first frame is the arrival from `Arrives from:`.
+- Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on. Each option's first frame is the arrival from `Arrives from:`, and its second is the walk's `Hardest:` stop.
 - Options disagree about hierarchy or structure: what is on the surface, how it is grouped and ordered, what comes first, how a person moves through it. Colour, type, spacing and copy tone are not a difference. Write each option's structure in one line first. If two lines say the same thing, you have one option.
 - In an interactive round the structure is how the thing behaves: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
-- If you can't find as many as were asked for, draw fewer and say so. Never pad with a repaint.
+- Found fewer than asked? Draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
 - A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped that colour on phones only, because nobody had asked.
-- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`, for example `Shared: home is the same in both`. One line at most.
-- A sheet that the cloud side or another thread has to see is committed and pushed in the host's `docs/sketches/<surface>/`. A file sent from a session on the Mac does not reach a project thread.
+- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`. One line at most.
+- A sheet another thread must see is pushed in the host's `docs/sketches/<surface>/`. A file sent from the Mac doesn't reach a project thread.
 
 Show the sheet, name the one you would pick and why in a line, and wait.
 
