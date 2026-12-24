@@ -34,7 +34,7 @@ Lane: <quick fix, logic, sketch first, or sketch first, heavy>
 Steps run: <each step of the lane that ran, as disciplines/lanes.md names them. A quick fix leaves out these three lines>
 Steps not run: <none, or the rest. Why: the reason>
 Gap test: <n gaps, n answered>
-Models: <Builder and the alias it ran on, Critic and the alias, as disciplines/models.md says. A quick fix leaves this out>
+Models: <Builder and the alias it ran on, one per piece when the build was split, Critic and the alias, as disciplines/models.md says. A quick fix leaves this out>
 Finding: <what bit. Instead: what to do>
 
 ## Done when, proven

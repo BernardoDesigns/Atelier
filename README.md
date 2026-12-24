@@ -266,6 +266,7 @@ A discipline is a shared way of working, kept as a plain markdown file in `disci
 | `disciplines/spec-criteria.md`, `spec-ai.md`, `spec-data.md`, `spec-motion.md`, `spec-promises.md` | Parts of the SPEC contract that only some SPECs need. `spec-writing.md` says when to read each |
 | `disciplines/gap-test.md` | The gap test before a build opens: what the Builder would have to guess, and how the owner answers it |
 | `disciplines/critic-motion.md`, `critic-walk.md` | How the Critic judges motion and a walk, read only when the build has one |
+| `disciplines/pieces.md` | A build with a hard piece and an easy one: when to split it, which model builds each, and how one last run joins them |
 | `disciplines/size.md` | The one size rule: what counts, the 400-line cap, the estimate factor, the stop line, how a split is written. Its own page so the Builder reads 5 KB, not all of `spec-writing.md` |
 | `disciplines/tracks.md` | The two tracks every piece of work starts in: a Sketch, to see if an idea is worth building, or Build for real. How a Sketch is hosted, how it ends, and how a winner is promoted and rebuilt. `sketches/log.md` keeps one row per Sketch |
 | `disciplines/models.md` | Which model does the work: Fable, Opus or Sonnet for the Builder, from Anthropic's published advice, and how an owner sets one for part of a repo |
@@ -435,7 +436,7 @@ The repo is the single source of truth. Everything is symlinked or loaded straig
 | `templates/parity.mjs`, `templates/atelier-findings.md`, `templates/atelier-status.md` | A parity test pattern for a control two surfaces share, the host's findings file, and the status file each window keeps |
 | `templates/pr.md` | The build PR body `/wrap` writes, with the required `Merge danger:` and `How to undo:` lines |
 | `render/` | Render harness. `node render/cli.mjs --plan .atelier/render-plan.json` screenshots every target in light and dark at 375, 744 (an iPad mini held upright, touch on), 768 and 1280, runs axe, and writes the manifest. Exit 0 ok, 1 axe failure, 2 usage, nothing at the base URL, or no shot rendered ok. Details in `render/README.md` |
-| `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `size.md`, `critique-framing.md`, `lanes.md`, `models.md`, `tracks.md`, `gap-test.md`, and the parts that `spec-writing.md` and the Critic send you to. Tests: `bash disciplines/tests/check.sh` |
+| `disciplines/` | Shared working methods read by path: `interview.md`, `sketch-round.md`, `spec-writing.md`, `size.md`, `critique-framing.md`, `lanes.md`, `models.md`, `pieces.md`, `tracks.md`, `gap-test.md`, and the parts that `spec-writing.md` and the Critic send you to. Tests: `bash disciplines/tests/check.sh` |
 | `patterns-library/` | The Patterns Library: design standards the agents look up and cite instead of answering from memory, read at `~/.claude/atelier/patterns-library/`. One entry so far (touch target size) |
 | `skills/spec/` | `spec` skill: thin entry point that reads the interview and spec-writing disciplines and produces a SPEC.md |
 | `skills/taste-review/` | `taste-review` skill: one-item-at-a-time review of the contract files |
