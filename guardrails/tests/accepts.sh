@@ -25,7 +25,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
-parse-verdict spec_gate check_transcript pr-paperwork host-check contract-check gap-test"
+parse-verdict spec_gate check_transcript pr-paperwork pr-files host-check contract-check gap-test"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -51,6 +51,12 @@ for f in "$T"/fixtures/pr-paperwork/bad-*.md; do
     refuse pr-paperwork "$(basename "$f" .md)" bash "$G/pr-paperwork.sh" "$f"
 done
 refuse pr-paperwork no-file bash "$G/pr-paperwork.sh" nosuch.md
+refuse pr-files no-file bash "$G/pr-files.sh" nosuch.md
+refuse pr-files no-base bash "$G/pr-files.sh" floor.md nowhere
+(cd "$tmp" && git init -q files && cd files && c() { git add -A; git -c user.name=t -c user.email=t@example.com commit -qm x; } \
+    && mkdir -p .claude auth && echo '{"protected":[]}' >.claude/lane-rules.json && c && echo x >auth/a && c \
+    && refuse pr-files locked bash "$G/pr-files.sh" "$repo/floor.md")
+refuse sketch-check components python3 -I -B "$G/sketch-check.py" --components empty-sketch
 
 printf '# Atelier status\n\n## Next\n- ship abc1234 next\n' >status.md
 refuse status-check hash bash "$G/status-check.sh" status.md

@@ -1,6 +1,7 @@
 Lane: logic
 Steps run: SPEC, gap test, Builder, assumptions log, Critic
 Steps not run: none
+Gap test: 2 gaps, 2 answered
 
 ## Owed
 

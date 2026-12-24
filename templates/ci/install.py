@@ -1,6 +1,6 @@
 """Write a host repo's CI workflow from its package.json.
 
-  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force]
+  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force | --keep-checks]
 
 Reads package.json and the lockfile, keeps only the checks the host has a
 script for, and writes .github/workflows/checks.yml from checks.yml next to
@@ -12,9 +12,9 @@ skipped. Checks package.json has that the host file doesn't list are named as
 left out.
 
 It also writes the PR paperwork check: .github/workflows/paperwork.yml and the
-two scripts it runs, copied from Atelier's guardrails into .github/atelier/. And the
+scripts it runs, copied from Atelier's guardrails into .github/atelier/. And the
 nightly job that runs again what never got a machine: .github/workflows/nightly.yml
-with its script (U60).
+with its script (U60). --keep-checks refreshes those and leaves checks.yml alone.
 """
 import argparse
 import json
@@ -31,12 +31,15 @@ NIGHTLY = [
     (os.path.join(HERE, "nightly.yml"), os.path.join(".github", "workflows", "nightly.yml")),
     (os.path.join(GUARDRAILS, "never-ran.sh"), os.path.join(".github", "atelier", "never-ran.sh")),
 ]
-# PR paperwork (U40): where each file comes from, and where it lands in the host. The two
+# PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
     (os.path.join(HERE, "paperwork.yml"), os.path.join(".github", "workflows", "paperwork.yml")),
     (os.path.join(GUARDRAILS, "pr-paperwork.sh"), os.path.join(".github", "atelier", "pr-paperwork.sh")),
     (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
+    (os.path.join(GUARDRAILS, "pr-files.sh"), os.path.join(".github", "atelier", "pr-files.sh")),
+    (os.path.join(GUARDRAILS, "lane-lib.sh"), os.path.join(".github", "atelier", "lane-lib.sh")),
+    (os.path.join(GUARDRAILS, "sketch-check.py"), os.path.join(".github", "atelier", "sketch-check.py")),
 ]
 
 # check: the scripts that count for it, first match wins
@@ -257,14 +260,20 @@ def main(argv):
     ap.add_argument("root", nargs="?", default=".")
     ap.add_argument("--branch", default="main")
     ap.add_argument("--force", action="store_true", help="overwrite an existing checks.yml")
+    ap.add_argument("--keep-checks", action="store_true",
+                    help="refresh the paperwork and nightly files only, and leave checks.yml as the host tuned it")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
     try:
         if not os.path.exists(os.path.join(args.root, "package.json")):
             raise Refuse("no package.json in %s" % os.path.abspath(args.root))
-        if os.path.exists(out) and not args.force:
-            raise Refuse("%s already exists. Pass --force to overwrite it." % OUT)
-        text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
+        if args.keep_checks and not os.path.exists(out):
+            raise Refuse("no %s to keep. Leave --keep-checks out, and the installer writes one." % OUT)
+        if os.path.exists(out) and not (args.force or args.keep_checks):
+            raise Refuse("%s already exists. Pass --keep-checks to refresh everything but it, or --force to "
+                         "overwrite it too, with any change made to it by hand." % OUT)
+        if not args.keep_checks:
+            text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
         copies = []
         for src, dest in PAPERWORK + NIGHTLY:
             try:
@@ -276,11 +285,16 @@ def main(argv):
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
-    for dest, body in [(OUT, text)] + copies:
+    for dest, body in ([] if args.keep_checks else [(OUT, text)]) + copies:
         path = os.path.join(args.root, dest)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(body)
+    if args.keep_checks:
+        print("Kept %s as it is." % OUT)
+        print("PR paperwork: wrote %s" % ", ".join(d for _, d in PAPERWORK))
+        print("Nightly: wrote %s" % ", ".join(d for _, d in NIGHTLY))
+        return 0
     print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
     print("Commands: from %s" % (HOST_FILE if hosted else "package.json scripts (no Commands section in %s)" % HOST_FILE))
     print("Checks: %s" % (", ".join(names) or "none yet, install only"))

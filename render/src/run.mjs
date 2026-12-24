@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { THEMES, BREAKPOINTS, TABLET, screen, validatePlan } from './plan.mjs';
+import { WIDE, NOTE_QUERIES, wideScript } from './wide.mjs';
 import { buildManifest, writeManifest } from './manifest.mjs';
 import { noteToolBug, watchResponses } from './preflight.mjs';
 import { analyze, buildAxe, writeAxe } from './axe.mjs';
@@ -532,7 +533,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const plan = validatePlan(rawPlan);
   // N6: a host file sets sm, md, lg and the spacing scale; with none, Atelier's widths and no spacing checks.
   // The upright tablet is shot either way.
-  const widths = host ? { ...host.widths, tablet: TABLET.width } : BREAKPOINTS;
+  const widths = host ? { ...host.widths, tablet: TABLET.width } : { ...BREAKPOINTS };
   const spacing = host ? host.spacing : null;
   const figma = (host && host.figma) || null;
   checkFrames(plan, figma);
@@ -561,10 +562,18 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
   const elementShots = [];
   // The reach check's frame comparison (probe.mjs): controls outside <main>, per state, theme and width.
   const frameOf = new Map();
-  const widest = Object.entries(widths).sort((a, b) => b[1] - a[1])[0][0];
+  const inOrder = Object.entries(widths).sort((a, b) => a[1] - b[1]);
+  const [widest, widestPx] = inOrder.at(-1);
+  // F134: the states that change past the widest shot, and where. They get one more shot per theme.
+  const wider = new Map();
   try {
     for (const theme of THEMES) {
-      for (const [bp, width] of Object.entries(widths).sort((a, b) => a[1] - b[1])) {
+      for (const bp of [...inOrder.map(([name]) => name), WIDE.bp]) {
+        if (bp === WIDE.bp) {
+          if (!wider.size) continue;
+          widths.wide = Math.max(widths.wide || WIDE.least, ...[...wider.values()].flat());
+        }
+        const width = widths[bp];
         const context = await browser.newContext({
           ...screen(bp, width),
           colorScheme: theme,
@@ -573,7 +582,9 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
         });
         if (fixturesDir) await installFixtureRoutes(context, plan.baseUrl, fixturesDir);
         await context.addInitScript(initScript(theme));
+        if (bp === widest) await context.addInitScript(NOTE_QUERIES);
         for (const target of plan.targets) {
+          if (bp === WIDE.bp && !wider.has(target.state)) continue;
           const file = `${target.state}.${theme}.${bp}.png`;
           const shot = { state: target.state, theme, bp, path: file, status: 'ok' };
           const page = await context.newPage();
@@ -627,6 +638,10 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 shot.status = 'error';
                 shot.error = String(err.message).split('\n')[0];
               }
+              if (bp === widest && shot.status === 'ok') {
+                const at = await page.evaluate(wideScript(widestPx)).catch(() => []);
+                if (at.length) wider.set(target.state, [...(wider.get(target.state) || []), ...at]);
+              }
               // Named elements for the cross-state table, measured in the state the PNG shows. A page that
               // breaks the measurement gets an empty list, never a failed shot.
               if (shot.status === 'ok') {
@@ -656,7 +671,7 @@ export async function run(rawPlan, { outDir = '.atelier/renders', fixturesDir, m
                 }
               }
               // U52: the parts this target draws, against their Figma frames (frames.mjs). A warning only.
-              if (figma && target.frames && shot.status === 'ok') {
+              if (figma && target.frames && bp !== WIDE.bp && shot.status === 'ok') {
                 const found = await compareFrames({ page, browser, target, theme, bp, figma, slugDir });
                 if (found.length) shot.frames = found;
               }

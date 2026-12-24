@@ -1,8 +1,9 @@
 Tidy the header summary
 
 Lane: sketch first. The header summary and its two controls.
-Steps run: SPEC, renders, sketch check
-Steps not run: gap test, Builder, assumptions log. Why: built by hand in one sitting.
+Steps run: SPEC, gap test, renders, sketch check, Critic
+Steps not run: Builder, assumptions log. Why: built by hand in one sitting.
+Gap test: 0 gaps
 
 Merge danger: two-way door. One component, no data change.
 How to undo: revert the merge commit.

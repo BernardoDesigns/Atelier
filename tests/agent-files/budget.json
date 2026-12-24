@@ -1,14 +1,14 @@
 {
   "ceilings": {
     "agents/builder.md": 22581,
-    "agents/critic.md": 30597,
+    "agents/critic.md": 30590,
     "agents/walker.md": 2884,
     "commands/build.md": 24642,
     "commands/design-director.md": 5172,
     "commands/eames.md": 15043,
     "commands/rand.md": 13258,
     "commands/tend.md": 12394,
-    "commands/wrap.md": 28043,
+    "commands/wrap.md": 27998,
     "conventions.md": {
       "around": 560,
       "item": 958
@@ -18,7 +18,7 @@
     "disciplines/critique-framing.md": 2211,
     "disciplines/gap-test.md": 3674,
     "disciplines/interview.md": 2103,
-    "disciplines/lanes.md": 19314,
+    "disciplines/lanes.md": 19226,
     "disciplines/size.md": 4896,
     "disciplines/sketch-round.md": 9278,
     "disciplines/spec-ai.md": 3241,

@@ -4,7 +4,7 @@
 #   pr-paperwork.sh <file with the PR body>
 #
 # Four things, going by the body's words alone: a Lane: line, which of that lane's steps ran and
-# which did not (U66, a quick fix needs neither line), a "## Owed" section where every
+# which did not (U66, a quick fix needs neither line), with the gap test and the Critic owed by every build (U69), a "## Owed" section where every
 # line names its owner (or the one line "none"), and a "## Floor" section with its six lines
 # filled. The reading is paperwork-lib.sh, the same one the PR gate uses on the machine that
 # built the PR. This script is for the place the gate can't reach: the host repo's CI, on every
@@ -17,7 +17,7 @@
 # floor line names was run, and whether an owed line addressed to another lane reached that
 # lane's status file. The PR gate checks those.
 
-ACCEPTS="Accepts: a PR body with a line 'Lane: <quick fix | logic | sketch first | sketch first, heavy>', in every lane but a quick fix a line 'Steps run: <steps>' and a line 'Steps not run: <steps>. Why: <three words or more>' that name each of the lane's steps once between them, a '## Owed' section where each line ends 'Owner: <who>, <this or the other lane's name> lane.' or that holds the one line 'none', and a '## Floor' section with six lines, '- Gate e2e:', '- Production build:', '- Throwaway content:', '- Sketch:', '- Carry:' and '- Could not test:', each saying what was done or 'none' and why in three words or more. Any line that starts 'Claude's call:' ends with Handed over: and the owner's words in quotes. Any line that starts 'Contract change:' reads '<Component> drops <prop> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>'. Edit the PR description and the check runs again."
+ACCEPTS="Accepts: a PR body with a line 'Lane: <quick fix | logic | sketch first | sketch first, heavy>', in every lane but a quick fix a line 'Steps run: <steps>' and a line 'Steps not run: <steps>. Why: <three words or more>' that name each of the lane's steps once between them, with the gap test and the Critic run unless a line 'Nothing built: <three words or more>' or 'Skipped on the owner's word: \"<their words>\"' says otherwise, a line 'Gap test: <n> gaps, <n> answered' when it ran, a '## Owed' section where each line ends 'Owner: <who>, <this or the other lane's name> lane.' or that holds the one line 'none', and a '## Floor' section with six lines, '- Gate e2e:', '- Production build:', '- Throwaway content:', '- Sketch:', '- Carry:' and '- Could not test:', each saying what was done or 'none' and why in three words or more. Any line that starts 'Claude's call:' ends with Handed over: and the owner's words in quotes. Any line that starts 'Contract change:' reads '<Component> drops <prop> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>'. Edit the PR description and the check runs again."
 f=${1:-}
 [ -n "$f" ] && [ -r "$f" ] || { printf '%s\n' "pr-paperwork: no file with the PR body at '${f}'." "Accepts: pr-paperwork.sh <a file that holds the PR body>." >&2; exit 2; }
 # shellcheck source=paperwork-lib.sh

@@ -5,7 +5,7 @@
 #   bash agents/tests/check.sh --validate-critique F    validate one critique file
 #   bash agents/tests/check.sh --validate-critique F --direction D    the same, and the Direction section is required
 #   bash agents/tests/check.sh --validate-critique F --spec S         the same, reading S for gate exceptions and its Sketch: line
-#   bash agents/tests/check.sh --validate-critique F --code-only      a logic lane critique: no render, the screen rows are n/a
+#   bash agents/tests/check.sh --validate-critique F --code-only      a logic or sketch first critique: no render, the screen rows are n/a
 #   bash agents/tests/check.sh --validate-ranking F     validate the Ranking section of a diverge reply
 #   bash agents/tests/check.sh --validate-diverge F     validate every critique in a diverge reply, and its Ranking
 #   bash agents/tests/check.sh --validate-split F       a Builder hand-back with a split names its riskiest slice
@@ -613,7 +613,7 @@ fi
 if [ "${1-}" = "--validate-critique" ]; then
   # --direction <path>: the SPEC has a Direction: line, so the Direction section is required.
   # --spec <path>: the SPEC, so a failed motion check its G11 line excepts needs no finding.
-  # --code-only: the logic lane's critique, made from the diff with no render.
+  # --code-only: the logic and sketch first lanes' critique, made from the diff with no render.
   # --minor-cap <n>: the host review file's cap on minor findings listed (U16).
   vc_file=${2:?file required}; vc_both=""; vc_dir=""; vc_spec=""; vc_code=""; vc_cap=""
   shift 2

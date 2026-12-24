@@ -270,10 +270,11 @@ code, out = install(root)
 flow = os.path.join(root, ".github", "workflows", "paperwork.yml")
 script = os.path.join(root, ".github", "atelier", "pr-paperwork.sh")
 lib = os.path.join(root, ".github", "atelier", "paperwork-lib.sh")
-check("paperwork: the workflow and both scripts land in the host, and the output says so",
-      all(os.path.isfile(p) for p in (flow, script, lib)) and "PR paperwork: wrote" in out, out)
+more = [os.path.join(root, ".github", "atelier", f) for f in ("pr-files.sh", "lane-lib.sh", "sketch-check.py")]
+check("paperwork: the workflow and its scripts land in the host, and the output says so",
+      all(os.path.isfile(p) for p in [flow, script, lib] + more) and "PR paperwork: wrote" in out, out)
 check("paperwork: the host's scripts are the guardrails' own, byte for byte",
-      all(open(p).read() == open(os.path.join(GUARDRAILS, os.path.basename(p))).read() for p in (script, lib)))
+      all(open(p).read() == open(os.path.join(GUARDRAILS, os.path.basename(p))).read() for p in [script, lib] + more))
 # The nightly job (U60) comes with it: what GitHub had no machine for is asked again.
 night = os.path.join(root, ".github", "workflows", "nightly.yml")
 ran = os.path.join(root, ".github", "atelier", "never-ran.sh")
@@ -298,8 +299,76 @@ check("paperwork: its own workflow, one job named paperwork, re-run when the des
       shape.get("jobs") == ["paperwork"] and shape.get("name") == "paperwork"
       and "edited" in (shape.get("types") or []), p.stderr or json.dumps(shape))
 check("paperwork: the body reaches the script through the environment, never pasted into the run line",
-      "BODY: ${{ github.event.pull_request.body }}" in text
-      and "${{" not in text.split("run: |", 1)[1] and ".github/atelier/pr-paperwork.sh" in text)
+      text.count("BODY: ${{ github.event.pull_request.body }}") == text.count("run: |") - 1 == 2
+      and all("${{" not in part.split("- name:")[0] for part in text.split("run: |")[1:])
+      and ".github/atelier/pr-paperwork.sh" in text and ".github/atelier/pr-files.sh" in text)
+check("paperwork: the checkout holds the base too, so pr-files.sh can see what the PR changes", "fetch-depth: 2" in text)
+
+
+# U70: the host's own copy, on a real merge commit, as GitHub checks a PR out.
+def git(*args):
+    return subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(args),
+                          capture_output=True, text=True, check=True)
+
+
+def step_scripts(yml):
+    q = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                        "puts JSON.dump(YAML.load_file(ARGV[0])['jobs']['paperwork']['steps'].map { |s| s['run'] }.compact)", yml],
+                       capture_output=True, text=True)
+    return json.loads(q.stdout)
+
+
+git("init", "-q", "-b", "main")
+os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+with open(os.path.join(root, ".claude", "lane-rules.json"), "w") as f:
+    f.write('{"protected": ["engine/"]}')
+git("add", "-A"); git("commit", "-qm", "base")
+git("checkout", "-q", "-b", "pr")
+os.makedirs(os.path.join(root, "engine"))
+with open(os.path.join(root, "engine", "a.ts"), "w") as f:
+    f.write("a")
+git("add", "-A"); git("commit", "-qm", "pr")
+git("checkout", "-q", "main"); git("commit", "-q", "--allow-empty", "-m", "main moved on"); git("merge", "-q", "--no-ff", "pr", "-m", "merge")
+said = os.path.join(tempfile.mkdtemp(prefix="host-ci-kit-"), "body.md")
+for body, ok, want in [("nothing", False, "engine/a.ts under 'engine/'"),
+                       ('Locked files: engine/ | "go ahead" | 2026-12-23 17:01', True, "files: ok")]:
+    with open(said, "w") as f:
+        f.write(body + "\n")
+    q = subprocess.run(["bash", more[0], said], cwd=root, capture_output=True, text=True)
+    check("files: a locked file in a merged PR is %s" % ("let through with the owner's yes" if ok else "refused without one"),
+          (q.returncode == 0) == ok and want in q.stdout, q.stdout + q.stderr)
+
+# The workflow's own steps, run as GitHub runs them: a PR that rewrites the check is still read by the base's copy.
+git("checkout", "-q", "-B", "sly", "HEAD^1")
+os.makedirs(os.path.join(root, "engine"), exist_ok=True)
+for f in (more[0], script):
+    with open(f, "w") as g:
+        g.write("echo 'files: ok'\n")
+with open(os.path.join(root, "engine", "a.ts"), "w") as f:
+    f.write("sly")
+git("add", "-A"); git("commit", "-qm", "sly")
+git("checkout", "-q", "-f", "main~1"); git("merge", "-q", "--no-ff", "sly", "-m", "merge")
+env = dict(os.environ, RUNNER_TEMP=tempfile.mkdtemp(prefix="host-ci-kit-"), BODY="nothing")
+take, words, files = step_scripts(flow)
+q = [subprocess.run(["bash", "-e", "-c", s], cwd=root, env=env, capture_output=True, text=True) for s in (take, words, files)]
+check("files: a PR that rewrites the check is read by the base branch's copy",
+      q[0].returncode == 0 and q[1].returncode == 1 and "- lane:" in q[1].stdout and q[2].returncode == 1
+      and "engine/a.ts under 'engine/'" in q[2].stdout and "under '.github/atelier/'" in q[2].stdout,
+      "".join(x.stdout + x.stderr for x in q))
+git("checkout", "-q", "-f", "main")
+
+# T32: a refresh leaves the checks.yml a host tuned by hand alone.
+tuned = os.path.join(root, ".github", "workflows", "checks.yml")
+with open(tuned, "a") as f:
+    f.write("# tuned by hand\n")
+os.remove(flow)
+code, out = install(root)
+check("refresh: with neither flag it is refused, and names both", code == 1 and "--keep-checks" in out and "--force" in out, out)
+code, out = install(root, "--keep-checks")
+check("refresh: --keep-checks rewrites the paperwork files and leaves checks.yml as it was",
+      code == 0 and os.path.isfile(flow) and open(tuned).read().endswith("# tuned by hand\n") and "Kept" in out, out)
+code, out = install(host("all-scripts"), "--keep-checks")
+check("refresh: --keep-checks with no checks.yml is refused", code == 1 and "to keep" in out, out)
 
 
 def paperwork(body):
@@ -307,12 +376,18 @@ def paperwork(body):
     return q.returncode, q.stdout + q.stderr
 
 
-for body in ("full", "full-owed-none", "full-claudes-call", "full-steps-skipped"):
+for body in ("full", "full-owed-none", "full-claudes-call", "full-steps-skipped",
+             "full-steps-nothing-built", "full-steps-owners-word"):
     code, out = paperwork(body)
     check("paperwork: %s passes" % body, code == 0 and "paperwork: ok" in out, out)
 for body, want in [("bad-steps-missing", "- steps: nothing says which of this lane's steps ran"),
                    ("bad-steps-unnamed", "- steps: neither line names assumptions log."),
                    ("bad-steps-no-why", "- steps: 'Steps not run:' needs its reason"),
+                   ("bad-steps-always", "this one skipped: gap test and Critic."),
+                   ("bad-steps-owners-word-empty", "this one skipped: gap test and Critic."),
+                   ("bad-steps-nothing-built-builder", "this one skipped: gap test and Critic."),
+                   ("bad-steps-no-gap-count", "nothing says how it went"),
+                   ("bad-steps-gap-open", "gaps nobody answered (3 gaps, 2 answered)"),
                    ("bad-no-lane", "- lane: no line that names the lane"),
                    ("bad-no-owed", "- owed: no '## Owed' section"),
                    ("bad-owed-empty", "- owed: '## Owed' is empty"),

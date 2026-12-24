@@ -1,8 +1,8 @@
 # Lanes
 
-Every build runs in one of three lanes. The lane says how much ceremony the work gets, so a picked colour doesn't go through a full review and a new screen doesn't skip one. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
+Every build runs in one of three lanes. The lane says how much ceremony the work gets. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
 
-Lanes are for the Build for real track only. A Sketch, the quick try that finds out whether an idea is worth building, has no lane and never comes through here: `~/.claude/atelier/disciplines/tracks.md` (U64).
+Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/atelier/disciplines/tracks.md` (U64).
 
 ## Which lane
 
@@ -30,30 +30,35 @@ Lanes are for the Build for real track only. A Sketch, the quick try that finds 
 | Renders and motion checks | no | no | yes | yes |
 | Check against the sketch | no | no | yes | by the Critic |
 | Walk | no | no | no | yes |
-| Critic | no | code only | no | full |
+| Critic | no | code only | code only | full |
 
 A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`. A logic SPEC also says `Nothing visible: <reason>` above its states and `Sketch: none, <reason>`.
 
-**The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before the build opens, not after it is built. The steps are in `~/.claude/atelier/disciplines/gap-test.md`.
+**The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before the build opens. The steps are in `~/.claude/atelier/disciplines/gap-test.md`.
 
 **Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
 
 **Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the saved diff (`.atelier/branch.diff`, without it the Critic refuses) and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
 
-**Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. A difference the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body. Then put the pick beside the page for the owner, as below.
+**Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. One the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body. Run the Critic on the diff alone, as in the logic lane, with `not walked: sketch first lane, the sketch check judged the look`. Then put the pick beside the page for the owner, as below.
 
 **Heavy.** Every step of the build command, as written there.
 
 **Say what ran (U66).** In every lane but a quick fix, also without the build command, two lines name each step once:
 
 - Logic: SPEC, gap test, Builder, assumptions log, Critic
-- Sketch first: the same, with renders and sketch check for the Critic
-- Heavy: the same as logic, with renders and walk
+- Sketch first: the same, with renders and sketch check
+- Heavy: the same, with renders and walk
 
-`Steps run: SPEC, Builder, assumptions log, Critic`
-`Steps not run: gap test. Why: the SPEC changed no behaviour`
+`Steps run: SPEC, gap test, Critic`
+`Steps not run: Builder, assumptions log. Why: built directly in one session`
+`Gap test: 3 gaps, 3 answered`
 
 All ran: `Steps not run: none`.
+
+**Two are never skipped (U69):** the gap test and the Critic, also when a session builds directly. A fresh agent each, given `gap-test.md` and `agents/critic.md`. The check refuses a PR without them, unless it says `Nothing built: <reason>` (only a sketch, a SPEC or docs) or `Skipped on the owner's word: "<their words>"`.
+
+**Read off the files (U70), in every lane.** A locked file that changed, by script or by hand, needs the owner's yes in the PR body: `Locked files: <rule, rule> | "<their words>" | <yyyy-mm-dd hh:mm>`. A new sketch folder names the real components it is drawn from, or says `none, everything is new`.
 
 ### The pick beside the page (U58)
 
@@ -62,21 +67,19 @@ A build from a picked sketch is not merged on words alone. In both sketch first 
 - `Changed since the pick:` what a person would notice, colour, line weight, size and density included, even when the sketch was `structure only`. A SPEC that asked for the change doesn't take it off this line.
 - `Rough walk:` only when the blind walk hit a dead end, was unsure twice or went back twice, with where it struggled. A task that got done in the end was still hard to do.
 
-Source: Canon's Graph view, whose thin grey lines had become thick blue ones. The owner replaced it within two hours of its merge.
-
 ### Show the bug first
 
-A bug is anything that is wrong now: a review comment, a failing walk, a "this looks off" from the user. In every lane, and while a PR is open, it is shown before it is fixed, and the fix has to flip that same proof. Give it a short name, and before the first edit run one of these as the only command on the line:
+A bug is anything that is wrong now: a review comment, a failing walk, a "this looks off" from the user. In every lane, and while a PR is open, it is shown before it is fixed, and the fix has to flip that same proof. Name it, and before the first edit run one of these as the only command on the line:
 
 - Logic: write the test that fails, then `~/.claude/atelier/guardrails/fix-proof.sh before <name> test <command>`.
 - Anything you can see: render the bad state, then `fix-proof.sh before <name> shot <the .png> <what is wrong>`. Pick the one shot that shows it best.
 - What only a reader can judge, such as a wrong word in a comment: `fix-proof.sh before <name> line <file> <the text>`. Never use it for something a test or a shot can show.
 
-After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one, because nothing that was right may break. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is not a bug and needs none of this.
+After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one, because nothing that was right may break. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is not a bug.
 
 ## The floor
 
-Every lane stands on the same floor, quick fixes included. A build isn't ready, and isn't called ready, until it holds.
+Every lane stands on the same floor, quick fixes included. No build is called ready until it holds.
 
 **Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests CI gates a merge on) and the production-mode build. If you can't find one, ask. With no answer and no reason, don't start.
 
@@ -107,13 +110,13 @@ Run the e2e against the production build where the host can. If it needs a serve
 
 ## The carry
 
-Some work has two halves in two lanes, such as a site page and the cms field that feeds it. Both halves go in one PR, so main never holds one without the other.
+Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR.
 
 Say it before you start: which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
-Every lane leaves what it learned, quick fixes included, because the cause of one bug is often the next one's too. The PR body carries a line under its lane:
+Every lane leaves what it learned, quick fixes included. The PR body carries a line under its lane:
 
 `Finding: a fixed bar hides the focused field on a phone. Instead: scroll the field into view when it takes focus.`
 
@@ -122,12 +125,12 @@ Every lane leaves what it learned, quick fixes included, because the cause of on
 - **The same words go in `docs/atelier-findings.md` in the host repo**, in the same PR, as `- <yyyy-mm-dd>, <lane>: <the words>`. Start the file from `~/.claude/atelier/templates/atelier-findings.md`. Commit it by name. The PR gate blocks a finding that isn't in the committed file, and the commit leaves the recorded tests good.
 - **The next build reads the file before it starts**, and names the lines that touch its work.
 - Delete a line when the code makes its trap impossible, in the PR that does it.
-- Every PR adds to this file, so the one owner rule below doesn't cover it. On a conflict, keep both sides.
+- Every PR adds to this file and to the status files, so the one owner rule below doesn't cover them. On a conflict, keep both sides.
 - **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as an approved trap, through the Atelier build thread, with a `Source:` tag. The owner's yes was the review, so nobody asks twice (U61). Findings nobody marked are not left behind (U59): every audit ends with one card that lists the findings Atelier doesn't have yet and asks the owner which to keep, one card per audit, never one per build. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one.
 
 ## What flipped
 
-A build also teaches the direction something. When a call that was made gets reversed (a pick, a layout, a rule, a scope), log it as one row:
+When a call that was made gets reversed (a pick, a layout, a rule, a scope), log it as one row:
 
 ```
 ## Reversals
@@ -139,21 +142,20 @@ A build also teaches the direction something. When a call that was made gets rev
 
 - **What flipped** names both sides, so the next build knows which one lost. **Caught at** says where (sketch, build, preview, review) and whether that was before or after the merge. **Cost** is time or rework, as near as you can tell, and `none` is an answer.
 - A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet.
-- It's a log, not blame. Write your own flipped recommendations down too.
-- The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match. With nothing flipped, leave the section out of the PR body.
+- Write your own flipped recommendations down too.
+- The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match.
 - **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or the line `Nothing flipped today.`
 
 ## What is owed
 
-A debt nobody owns doesn't get paid. Every line under `## Owed`, in a PR body and in a status file, holds one debt and ends with who owes it and where:
+Every line under `## Owed`, in a PR body and in a status file, holds one debt and ends with who owes it and where:
 
 `- "42 rows": the seeded table lands with the next ticket. Owner: Bernardo, this lane.`
 `- The quote's attribution becomes an inline field. Owner: the next cms build, cms lane.`
 
 - **The owner** is a person, a ticket or a named build. "Someone" and "TBD" are refused. If you don't know, ask.
 - **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, and always in a project that has no such parts.
-- **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight, so nobody has to remember to pass it on.
-- Two PRs that add lines to the same file will conflict. Keep both sides.
+- **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight.
 - **A proof tool's own failure is never owed by a person** (U56). When a walk stops at preflight, or a render or film was rate limited, the line is in `.atelier/tool-bugs.md` and goes to the Atelier build thread as an Atelier bug. It never becomes an Owed line asking the owner to check by hand.
 
 Two debts are owed by default, and the PR gate blocks a body that leaves one out. They don't hold the merge, they keep the green honest:
@@ -209,7 +211,6 @@ Stop as soon as you see it, before the next edit. Say which lane it is in, which
 The wrap command closes every lane, and takes the marker's `lane` from `.atelier/session.json`.
 
 - Quick fix: straight to the pull request. No critique, no verdicts, no learning proposals, so its `Finding:` line is the only place its lesson is kept. The status file changes only when something is owed.
-- Sketch first: no critique to post, so the verdict line covers the assumptions only.
-- Logic and heavy: all the steps.
+- The other lanes: all the steps.
 
 A marker with no lane is a build opened before lanes existed, or a diverge option. It runs everything the heavy setting runs.

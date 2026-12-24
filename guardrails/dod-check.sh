@@ -15,8 +15,7 @@
 # LANES. "lane" in session.json decides which of the requirements below a build owes:
 #   quick-fix            overflow (in shots it took), tests, lane
 #   logic                the same, plus assumptions and critique
-#   sketch-first         everything but critique
-#   sketch-first-heavy, no lane, or a lane this file doesn't know: everything
+#   sketch-first, sketch-first-heavy, no lane, or a lane this file doesn't know: everything
 #
 #   screenshots renders/<slug>/manifest.json with at least one .png beside it
 #   spacing      when the host has docs/atelier-host.md, every render manifest says it was
@@ -713,7 +712,6 @@ dod_missing() {
     case "$(dod_lane "$a")" in
         quick-fix) due_shots=0 due_log=0 due_critique=0 ;;
         logic) due_shots=0 ;;
-        sketch-first) due_critique=0 ;;
     esac
 
     for m in "$a"/renders/*/manifest.json; do

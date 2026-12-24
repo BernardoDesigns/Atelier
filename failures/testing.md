@@ -171,3 +171,19 @@ Shows up as: A test fails once, on a missing file or an odd size, and passes whe
 Instead: Give each run its own folder, wait for the movement to end before measuring, and rerun alone before you call it flaky.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F136
+Name: A result saved without its test
+Trap: A score is saved, but the question, expected answer and rule that made it stay in files that keep changing.
+Shows up as: An old result is explained with today's test, and a pass reads like a fail.
+Instead: Save the test with its result. For older ones, say the test wasn't kept.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved
+
+### F137
+Name: Two files a Mac sees as one
+Trap: A test makes two files in one folder whose names differ only by a capital letter.
+Shows up as: It passes on GitHub's Linux machines and fails on every Mac, because the second file overwrites the first.
+Instead: Give each its own folder, or a name that differs by more than case.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved
