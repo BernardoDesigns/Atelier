@@ -77,7 +77,7 @@ Planned changes that need a design before any rule or code. Each entry says what
 
 ## P3. Walk the house before a sketch is picked (U72)
 
-**Status:** built 2026-12-24 on the owner's word ("Once 259 is green build it", 00:20 ET), waiting on the Done when below. One thing differs from the design: the record's own check passes an older record with no walk, and a host's CI holds new sketch folders to it through `sketch-check.py --new`, so the rule bites on new work only. The first design said yes on 2026-12-24 00:13 ET. Not timed to any one host: Canon's front door is the worked example below, and the first real run can be whatever new surface comes next. Effort: S for the discipline and the template, S for the sketch check.
+**Status:** built 2026-12-24 on the owner's word ("Once 259 is green build it", 00:20 ET), waiting on the Done when below. One thing differs from the design: the record's own check passes an older record with no walk, and a host's CI holds new sketch folders to it through `sketch-check.py --new`, so the rule bites on new work only. The design itself was approved at 00:13 ET. Not timed to any one host: Canon's front door is the worked example below, and the first real run can be whatever new surface comes next. Effort: S for the discipline and the template, S for the sketch check.
 
 **Why.** Atelier inspects every room and never walks the house. Each piece gets its states: the SPEC's five (default, empty, least room, selected, shortest content), the gap test's questions, Rand's prompts on button states and long headlines, Eames's possible, meaningful and reachable check. Two questions are asked by nobody, and both come before the sketch, where an answer is cheapest:
 

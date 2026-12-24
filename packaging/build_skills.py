@@ -102,7 +102,7 @@ DISCIPLINES_SOURCE = (
     "- **A track before anything else.** Before any work starts, name the track you would take, Sketch or Build for real, "
     "and why, in one line, and wait, unless the message names it. Read `~/.claude/atelier/disciplines/tracks.md` first. "
     "A Sketch you run yourself: it only has to work, and it is hosted when the owner wants to share it.\n"
-    "- **Walk the house first.** Before any sketch, or a Sketch's code, walk the whole view or page: "
+    "- **Walk the house first.** Before any sketch or Sketch code: "
     "`~/.claude/atelier/disciplines/walk-the-house.md`.\n"
     "- **A sketch round before a SPEC.** When the work is something new that a person will look at, offer a sketch round "
     "in one line before any SPEC, and start it only on a yes, or straight away when the user asks for sketches. "
