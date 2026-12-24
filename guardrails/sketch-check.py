@@ -2,6 +2,7 @@
 """Checks the record a sketch round leaves in a host repo (N12).
 
     python3 -I -B sketch-check.py docs/sketches/<surface>      run from the host repo's root
+    python3 -I -B sketch-check.py --components docs/sketches/<surface>   only P47, for a host's CI (pr-files.sh)
 
 The shape is templates/sketch.md, beside kill-lines.md from parse-kill-lines.sh --sketch. It checks:
   - U49: who it is for and where they come from, "User:" (a real person and their situation, never
@@ -102,6 +103,46 @@ def user_problems(user, arrives):
     return bad
 
 
+def component_problems(names, lines):
+    """P47: what already exists comes from the real thing, state by state. The problems, and whether
+    a line could not be read at all, so nothing after it is worth saying."""
+    bad = []
+    named = [] if names == ALL_NEW else [c.strip() for c in names.split(",")]
+    shown = []
+    for line in lines:
+        if line.lstrip("- ") == ALL_NEW:
+            continue
+        m = EXISTING.fullmatch(line)
+        if not m:
+            return ['write existing UI as "- <name> | from: <path or link> | states: <..>": ' + line], True
+        shown.append(m.group(1))
+        where = "ok" if is_link(m.group(2)) else in_repo(m.group(2))
+        if where == "outside":
+            bad.append(f"{m.group(1)}: {m.group(2)} is outside the repo; name the component's path inside it, or an https link")
+        elif where == "missing":
+            bad.append(f"{m.group(1)}: nothing at {m.group(2)} (paths are read from the repo's root)")
+    bad += [f"{c} is a real component with no line under Existing UI: say where it came from (P47)"
+            for c in named if c not in shown]
+    bad += [f"{c} is under Existing UI but not in the Real components input" for c in shown if c not in named]
+    if not named and not lines:
+        bad.append('Existing UI is empty: write "' + ALL_NEW + '"')
+    return bad, False
+
+
+def components_only(folder):
+    """T45: the part a host's CI holds every new sketch to, whatever shape the rest of its record has."""
+    text = read(os.path.join(folder, "sketch.md"))
+    if text is None:
+        return ["cannot read " + os.path.join(folder, "sketch.md")]
+    names = re.findall(r"^- Real components: *(\S.*?) *$", text, re.M)
+    if len(names) != 1:
+        return ['no "- Real components:" line that names the real parts it is drawn from, or says "' + ALL_NEW + '"']
+    part = re.search(r"^## Existing UI *\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if part is None:
+        return ["no ## Existing UI section that says where each real component came from"]
+    return component_problems(names[0], [l.strip() for l in part.group(1).splitlines() if l.strip()])[0]
+
+
 def check(folder):
     text = read(os.path.join(folder, "sketch.md"))
     if text is None:
@@ -162,26 +203,10 @@ def check(folder):
     if inputs["Options"] != str(len(options)):
         bad.append(f"Inputs says {inputs['Options']} options, the Options section has {len(options)}")
 
-    # P47: what already exists comes from the real thing, state by state.
-    named = [] if inputs["Real components"] == ALL_NEW else [c.strip() for c in inputs["Real components"].split(",")]
-    shown = []
-    for line in body["Existing UI"]:
-        if line.lstrip("- ") == ALL_NEW:
-            continue
-        m = EXISTING.fullmatch(line)
-        if not m:
-            return bad + ['write existing UI as "- <name> | from: <path or link> | states: <..>": ' + line]
-        shown.append(m.group(1))
-        where = "ok" if is_link(m.group(2)) else in_repo(m.group(2))
-        if where == "outside":
-            bad.append(f"{m.group(1)}: {m.group(2)} is outside the repo; name the component's path inside it, or an https link")
-        elif where == "missing":
-            bad.append(f"{m.group(1)}: nothing at {m.group(2)} (paths are read from the repo's root)")
-    bad += [f"{c} is a real component with no line under Existing UI: say where it came from (P47)"
-            for c in named if c not in shown]
-    bad += [f"{c} is under Existing UI but not in the Real components input" for c in shown if c not in named]
-    if not named and not body["Existing UI"]:
-        bad.append('Existing UI is empty: write "' + ALL_NEW + '"')
+    more, stop = component_problems(inputs["Real components"], body["Existing UI"])
+    bad += more
+    if stop:
+        return bad
 
     kills = read(os.path.join(folder, "kill-lines.md"))
     kept = []
@@ -229,8 +254,16 @@ def check(folder):
 
 
 def main(argv):
+    if len(argv) == 3 and argv[1] == "--components":
+        problems = components_only(argv[2])
+        for p in problems:
+            print("sketch: " + p)
+        print('Accepts: a "- Real components:" line under ## Inputs, and one line for each under ## Existing UI: '
+              '"- <name> | from: <path or link> | states: <..>". With nothing real in it, both say: ' + ALL_NEW + "."
+              if problems else "sketch: ok")
+        return 1 if problems else 0
     if len(argv) != 2:
-        print("usage: sketch-check.py docs/sketches/<surface>")
+        print("usage: sketch-check.py docs/sketches/<surface> | --components docs/sketches/<surface>")
         print("Accepts: one folder, the sketch round's record, such as docs/sketches/edit-bar.")
         return 2
     problems = check(argv[1])

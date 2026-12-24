@@ -25,9 +25,15 @@ sketch first, heavy. The gate checks it against the build's marker.
 
 The Finding line is what this build ran into and what to do instead, or: none, and why. The
 same words have to be in the host's docs/atelier-findings.md, committed, or the gate blocks.
+
+Only when a locked file changed, one more line, read by the host's paperwork check (U70):
+    Locked files: engine/ | "yes, fix all of them" | 2026-12-23 13:13
 -->
 
 Lane: <quick fix, logic, sketch first, or sketch first, heavy>
+Steps run: <each step of the lane that ran, as disciplines/lanes.md names them. A quick fix leaves out these three lines>
+Steps not run: <none, or the rest. Why: the reason>
+Gap test: <n gaps, n answered>
 Finding: <what bit. Instead: what to do>
 
 ## Done when, proven

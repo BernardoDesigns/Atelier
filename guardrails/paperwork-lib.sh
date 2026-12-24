@@ -71,13 +71,20 @@ dod_floor_paper() { # <name> <what the line says>
 # however the work was done:
 #   Steps run: <step>, <step>
 #   Steps not run: <step>, <step>. Why: <three words or more>
+# U69: two of them are owed by every build, with or without the build command, so no reason of
+# Claude's own skips them. They stay on "Steps not run:" only beside one of these lines:
+#   Nothing built: <three words or more>          (a PR with only a sketch, a SPEC or other docs)
+#   Skipped on the owner's word: "<the owner's words>"
+# A gap test that ran says how it went, so its numbers can be compared:
+#   Gap test: <n> gaps, <n> answered              (or: Gap test: 0 gaps)
+DOD_STEPS_ALWAYS='gap test, Critic'
 DOD_STEPS_logic='SPEC, gap test, Builder, assumptions log, Critic'
-DOD_STEPS_sketch_first='SPEC, gap test, Builder, assumptions log, renders, sketch check'
+DOD_STEPS_sketch_first='SPEC, gap test, Builder, assumptions log, renders, sketch check, Critic'
 DOD_STEPS_sketch_first_heavy='SPEC, gap test, Builder, assumptions log, renders, walk, Critic'
 
 # Prints one line per problem with the two lines, for a lane as the Lane: line says it.
 dod_bad_steps() { # <lane words> <body>
-    local steps ran skipped why list step lines unnamed="" twice=""
+    local steps ran skipped why list step lines gaps unnamed="" twice="" owed=""
     case "$1" in
         logic) steps=$DOD_STEPS_logic ;;
         "sketch first") steps=$DOD_STEPS_sketch_first ;;
@@ -108,6 +115,32 @@ dod_bad_steps() { # <lane words> <body>
     case "$list" in ", ,"|", none,"|", nothing,") ;; *)
         [[ $why != *"<"*">"* ]] && [ "$(printf '%s\n' "$why" | wc -w)" -ge 3 ] || echo "- steps: 'Steps not run:' needs its reason. End it with: . Why: <three words or more>" ;;
     esac
+    while IFS= read -r step; do
+        case "$list" in *", $(printf '%s' "$step" | tr '[:upper:]' '[:lower:]'),"*) owed="$owed${owed:+ and }$step" ;; esac
+    done <<<"$(printf '%s\n' "$DOD_STEPS_ALWAYS" | sed 's/, /\
+/g')"
+    if [ -n "$owed" ] && ! dod_may_skip "$lines" "$ran"; then
+        echo "- steps: every build runs the gap test and the Critic, and this one skipped: $owed. Run what is missing. Or add: Nothing built: <three words or more>, when the PR holds only a sketch, a SPEC or other docs. Or add: Skipped on the owner's word: \"<their words>\""
+    fi
+    case "$ran" in *", gap test,"*)
+        gaps=$(printf '%s\n' "$lines" | sed -nE 's/^(- )?Gap test: ([0-9]+) gaps?, ([0-9]+) answered\.?[[:space:]]*$/\2 \3/p; s/^(- )?Gap test: 0 gaps\.?[[:space:]]*$/0 0/p' | head -n 1)
+        if [ -z "$gaps" ]; then
+            echo "- steps: the gap test ran, and nothing says how it went. Add: Gap test: <n> gaps, <n> answered   (or: Gap test: 0 gaps)"
+        elif [ "${gaps#* }" -gt "${gaps% *}" ]; then
+            echo "- steps: the 'Gap test:' line says more answers than gaps (${gaps% *} gaps, ${gaps#* } answered). Fix the count"
+        elif [ "${gaps% *}" -ne "${gaps#* }" ]; then
+            echo "- steps: the gap test has gaps nobody answered (${gaps% *} gaps, ${gaps#* } answered). The owner answers each one before the build"
+        fi ;;
+    esac
+}
+
+# Does the body say why the two steps every build owes were skipped? (U69)
+# "Nothing built:" can't stand beside a Builder that ran.
+dod_may_skip() { # <body> <", <steps that ran>,">
+    local why
+    why=$(_dod_trim "$(printf '%s\n' "$1" | sed -n 's/^Nothing built://p' | head -n 1)")
+    [[ $2 != *", builder,"* && $why != *"<"*">"* ]] && [ "$(printf '%s\n' "$why" | wc -w)" -ge 3 ] && return 0
+    printf '%s\n' "$1" | grep -Eq "^Skipped on the owner[’']s word: [\"“][^<>]*[^<>[:space:]\"”][^<>]*[\"”]\.?[[:space:]]*$"
 }
 
 # The paperwork every PR carries, going by the body's words alone. Sets PAPERWORK_MISSING to one

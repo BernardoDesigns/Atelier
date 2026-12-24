@@ -14,9 +14,9 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 
 - `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
 - `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (17)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (20)
-- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (21)
-- `failures/testing.md`: Storybook, Playwright, the render harness and test records (22)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (21)
+- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (22)
+- `failures/testing.md`: Storybook, Playwright, the render harness and test records (24)
 - `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (12)
 - `failures/design-system.md`: components, the direction, colours and tokens (7)
 - `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (24)
@@ -154,3 +154,7 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F131 Test runs that share a folder | testing | approved
 - F132 A short answer without its question | state-and-copy | approved
 - F133 A number the test mode can't produce | process | approved
+- F134 A part no picture is wide enough to show | layout-and-type | approved
+- F135 An explanation written for the usual result | state-and-copy | approved
+- F136 A result saved without its test | testing | approved
+- F137 Two files a Mac sees as one | testing | approved

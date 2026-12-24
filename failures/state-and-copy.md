@@ -169,3 +169,11 @@ Shows up as: "We changed it to 7 days" reaches the model with nothing saying wha
 Instead: Keep the question with the answer, hand the model both, and test with an answer that makes no sense alone.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F135
+Name: An explanation written for the usual result
+Trap: A page explains a score or a result in fixed sentences, written with one typical result in mind.
+Shows up as: An older or odder result gets a sentence that isn't true of it, such as "all good" beside a failure.
+Instead: Before you build it, run the sentences over every saved result and read each one beside its numbers.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

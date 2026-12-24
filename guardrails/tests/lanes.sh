@@ -72,7 +72,7 @@ all=$(owes "")
 owe() { local got; got=$(owes "$1"); expect "owes: $1 owes $2" "$([ "$got" = "$2" ]; echo $?)" "got $got"; }
 owe quick-fix "tests"
 owe logic "assumptions critique tests"
-expect "owes: sketch first owes renders and no critique" "$(got=$(owes sketch-first); grep -q screenshots <<<"$got" && grep -q assumptions <<<"$got" && grep -q tests <<<"$got" && ! grep -q critique <<<"$got"; echo $?)" "got $(owes sketch-first)"
+expect "owes: sketch first owes renders and a critique" "$(got=$(owes sketch-first); grep -q screenshots <<<"$got" && grep -q assumptions <<<"$got" && grep -q tests <<<"$got" && grep -q critique <<<"$got"; echo $?)" "got $(owes sketch-first)"
 expect "owes: heavy owes what a build with no lane owes" "$([ "$(owes sketch-first-heavy)" = "$all" ] && grep -q critique <<<"$all" && grep -q screenshots <<<"$all"; echo $?)" "got $(owes sketch-first-heavy), no lane: $all"
 expect "owes: a lane nobody knows owes everything" "$([ "$(owes tiny)" = "$all" ]; echo $?)" "got $(owes tiny)"
 
@@ -99,7 +99,7 @@ record() {
 LESSONS="Lessons: none to offer, nothing new came up"
 HC_OK=$'## Hand check\n\nRun first: Claude, 2026-12-19 20:10, in Bernardo\'s browser\nStart: signed out, in a fresh window\n1. [Tab A] Open the desk and close one rental with the save failing.\n2. [Tab A] See the rental still on the list.'
 HANDCHECK=$HC_OK
-STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none'
+STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none\nGap test: 2 gaps, 2 answered'
 pr() {
     local r lane=$1; shift; set -- "$STEPS" "$@"
     r=$(newrepo); mkdir -p "$r/.atelier"

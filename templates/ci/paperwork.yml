@@ -1,12 +1,14 @@
 # PR paperwork for this repo, written by Atelier's host CI kit
 # (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
-# --force to refresh it, rather than editing this file by hand.
+# --keep-checks to refresh it, rather than editing this file by hand.
 #
 # Every PR's description carries a Lane: line, which of that lane's steps ran
 # and which did not (a quick fix needs neither), a "## Owed" section where each
 # line names its owner (or the one line "none"), and a "## Floor" section.
 # .github/atelier/pr-paperwork.sh reads it, with the same reader Atelier's PR
-# gate uses.
+# gate uses. pr-files.sh beside it reads the files the PR changes: a locked one
+# needs the owner's yes in the description, and a new sketch folder names the
+# real components it is drawn from.
 #
 # It is its own workflow so that editing the description runs it again
 # without running the build again. "paperwork" is a second check to require,
@@ -31,10 +33,29 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the PR merged into its base, and that base to compare with
+      # The scripts run as the base branch has them, so a PR can't change the check that reads it.
+      # The first PR that brings them has no base copy, so its own are used.
+      - name: Take the check from the base branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          if git cat-file -e HEAD^1:.github/atelier/pr-files.sh 2>/dev/null; then
+            git archive HEAD^1 .github/atelier | tar -x -C "$RUNNER_TEMP/base"
+          else
+            mkdir -p "$RUNNER_TEMP/base/.github" && cp -R .github/atelier "$RUNNER_TEMP/base/.github/"
+          fi
       - name: The description carries Lane, Steps, Owed and Floor
         env:
           # Passed as an environment variable, never pasted into the script.
           BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
-          bash .github/atelier/pr-paperwork.sh "$RUNNER_TEMP/pr-body.md"
+          bash "$RUNNER_TEMP/base/.github/atelier/pr-paperwork.sh" "$RUNNER_TEMP/pr-body.md"
+      - name: Locked files have the owner's yes, new sketches name their real components
+        if: ${{ !cancelled() }}
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          bash "$RUNNER_TEMP/base/.github/atelier/pr-files.sh" "$RUNNER_TEMP/pr-body.md"

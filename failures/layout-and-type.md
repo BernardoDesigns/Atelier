@@ -160,3 +160,11 @@ Shows up as: Between the two widths the override is ignored. Pages set to be cen
 Instead: Change rules that depend on each other at one breakpoint. If two breakpoints leave a gap, give the gap a layout of its own and look at a shot inside it.
 Source: wrap:2026-12-22 (my generalisation)
 Status: approved
+
+### F134
+Name: A part no picture is wide enough to show
+Trap: Something on the page only appears on a window wider than the widest picture anyone takes.
+Shows up as: Every shot passes, and the first person to see the part is whoever opens the page on a big screen.
+Instead: Look at the `wide` shots, which the render adds when the page's CSS or code says it changes further out. A part placed by a measured width gives no such sign, so say its width in the SPEC and open it there by hand.
+Source: wrap:2026-12-23 (my generalisation)
+Status: approved

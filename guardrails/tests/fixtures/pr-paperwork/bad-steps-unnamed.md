@@ -1,7 +1,7 @@
 Tidy the header summary
 
 Lane: sketch first. The header summary and its two controls.
-Steps run: SPEC, Builder, renders, sketch check
+Steps run: SPEC, Builder, renders, sketch check, Critic
 Steps not run: gap test. Why: the change was small.
 
 Merge danger: two-way door. One component, no data change.

@@ -5,7 +5,7 @@
 //   "baseUrl": "<baseUrl>",
 //   "generatedAt": "<ISO time>",
 //   "shots": [
-//     { "state": "<slugged state>", "theme": "light|dark", "bp": "sm|tablet|md|lg",
+//     { "state": "<slugged state>", "theme": "light|dark", "bp": "sm|tablet|md|lg|wide",
 //       "path": "<state>.<theme>.<bp>.png",   // relative to the manifest's folder
 //       "status": "ok|missing|error",
 //       "error": "<reason, only when status is not ok>",

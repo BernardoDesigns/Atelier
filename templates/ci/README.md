@@ -43,8 +43,10 @@ git add .github/workflows/checks.yml .github/workflows/paperwork.yml .github/wor
 
 Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
 if the default branch isn't `main`, `--force` to overwrite an existing
-`checks.yml`. Re-run it with `--force` after adding or removing a script, and
-after an Atelier update, to pick up the PR paperwork check as it stands.
+`checks.yml`. After an Atelier update, re-run it with `--keep-checks`: that
+refreshes the PR paperwork and nightly files and leaves `checks.yml` alone, with
+whatever you tuned in it. After adding or removing a script, re-run it with
+`--force`, which rewrites `checks.yml` too, so put your own changes back.
 
 No checks on the first PR of a brand-new repo? GitHub sometimes misses a PR
 opened right after the repo was created. Close and reopen the PR.
@@ -106,7 +108,10 @@ when one of four things is missing:
 - a `Lane:` line: `quick fix`, `logic`, `sketch first` or `sketch first, heavy`
 - in every lane but `quick fix`, a `Steps run:` line and a `Steps not run:
   <steps>. Why: <reason>` line that name each of the lane's steps once between
-  them (U66), so a skipped step shows whoever opened the PR
+  them (U66), so a skipped step shows whoever opened the PR. The gap test and
+  the Critic can't be skipped (U69) without a `Nothing built: <reason>` line or
+  `Skipped on the owner's word: "<their words>"`, and a gap test that ran says
+  `Gap test: <n> gaps, <n> answered`
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or
@@ -117,11 +122,31 @@ PR. This check asks on GitHub, for every PR, whoever opened it and from
 wherever, so a PR opened by hand or from another tool can't skip them. A
 refusal lists what is missing and ends with one `Accepts:` line.
 
-The installer copies two scripts into `.github/atelier/`:
-`pr-paperwork.sh` and `paperwork-lib.sh`, straight from Atelier's
-`guardrails/`. They are the same reader the PR gate uses, so the two can't
+Then it reads the files the PR changes (U70), with `pr-files.sh`, so it doesn't
+matter whether they were edited by hand, by Claude or by a script:
+
+- A locked file, one under a rule in the base branch's
+  `.claude/lane-rules.json`, or that file and this check's own, needs the owner's yes on a
+  line that names the rule: `Locked files: <rule, rule> | "<their words>" |
+  <yyyy-mm-dd hh:mm>`. A repo with no such file has no locks here.
+- A new folder under `docs/sketches/` names the real components it is drawn
+  from, with where each came from, or says `none, everything is new`. Older
+  sketches are left alone.
+- `Nothing built:` is refused on a PR that changes code.
+
+Both scripts run as the base branch has them, so a PR can't rewrite the check
+that reads it. A new version counts from the PR after the one that brings it.
+
+It can't stop a PR that edits `paperwork.yml` itself, though that shows as a
+locked file until it does. It can't tell whether the quoted words were really said, or whether a component
+a sketch names was used or redrawn.
+
+The installer copies five scripts into `.github/atelier/`:
+`pr-paperwork.sh`, `paperwork-lib.sh`, `pr-files.sh`, `lane-lib.sh` and
+`sketch-check.py`, straight from Atelier's
+`guardrails/`. They are the same readers the PR gate and the sketch round use, so the two can't
 disagree about what an Owed line or a Floor line is. Don't edit the copies.
-Re-run the installer with `--force` to refresh them.
+Re-run the installer with `--keep-checks` to refresh them.
 
 It is its own workflow so that editing the description runs it again, in a few
 seconds, without running the build again. That makes "paperwork" a second
