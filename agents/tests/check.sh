@@ -2688,6 +2688,11 @@ check "models: /build picks the Builder's model from models.md before the build 
   bash -c 'grep -Fq "Pick the Builder'"'"'s model as \`~/.claude/atelier/disciplines/models.md\` says" "$1" && grep -Fq "the lane, the models, the verdict" "$1"' _ "$BUILD"
 check "models: models.md holds the three picks, the owner's standing line, its sources and the date it was checked" \
   bash -c 'for w in "**\`fable\`**" "**\`sonnet\`**" "**\`opus\`**" "Builder model: fable for " "code.claude.com/docs/en/model-config"; do grep -Fq -- "$w" "$1" || exit 1; done; grep -Eq "^Checked against Anthropic.s pages: 20[0-9]{2}-[0-9]{2}-[0-9]{2}$" "$1"' _ "$MODELS"
+PIECES="$ROOT/disciplines/pieces.md"
+check "pieces: /build and models.md point at pieces.md, and it is one Critic on the whole, one Builder at a time" \
+  bash -c 'grep -Fq "piece by piece as \`~/.claude/atelier/disciplines/pieces.md\` says" "$1" && grep -Fq "disciplines/pieces.md" "$2" && grep -Fq "Run one Critic, on the finished whole, never on a piece" "$3" && grep -Fq "in order, one at a time" "$3"' _ "$BUILD" "$MODELS" "$PIECES"
+check "pieces: the prompts /build sends are the ones the Builder is told to look for" \
+  bash -c 'grep -Fq "\`Piece <n> of <total>: <SPEC path>. Read" "$1" && grep -Fq "\`Join: <SPEC path>.\`" "$1" && grep -Fq "## If your prompt starts with \`Piece\`" "$1" && grep -Fq "## If your prompt starts with \`Join\`" "$1"' _ "$PIECES"
 check "models: every agent and command names a model by alias, so a new release arrives by itself" aliases_only
 
 LANES="${LANES:-$ROOT/disciplines/lanes.md}"
