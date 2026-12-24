@@ -20,7 +20,8 @@ PARSER = os.path.join(HERE, "parse-kill-lines.sh")
 PNG = b"\x89PNG\r\n\x1a\n" + b"fixture"
 ROUNDS = {"edit-bar": (["opt-1", "opt-2", "opt-3"], ["pick-draft.png", "pick-failed.png"]),
           "card-hover": (["opt-1", "opt-2"], ["pick.png"]),
-          "promoted": (["opt-1"], ["pick-phone.png", "pick-desktop.png"])}
+          "promoted": (["opt-1"], ["pick-phone.png", "pick-desktop.png"]),
+          "front-door": (["opt-1", "opt-2"], ["arrive.png", "first.png", "broken.png"])}
 fails = total = 0
 
 
@@ -226,6 +227,56 @@ with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
            text.startswith("Sketch: edit-bar\nRun: 2026-12-16\n- opt-1 | kept\n") and "exit gets lost inside the menu" in text, text)
     again = parse(host, EDIT, ids)
     report("kill lines: a second round never overwrites the first", again.returncode == 2 and "refusing to overwrite" in again.stderr, again.stderr)
+
+# U72: the walk. Life's six stops and Jobs, between Inputs and Options; older records (above) still pass.
+DOOR = "front-door"
+LIFE_BAD = [
+    ("a dead end", swap("next: ask | feels: it worked", "next: nothing | feels: it worked"), "First is a dead end"),
+    ("a stop left out", swap("- Empty: same as Arrive\n", ""), "the six stops once each"),
+    ("stops out of order", lambda f: (swap("- Empty: same as Arrive\n", "")(f), swap("Hardest:", "- Empty: same as Arrive\nHardest:")(f)),
+     "the six stops once each"),
+    ("a stop with no feeling", swap(" | feels: in control", ""), "write a stop as"),
+    ("Arrive that does not happen", swap("- Arrive: an empty room, one drop zone, one line on what the demo does | next: drop or pick files | feels: invited, not tested",
+                                          "- Arrive | does not happen: nobody ever arrives here"), "Arrive always happens"),
+    ("a stop skipped with no reason", swap("the demo forgets on purpose", "forgets"), "three words or more"),
+    ("no Hardest line", swap("Hardest: Broken, because the honest no-answer is the product\n", ""), 'one "Hardest:'),
+    ("a Hardest stop that does not happen", swap("Hardest: Broken", "Hardest: Return"), "Hardest names Return"),
+    ("a part with no never", swap(" | never: hide the files already in", ""), "write a part as"),
+    ("an empty Jobs", swap("- Drop zone | job: take files in | also on: the files list as add more, designed later | never: hide the files already in\n"
+                           "- Ask box | job: take a question | also on: this view only | never: wake before there is something to ask about\n", ""), "Jobs is empty"),
+    ("a stop with no still", swap("- Shot: first.png | stop: First\n", ""), "First happens and has no still"),
+    ("Life after Options", lambda f: (swap("## Life", "## Later")(f)), "the sections must be"),
+]
+code, lines = run(DOOR)
+report("sketch-check: U72: a walked round passes", code == 0 and lines == ["sketch: ok"], str(lines))
+for name, edit, want in LIFE_BAD:
+    code, lines = run(DOOR, edit)
+    report("sketch-check: U72: " + name + " fails for that alone", alone(code, lines, want), str(lines))
+code, lines = run(DOOR, swap("Faked: Crowded |", "Faked: the list |"))
+report("sketch-check: U72: a faked stop with no stop name fails", code == 1 and "write a faked stop as" in lines[0], str(lines))
+code, lines = run(DOOR, swap("- Drop zone | job: take files in | also on: the files list as add more, designed later | never: hide the files already in\n"
+                             "- Ask box | job: take a question | also on: this view only | never: wake before there is something to ask about\n",
+                             "none, no new parts\n"))
+report("sketch-check: U72: a round with no new parts says so and passes", code == 0, str(lines))
+
+
+def new_mode(surface, edit=None):
+    with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
+        folder = os.path.join(host, "docs", "sketches", surface)
+        shutil.copytree(os.path.join(HERE, "fixtures", "sketch", surface), folder)
+        if edit:
+            edit(folder)
+        out = subprocess.run([sys.executable, "-I", "-B", CHECKER, "--new", f"docs/sketches/{surface}"],
+                             cwd=host, capture_output=True, text=True)
+        return out.returncode, (out.stdout + out.stderr).strip().splitlines()
+
+
+code, lines = new_mode(DOOR)
+report("sketch-check --new: a walked sketch passes", code == 0 and lines == ["sketch: ok"], str(lines))
+code, lines = new_mode(HOVER)
+report("sketch-check --new: a new sketch that never walked is refused", code == 1 and "no ## Life and ## Jobs" in lines[0], str(lines))
+code, lines = new_mode(DOOR, swap("next: ask | feels: it worked", "next: none | feels: it worked"))
+report("sketch-check --new: a dead end is refused", code == 1 and "First is a dead end" in lines[0], str(lines))
 
 print(f"{total - fails} of {total} passed")
 sys.exit(1 if fails else 0)

@@ -1,0 +1,2 @@
+keep opt-1
+kill opt-2: the asleep box reads as broken

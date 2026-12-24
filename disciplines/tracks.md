@@ -7,7 +7,7 @@ Before any work starts, it goes down one of two tracks. The track says what the 
 | Sketch | Finding out whether an idea is worth building | Something that works well enough to try and share. Its code only has to work | Off main: an artifact, a preview link, or a hosted project of its own |
 | Build for real | An idea that already won, or a change to something people use | Production-grade work, through `/build` and its lanes | A PR into the host's main |
 
-Most work starts as a Sketch. Source: the holiday card on 2026-12-22 went from a photo of a pen drawing to a working card in about 8 minutes and was live the same morning, with no SPEC, Critic or PR. The owner, 2026-12-23: "I imagine 90% of the work will be this way, and once an idea is validated, then we build it for real."
+Most work starts as a Sketch. Source: the holiday card on 2026-12-22 went from a pen drawing to a live card in about 8 minutes, with no SPEC, Critic or PR. The owner, 2026-12-23: "I imagine 90% of the work will be this way, and once an idea is validated, then we build it for real."
 
 ## Which track
 
@@ -20,25 +20,26 @@ Most work starts as a Sketch. Source: the holiday card on 2026-12-22 went from a
 ## The Sketch track
 
 - **Who.** Eames or Rand makes it, in their own voice, in this session. There is no SPEC, no Builder, no Critic, no walk, no session marker and no PR.
-- **What it starts from.** Anything: the owner's words, a photo of a pen drawing, a Figma frame. A messy start only sets the direction, as `skills/figma-seam` says.
+- **What it starts from.** Anything: the owner's words, a pen drawing, a Figma frame. A messy start only sets the direction, as `skills/figma-seam` says.
 - **The hard rule still holds.** UI that already exists is never redrawn by hand (`sketch-round.md`). A Sketch on an existing product uses the real components.
-- **Code.** It only has to work. Shortcuts are expected. Name the ones that matter in the hand-over, one `Faked:` line each, such as `Faked: the sleigh flies one fixed path`, so nobody mistakes them later.
-- **Its small floor.** Before it is shown, it opens with nothing red in the console and works at a phone width (390) and a desktop width (1280). The hand-over ends with one `Could not test:` line, in the floor's words. Nothing else is required.
+- **Code.** It only has to work; shortcuts are expected. Name the ones that matter in the hand-over, one `Faked:` line each, such as `Faked: the sleigh flies one fixed path`, so nobody mistakes them later.
+- **The walk.** Before any code, walk the house (`walk-the-house.md`); its blocks head the hand-over.
+- **Its small floor.** Before it is shown, it opens empty with nothing red in the console and works at a phone width (390) and a desktop width (1280). The hand-over ends with one `Could not test:` line, in the floor's words. Nothing else is required.
 - **Several at once.** A sketch round (`sketch-round.md`) is the Sketch track with two or more options side by side. One working sketch is the same track with one.
 
 ### Hosting a Sketch
 
-When the owner wants to share a Sketch, host it. Hosting is part of the track, not a step toward production.
+When the owner wants to share a Sketch, host it. Hosting is part of the track, not a step to production.
 
-- A Sketch with no host project gets a hosted project of its own, named for the Sketch, deployed from its files. A private artifact is enough when only the owner needs it.
+- A Sketch with no host project gets a hosted project of its own, named for it, deployed from its files. A private artifact is enough when only the owner needs it.
 - A Sketch for an existing product goes on a branch named `sketch/<name>`, shared by its preview link. That branch never merges.
 - Never the host's production address, and never the host's main.
-- It may go public as its own thing, as the holiday card did. Ask before the first public link, because a link can be copied and cached.
-- A hosted Sketch reads no real user data and writes nowhere anyone keeps content.
+- It may go public, as the holiday card did. Ask before the first public link: a link can be copied and cached.
+- A hosted Sketch reads no real user data and writes nowhere content is kept.
 
 ### When it is validated
 
-The owner looks first, and other people may try it after, on the owner's word. A Sketch is validated only when the owner says so. A passing test or another person's yes is not that.
+The owner looks first; others try it after, on the owner's word. A Sketch is validated only when the owner says so. A passing test or another person's yes is not that.
 
 ## How a Sketch ends
 

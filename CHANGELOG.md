@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Every build but a quick fix goes through the gap test and the Critic, and GitHub checks for both. A locked file needs the owner's yes on the PR, however it was edited. A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling.
+Every build but a quick fix goes through the gap test and the Critic, and GitHub checks for both. A locked file needs the owner's yes on the PR, however it was edited. A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling. Before a sketch is drawn, Eames or Rand walks the whole view: six stops from arrival to its worst day, each with a next step and a feeling, and one line per new part saying its job, where else it lives and what it must never do.
 
 Model change: the Builder moved from Sonnet 5.6 to a pick per build, Opus 5.6 by default (U73). The benchmark rerun is owed before the tag.
 
@@ -23,6 +23,7 @@ Still owed: none of this has run in a real build. The gap test's first run is th
 | Reading the changed files on GitHub (U70) | The lane guard, which sees only Claude's own edit tools | read back over Canon PRs 99 to 106 on their real merge commits: it names all three that changed a locked file (101, 102, 104) and both that brought a sketch with no real components named (103, 106), and passes the other three. Not tested in a real build | Under a second per PR |
 | The contract check on shared components (U65) | C71, and the Critic reading the diff | read back over 45 merged changes in Canon and the portfolio, it stopped 1, a prop that really went, and nothing else. All 167 props removed on purpose were seen, or still reached the component through another type. Not tested in a real build | 2 to 6 seconds per PR |
 | Picking the Builder's model per build (U73) | One model for every build, Sonnet until now | not tested in a real build. It wins if the `Models:` lines show fewer Critic passes on Opus and Fable builds than Sonnet needed | Opus costs twice what Sonnet does per token, and Fable twice what Opus does |
+| Walking the house before a sketch (U72) | The `Arrives from:` frame and the SPEC's five states per piece | not tested. It wins if view-level state findings after the pick drop, and the hardest-stop frame changes or confirms a pick at least once in the first three runs | About 5 minutes of the owner's time per new view, and one more frame per option |
 | The size budget and the shouting lint (U65) | Trim a file by hand when it feels long | not tested over time. The first trims took `critic.md` from 39,158 to 30,597 bytes and `spec-writing.md` from 42,882 to 32,808 | Under a second per run |
 
 ### Added
