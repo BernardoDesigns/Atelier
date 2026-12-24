@@ -5,26 +5,28 @@ import { renderMotion, cleanupTmp } from './helpers.mjs';
 
 test.afterAll(cleanupTmp);
 
-test('a state that changes past 1280 gets one wide shot per theme, and one with only more room does not', async () => {
-  const { res, manifest, file } = await renderMotion('wide', [
-    { state: 'css', url: '/css.html' },
-    { state: 'script', url: '/script.html' },
-    { state: 'room', url: '/room.html' },
-  ], { fixtureDir: 'wide' });
+// One page a test: a page is 8 to 10 shots, and three in one test ran past the time limit on GitHub.
+test('a part shown from 1500 in the CSS gets a wide shot per theme, at 1500', async () => {
+  const { res, manifest, file } = await renderMotion('wide-css', [{ state: 'css', url: '/css.html' }], { fixtureDir: 'wide' });
   expect(res.code, res.stdout + res.stderr).toBe(0);
   const wide = manifest.shots.filter((s) => s.bp === 'wide');
-  expect(wide.map((s) => `${s.state} ${s.theme} ${s.status}`).sort())
-    .toEqual(['css dark ok', 'css light ok', 'script dark ok', 'script light ok']);
-  expect(manifest.shots).toHaveLength(3 * 8 + 4);
-  // As wide as the furthest change asks for, so the 1500px one shows too.
+  expect(wide.map((s) => `${s.theme} ${s.status}`).sort()).toEqual(['dark ok', 'light ok']);
+  expect(manifest.shots).toHaveLength(10);
+  // As wide as the furthest change asks for.
   expect((await file('css.light.wide.png')).readUInt32BE(16)).toBe(1500);
 });
 
-test('a change just past 1280 is shot at 1440, a common laptop', async () => {
-  const { res, manifest, file } = await renderMotion('wide-least', [{ state: 'script', url: '/script.html' }], { fixtureDir: 'wide' });
+test('a change just past 1280 in the code is shot at 1440, a common laptop', async () => {
+  const { res, manifest, file } = await renderMotion('wide-script', [{ state: 'script', url: '/script.html' }], { fixtureDir: 'wide' });
   expect(res.code, res.stdout + res.stderr).toBe(0);
   expect(manifest.shots.filter((s) => s.bp === 'wide')).toHaveLength(2);
   expect((await file('script.light.wide.png')).readUInt32BE(16)).toBe(1440);
+});
+
+test('a page that only gets more room has no wide shot', async () => {
+  const { res, manifest } = await renderMotion('wide-room', [{ state: 'room', url: '/room.html' }], { fixtureDir: 'wide' });
+  expect(res.code, res.stdout + res.stderr).toBe(0);
+  expect(manifest.shots).toHaveLength(8);
 });
 
 // The ways a page can say it changes past 1280, and the ones that are left alone.
