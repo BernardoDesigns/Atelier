@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Every build but a quick fix goes through the gap test and the Critic, and GitHub checks for both. A locked file needs the owner's yes on the PR, however it was edited. A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling. Before a sketch is drawn, Eames or Rand walks the whole view: six stops from arrival to its worst day, each with a next step and a feeling, and one line per new part saying its job, where else it lives and what it must never do.
 
-Model change: the Builder moved from Sonnet 5.6 to a pick per build, Opus 5.6 by default (U73). The benchmark rerun is owed before the tag.
+Model change: the Builder moved from Sonnet 5.6 to a pick per build, Opus 5.6 by default (U73); reran ticket 04: the Sonnet build and the Opus build both pass today's Critic on the first pass, with six minor findings each.
+
+- The Opus build fixed two things the Sonnet build got wrong on a phone. The item's name and its Retire button stay in view together, and a retired item stays retired after paging. It is 330 source lines against 299, with every test green and no serious axe violation.
+- It cost more: twice the price per token, and it ran seven render loops where its instructions stop at three.
+- The Critic scored the same as on 2026-12-22, 1 of 2 and 2 of 2 planted defects with no noise, so the trim of `critic.md` (U65) lost nothing on this ticket.
+- One thing to watch: on 2026-12-22 the Critic called the Sonnet build's cut-off "Retired" badge major and sent the build back. Today, on the same build, it called it minor and passed it. That is one run each, so it may be chance or the trimmed file.
+- No agent or skill file was changed for the new model. Not tested: Fable as the Builder, and the other four tickets. The agent prompts were handed to general agents, as before, so the guardrail hooks were not in play.
 
 Still owed: none of this has run in a real build. The gap test's first run is the rebuild of a promoted Sketch or the next sketch first build. Its baseline is missing too: the assumptions logs of Canon's last five builds are not in its repo, so their counts have to come from the owner's Mac.
 
