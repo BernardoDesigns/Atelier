@@ -3,6 +3,8 @@ Tidy the header summary
 Lane: sketch first. The header summary and its two controls.
 Steps run: SPEC, Builder, assumptions log, renders, sketch check, Critic
 Steps not run: gap test
+Assumptions: 1 logged
+- A1: the summary closes on Escape
 
 Merge danger: two-way door. One component, no data change.
 How to undo: revert the merge commit.

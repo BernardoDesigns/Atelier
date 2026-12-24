@@ -191,3 +191,19 @@ Shows up as: The piece is half built when the number turns out to need paid runs
 Instead: Before the SPEC promises a number, produce it once by hand in the mode it names, and put the cost in the SPEC when that mode can't.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F139
+Name: A spending limit checked but not reserved
+Trap: Each paid call checks today's total first and adds its own cost after.
+Shows up as: Ten calls that start together all pass the check, and the day ends far over the limit.
+Instead: Reserve the worst case before each call and give back what wasn't used. Test with calls that start together, just under the limit.
+Source: wrap:2026-12-24 (my generalisation)
+Status: approved
+
+### F140
+Name: The last fix nobody read
+Trap: A review says revise on its last pass, the fix goes in with a test, and the PR goes up.
+Shows up as: The only code no second reader saw is the code written to fix a fault.
+Instead: Give a fresh Critic only that fix and the finding it answers. When it isn't read, say so in the PR.
+Source: wrap:2026-12-24 (my generalisation)
+Status: approved

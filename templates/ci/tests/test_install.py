@@ -377,7 +377,7 @@ def paperwork(body):
 
 
 for body in ("full", "full-owed-none", "full-claudes-call", "full-steps-skipped",
-             "full-steps-nothing-built", "full-steps-owners-word"):
+             "full-steps-nothing-built", "full-steps-owners-word", "full-assumptions-stack"):
     code, out = paperwork(body)
     check("paperwork: %s passes" % body, code == 0 and "paperwork: ok" in out, out)
 for body, want in [("bad-steps-missing", "- steps: nothing says which of this lane's steps ran"),
@@ -388,6 +388,8 @@ for body, want in [("bad-steps-missing", "- steps: nothing says which of this la
                    ("bad-steps-nothing-built-builder", "this one skipped: gap test and Critic."),
                    ("bad-steps-no-gap-count", "nothing says how it went"),
                    ("bad-steps-gap-open", "gaps nobody answered (3 gaps, 2 answered)"),
+                   ("bad-assumptions-missing", "- assumptions: the log ran, and it is gone once this machine is."),
+                   ("bad-assumptions-count", "- assumptions: the line says 3 logged, and the body lists 1."),
                    ("bad-no-lane", "- lane: no line that names the lane"),
                    ("bad-no-owed", "- owed: no '## Owed' section"),
                    ("bad-owed-empty", "- owed: '## Owed' is empty"),

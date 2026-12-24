@@ -111,7 +111,9 @@ when one of four things is missing:
   them (U66), so a skipped step shows whoever opened the PR. The gap test and
   the Critic can't be skipped (U69) without a `Nothing built: <reason>` line or
   `Skipped on the owner's word: "<their words>"`, and a gap test that ran says
-  `Gap test: <n> gaps, <n> answered`
+  `Gap test: <n> gaps, <n> answered`. A log of guesses that ran is in the body
+  too (U76): `Assumptions: <n> logged`, then `- A1: <the choice>` for each, or
+  `Assumptions: <n> logged, listed in #<PR>` in a stack
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or

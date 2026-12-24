@@ -158,3 +158,6 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F135 An explanation written for the usual result | state-and-copy | approved
 - F136 A result saved without its test | testing | approved
 - F137 Two files a Mac sees as one | testing | approved
+- F138 Hidden text read as if it counted | environment | approved
+- F139 A spending limit checked but not reserved | process | approved
+- F140 The last fix nobody read | process | approved
