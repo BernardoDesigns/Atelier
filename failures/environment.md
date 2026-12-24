@@ -97,3 +97,11 @@ Shows up as: React throws the page away and draws it again on every load, with e
 Instead: Draw the menu only while it is open, read the running app's console on each new page, and test that the server's HTML has no menu in it.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F138
+Name: Hidden text read as if it counted
+Trap: A file a person hands over is turned into plain text for a model or a search.
+Shows up as: Struck-out, commented or hidden words come out like any others, and an old or planted rule is quoted as a real one.
+Instead: Leave out what a reader can't see (deleted text, `hidden`, `display: none`), and test with a file that has each.
+Source: wrap:2026-12-24 (my generalisation)
+Status: approved

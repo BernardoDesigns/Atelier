@@ -2,6 +2,8 @@ Lane: logic
 Steps run: SPEC, gap test, Builder, assumptions log, Critic
 Steps not run: none
 Gap test: 2 gaps, 2 answered
+Assumptions: 1 logged
+- A1: the summary closes on Escape
 
 ## Owed
 

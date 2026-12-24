@@ -1,6 +1,6 @@
 # Lanes
 
-Every build runs in one of three lanes. The lane says how much ceremony the work gets. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
+A build's lane says how much ceremony the work gets. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
 
 Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/atelier/disciplines/tracks.md` (U64).
 
@@ -54,7 +54,7 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 `Steps not run: Builder, assumptions log. Why: built directly in one session`
 `Gap test: 3 gaps, 3 answered`
 
-All ran: `Steps not run: none`.
+All ran: `Steps not run: none`. The log goes in the body (U76): `Assumptions: 1 logged`, then `- A1: <choice>`.
 
 **Two are never skipped (U69):** the gap test and the Critic, also when a session builds directly. A fresh agent each, given `gap-test.md` and `agents/critic.md`. The check refuses a PR without them, unless it says `Nothing built: <reason>` (only a sketch, a SPEC or docs) or `Skipped on the owner's word: "<their words>"`.
 
@@ -62,7 +62,7 @@ All ran: `Steps not run: none`.
 
 ### The pick beside the page (U58)
 
-A build from a picked sketch is not merged on words alone. In both sketch first lanes, once the last pass is committed, run `~/.claude/atelier/guardrails/sketch-pair.sh make <sketch folder> <still> <render png>`, show the owner both pictures, and commit `built.png`. The PR body carries them under `## Sketch beside build`, printed by `sketch-pair.sh show <commit>`, with two lines:
+In both sketch first lanes, once the last pass is committed, run `~/.claude/atelier/guardrails/sketch-pair.sh make <sketch folder> <still> <render png>`, show the owner both pictures, and commit `built.png`. The PR body carries them under `## Sketch beside build`, printed by `sketch-pair.sh show <commit>`, with two lines:
 
 - `Changed since the pick:` what a person would notice, colour, line weight, size and density included, even when the sketch was `structure only`. A SPEC that asked for the change doesn't take it off this line.
 - `Rough walk:` only when the blind walk hit a dead end, was unsure twice or went back twice, with where it struggled. A task that got done in the end was still hard to do.

@@ -99,7 +99,7 @@ record() {
 LESSONS="Lessons: none to offer, nothing new came up"
 HC_OK=$'## Hand check\n\nRun first: Claude, 2026-12-19 20:10, in Bernardo\'s browser\nStart: signed out, in a fresh window\n1. [Tab A] Open the desk and close one rental with the save failing.\n2. [Tab A] See the rental still on the list.'
 HANDCHECK=$HC_OK
-STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none\nGap test: 2 gaps, 2 answered'
+STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none\nGap test: 2 gaps, 2 answered\nAssumptions: 0 logged'
 pr() {
     local r lane=$1; shift; set -- "$STEPS" "$@"
     r=$(newrepo); mkdir -p "$r/.atelier"

@@ -35,6 +35,8 @@ Still owed: none of this has run in a real build. The gap test's first run is th
 
 ### Added
 
+- The log of guesses goes in the PR (U76, from Canon's sixth audit). A build writes down each choice the SPEC didn't make, in a file git ignores. Canon builds in the cloud now, so that file goes when the machine does: eight PRs in a row said the log ran, and not one guess could be read or counted afterwards. A PR whose log ran now says `Assumptions: <n> logged` and lists each one, or names the PR of its stack that does. The PR gate and the host's paperwork check both refuse it otherwise.
+- Three traps from Canon's sixth audit, F138 to F140 (U77): hidden text read as if it counted, a spending limit that calls starting together walk past, and the last fix nobody read.
 - A confirmation the person can't read is never a minor finding (U75, the owner's pick on 2026-12-24). When the only visible sign that an action worked is missing, cut off or misleading at a supported width, the Critic calls it major at least and the build goes back, even with no criterion for it. From the benchmark: a "Retired" badge cut to "Retire" was seen in every run and rated major in only one of seven that day.
   - Tried on that build three times: major all three. On the Opus build it was major once in one run, for a confirmation line that sits under the whole table on a phone. So the Opus build, which passed the Critic before this rule, would now go back for a second pass.
   - `agents/critic.md` stays under its size ceiling: four sentences went, a source note and three that repeated their neighbours.

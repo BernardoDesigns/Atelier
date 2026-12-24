@@ -77,6 +77,10 @@ dod_floor_paper() { # <name> <what the line says>
 #   Skipped on the owner's word: "<the owner's words>"
 # A gap test that ran says how it went, so its numbers can be compared:
 #   Gap test: <n> gaps, <n> answered              (or: Gap test: 0 gaps)
+# U76: the log of guesses lives in .atelier/, which git ignores, so it goes with the machine that
+# built it. A PR whose log ran says how long it is and lists it, or names the PR of the stack that does:
+#   Assumptions: <n> logged                       (then one line each: - A1: <the choice>)
+#   Assumptions: <n> logged, listed in #<PR>
 DOD_STEPS_ALWAYS='gap test, Critic'
 DOD_STEPS_logic='SPEC, gap test, Builder, assumptions log, Critic'
 DOD_STEPS_sketch_first='SPEC, gap test, Builder, assumptions log, renders, sketch check, Critic'
@@ -132,6 +136,21 @@ dod_bad_steps() { # <lane words> <body>
             echo "- steps: the gap test has gaps nobody answered (${gaps% *} gaps, ${gaps#* } answered). The owner answers each one before the build"
         fi ;;
     esac
+    case "$ran" in *", assumptions log,"*) dod_bad_assumptions "$lines" ;; esac
+}
+
+# U76: prints one line when the log ran and the body doesn't carry it.
+dod_bad_assumptions() { # <body>
+    local said n listed
+    said=$(printf '%s\n' "$1" | grep -E '^(- )?Assumptions: [0-9]+ logged(, listed in #[0-9]+)?\.?[[:space:]]*$' | head -n 1)
+    if [ -z "$said" ]; then
+        echo "- assumptions: the log ran, and it is gone once this machine is. Add: Assumptions: <n> logged, then one line each: - A1: <the choice>   (or: Assumptions: <n> logged, listed in #<PR>)"
+        return 0
+    fi
+    case "$said" in *"listed in #"*) return 0 ;; esac
+    n=$(printf '%s\n' "$said" | sed -E 's/^(- )?Assumptions: ([0-9]+) .*/\2/')
+    listed=$(printf '%s\n' "$1" | grep -E '^- A[0-9]+: [^[:space:]<]' | sed -E 's/^- (A[0-9]+):.*/\1/' | sort -u | wc -l | tr -d ' ')
+    [ "$n" -eq "$listed" ] || echo "- assumptions: the line says $n logged, and the body lists $listed. One line each: - A1: <the choice>"
 }
 
 # Does the body say why the two steps every build owes were skipped? (U69)
