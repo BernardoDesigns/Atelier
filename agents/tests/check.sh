@@ -777,6 +777,8 @@ check "validator: a broken promise graded minor is rejected, for that alone" \
   bash -c 'out=$(bash "$0" --validate-critique "$1"); [ "$(printf "%s\n" "$out" | grep -c .)" -eq 1 ] && printf "%s\n" "$out" | grep -Fq "breaks a promise"' "$HERE/check.sh" "$FIX/critique-bad-promise-minor.md"
 check "critic: blocking the core task is never minor, rarity lowers the rank not the severity (U43)" \
   bash -c 'grep -Fq "Blocking the core task is never minor (U43)" "$0" && grep -Fq "Rarity goes in the reason and may lower the finding'"'"'s rank, never its severity" "$0" && grep -Fq "\`Severity: major. Blocks the core task: <for how long, and when>. <reason>\`" "$0"' "$CRITIC"
+check "critic: a confirmation the person can't read is never minor, criterion or not (U75)" \
+  bash -c 'grep -Fq "is never minor (U75)" "$0" && grep -Fq "the only visible sign that an action worked is missing, cut off or misleading at a supported width, it is at least \`major\`, even with no criterion for it" "$0"' "$CRITIC"
 check "validator: a seeded critique with a rare, day-long blocker graded major passes (U43)" \
   bash -c 'bash "$0" --validate-critique "$1" && grep -Fq "1. Severity: major. Blocks the core task: up to a day" "$1"' "$HERE/check.sh" "$FIX/critique-good-blocks-task.md"
 check "validator: the same blocker graded minor is rejected, for that alone (U43)" \
