@@ -652,7 +652,7 @@ critic_no_write() { ! tools_set "$1" | grep -Eq '(^| )(Write|Edit|Bash|NotebookE
 check "builder: files exist"            test -f "$BUILDER"
 check "builder: name is builder"        name_is "$BUILDER" builder
 check "builder: has description"        has_desc "$BUILDER"
-check "builder: model is sonnet"        model_is "$BUILDER" sonnet
+check "builder: model is opus"          model_is "$BUILDER" opus
 check "builder: tools are exactly the agreed set" tools_match "$BUILDER" "$builder_expected"
 check "builder: under 120 lines"        test "$(wc -l < "$BUILDER")" -lt 120
 check "critic: file exists"             test -f "$CRITIC"
@@ -2680,6 +2680,15 @@ check "build: preflight says one line when the host has no status file, never no
   has "$BUILD" 'never stay silent about it: say the one line `No status file yet; the first /wrap writes it.` and go on'
 
 # ---- lanes (N9, T1 to T3) ----------------------------------------------------
+
+# ---- models (U73) ----------------------------------------------------------
+MODELS="$ROOT/disciplines/models.md"
+aliases_only() { ! grep -nE '^model: ' "$ROOT"/agents/*.md "$ROOT"/commands/*.md | grep -vE 'model: (fable|opus|sonnet|haiku)$' | grep -q .; }
+check "models: /build picks the Builder's model from models.md before the build opens, and reports it" \
+  bash -c 'grep -Fq "Pick the Builder'"'"'s model as \`~/.claude/atelier/disciplines/models.md\` says" "$1" && grep -Fq "the lane, the models, the verdict" "$1"' _ "$BUILD"
+check "models: models.md holds the three picks, the owner's standing line, its sources and the date it was checked" \
+  bash -c 'for w in "**\`fable\`**" "**\`sonnet\`**" "**\`opus\`**" "Builder model: fable for " "code.claude.com/docs/en/model-config"; do grep -Fq -- "$w" "$1" || exit 1; done; grep -Eq "^Checked against Anthropic.s pages: 20[0-9]{2}-[0-9]{2}-[0-9]{2}$" "$1"' _ "$MODELS"
+check "models: every agent and command names a model by alias, so a new release arrives by itself" aliases_only
 
 LANES="${LANES:-$ROOT/disciplines/lanes.md}"
 build_asks_lane() {
