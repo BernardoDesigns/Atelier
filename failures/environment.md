@@ -105,3 +105,11 @@ Shows up as: Struck-out, commented or hidden words come out like any others, and
 Instead: Leave out what a reader can't see (deleted text, `hidden`, `display: none`), and test with a file that has each.
 Source: wrap:2026-12-24 (my generalisation)
 Status: approved
+
+### F141
+Name: A lock on the page, not on its copies
+Trap: A page is closed by a gate that knows its address, and the framework keeps the same page at other addresses for its own use (Next.js: `.rsc` and `.segments/`).
+Shows up as: The page answers "locked" in a browser and in every test, and its copy still answers with all the words. The addresses differ between a laptop and the real host, so a local test can't see it.
+Instead: List what the build made and ask the deployed preview for each one, signed out. A gate names the kinds of file it lets through, never "anything with an extension".
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved

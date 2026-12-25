@@ -207,3 +207,19 @@ Shows up as: The only code no second reader saw is the code written to fix a fau
 Instead: Give a fresh Critic only that fix and the finding it answers. When it isn't read, say so in the PR.
 Source: wrap:2026-12-24 (my generalisation)
 Status: approved
+
+### F145
+Name: A switch that shuts its owner out
+Trap: A build adds a way to close, hide or lock something, and is only walked from closing it to seeing it closed.
+Shows up as: The owner locks the site and finds, on a phone, that the usual way in was on the page that is now gone.
+Instead: Walk back too, before the switch ships: from what is left on screen, on each device the owner uses, signed out, to open again.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved
+
+### F146
+Name: A list of exceptions that keeps growing
+Trap: A look or a behavior applies everywhere except a named few, and each new part of the page is a new exception.
+Shows up as: The same rule is patched again and again: a dot sits on top of one more button, an icon turns because every icon in an open menu turns.
+Instead: At the second patch, turn it around: name what gets the behavior and leave everything else alone. Write the list once, for the script and the styles, with a test that ties them.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved

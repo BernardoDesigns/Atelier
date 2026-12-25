@@ -13,13 +13,13 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 ## Pages
 
 - `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
-- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (17)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (21)
+- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (20)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (22)
 - `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (22)
 - `failures/testing.md`: Storybook, Playwright, the render harness and test records (24)
-- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (12)
+- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (13)
 - `failures/design-system.md`: components, the direction, colours and tokens (7)
-- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (24)
+- `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (26)
 
 ## Index
 
@@ -161,3 +161,10 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F138 Hidden text read as if it counted | environment | approved
 - F139 A spending limit checked but not reserved | process | approved
 - F140 The last fix nobody read | process | approved
+- F141 A lock on the page, not on its copies | environment | approved
+- F142 A form picked from a press that never came | focus-and-input | approved
+- F143 A hover look that stays on after a tap | focus-and-input | approved
+- F144 A drawer stuck inside its section's layer | layout-and-type | approved
+- F145 A switch that shuts its owner out | process | approved
+- F146 A list of exceptions that keeps growing | process | approved
+- F147 A field that zooms the phone in | focus-and-input | approved

@@ -168,3 +168,11 @@ Shows up as: Every shot passes, and the first person to see the part is whoever 
 Instead: Look at the `wide` shots, which the render adds when the page's CSS or code says it changes further out. A part placed by a measured width gives no such sign, so say its width in the SPEC and open it there by hand.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F144
+Name: A drawer stuck inside its section's layer
+Trap: A drawer is fixed to the screen with a high `z-index`, but it is drawn inside a section with a layer of its own (`isolation`, `transform`, `z-index`).
+Shows up as: The part of the page that follows the section, often the footer, shows through the drawer.
+Instead: Open it with the last parts of the page behind it and check what is on top across its whole surface, not only at its middle.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved
