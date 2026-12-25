@@ -138,3 +138,27 @@ Shows up as: On a phone the page changes behind the menu, and the person sees no
 Instead: Close the menu on a pick at the widths where it covers the page, move the focus to the new page, and test it by tap and by Enter.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F142
+Name: A form picked from a press that never came
+Trap: A menu decides between its phone form and its desktop form from the press that opened it.
+Shows up as: A finger lands a few pixels beside a small button, the browser still sends the click, no press is seen, and the phone gets the desktop menu.
+Instead: Read the form from the device (`(hover: none), (pointer: coarse)`), and use the press only on a device that has both. Test a click with no press before it.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved
+
+### F143
+Name: A hover look that stays on after a tap
+Trap: A button's filled look is written as `:hover` with no condition.
+Shows up as: On a phone the button stays filled after its menu closes, as if still pressed. Desktop emulation lets go of hover by itself and shows nothing wrong.
+Instead: Write hover looks inside `@media (hover: hover)`, and look at each button at rest after its tap.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved
+
+### F147
+Name: A field that zooms the phone in
+Trap: A text field is set smaller than 16px.
+Shows up as: iPhone zooms the page in when the field is tapped and stays zoomed after the keyboard closes, so anything pinned to the corner is off the screen. No emulator shows it.
+Instead: Set fields at 16px or more on touch screens. Where the size has to stay, cap the zoom on that page only, and never on public pages.
+Source: wrap:2026-12-25 (my generalisation)
+Status: approved
