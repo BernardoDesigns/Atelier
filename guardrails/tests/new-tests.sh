@@ -1,0 +1,91 @@
+#!/bin/bash
+# Tests for new-tests.py (U89): a browser test a PR changes runs five times, and one that fails now and
+# then is stopped. Real Playwright, on tests that open no page, so no browser is needed.
+# Needs `npm ci` in guardrails/tests once. Prints PASS/FAIL lines for run.sh. No network.
+
+T="$(cd "$(dirname "$0")" && pwd)"; G="$(cd "$T/.." && pwd)"
+[ -x "$T/node_modules/.bin/playwright" ] || { echo "FAIL new-tests/setup: run npm ci in guardrails/tests first"; exit 1; }
+ROOT=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$ROOT"' EXIT
+R="$ROOT/repo"; pass=0; fail=0
+export COUNT="$ROOT/count" GITHUB_STEP_SUMMARY=""
+g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
+put() { mkdir -p "$R/$(dirname "$1")"; printf '%s\n' "$2" >"$R/$1"; }
+commit() { g add -A; g commit -qm x; }
+start() { g checkout -q -f -B pr main; rm -f "$COUNT"*; }
+try() { # <name> <exit code> <text the output must hold> <arguments...>
+    local name=$1 want=$2 text=$3; shift 3
+    out=$(cd "$R" && python3 -I -B "$G/new-tests.py" "$@" 2>&1); code=$?
+    if [ "$code" -eq "$want" ] && grep -Fq -- "$text" <<<"$out"; then echo "PASS new-tests/$name"; pass=$((pass + 1))
+    else echo "FAIL new-tests/$name: exit $code: $out"; fail=$((fail + 1)); fi
+}
+is() { if [ "$2" = "$3" ]; then echo "PASS new-tests/$1"; pass=$((pass + 1)); else echo "FAIL new-tests/$1: got '$2', not '$3'"; fail=$((fail + 1)); fi; }
+runs() { [ ! -e "$COUNT$1" ] || wc -c <"$COUNT$1" | tr -d ' '; }
+# A test that counts its runs, and breaks on the ones named: spec <count file> <a JS condition on n>
+spec() { printf '%s\n' "import { test, expect } from '@playwright/test'; import fs from 'node:fs';
+test('counts $1', async () => { const f = process.env.COUNT + '$1'; fs.appendFileSync(f, 'x'); const n = fs.statSync(f).size;
+  ${3:-} expect(!($2)).toBe(true); });"; }
+
+mkdir -p "$R"; git -C "$R" init -q -b main; ln -s "$T/node_modules" "$R/node_modules"
+put .gitignore 'node_modules
+test-results
+built'
+put package.json '{"scripts":{"test":"vitest run","e2e":"npm run nothing-here && playwright test","gate":"touch built && playwright test --config e2e/gate/playwright.config.ts --project=gate e2e/gate/old.e2e.ts"}}'
+put e2e/gate/playwright.config.ts "import fs from 'node:fs'; export default { testDir: '.', testMatch: '*.e2e.ts', retries: 2, projects: [{ name: 'gate' }] };"
+put e2e/gate/old.e2e.ts "$(spec old false)"
+put unit/sum.test.ts "import { test } from 'vitest'; test('sum', () => {});"
+commit
+
+start; put unit/sum.test.ts "import { test } from 'vitest'; test('sum again', () => {});"; put app.ts 'x'; commit
+try "a PR with no browser test is ok" 0 "adds or changes no browser test" main
+try "list names nothing then" 0 "" list main; is "list is empty" "$out" ""
+
+start; put e2e/gate/new.e2e.ts "$(spec new false)"; commit
+try "list names the new browser test only" 0 "e2e/gate/new.e2e.ts" list main; is "and nothing else" "$out" "e2e/gate/new.e2e.ts"
+try "a test that holds passes" 0 "e2e/gate/new.e2e.ts: passed 5 times" main
+is "it ran five times" "$(runs new)" 5; is "the old test didn't run" "$(runs old)" ""
+if [ -e "$R/built" ]; then ok=yes; else ok=no; fi; is "the script's own first step ran" "$ok" yes
+
+start; put e2e/gate/new.e2e.ts "$(spec new 'n === 3')"; commit
+try "one that fails on its third run is stopped, retries in the config or not" 1 'e2e/gate/new.e2e.ts "counts new" failed on run 3 of 5' main
+grep -q '^Accepts: 5 passes' <<<"$out"; is "and says what it accepts" "$?" 0
+is "it stopped there" "$(runs new)" 3
+
+start; put e2e/gate/old.e2e.ts "$(spec old 'n === 2')"; commit; try "a changed old test counts" 1 "failed on run 2 of 5" main
+start; g rm -q e2e/gate/old.e2e.ts; commit; try "a deleted test asks nothing" 0 "no browser test" main
+start; g mv e2e/gate/old.e2e.ts e2e/gate/moved.e2e.ts; put e2e/gate/moved.e2e.ts "$(spec old false)// moved"; commit; try "a moved and edited test runs" 0 "moved.e2e.ts: passed 5 times" main
+
+# The time cap: the long file is left out and named, the short one still gets its five.
+start; put e2e/gate/new.e2e.ts "$(spec new false)"; put e2e/gate/long.e2e.ts "$(spec long false 'await new Promise((r) => setTimeout(r, 5000));')"; commit
+export NEW_TESTS_MINUTES=0.35
+try "past the cap, the long file is left out by name" 0 "left out: e2e/gate/long.e2e.ts ran 1 of 5 times, because e2e/gate/long.e2e.ts takes" main
+grep -q '::warning::new-tests: left out: e2e/gate/long' <<<"$out"; is "as a warning on the PR" "$?" 0
+is "the short one ran five times" "$(runs new)" 5
+export NEW_TESTS_MINUTES=0.05
+try "a first run past the cap is cut and named, never a failure" 0 "left out: e2e/gate/long.e2e.ts ran 0 of 5 times" main
+unset NEW_TESTS_MINUTES
+
+start; put e2e/gate/new.e2e.ts "import { test } from '@playwright/test'; test.skip('later', () => {});"; commit
+try "a skipped test is no failure" 0 "new-tests: ok" main
+start; put other/x.spec.ts "$(spec x false)"; commit; try "a test no config runs is named" 0 "left out: other/x.spec.ts was not run" main
+start; put e2e/gate/new.e2e.ts "import { test } from '@playwright/test'; import './gone';"; commit; try "a file that can't load is never an ok" 2 "Accepts:" main
+start; put e2e/gate/playwright.config.ts "export default { testDir: '.', testMatch: '*.e2e.ts', webServer: { command: 'exit 7', url: 'http://localhost:9' } };"
+put e2e/gate/new.e2e.ts "$(spec new false)"; commit; try "a server that won't start is never an ok" 2 "Accepts:" main
+start; put package.json '{"scripts":{"gate":"false && playwright test --config e2e/gate/playwright.config.ts"}}'; put e2e/gate/new.e2e.ts "$(spec new false)"; commit
+try "a build that fails is never an ok" 2 "'false' failed" main
+
+# The host's own settings win.
+start; put e2e/gate/new.e2e.ts "import { test, expect } from '@playwright/test'; test('env', () => { expect(process.env.DEMO).toBe('1'); });"
+put .github/new-tests.json '{"suites":[{"config":"e2e/gate/playwright.config.ts","env":{"DEMO":"1"},"args":"--project=gate"}]}'; commit
+try "the host's settings give the suite its environment" 0 "new.e2e.ts: passed 5 times" main
+try "browsers: chromium when nothing names another" 0 "chromium" browsers; is "with no libraries" "$out" chromium
+put .github/new-tests.json '{"suites":[{"config":"e2e/gate/playwright.config.ts","args":"--project=chromium --project=webkit"}]}'
+try "browsers: the ones the settings name" 0 "chromium webkit --with-deps" browsers
+put .github/new-tests.json '{"suites":[{"config":"gone.config.ts"}]}'; try "settings that name no real config are refused" 2 "Accepts:" main
+start
+try "outside a merge commit it asks for the base" 2 "new-tests.py <base>"
+try "a base that isn't here is refused" 2 "can't compare with 'nowhere'" nowhere
+
+# As GitHub checks a PR out: merged into its base, no arguments.
+start; put e2e/gate/new.e2e.ts "$(spec new 'n === 4')"; commit; g checkout -q main; g commit -q --allow-empty -m moved; g merge -q --no-ff pr -m merge
+try "on a merge commit it needs no base" 1 "failed on run 4 of 5"
+echo "new-tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

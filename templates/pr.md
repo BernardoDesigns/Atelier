@@ -51,7 +51,7 @@ Finding: <what bit. Instead: what to do>
 
 ## Floor
 
-<The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>
+<The section from .atelier/floor.md, as it is: Gate e2e, Production build, Throwaway content, Sketch, Carry and Could not test, one line each. The form is in disciplines/lanes.md. In a cloud container the browser tests run too, before the push, with .github/atelier/cloud-browsers.sh (U88), and Gate e2e says it was the container's browser. The PR gate checks every line of a build that has a lane. Delete this section when the build has none.>
 
 ## Sketch beside build
 

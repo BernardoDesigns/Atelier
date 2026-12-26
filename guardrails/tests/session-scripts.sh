@@ -264,17 +264,16 @@ hook "$r2" sess-A "$OPEN SPEC.md feat/new"
 expect "archive: same-name folder gets a numeric suffix" \
     "$([ $code -eq 0 ] && [ -f "$r2/.atelier/archive/20261119T181500Z-feat-old-thing-2/critique.md" ] && [ -z "$(ls -A "$r2/.atelier/archive/20261119T181500Z-feat-old-thing")" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 
-# a failing move stops the open and writes no marker
+# a failing move stops the open and writes no marker. The refusal is made by a stand-in mkdir, not a
+# read-only folder: a cloud container runs as root, and root writes to those anyway.
+deny="$ROOT/mkdir-deny"; mkdir -p "$deny"
+printf '#!/bin/sh\nfor a in "$@"; do case "$a" in $DENY) echo "mkdir: $a: Permission denied" >&2; exit 1 ;; esac; done\nexec /bin/mkdir "$@"\n' >"$deny/mkdir"; chmod +x "$deny/mkdir"
 r2=$(closedrepo feat/old-thing)
-chmod 555 "$r2/.atelier"
-call "$r2" sess-A "$OPEN" SPEC.md feat/new; code=$?
-chmod 755 "$r2/.atelier"
+DENY='*/.atelier/archive' PATH="$deny:$PATH" call "$r2" sess-A "$OPEN" SPEC.md feat/new; code=$?
 expect "archive: unwritable archive parent exits non-zero, no marker, nothing moved" \
     "$([ $code -ne 0 ] && [ ! -e "$r2/.atelier/session.json" ] && [ -f "$r2/.atelier/critique.md" ] && [ ! -d "$r2/.atelier/archive" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 r2=$(closedrepo feat/old-thing); mkdir -p "$r2/.atelier/archive"
-chmod 555 "$r2/.atelier/archive"
-call "$r2" sess-A "$OPEN" SPEC.md feat/new; code=$?
-chmod 755 "$r2/.atelier/archive"
+DENY='*/.atelier/archive/*' PATH="$deny:$PATH" call "$r2" sess-A "$OPEN" SPEC.md feat/new; code=$?
 expect "archive: unwritable archive folder exits non-zero, no marker" \
     "$([ $code -ne 0 ] && [ ! -e "$r2/.atelier/session.json" ] && [ -f "$r2/.atelier/critique.md" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 

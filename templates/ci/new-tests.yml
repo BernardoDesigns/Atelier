@@ -1,0 +1,77 @@
+# New browser tests for this repo, written by Atelier's host CI kit
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
+# --keep-checks to refresh it, rather than editing this file by hand.
+#
+# A browser test a PR adds or changes runs five times before it merges, with no
+# retries (U89): a test that passes once and fails the next day turns main red.
+# .github/atelier/new-tests.py does it, and says which files its time cap left
+# out. A PR with no such test is done in seconds, before anything is installed.
+#
+# It takes the command from package.json. If a suite needs more than that, say so
+# in .github/new-tests.json (the script's header shows how).
+name: New browser tests
+
+on:
+  pull_request:
+
+concurrency:
+  group: new-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  new-tests:
+    name: new browser tests
+    runs-on: ubuntu-latest
+    # The runs stop at 12 minutes. The rest is the install and a build.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the PR merged into its base, and that base to compare with
+      - name: Which browser tests does this PR add or change?
+        id: new
+        run: |
+          python3 -I -B .github/atelier/new-tests.py list > "$RUNNER_TEMP/new-tests.txt"
+          cat "$RUNNER_TEMP/new-tests.txt"
+          if [ -s "$RUNNER_TEMP/new-tests.txt" ]; then echo "any=yes" >> "$GITHUB_OUTPUT"; else echo "none"; fi
+#[pnpm]
+      - uses: pnpm/action-setup@v4
+        if: steps.new.outputs.any
+#[pnpm-version]
+        with:
+          version: 10
+#[/pnpm-version]
+#[/pnpm]
+#[corepack]
+      - run: corepack enable
+        if: steps.new.outputs.any
+#[/corepack]
+      - uses: actions/setup-node@v5
+        if: steps.new.outputs.any
+        with:
+          @@NODE@@
+          cache: @@PM@@
+      - run: @@INSTALL@@
+        if: steps.new.outputs.any
+      - name: Playwright version
+        id: pw
+        if: steps.new.outputs.any
+        run: |
+          echo "version=$(@@EXEC@@ playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+          echo "browsers=$(python3 -I -B .github/atelier/new-tests.py browsers)" >> "$GITHUB_OUTPUT"
+      # The same key as checks.yml, so either workflow can fill it.
+      - uses: actions/cache@v4
+        id: pw-cache
+        if: steps.new.outputs.any
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ steps.pw.outputs.browsers }}
+      - name: Install browsers
+        if: steps.new.outputs.any && (steps.pw-cache.outputs.cache-hit != 'true' || steps.pw.outputs.browsers != 'chromium')
+        run: @@EXEC@@ playwright install ${{ steps.pw.outputs.browsers }}
+      - name: Five runs in a row, no retries
+        if: steps.new.outputs.any
+        run: python3 -I -B .github/atelier/new-tests.py

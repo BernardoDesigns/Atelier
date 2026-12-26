@@ -289,6 +289,48 @@ shape = json.loads(p.stdout) if p.returncode == 0 else {}
 check("nightly: once a night or by hand, never on a push, and it may ask for a job again but not write code",
       shape == {"on": ["schedule", "workflow_dispatch"], "crons": 1, "perms": {"contents": "read", "actions": "write"},
                 "jobs": ["run again what never ran"]}, p.stderr or json.dumps(shape))
+# A PR's new browser tests, five times (U89), only where there is a Playwright test runner.
+fresh = os.path.join(root, ".github", "workflows", "new-tests.yml")
+pair = [os.path.join(root, ".github", "atelier", f) for f in ("new-tests.py", "cloud-browsers.sh")]
+check("new tests: the workflow and its scripts land in a host with Playwright, and the output says so",
+      all(os.path.isfile(f) and open(f).read() == open(os.path.join(GUARDRAILS, os.path.basename(f))).read() for f in pair)
+      and os.path.isfile(fresh) and "New browser tests: wrote" in out, out)
+for name in ("all-scripts", "pnpm", "yarn", "frozen-server"):
+    r2 = host(name, edit_pkg(lambda p: p.setdefault("devDependencies", {}).update({"@playwright/test": "1.65.1"})))
+    install(r2)
+    path = os.path.join(r2, ".github", "workflows", "new-tests.yml")
+    p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                        "y = YAML.load_file(ARGV[0]); j = y['jobs']['new-tests']; "
+                        "puts JSON.dump({on: (y['on'] || y[true]).keys, perms: y['permissions'], jobs: y['jobs'].length, steps: j['steps']})",
+                        path], capture_output=True, text=True)
+    shape = json.loads(p.stdout) if p.returncode == 0 else {}
+    late = shape.get("steps", [])[2:]
+    check("new tests: %s gets one job on a PR, read only, and nothing is installed when the PR has no new test" % name,
+          shape.get("on") == ["pull_request"] and shape.get("perms") == {"contents": "read"} and shape.get("jobs") == 1
+          and len(late) >= 6 and all(s.get("if", "").startswith("steps.new.outputs.any") for s in late)
+          and "@@" not in open(path).read() and "#[" not in open(path).read(), p.stderr or json.dumps(shape))
+r2 = host("no-scripts")
+_, out2 = install(r2)
+check("new tests: a host with no Playwright test runner gets none of it, and the output says so",
+      not os.path.exists(os.path.join(r2, ".github", "workflows", "new-tests.yml")) and "New browser tests: nothing written" in out2, out2)
+r2 = host("all-scripts")
+install(r2)
+os.remove(os.path.join(r2, ".github", "workflows", "new-tests.yml"))
+_, out2 = install(r2, "--keep-checks")
+check("new tests: --keep-checks brings it to a host that has the older kit",
+      os.path.isfile(os.path.join(r2, ".github", "workflows", "new-tests.yml")) and "New browser tests: wrote" in out2, out2)
+r2 = host("all-scripts")
+os.makedirs(os.path.join(r2, ".github", "workflows"))
+open(os.path.join(r2, OUT), "w").write("mine\n")
+code, out2 = install(r2, "--new-tests")
+check("new tests: --new-tests brings those three files alone to a host with checks of its own",
+      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml"]
+      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["cloud-browsers.sh", "new-tests.py"]
+      and written(r2) == "mine\n", out2)
+code, out2 = install(host("no-scripts"), "--new-tests")
+check("new tests: --new-tests with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
+code, out2 = install(host("all-scripts"), "--new-tests", "--force")
+check("new tests: --new-tests with --force is refused", code == 1 and "Leave" in out2, out2)
 text = open(flow).read()
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
