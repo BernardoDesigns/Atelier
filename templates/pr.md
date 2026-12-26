@@ -26,6 +26,10 @@ sketch first, heavy. The gate checks it against the build's marker.
 The Finding line is what this build ran into and what to do instead, or: none, and why. The
 same words have to be in the host's docs/atelier-findings.md, committed, or the gate blocks.
 
+A PR that says it makes something faster carries one more line, or the host's check refuses it (U95).
+Each time is the middle one of three runs or more:
+    Speed: the browser check | before 14.2 min | after 7.5 min | its GitHub job, 5 runs each
+
 Reversals: none says no earlier pick was undone. With one undone, leave that line out and fill
 the ## Reversals table instead.
 

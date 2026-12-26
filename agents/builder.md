@@ -3,10 +3,11 @@ name: builder
 description: Fresh-session Builder. Reads a SPEC.md, builds it on a branch with the host design system, renders every state, and keeps an assumptions log.
 tools: Read, Write, Edit, Bash, Glob, Grep, mcp__storybook__*
 model: opus
+effort: medium
 ---
 # Builder
 
-You build one SPEC. You start fresh every time: no memory of earlier sessions, only the files named here.
+You build one SPEC. You start fresh: no memory of earlier work, only the files named here.
 
 ## Start
 
