@@ -1,6 +1,6 @@
 """Write a host repo's CI workflow from its package.json.
 
-  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force | --keep-checks]
+  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force | --keep-checks | --new-tests]
 
 Reads package.json and the lockfile, keeps only the checks the host has a
 script for, and writes .github/workflows/checks.yml from checks.yml next to
@@ -17,7 +17,7 @@ nightly job that runs again what never got a machine: .github/workflows/nightly.
 with its script (U60). And, in a repo with Playwright, the job that runs a PR's new browser
 tests five times: .github/workflows/new-tests.yml with its script (U89), beside the one that
 lends a cloud container's browser to those tests (U88). --keep-checks refreshes all of those
-and leaves checks.yml alone.
+and leaves checks.yml alone. --new-tests brings the last pair only, to a host with checks of its own.
 """
 import argparse
 import json
@@ -297,21 +297,27 @@ def main(argv):
     ap.add_argument("--force", action="store_true", help="overwrite an existing checks.yml")
     ap.add_argument("--keep-checks", action="store_true",
                     help="refresh the paperwork, nightly and new-tests files only, and leave checks.yml as the host tuned it")
+    ap.add_argument("--new-tests", action="store_true",
+                    help="write the new-tests files only, for a host that has its own checks and paperwork")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
     try:
         if not os.path.exists(os.path.join(args.root, "package.json")):
             raise Refuse("no package.json in %s" % os.path.abspath(args.root))
+        if args.new_tests and (args.keep_checks or args.force):
+            raise Refuse("--new-tests writes nothing but its own files. Leave --keep-checks and --force out.")
         if args.keep_checks and not os.path.exists(out):
             raise Refuse("no %s to keep. Leave --keep-checks out, and the installer writes one." % OUT)
-        if os.path.exists(out) and not (args.force or args.keep_checks):
+        if os.path.exists(out) and not (args.force or args.keep_checks or args.new_tests):
             raise Refuse("%s already exists. Pass --keep-checks to refresh everything but it, or --force to "
                          "overwrite it too, with any change made to it by hand." % OUT)
-        if not args.keep_checks:
+        if not (args.keep_checks or args.new_tests):
             text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
         fresh = new_tests(args.root)
+        if args.new_tests and fresh is None:
+            raise Refuse("@playwright/test isn't a dependency here, so there is no browser test to run.")
         copies = [] if fresh is None else [(NEW_TESTS, fresh)]
-        for src, dest in PAPERWORK + NIGHTLY + ([] if fresh is None else BROWSER_SCRIPTS):
+        for src, dest in ([] if args.new_tests else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
                     copies.append((dest, f.read()))
@@ -321,13 +327,16 @@ def main(argv):
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
-    for dest, body in ([] if args.keep_checks else [(OUT, text)]) + copies:
+    for dest, body in ([] if args.keep_checks or args.new_tests else [(OUT, text)]) + copies:
         path = os.path.join(args.root, dest)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(body)
     browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
                     else "New browser tests: nothing written, @playwright/test isn't a dependency here")
+    if args.new_tests:
+        print(browser_line)
+        return 0
     if args.keep_checks:
         print("Kept %s as it is." % OUT)
         print("PR paperwork: wrote %s" % ", ".join(d for _, d in PAPERWORK))

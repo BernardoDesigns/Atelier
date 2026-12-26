@@ -202,6 +202,9 @@ a failure that needs the whole suite's load may not show.
 "new browser tests" shows up as its own check. Require it like the other two
 once it has run, or leave it as a red mark that stops a merge on green.
 
+A host with checks and paperwork of its own, such as the portfolio, takes this
+part alone: `install.py --new-tests`.
+
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.
 

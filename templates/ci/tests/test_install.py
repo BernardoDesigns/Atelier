@@ -319,6 +319,18 @@ os.remove(os.path.join(r2, ".github", "workflows", "new-tests.yml"))
 _, out2 = install(r2, "--keep-checks")
 check("new tests: --keep-checks brings it to a host that has the older kit",
       os.path.isfile(os.path.join(r2, ".github", "workflows", "new-tests.yml")) and "New browser tests: wrote" in out2, out2)
+r2 = host("all-scripts")
+os.makedirs(os.path.join(r2, ".github", "workflows"))
+open(os.path.join(r2, OUT), "w").write("mine\n")
+code, out2 = install(r2, "--new-tests")
+check("new tests: --new-tests brings those three files alone to a host with checks of its own",
+      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml"]
+      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["cloud-browsers.sh", "new-tests.py"]
+      and written(r2) == "mine\n", out2)
+code, out2 = install(host("no-scripts"), "--new-tests")
+check("new tests: --new-tests with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
+code, out2 = install(host("all-scripts"), "--new-tests", "--force")
+check("new tests: --new-tests with --force is refused", code == 1 and "Leave" in out2, out2)
 text = open(flow).read()
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
