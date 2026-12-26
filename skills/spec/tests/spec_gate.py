@@ -36,6 +36,13 @@ The gap test (U65) leaves one block in the same place, under the title and above
 A gap with no answer yet stops after its question. --gaps reads the block for session-open.sh. The
 gate itself doesn't ask for it, because the test runs after the SPEC is written.
 
+The words a person reads close Acceptance criteria (U94), each tied to a state, or say there are none:
+    Words on the screen:
+    - error | message: "Couldn't save. Your changes are still here."
+    - loading | no words: a spinner, nothing to read
+    Words on the screen: none, <why, three words or more>
+--words prints them as JSON, for a test that holds the page to them.
+
 An AI that acts (files, sends, changes, deletes) carries an AI actions block under Goal (U15):
     AI actions:
     - <action> | narrow, reversible | runs, then reports
@@ -64,6 +71,10 @@ AI_STATES = ["pending", "failed", "low confidence", "overridden", "out of scope"
 # U30: what every visible piece has to show. One that doesn't fit stays in the list with a reason.
 VISIBLE_STATES = ["default", "empty", "least room", "selected", "shortest content"]
 NOTHING_VISIBLE = "Nothing visible:"
+# U94: states that usually tell the person something. Each one listed has its words, or says it has none.
+MESSAGE_STATES = ["empty", "loading", "error", "pending", "failed", "low confidence", "out of scope"]
+WORDS = "Words on the screen:"
+WORDS_RE = re.compile(r"- (?P<state>[^|]*[^|\s]) \| (?:no words: ?(?P<why>.*)|(?P<part>[^:|\"“]*[^:|\"“\s]): [\"“](?P<words>.*[^\s].*)[\"”])")
 BUTTON_RE = re.compile(r"Button version: (?P<button>.+?)\. Model needed for: (?P<model>.+)")
 NO_MODEL = "nothing, build the button"
 # label on a Data to cover line -> the states the skill must add for it
@@ -271,11 +282,47 @@ BEHAVIOR_LINES = ("Dismissed by:", "Stays:", "Haptic:")
 STAYS_RE = re.compile(r"(?P<n>\d+(?:\.\d+)?) ?(?P<unit>ms|s|seconds?)\b|until\b", re.I)
 
 
+def criteria(body):
+    """The Acceptance criteria lines, without the words block that closes them."""
+    lines = body.get("Acceptance criteria", [])
+    at = next((i for i, l in enumerate(lines) if l.strip().startswith(WORDS)), len(lines))
+    return lines[:at]
+
+
+def screen_words(body):
+    """U94: (problems, [{state, part, words}]) from the words block. words is None for a state with none."""
+    lines = body.get("Acceptance criteria", [])[len(criteria(body)):]
+    where = "Acceptance criteria: "
+    if not lines:
+        return [where + "a new SPEC for something visible ends with 'Words on the screen:', each heading, button and message "
+                "in quotes beside its state, or 'Words on the screen: none, <why, three words or more>'"], []
+    first, rest = lines[0].strip()[len(WORDS):].strip(), [l.strip() for l in lines[1:] if l.strip()]
+    if first:
+        ok = first.startswith("none,") and real_reason(first[5:]) and not rest
+        return [] if ok else [where + "'Words on the screen: none' needs a reason, three words or more, and no lines under it"], []
+    problems, got, states = [], [], state_names(body)
+    for l in rest:
+        m = WORDS_RE.fullmatch(l)
+        if not m or re.search(r"<[^>]+>", m.group("words") or ""):
+            problems.append(where + "not a line of words: " + l + ' (write - <state> | <part>: "<the words>")')
+        elif m.group("state") not in states:
+            problems.append(where + f"words for '{m.group('state')}', which is not under States to cover")
+        elif m.group("why") is not None and not real_reason(m.group("why")):
+            problems.append(where + "no words needs a reason, three words or more: " + l)
+        else:
+            got.append({"state": m.group("state"), "part": m.group("part"), "words": m.group("words")})
+    named = [w["state"] for w in got]
+    for s in active_states(body):
+        if s in MESSAGE_STATES and s not in named:
+            problems.append(where + f"no words for '{s}'. Write what the person reads there, or - {s} | no words: <why, three words or more>")
+    return problems, got
+
+
 def behavior(body):
     """[(criterion, {line: answer})] for each Acceptance criteria line that names a toast, sheet or dialog,
     with the indented lines under it. Words in backticks or quotes (a label, a file name) don't count."""
     out, cur = [], None
-    for l in body.get("Acceptance criteria", []):
+    for l in criteria(body):
         if re.match(r"- ", l):
             words = re.sub(r"`[^`]*`|\"[^\"]*\"", "", l)
             cur = (l.strip(), {}) if TRANSIENT_RE.search(words) else None
@@ -780,7 +827,7 @@ def spec_gate(text, need_promises=True):
     if order != HEADINGS:
         missing.append("headings")
     for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
+        if not meaningful(criteria(body) if h == "Acceptance criteria" else body.get(h, [])):
             missing.append(h)
     if need_promises:
         missing.extend(promises(body)[0])
@@ -802,6 +849,8 @@ def spec_gate(text, need_promises=True):
         missing.extend(visible_gate(body))
         missing.extend(state_questions(body))
         missing.extend(behavior_gate(body))
+        if nothing_visible(body) is None:
+            missing.extend(screen_words(body)[0])
     missing.extend(library_gate(body))
     missing.extend(approvals(text)[0])
     return missing
@@ -814,7 +863,7 @@ def build_gate(text):
     if order not in (HEADINGS, NINE_HEADINGS, LEGACY_HEADINGS):
         missing.append("headings")
     for h in ("Acceptance criteria", "States to cover"):
-        if not meaningful(body.get(h, [])):
+        if not meaningful(criteria(body) if h == "Acceptance criteria" else body.get(h, [])):
             missing.append(h)
     return missing
 
@@ -915,6 +964,11 @@ def main(argv):
         print(json.dumps([{"criterion": c, **{k[:-1].lower().replace(" ", "_"): v[0] for k, v in a.items() if v},
                            "seconds": stays_seconds((a.get("Stays:") or [""])[0])} for c, a in got]))
         return 0
+    if len(argv) == 3 and argv[1] == "--words" and os.path.isfile(argv[2]):
+        # U94: what a test holds the page to. An older SPEC has no block, so this prints [].
+        with open(argv[2], encoding="utf-8") as f:
+            print(json.dumps(screen_words(sections(f.read())[1])[1], ensure_ascii=False))
+        return 0
     if len(argv) == 3 and argv[1] == "--gaps" and os.path.isfile(argv[2]):
         # U65: what session-open.sh asks before a build opens.
         with open(argv[2], encoding="utf-8") as f:
@@ -928,8 +982,8 @@ def main(argv):
         print("Ready for Development: " + (f"{n} gap{'s' if n > 1 else ''}, all answered" if n else "no gaps"))
         return 0
     if len(argv) != 2 or not os.path.isfile(argv[1]):
-        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --behavior <SPEC.md> | --gaps <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
-        print("Accepts: one of those six forms, with a SPEC file that is there.")
+        print("usage: spec_gate.py <SPEC.md> | --promises <SPEC.md> | --behavior <SPEC.md> | --words <SPEC.md> | --gaps <SPEC.md> | --walk-stamp <SPEC.md> <walk-plan.json> | --walk-check <SPEC.md> <walk-plan.json>")
+        print("Accepts: one of those seven forms, with a SPEC file that is there.")
         return 2
     with open(argv[1], encoding="utf-8") as f:
         text = f.read()

@@ -23,6 +23,8 @@ Promises:
 - [ ] Typing in the title changes it in place.
 - [ ] A failed save shows an error message and keeps the typed title.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

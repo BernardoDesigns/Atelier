@@ -16,6 +16,8 @@ Promises: none, on the user's say-so
 
 ## Acceptance criteria
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

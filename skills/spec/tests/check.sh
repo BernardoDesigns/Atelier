@@ -175,7 +175,7 @@ check("fixture SPEC has at least three states", len(states) >= 3, str(len(states
 check("fixture SPEC lists all four protected paths",
       all(("`" + p + "`") in "\n".join(body["Out of scope and protected paths"]) for p in PROTECTED))
 check("fixture SPEC acceptance lines are checkboxes",
-      all(re.match(r"- \[ \] ", s) for s in meaningful(body["Acceptance criteria"])))
+      all(re.match(r"- \[ \] ", s) for s in meaningful(g.criteria(body))))
 check("reference gate accepts the fixture SPEC", spec_gate(fix) == [], str(spec_gate(fix)))
 
 # v2.7.0 library wiring: a criterion that rests on a standard carries its Library: line, and the gate
@@ -492,6 +492,32 @@ check("spec-writing.md asks for the five in one draft list, explains each, and r
       and "`Nothing visible: <reason>`" in skill and "the narrowest place the piece really sits in" in skill
       and "The same applies to the five visible states." in skill and "lists fewer than the five visible states" in skill)
 
+# U94: the words on the screen, each beside its state.
+WORDS_NONE = "Words on the screen: none, the labels stay as they are"
+def with_words(lines):
+    return fix.replace(WORDS_NONE, "Words on the screen:\n" + "\n".join(lines))
+LISTED = ['- default | heading: "Email preferences"', '- empty | message: "You get no emails yet."',
+          "- loading | no words: a spinner, nothing to read", '- error | message: "Couldn\'t save {name}. Your changes are still here."']
+check("U94: a words list with every message state passes, and --words reads it",
+      spec_gate(with_words(LISTED)) == [] and g.screen_words(sections(with_words(LISTED))[1])[1][2] == {"state": "loading", "part": None, "words": None})
+for name, spec, want in (
+        ("no list at all", fix.replace(WORDS_NONE + "\n", ""), "ends with 'Words on the screen:'"),
+        ("a state that shows a message and has no words", with_words(LISTED[:3]), "no words for 'error'"),
+        ("words for a state nobody listed", with_words(LISTED + ['- celebrating | message: "Hooray"']), "words for 'celebrating'"),
+        ("a line with no quotes", with_words(LISTED + ["- default | button: Save"]), "not a line of words"),
+        ("a no words with no reason", with_words(LISTED[:2] + LISTED[3:] + ["- loading | no words: spinner"]), "needs a reason"),
+        ("a bare none", fix.replace(WORDS_NONE, "Words on the screen: none"), "needs a reason"),
+        ("the template's blank line", with_words(["- "]), "not a line of words")):
+    got = spec_gate(spec)
+    check("U94: the gate refuses " + name + ", by name", any(want in p for p in got) and all("Words on the screen" in p or "words" in p for p in got), str(got))
+check("U94: a dialog named in the words owes no Dismissed by line, and older SPECs still build",
+      spec_gate(with_words(LISTED + ['- default | dialog heading: "Delete this?"'])) == [] and build_gate(fix.replace(WORDS_NONE + "\n", "")) == [])
+check("U94: criteria with only words under them are still empty",
+      "Acceptance criteria" in spec_gate(re.sub(r"(?m)^- \[ \] .*\n", "", fix)))
+check("U94: spec-writing.md sends the interview to spec-words.md, and the template and the gap test ask for words",
+      "disciplines/spec-words.md" in skill and "Words on the screen:" in read(tpl_p)
+      and "words on the screen with no line" in read(os.path.join(os.path.dirname(specw_p), "gap-test.md")))
+
 # U14 evidence, real run 4: the user said "a return can never be lost" at turn 4. The recorded SPEC kept it
 # only as tension prose and criterion 7 (a failed save), so nothing held the rule itself. The new gate refuses
 # that SPEC, and the step 2 promise, quoted from turn 4, makes it pass.
@@ -500,6 +526,8 @@ rr4 = [json.loads(l) for l in read(os.path.join(hw_p, "samples", "real-run-4.jso
 said = [r for r in rr4 if r["role"] == "user" and "a return can never be lost" in r["text"]]
 rr4_spec = read(os.path.join(hw_p, "samples", "real-run-4-SPEC.md"))
 rr4_kept = rr4_spec.replace("## Acceptance criteria", "Promises:\n\n- a return can never be lost\n" + READ + "\n## Acceptance criteria", 1)
+# Recorded before U94: the words are added the same way.
+rr4_kept = rr4_kept.replace("\n## States to cover", "\nWords on the screen: none, the labels stay as they are\n\n## States to cover", 1)
 # The run was also recorded before finding 27 and N12, so it has no Core task or Sketch line; both are added here, never in the recording.
 rr4_kept = rr4_kept.replace("none, first build\n", "none, first build\n\nSketch: none, the layout does not change\n", 1)
 # Recorded before U30 too, so the visible states it lacks are added the same way.
@@ -510,8 +538,8 @@ rr4_kept = rr4_kept.replace("## User and core tension", "Core task: Mark the old
 check("real run 4: the user said the promise at turn 4, and no acceptance criterion carries it",
       [r["turn"] for r in said] == [4]
       and not any("never be lost" in l for l in sections(rr4_spec)[1]["Acceptance criteria"]))
-check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line, Sketch line, visible states and the two state answers, and only for those",
-      len(spec_gate(rr4_spec)) == 6 and sum("Form after an edit" in p or "Focus when gone" in p for p in spec_gate(rr4_spec)) == 2 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
+check("real run 4: the new gate refuses the recorded SPEC for its missing Promises block, Core task line, Sketch line, visible states, the two state answers and the words, and only for those",
+      len(spec_gate(rr4_spec)) == 7 and "Words on the screen" in spec_gate(rr4_spec)[6] and sum("Form after an edit" in p or "Focus when gone" in p for p in spec_gate(rr4_spec)) == 2 and "Promises" in spec_gate(rr4_spec)[0] and NEED_TASK in spec_gate(rr4_spec)[1]
       and "needs one Sketch: line" in spec_gate(rr4_spec)[2] and NEED_FIVE in spec_gate(rr4_spec)[3], str(spec_gate(rr4_spec)))
 check("real run 4: with step 2's promise, quoted word for word from turn 4, a Core task line, a Sketch line and the visible states, the same SPEC passes",
       spec_gate(rr4_kept) == [] and g.promises(sections(rr4_kept)[1])[1] == ["a return can never be lost"],
