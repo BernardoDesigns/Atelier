@@ -8,6 +8,8 @@ Two waits made Canon's checks slow or shaky, and this warns about both:
 
 1. "networkidle" inside a loop (U87). It waits for half a second of silence every time round, so one
    test over every story took 882 of the 1,545 test seconds in its half of the suite. Outside a loop it is left alone.
+   Silence misses what comes late, too: of 33 stories that called out half a second after drawing, it caught none,
+   and winding the page's clock forward five seconds caught all 33 (Canon PR 153).
 2. A unit test that waits in real time (U90): a promise around setTimeout, or a sleep. All four of Canon's
    shaky unit runs were about how long something takes. A file that uses a fake clock is left alone.
 
@@ -23,7 +25,7 @@ import sys
 TEST = re.compile(r"\.(?:spec|test|e2e)\.[cm]?[jt]sx?$")
 LOOP = re.compile(r"(?:\b(?:for|while)\s*(?:await\s*)?\(.*\)|\bdo|\.(?:forEach|map|each)\s*\(.*=>|\.(?:forEach|map|each)\s*\(.*function.*\))\s*$", re.S)
 FAKE = re.compile(r"\buseFakeTimers\b|\bmock\.timers\b|\bfakeTimers\b|\binstall\(\s*\{[^}]*now|mock\(\s*[\"'](?:node:)?timers/promises")
-IDLE = "never waits for silence: wait for the thing itself, such as the story being drawn and its own steps being done"
+IDLE = "never waits for silence: wait for the thing itself, such as the story being drawn and its own steps being done. If the test looks for something late, then wind the page's clock forward: page.clock.install() before any other script, page.clock.runFor(5000) after"
 
 
 def blank(code, only=""):

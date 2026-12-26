@@ -309,10 +309,21 @@ for name in ("all-scripts", "pnpm", "yarn", "frozen-server"):
           shape.get("on") == ["pull_request"] and shape.get("perms") == {"contents": "read"} and shape.get("jobs") == 1
           and len(late) >= 6 and all(s.get("if", "").startswith("steps.new.outputs.any") for s in late)
           and "@@" not in open(path).read() and "#[" not in open(path).read(), p.stderr or json.dumps(shape))
+    # U92: the older ones, at night. Only the job that runs none of the repo's code may write.
+    path = os.path.join(r2, ".github", "workflows", "shaky-tests.yml")
+    p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                        "y = YAML.load_file(ARGV[0]); j = y['jobs']; puts JSON.dump({on: (y['on'] || y[true]).keys.sort, perms: y['permissions'], "
+                        "jobs: j.map { |k, v| [k, v['permissions']] }, list: j['list']['steps'].map { |s| s['uses'] || s['run'] }.join(' ')})",
+                        path], capture_output=True, text=True)
+    shape = json.loads(p.stdout) if p.returncode == 0 else {}
+    check("shaky tests: %s gets a nightly job that reads only, and a second one that writes and installs nothing" % name,
+          shape.get("on") == ["schedule", "workflow_dispatch"] and shape.get("perms") == {"contents": "read"}
+          and shape.get("jobs") == [["hunt", None], ["list", {"contents": "write", "pull-requests": "write"}]]
+          and "install" not in shape.get("list", "install") and "@@" not in open(path).read() and "#[" not in open(path).read(), p.stderr or json.dumps(shape))
 r2 = host("no-scripts")
 _, out2 = install(r2)
 check("new tests: a host with no Playwright test runner gets none of it, and the output says so",
-      not os.path.exists(os.path.join(r2, ".github", "workflows", "new-tests.yml")) and "New browser tests: nothing written" in out2, out2)
+      not any(os.path.exists(os.path.join(r2, ".github", "workflows", f)) for f in ("new-tests.yml", "shaky-tests.yml")) and "New browser tests: nothing written" in out2, out2)
 r2 = host("all-scripts")
 install(r2)
 os.remove(os.path.join(r2, ".github", "workflows", "new-tests.yml"))
@@ -324,7 +335,7 @@ os.makedirs(os.path.join(r2, ".github", "workflows"))
 open(os.path.join(r2, OUT), "w").write("mine\n")
 code, out2 = install(r2, "--tests-only")
 check("new tests: --tests-only brings the tests' files alone to a host with checks of its own",
-      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "test-times.yml"]
+      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "shaky-tests.yml", "test-times.yml"]
       and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "wait-check.py"]
       and written(r2) == "mine\n", out2)
 code, out2 = install(host("no-scripts"), "--tests-only")
