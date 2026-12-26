@@ -270,7 +270,7 @@ code, out = install(root)
 flow = os.path.join(root, ".github", "workflows", "paperwork.yml")
 script = os.path.join(root, ".github", "atelier", "pr-paperwork.sh")
 lib = os.path.join(root, ".github", "atelier", "paperwork-lib.sh")
-more = [os.path.join(root, ".github", "atelier", f) for f in ("pr-files.sh", "pr-ledgers.py", "pr-check.sh", "lane-lib.sh", "sketch-check.py")]
+more = [os.path.join(root, ".github", "atelier", f) for f in ("pr-files.sh", "pr-ledgers.py", "pr-check.sh", "open-pr-check.sh", "release-check.py", "lane-lib.sh", "sketch-check.py")]
 check("paperwork: the workflow and its scripts land in the host, and the output says so",
       all(os.path.isfile(p) for p in [flow, script, lib] + more) and "PR paperwork: wrote" in out, out)
 check("paperwork: the host's scripts are the guardrails' own, byte for byte",
@@ -350,14 +350,18 @@ text = open(flow).read()
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
                     "puts JSON.dump({types: on['pull_request']['types'], jobs: y['jobs'].keys, "
-                    "name: y['jobs']['paperwork']['name']})", flow], capture_output=True, text=True)
+                    "name: y['jobs']['paperwork']['name'], shared: y['jobs']['shared-files']})", flow], capture_output=True, text=True)
 shape = json.loads(p.stdout) if p.returncode == 0 else {}
-check("paperwork: its own workflow, one job named paperwork, re-run when the description is edited",
-      shape.get("jobs") == ["paperwork"] and shape.get("name") == "paperwork"
+shared = shape.get("shared") or {}
+check("shared files: a job of its own, from the base branch's copy, which a base without the script passes",
+      shared.get("name") == "shared files" and "base.sha" in json.dumps(shared["steps"][0]) and "if [ -f" in shared["steps"][-1]["run"]
+      and "${{" not in shared["steps"][-1]["run"] and "pull-requests: read" in text)
+check("paperwork: its own workflow, one job named paperwork beside it, re-run when the description is edited",
+      shape.get("jobs") == ["paperwork", "shared-files"] and shape.get("name") == "paperwork"
       and "edited" in (shape.get("types") or []), p.stderr or json.dumps(shape))
 check("paperwork: the body reaches the script through the environment, never pasted into the run line",
-      text.count("BODY: ${{ github.event.pull_request.body }}") == text.count("run: |") - 1 == 2
-      and all("${{" not in part.split("- name:")[0] for part in text.split("run: |")[1:])
+      text.count("BODY: ${{ github.event.pull_request.body }}") == text.split("shared-files:")[0].count("run: |") - 1 == 2
+      and all("${{" not in part.split("- name:")[0] for part in text.split("shared-files:")[0].split("run: |")[1:])
       and ".github/atelier/pr-paperwork.sh" in text and ".github/atelier/pr-files.sh" in text)
 check("paperwork: the checkout holds the base too, so pr-files.sh can see what the PR changes", "fetch-depth: 2" in text)
 

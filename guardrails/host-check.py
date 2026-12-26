@@ -23,7 +23,9 @@ Run from the host repo's root. The shape is templates/atelier-host.md. It checks
     pending ones are counted in a note, never refused;
   - U16: review lines, each "- major: <what>", "- quiet: <path> | why: <reason>" inside the repo,
     and one "- Minor cap: <n>" from 1 to 20;
-  - team constraints, or "None.".
+  - team constraints, or "None.";
+  - U84, optional and last: "## Saved data", with where the live site saves and where previews do. Sharing
+    the live store, or not knowing, is named as a gap and never refused.
 --write puts a block between "<!-- atelier:host start" and "<!-- atelier:host end -->" in AGENTS.md
 (made when missing, the rest of the file kept) and adds the protected paths to the "protected" list
 of .claude/lane-rules.json (other keys and rules kept, a .bak copy beside it when it changes).
@@ -39,6 +41,11 @@ import shutil
 import sys
 import time
 
+# U84, optional and last, so a file written before it still passes.
+SAVED = "Saved data"
+SAVES = ["Live site", "Previews"]
+PREVIEWS = {"own store": None, "can't save": None, "nothing saved": None,
+            "shared": "previews save where the live site reads", "unknown": "nobody has said where previews save"}
 SECTIONS = ["Design system", "Approved and legacy", "Tokens", "Breakpoints", "Spacing scale",
             "Protected paths", "Commands", "Glossary", "Contradictions", "Review", "Team constraints"]
 DESIGN = ["Kind", "Package", "Wrappers", "Look up parts"]
@@ -107,7 +114,7 @@ def sections(text):
             out.append((line[3:].strip(), []))
         elif out and line.strip():
             out[-1][1].append(line.rstrip())
-    if [h for h, _ in out] != SECTIONS:
+    if [h for h, _ in out] not in (SECTIONS, SECTIONS + [SAVED]):
         problems.append("the sections have to be, in this order: " + ", ".join(SECTIONS)
                         + " (found: " + (", ".join(h for h, _ in out) or "none") + ")")
     return dict(out), problems
@@ -349,6 +356,17 @@ def check(path):
     team = none_or_list(secs.get("Team constraints", []), re.compile(r"- (\S.*)"),
                         "Team constraints", problems)
     data["team"] = [m.group(1) for m in team]
+
+    if SAVED not in secs:
+        notes.append('host: note: no "## %s" section, so nothing says where previews save (U84)' % SAVED)
+    else:
+        v = fields(secs[SAVED], SAVES, SAVED, problems)
+        how, _, where = v.get("Previews", "").partition(" | ")
+        if v.get("Previews") is not None and how not in PREVIEWS:
+            problems.append("%s: Previews starts with one of: %s; not %s" % (SAVED, ", ".join(PREVIEWS), how))
+        elif PREVIEWS.get(how):
+            notes.append("host: gap: %s. Give them a store of their own, or make them unable to save (U84)" % PREVIEWS[how])
+        data["saved"] = {"live": v.get("Live site"), "previews": how, "where": where or None}
     return (None if problems else data), problems or notes
 
 
@@ -403,6 +421,19 @@ def addendum(data, path):
         " Major here also means: %s." % "; ".join(rv["major"]) if rv["major"] else "",
         " No minor or major findings on: %s." % "; ".join(
             "%s (%s)" % (q["path"], q["why"]) for q in rv["quiet"]) if rv["quiet"] else ""))
+    saved = data.get("saved")
+    if saved and PREVIEWS[saved["previews"]]:
+        lines.append("- Saved data: the live site saves in %s, and %s. Never save, publish or delete from a preview "
+                     "until that is fixed." % (saved["live"], PREVIEWS[saved["previews"]]))
+    elif saved and saved["previews"] != "nothing saved":
+        lines.append("- Saved data: the live site saves in %s. Previews: %s%s. A build that adds a store keeps it that way."
+                     % (saved["live"], saved["previews"], ", " + saved["where"] if saved["where"] else ""))
+    if os.path.isfile(os.path.join(".github", "atelier", "open-pr-check.sh")):
+        lines.append("- One open pull request per shared file. Before a build starts, name the files it will change: `bash "
+                     ".github/atelier/open-pr-check.sh <path>...`. The earlier pull request holds the file.")
+    if os.path.isfile(os.path.join(".github", "atelier", "release-check.py")):
+        lines.append("- Before a release tag: `python3 -I -B .github/atelier/release-check.py <commit>` has to say ok about "
+                     "the commit the tag will point to.")
     if os.path.isfile(os.path.join(".github", "atelier", "pr-check.sh")):
         lines.append("- Before a pull request opens: commit, fetch main, and run `bash .github/atelier/pr-check.sh <file with "
                      "the description>` until it prints two ok lines.")

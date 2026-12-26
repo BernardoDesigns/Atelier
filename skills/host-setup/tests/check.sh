@@ -44,7 +44,7 @@ check "the Builder never copies a legacy part" in_file agents/builder.md 'a part
 
 check "no em dashes" bash -c "! grep -q $'\u2014' '$skill' '$root/templates/atelier-host.md'"
 check "it names no slash command" bash -c "! grep -Eq '(^|[[:space:](\`\"])/[a-z]' '$skill'"
-check "the template has the eleven sections in order" bash -c "grep '^## ' '$root/templates/atelier-host.md' | tr '\n' '|' | grep -qx '## Design system|## Approved and legacy|## Tokens|## Breakpoints|## Spacing scale|## Protected paths|## Commands|## Glossary|## Contradictions|## Review|## Team constraints|'"
+check "the template has the eleven sections in order, and the optional last one" bash -c "grep '^## ' '$root/templates/atelier-host.md' | tr '\n' '|' | grep -qx '## Design system|## Approved and legacy|## Tokens|## Breakpoints|## Spacing scale|## Protected paths|## Commands|## Glossary|## Contradictions|## Review|## Team constraints|## Saved data|'"
 check "setup.sh links it" in_file setup.sh 'figma-seam host-setup; do'
 check "the Builder reads the host file" in_file agents/builder.md 'docs/atelier-host.md'
 check "the spec interview reads the host file" in_file disciplines/spec-writing.md 'docs/atelier-host.md'

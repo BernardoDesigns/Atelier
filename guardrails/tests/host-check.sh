@@ -49,6 +49,16 @@ if jq -e '.spacing.scale == [0, 0.25, 0.5, 1, 1.5] and .protected == [] and .tea
     ok "--json keeps rem steps and None. as empty lists"
 else no "--json keeps rem steps" "$out"; fi
 
+# U84: where previews save. Optional, last, and a shared store is a gap and never a refusal.
+use good-package.md; hc docs/atelier-host.md
+want "a file from before Saved data still passes, with a note" 0 'no "## Saved data" section'
+saved() { { cat "$F/good-package.md"; printf '\n## Saved data\n\n- Live site: a blob store\n- Previews: %s\n' "$1"; } >"$R/docs/atelier-host.md"; hc docs/atelier-host.md; }
+saved "shared"; want "previews that share the live store are named as a gap" 0 "host: gap: previews save where the live site reads"
+saved "unknown"; want "not knowing is a gap too" 0 "host: gap: nobody has said"
+saved "own store | drafts go under preview/"
+if [ "$code" -eq 0 ] && ! grep -q 'gap\|Saved data' <<<"$out"; then ok "previews with a store of their own are no gap"; else no "own store" "$out"; fi
+saved "probably fine"; want "anything else is refused" 1 "Previews starts with one of"
+
 # U52: a host that started in Figma names its file and the frames a build is held to.
 mkdir -p "$R/docs/figma"
 printf '\x89PNG\r\n\x1a\n' >"$R/docs/figma/card.png"

@@ -55,6 +55,8 @@ PAPERWORK = [
     (os.path.join(GUARDRAILS, "pr-files.sh"), os.path.join(".github", "atelier", "pr-files.sh")),
     (os.path.join(GUARDRAILS, "pr-ledgers.py"), os.path.join(".github", "atelier", "pr-ledgers.py")),
     (os.path.join(GUARDRAILS, "pr-check.sh"), os.path.join(".github", "atelier", "pr-check.sh")),
+    (os.path.join(GUARDRAILS, "open-pr-check.sh"), os.path.join(".github", "atelier", "open-pr-check.sh")),
+    (os.path.join(GUARDRAILS, "release-check.py"), os.path.join(".github", "atelier", "release-check.py")),
     (os.path.join(GUARDRAILS, "lane-lib.sh"), os.path.join(".github", "atelier", "lane-lib.sh")),
     (os.path.join(GUARDRAILS, "sketch-check.py"), os.path.join(".github", "atelier", "sketch-check.py")),
 ]
