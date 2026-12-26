@@ -38,6 +38,7 @@ SUITES = {
         "templates/ci/", "guardrails/pr-paperwork.sh", "guardrails/paperwork-lib.sh",
         "guardrails/pr-files.sh", "guardrails/pr-ledgers.py", "guardrails/pr-check.sh", "guardrails/lane-lib.sh", "guardrails/sketch-check.py",
         "guardrails/never-ran.sh", "guardrails/new-tests.py", "guardrails/cloud-browsers.sh",
+        "guardrails/wait-check.py", "guardrails/check-times.py",
         "guardrails/tests/fixtures/pr-paperwork/"]),
     "render-shards": ("python3 -I .github/ci/tests/test_render_shards.py", None, [
         ".github/ci/", "render/"]),

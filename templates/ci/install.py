@@ -1,6 +1,6 @@
 """Write a host repo's CI workflow from its package.json.
 
-  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force | --keep-checks | --new-tests]
+  python3 ~/.claude/atelier/templates/ci/install.py [host dir] [--branch main] [--force | --keep-checks | --tests-only]
 
 Reads package.json and the lockfile, keeps only the checks the host has a
 script for, and writes .github/workflows/checks.yml from checks.yml next to
@@ -17,7 +17,10 @@ nightly job that runs again what never got a machine: .github/workflows/nightly.
 with its script (U60). And, in a repo with Playwright, the job that runs a PR's new browser
 tests five times: .github/workflows/new-tests.yml with its script (U89), beside the one that
 lends a cloud container's browser to those tests (U88). --keep-checks refreshes all of those
-and leaves checks.yml alone. --new-tests brings the last pair only, to a host with checks of its own.
+and leaves checks.yml alone. And the
+warning before a check runs out of time: .github/workflows/test-times.yml with its script (U81).
+--tests-only brings the tests' part alone, without checks, paperwork or the nightly job, to a host
+with those of its own.
 """
 import argparse
 import json
@@ -38,7 +41,11 @@ NIGHTLY = [
 # workflow is filled in like checks.yml, since it installs the host.
 NEW_TESTS = os.path.join(".github", "workflows", "new-tests.yml")
 BROWSER_SCRIPTS = [(os.path.join(GUARDRAILS, f), os.path.join(".github", "atelier", f))
-                   for f in ("new-tests.py", "cloud-browsers.sh")]
+                   for f in ("new-tests.py", "wait-check.py", "cloud-browsers.sh")]
+# A warning before a check runs out of time (U81). GitHub wants the watched workflows by name.
+TIMES = os.path.join(".github", "workflows", "test-times.yml")
+TIMES_SCRIPT = (os.path.join(GUARDRAILS, "check-times.py"), os.path.join(".github", "atelier", "check-times.py"))
+QUICK = ("PR paperwork", "Never ran", "Time limits")  # the kit's own that take seconds
 # PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -237,6 +244,24 @@ def new_tests(root):
                 [("PM", cache), ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)])
 
 
+def test_times(root, coming):
+    """The workflow that watches the host's others: the ones there now, and the ones this run writes."""
+    flows = os.path.join(".github", "workflows")
+    texts = dict((os.path.basename(p), t) for p, t in coming if os.path.dirname(p) == flows)
+    folder = os.path.join(root, flows)
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if re.search(r"\.ya?ml$", f) and f not in texts:
+            with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                texts[f] = fh.read()
+    names = []
+    for f, text in sorted(texts.items()):
+        m = re.search(r"^name:[ \t]*(.+?)[ \t]*(?:[ \t]#.*)?$", text, re.M)
+        name = m.group(1).strip("\"'") if m else ".github/workflows/" + f
+        if name not in QUICK and name not in names:
+            names.append(name)
+    return fill("test-times.yml", set(), [("WATCH", ", ".join(json.dumps(n) for n in names))])
+
+
 def render(root, branch):
     pkg = read_pkg(root)
     lock, pm, declared = package_manager(root, pkg)
@@ -299,44 +324,48 @@ def main(argv):
     ap.add_argument("--force", action="store_true", help="overwrite an existing checks.yml")
     ap.add_argument("--keep-checks", action="store_true",
                     help="refresh the paperwork, nightly and new-tests files only, and leave checks.yml as the host tuned it")
-    ap.add_argument("--new-tests", action="store_true",
-                    help="write the new-tests files only, for a host that has its own checks and paperwork")
+    ap.add_argument("--tests-only", action="store_true",
+                    help="write the new-tests and test-times files only, for a host that has its own checks and paperwork")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
     try:
         if not os.path.exists(os.path.join(args.root, "package.json")):
             raise Refuse("no package.json in %s" % os.path.abspath(args.root))
-        if args.new_tests and (args.keep_checks or args.force):
-            raise Refuse("--new-tests writes nothing but its own files. Leave --keep-checks and --force out.")
+        if args.tests_only and (args.keep_checks or args.force):
+            raise Refuse("--tests-only writes nothing but its own files. Leave --keep-checks and --force out.")
         if args.keep_checks and not os.path.exists(out):
             raise Refuse("no %s to keep. Leave --keep-checks out, and the installer writes one." % OUT)
-        if os.path.exists(out) and not (args.force or args.keep_checks or args.new_tests):
+        if os.path.exists(out) and not (args.force or args.keep_checks or args.tests_only):
             raise Refuse("%s already exists. Pass --keep-checks to refresh everything but it, or --force to "
                          "overwrite it too, with any change made to it by hand." % OUT)
-        if not (args.keep_checks or args.new_tests):
+        if not (args.keep_checks or args.tests_only):
             text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
         fresh = new_tests(args.root)
-        if args.new_tests and fresh is None:
+        if args.tests_only and fresh is None:
             raise Refuse("@playwright/test isn't a dependency here, so there is no browser test to run.")
         copies = [] if fresh is None else [(NEW_TESTS, fresh)]
-        for src, dest in ([] if args.new_tests else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
+        for src, dest in ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
                     copies.append((dest, f.read()))
             except OSError:
                 raise Refuse("%s is missing from the Atelier checkout, so the kit "
                              "can't be installed. Restore it (git checkout) and re-run." % os.path.normpath(src))
+        copies.append((TIMES, test_times(args.root, copies + ([] if args.keep_checks or args.tests_only else [(OUT, text)]))))
+        with open(TIMES_SCRIPT[0]) as f:
+            copies.append((TIMES_SCRIPT[1], f.read()))
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
-    for dest, body in ([] if args.keep_checks or args.new_tests else [(OUT, text)]) + copies:
+    for dest, body in ([] if args.keep_checks or args.tests_only else [(OUT, text)]) + copies:
         path = os.path.join(args.root, dest)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(body)
     browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
                     else "New browser tests: nothing written, @playwright/test isn't a dependency here")
-    if args.new_tests:
+    browser_line += "\nTime limits: wrote %s, %s" % (TIMES, TIMES_SCRIPT[1])
+    if args.tests_only:
         print(browser_line)
         return 0
     if args.keep_checks:

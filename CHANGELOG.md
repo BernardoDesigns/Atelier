@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - What a PR leaves behind lives in the repo's own lists, and GitHub reads them on every PR, whoever opened it (U85), with `guardrails/pr-ledgers.py`: a `Finding:` line, `Reversals: none` or its rows, and a new line in `docs/atelier-try-it.md` for each check a person owes.
 - A failing test is explained away once (U82, U83). It goes under `## Known failures` in the findings file, and the second PR that explains it away is refused until it is fixed or the owner's words let it stand. A test down twice also holds the next new piece.
 - `pr-check.sh` runs GitHub's paperwork check on a draft, before the PR opens (U91).
+- A warning before a check runs out of time (U81). The kit's `test-times.yml` puts a neutral check on a commit when a job used more than 80% of its time limit, with the slowest test files. Read back over Canon, it names the runs at 16.8 and 16.9 of 20 minutes, the file that took 13 of them, and the PR that was cut off.
+- Two warnings about waits (U87, U90), with `guardrails/wait-check.py`: a browser test that waits for a quiet network inside a loop, and a unit test that waits in real time. Rule C108 says it to the Builder and the Critic.
 
 ### Fixed
 

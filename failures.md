@@ -168,3 +168,4 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F145 A switch that shuts its owner out | process | approved
 - F146 A list of exceptions that keeps growing | process | approved
 - F147 A field that zooms the phone in | focus-and-input | approved
+- F148 A test that waits for silence, over and over | testing | approved
