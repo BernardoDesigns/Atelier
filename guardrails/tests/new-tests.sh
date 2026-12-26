@@ -88,4 +88,45 @@ try "a base that isn't here is refused" 2 "can't compare with 'nowhere'" nowhere
 # As GitHub checks a PR out: merged into its base, no arguments.
 start; put e2e/gate/new.e2e.ts "$(spec new 'n === 4')"; commit; g checkout -q main; g commit -q --allow-empty -m moved; g merge -q --no-ff pr -m merge
 try "on a merge commit it needs no base" 1 "failed on run 4 of 5"
+# The night (U92): every suite whole, again and again. A second suite has a build of its own.
+start; put e2e/gate/new.e2e.ts "$(spec new 'n === 2')"; put e2e/two/playwright.config.ts "export default { testDir: '.', testMatch: '*.e2e.ts' };"; put e2e/two/b.e2e.ts "$(spec b false)"; commit
+export GITHUB_OUTPUT="$ROOT/output"; : >"$GITHUB_OUTPUT"
+try "the night names a test that fails on one run of five" 0 'shaky: e2e/gate/new.e2e.ts "counts new" failed on 1 of 5 runs' night
+is "every suite ran five times, the first failure stopped nothing" "$(runs old) $(runs new) $(runs b)" "5 5 5"
+is "and it hands the list on" "$(sed -n 's/^shaky=//p' "$GITHUB_OUTPUT" | jq -c .)" '[{"file":"e2e/gate/new.e2e.ts","title":"counts new","failed":1,"runs":5}]'
+start; put e2e/gate/new.e2e.ts "$(spec new true)"; commit; : >"$GITHUB_OUTPUT"
+try "a test that fails every time is broken, not shaky" 1 "broken: e2e/gate/new.e2e.ts" night; is "and isn't listed" "$(cat "$GITHUB_OUTPUT")" "shaky="
+start; put e2e/gate/new.e2e.ts "$(spec new false)"; commit; : >"$GITHUB_OUTPUT"; try "a night where all holds is ok" 0 "found 0 shaky and 0 broken" night
+start; put e2e/gate/long.e2e.ts "$(spec long false 'await new Promise((r) => setTimeout(r, 6000));')"; commit
+NIGHT_MINUTES=0.15 try "a night too short for two runs says so" 0 "::warning::new-tests: e2e/gate/playwright.config.ts: 1 whole run, too few" night
+start; put e2e/gate/playwright.config.ts "export default { testDir: '.', webServer: { command: 'exit 7', url: 'http://localhost:9' } };"; commit
+try "a night whose server won't start is never an ok" 2 "Accepts:" night
+unset GITHUB_OUTPUT
+
+# The list, as pr-ledgers.py reads it.
+start; today=$(date -u +%F); L=docs/atelier-findings.md
+export SHAKY='[{"file":"a/x.e2e.ts","title":"opens | shuts"},{"file":"a/y.e2e.ts","title":"left be"}]'
+try "with no findings file, one is made" 0 "" note 7
+grep -Fxq -- "- a/x.e2e.ts opens / shuts | $today nightly run 7" "$R/$L"; is "with a line the list can split" "$?" 0
+try "the same night twice" 0 "" note 7; is "adds nothing" "$(grep -c "nightly run" "$R/$L")" 2
+put $L "# Findings
+
+## Known failures
+
+- a/x.e2e.ts opens / shuts | 2026-01-02 #4
+- a/y.e2e.ts left be | 2026-01-02 #4 | left: \"leave it\"
+
+## Reversals"
+try "a test on the list gets a second date" 0 "" note 8
+is "the owner's line is left alone, and nothing else moved" "$(cat "$R/$L")" "# Findings
+
+## Known failures
+
+- a/x.e2e.ts opens / shuts | 2026-01-02 #4 | $today nightly run 8
+- a/y.e2e.ts left be | 2026-01-02 #4 | left: \"leave it\"
+
+## Reversals"
+is "pr-ledgers.py now wants it fixed first" "$(python3 -I -B "$G/pr-ledgers.py" --twice "$R/$L" | cut -d' ' -f2)" a/x.e2e.ts
+SHAKY='' try "nothing to write is refused" 2 "Accepts:" note 9
+rm -f "$R/$L"
 echo "new-tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

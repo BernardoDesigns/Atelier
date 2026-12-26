@@ -40,12 +40,13 @@ NIGHTLY = [
 # New browser tests five times (U89), and a cloud container's browser lent to them (U88). The
 # workflow is filled in like checks.yml, since it installs the host.
 NEW_TESTS = os.path.join(".github", "workflows", "new-tests.yml")
+SHAKY_TESTS = os.path.join(".github", "workflows", "shaky-tests.yml")  # the older ones, at night (U92)
 BROWSER_SCRIPTS = [(os.path.join(GUARDRAILS, f), os.path.join(".github", "atelier", f))
                    for f in ("new-tests.py", "wait-check.py", "cloud-browsers.sh")]
 # A warning before a check runs out of time (U81). GitHub wants the watched workflows by name.
 TIMES = os.path.join(".github", "workflows", "test-times.yml")
 TIMES_SCRIPT = (os.path.join(GUARDRAILS, "check-times.py"), os.path.join(".github", "atelier", "check-times.py"))
-QUICK = ("PR paperwork", "Never ran", "Time limits")  # the kit's own that take seconds
+QUICK = ("PR paperwork", "Never ran", "Time limits", "Shaky tests")  # the kit's own: seconds, or a cap it keeps itself
 # PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -235,14 +236,14 @@ def fill(name, keep, values):
     return text
 
 
-def new_tests(root):
-    """The workflow that runs a PR's new browser tests five times, or None with no Playwright test runner."""
+def new_tests(root, template="new-tests.yml"):
+    """A workflow that runs browser tests again and again, or None with no Playwright test runner."""
     pkg = read_pkg(root)
     if "@playwright/test" not in dict(pkg.get("dependencies") or {}, **(pkg.get("devDependencies") or {})):
         return None
     _, pm, declared = package_manager(root, pkg)
     cache, install, _, run_bin = PMS[pm]
-    return fill("new-tests.yml", pm_blocks(pm, declared),
+    return fill(template, pm_blocks(pm, declared),
                 [("PM", cache), ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)])
 
 
@@ -345,7 +346,7 @@ def main(argv):
         fresh = new_tests(args.root)
         if args.tests_only and fresh is None:
             raise Refuse("@playwright/test isn't a dependency here, so there is no browser test to run.")
-        copies = [] if fresh is None else [(NEW_TESTS, fresh)]
+        copies = [] if fresh is None else [(NEW_TESTS, fresh), (SHAKY_TESTS, new_tests(args.root, "shaky-tests.yml"))]
         for src, dest in ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
@@ -364,7 +365,7 @@ def main(argv):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(body)
-    browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
+    browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS, SHAKY_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
                     else "New browser tests: nothing written, @playwright/test isn't a dependency here")
     browser_line += "\nTime limits: wrote %s, %s" % (TIMES, TIMES_SCRIPT[1])
     if args.tests_only:

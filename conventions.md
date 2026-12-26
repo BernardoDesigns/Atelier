@@ -506,7 +506,7 @@ Check: The PR gate runs `guardrails/contract-check.sh`, so a drop it can see is 
 Status: approved
 
 ### C108
-A test about time never waits for it. A unit test uses a fake clock and moves it by hand, and a browser test waits for the thing itself: the text, the state, the request it needs. No sleep, no longer timeout, no quiet network (F148). A real wait is slow on every run and wrong on a busy machine.
+A test about time never waits for it. A unit test uses a fake clock and moves it by hand, and a browser test waits for the thing itself: the text, the state, the request it needs. For something late, it winds the page's clock forward. No sleep, no longer timeout, no quiet network (F148). A real wait is slow on every run and wrong on a busy machine.
 Source: plan
 Check: `guardrails/wait-check.py` warns about a real wait it can see. Does any new or changed test wait a set time, or race one, inside a helper it can't see?
 Status: approved
