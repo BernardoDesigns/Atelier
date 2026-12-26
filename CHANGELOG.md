@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-26
+
+Checks that hold still, and paperwork that lives in the repo. A browser test a PR adds or changes runs five times before the merge, a nightly run hunts the older shaky ones, and warnings name a check that is close to its time limit or a test that waits for the wrong thing. A failing test can be explained away once. A yes that opens a locked file carries the question it answered. A release tag points only at a commit GitHub calls green. And from the Dec 26 articles, the owner's four picks: a screen's words are settled in the SPEC, each agent's thinking effort is set, a speed fix shows its before and after, and Rand tries every logo small and in one color.
+
+Model change: none
+
+Still owed: none of this has run in a host yet. The five runs were replayed on two real PRs, and the other checks were read back over old PRs and runs, but `new-tests.yml`, `test-times.yml`, `shaky-tests.yml` and the `shared files` job have never started on GitHub in a host. No real SPEC has a words list (U94), no real build has run at the set effort (U93), and Rand has drawn no logo under the new rule (U96). Once a host refreshes its kit, its open PRs need `Finding:` and `Reversals:` lines. The table that splits the render tests is from an earlier run. From 2.14.0, still never seen in a real build: walking the house (U72), a model per piece (U74) and the Sketch track.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| Five runs of a new browser test (U89) | One run on the PR | replayed on two real PRs, portfolio 256 with six files and Canon 96 with one: all held, five of five, so it caught nothing there. By arithmetic, a test that fails one time in five gets past one run four times in five, and past five runs one time in three. Of the portfolio's two red mains, one was in its reach and that test passed the replay | up to 12 minutes on a PR that changes a browser test, about five on portfolio 256; seconds on the others |
+| The nightly hunt (U92) | Finding out when main turns red | not tested, it has not run on GitHub. On a made test that fails on its second run, it names the test and the count. On a copy of the portfolio in a cloud container it ran all 71 gate tests, 4.5 minutes a run | up to 100 minutes of GitHub's machines a night, free in a public repo |
+| The question beside a yes (U80) | The owner's words alone (U70) | read back over Canon: seven PRs (122 to 125, 132, 149, 150) quote a yes with nothing to show what was asked, and all seven would stop. One set, read once | one more quote on a PR that opens a locked file |
+| The repo's own lists, read on every PR (U82, U83, U85) | Wrap-up notes kept by habit | read back: no Canon PR from 121 to 152 left a finding, and four portfolio PRs (271, 273, 274, 275) repeat an excuse PR 268 had used. All four would stop. Not tested on new work | two lines per PR, under a second |
+| The paperwork check before opening (U91) | Finding out from GitHub | not tested in a host. It runs the same script GitHub does | a few seconds per PR |
+| The time limit warning (U81) | The run that gets cut off | read back over Canon: it names the runs at 16.8 and 16.9 of 20 minutes before the one that was cut off at 20.2 | under a minute of GitHub's machines per finished run |
+| The two warnings about waits (U87, U90) | The Critic reading the test | read back: 7 warnings over 102 Canon test files and 3 over 128 portfolio ones, all on the expected lines. No side by side with a Critic | under a second per PR |
+| Release only from a green commit (U79) | Looking at the checks by hand | read back over Canon: it refuses the commit 1.0.0 was tagged from, where `checks ok` was red, and passes the later green ones | a few seconds per release |
+| One open PR per shared file (U86) | Two fixed lanes | read back over the last 30 PRs of each host: Canon had 17 overlaps, of which 16 are a changelog or a stack and stay free, and one is named. The portfolio had three | a few seconds per PR, and a wait when it names one |
+| The words on the screen in the SPEC (U94) | The Builder writes them | not tested. It wins if the gap test's guesses about wording drop from 10 of 43 | one more list for the owner to read per visible build |
+| A speed fix shows its numbers (U95) | The words "it's faster" | read back over 300 PR descriptions from both hosts: it asks for numbers on one, Canon 153, which is a speed fix | three runs before and three after, on a PR that claims speed |
+
 ### Added
 
 - New browser tests run five times before the merge (U89). The host CI kit brings a third workflow, `new-tests.yml`, with `guardrails/new-tests.py`: each Playwright file a PR adds or changes gets five fresh runs with no retries, and the first failure stops the PR. A 12 minute cap holds the runs, and a file it leaves out is named on the PR. A PR with no such file is done in seconds. It can't see a test the PR doesn't change.
@@ -1124,6 +1148,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.15.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.15.0
 [2.14.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.14.0
 [2.13.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.13.0
 [2.12.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.12.0
