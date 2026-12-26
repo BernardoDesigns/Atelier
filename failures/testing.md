@@ -192,6 +192,6 @@ Status: approved
 Name: A test that waits for silence, over and over
 Trap: One test opens every story or page, and waits each time for the network to go quiet (`networkidle`).
 Shows up as: One file takes most of a check's time, and a busy machine pushes it over the limit.
-Instead: Wait for the thing itself: the story is drawn and its own steps are done. Keep one quiet wait only where a late request is what the test looks for.
+Instead: Wait for the thing itself: the story is drawn and its own steps are done. For a late request, wind the page's clock forward: silence missed 33 of 33 (Canon PR 153).
 Source: wrap:2026-12-26 (my generalisation)
 Status: approved

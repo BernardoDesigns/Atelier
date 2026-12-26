@@ -4,6 +4,8 @@
     python3 -I -B new-tests.py [<base>]         run them; from the host repo's root
     python3 -I -B new-tests.py list [<base>]    only name the files, one a line
     python3 -I -B new-tests.py browsers         what "playwright install" has to be given
+    python3 -I -B new-tests.py night            the whole suite, again and again (U92)
+    python3 -I -B new-tests.py note <run>       write what the night found on the Known failures list
 
 A browser test that passes once on its own PR and fails on a later run turns main red for everybody:
 the portfolio's main stood red for 2 h 42 min on Dec 24 2026 over one that two PRs had changed that day.
@@ -23,7 +25,13 @@ owns it, and what the script does before that (a build). When that isn't enough,
                  "args": "--project=chromium", "env": {"NAME": "value"}}]}
 
 Exit 0: all passed, or there were none. Exit 1: one failed. Exit 2: it couldn't run them, never an ok.
-What it can't see: a test the PR didn't change, even when the PR's code or a shared helper made it
+"night" is for the tests that were there already. It runs every suite up to five times, retries at 0, inside
+NIGHT_MINUTES (100 when unset) shared out between the suites, and tells a test that failed on some runs from
+one that failed on all of them. The first kind goes to GITHUB_OUTPUT as "shaky", a JSON list, and "note"
+reads that list from SHAKY and writes each one in docs/atelier-findings.md, under ## Known failures, or adds
+the date to the line it has. The second kind is broken, not shaky, so the night ends with 1.
+
+What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
 days); and a rare failure. A test that fails one time in five is caught about two times in three.
 Tests: bash guardrails/tests/new-tests.sh.
@@ -39,6 +47,7 @@ import time
 
 RUNS = 5
 SETTINGS = ".github/new-tests.json"
+FINDINGS = "docs/atelier-findings.md"  # read by pr-ledgers.py
 NAMED = re.compile(r"\.(?:spec|test|e2e|replay)\.[cm]?[jt]sx?$")
 CONFIG = re.compile(r"(?:^|/)playwright[\w.-]*\.config\.[cm]?[jt]s$|(?:^|/)playwright\.[\w.-]*config\.[cm]?[jt]s$")
 DEFAULT_CONFIG = re.compile(r"^playwright\.config\.[cm]?[jt]s$")
@@ -244,18 +253,125 @@ def run(suite, files, report, ends):
     return [], done, notes
 
 
-def summary(lines):
+def first(suite):
+    """What a suite needs before its tests, such as a build."""
+    if suite.get("before"):
+        print("\n== First: %s" % suite["before"], flush=True)
+        env = dict(os.environ, **{k: str(v) for k, v in suite.get("env", {}).items()})
+        if subprocess.run(suite["before"], shell=True, env=env).returncode:
+            raise Stop("'%s' failed, and the tests need it first." % suite["before"], "a repo where that command passes.")
+
+
+def cap(name, usual):
+    try:
+        return float(os.environ.get(name) or usual)
+    except ValueError:
+        raise Stop("%s isn't a number." % name, "%s=%d, or leave it out." % (name, usual))
+
+
+def night(found):
+    """Every suite, whole, up to five times. A test that fails on some runs and passes on others is shaky."""
+    ends = time.monotonic() + cap("NIGHT_MINUTES", 100) * 60
+    lines, shaky, broken = [], [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        report = os.path.join(tmp, "report.json")
+        for i, suite in enumerate(found):
+            # One suite's build can undo another's, so a suite has all its runs before the next one starts.
+            stop = time.monotonic() + (ends - time.monotonic()) / (len(found) - i)
+            first(suite)
+            whole, failed, finished, wall = 0, {}, {}, 0
+            for n in range(1, RUNS + 1):
+                left = stop - time.monotonic()
+                if left <= 0 or wall > left:
+                    break
+                print("\n== %s, run %d" % (suite["config"], n), flush=True)
+                began = time.monotonic()
+                took, bad, cut, by_itself, code = one_run(suite, [], report, left)
+                wall = time.monotonic() - began
+                if by_itself and code and not bad:
+                    raise Stop("no test failed under %s, but Playwright ended with %d. The lines above say why." % (suite["config"], code),
+                               "a suite that ends with 0, or with a failing test.")
+                whole += by_itself
+                for f in took:
+                    finished[f] = finished.get(f, 0) + (f not in cut)
+                for key in set(bad):
+                    if key[0] not in cut:
+                        failed[key] = failed.get(key, 0) + 1
+            for (f, title), n in sorted(failed.items()):
+                entry = {"file": f, "title": title, "failed": n, "runs": finished[f]}
+                if n < finished[f]:
+                    shaky.append(entry)
+                else:
+                    broken.append(entry)
+            lines.append("%s: %d whole run%s" % (suite["config"], whole, "" if whole == 1 else "s"))
+            if whole < 2:
+                lines[-1] += ", too few to tell a shaky test"
+                print("::warning::new-tests: " + lines[-1])
+    lines += ["shaky: %(file)s \"%(title)s\" failed on %(failed)d of %(runs)d runs" % e for e in shaky]
+    lines += ["broken: %(file)s \"%(title)s\" failed on all %(runs)d of its runs" % e for e in broken]
+    summary(["new-tests: the night found %d shaky and %d broken" % (len(shaky), len(broken))] + lines, "The whole suite, again and again")
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write("shaky=%s\n" % (json.dumps(shaky) if shaky else ""))
+    return 1 if broken else 0
+
+
+def written(text, entries, when, ref):
+    """The findings file with each test on its Known failures list, once, and a date for each night."""
+    if not re.search(r"^## Known failures[ \t]*$", text, re.M):
+        text = text.rstrip("\n") + ("\n\n" if text.strip() else "# Findings\n\n") + "## Known failures\n"
+    for e in entries:
+        # The list splits on "|", and a comment mark would hide the rest of the file.
+        name = "- %s %s" % (e["file"], re.sub(r"\s+", " ", e["title"].replace("|", "/").replace("<!--", "")).strip())
+        seen = " | %s %s" % (when, ref)
+        rows = text.split("\n")
+        start = next(i for i, r in enumerate(rows) if re.match(r"## Known failures[ \t]*$", r))
+        end = next((i for i in range(start + 1, len(rows)) if rows[i].startswith("## ")), len(rows))
+        at = next((i for i in range(start + 1, end) if rows[i].split(" | ")[0].rstrip() == name), None)
+        if at is None:
+            while end > start + 1 and not rows[end - 1].strip():
+                end -= 1
+            new = [name + seen]
+            if end == start + 1 or not rows[end - 1].startswith(("- ", "  ")):
+                new.insert(0, "")
+            rows[end:end] = new
+        elif "| left:" not in rows[at] and "| %s " % when not in rows[at]:
+            rows[at] = rows[at].rstrip() + seen
+        text = "\n".join(rows)
+    return text.rstrip("\n") + "\n"
+
+
+def note(run):
+    try:
+        entries = json.loads(os.environ.get("SHAKY", ""))
+        assert entries and all(isinstance(e["file"], str) and isinstance(e["title"], str) for e in entries)
+    except (ValueError, KeyError, TypeError, AssertionError):
+        raise Stop("SHAKY isn't a list of tests.", "the \"shaky\" output of new-tests.py night.")
+    before = read(FINDINGS)
+    if os.path.exists(FINDINGS) and not before.strip():
+        raise Stop("%s can't be read, so it is left alone." % FINDINGS, "a text file in UTF-8.")
+    os.makedirs(os.path.dirname(FINDINGS), exist_ok=True)
+    after = written(before, entries, time.strftime("%Y-%m-%d", time.gmtime()), "nightly run " + run)
+    with open(FINDINGS, "w", encoding="utf-8") as f:
+        f.write(after)
+    return 0
+
+
+def summary(lines, title="New browser tests, %d runs each" % RUNS):
     print("\n" + "\n".join(lines))
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         with open(path, "a", encoding="utf-8") as f:
-            f.write("### New browser tests, %d runs each\n\n%s\n" % (RUNS, "\n".join("- " + x for x in lines)))
+            f.write("### %s\n\n%s\n" % (title, "\n".join("- " + x for x in lines)))
 
 
 def main(argv):
-    what = argv.pop(0) if argv and argv[0] in ("list", "browsers") else "run"
-    if len(argv) > 1 or (argv and argv[0].startswith("-")):
-        raise Stop("it takes one base at most.", "new-tests.py [list] [<base>], or new-tests.py browsers.")
+    what = argv.pop(0) if argv and argv[0] in ("list", "browsers", "night", "note") else "run"
+    if len(argv) > 1 or (argv and argv[0].startswith("-")) or (what == "note" and not argv):
+        raise Stop("it takes one base at most.", "new-tests.py [list] [<base>], browsers, night, or note <run>.")
+    if what == "note":
+        return note(argv[0])
     found = suites()
     if what == "browsers":
         said = " ".join(s.get("args", "") for s in found)
@@ -263,6 +379,10 @@ def main(argv):
         # GitHub's machine has Chrome's system libraries already. The other two need theirs.
         print(" ".join(named) + " --with-deps" if set(named) - {"chromium"} else "chromium")
         return 0
+    if what == "night":
+        if not found:
+            raise Stop("there is no Playwright config here.", "a repo with one, or its configs named in %s." % SETTINGS)
+        return night(found)
     files = browser_tests(changed(argv[0] if argv else None), found)
     if what == "list":
         print("\n".join(files), end="\n" if files else "")
@@ -270,10 +390,7 @@ def main(argv):
     if not files:
         summary(["new-tests: ok, this PR adds or changes no browser test"])
         return 0
-    try:
-        minutes = float(os.environ.get("NEW_TESTS_MINUTES") or 12)
-    except ValueError:
-        raise Stop("NEW_TESTS_MINUTES isn't a number.", "NEW_TESTS_MINUTES=12, or leave it out.")
+    minutes = cap("NEW_TESTS_MINUTES", 12)
     lines, failures, homeless, spent = [], [], list(files), 0
     with tempfile.TemporaryDirectory() as tmp:
         report = os.path.join(tmp, "report.json")
@@ -282,11 +399,7 @@ def main(argv):
             if not mine:
                 continue
             homeless = [f for f in homeless if f not in mine]
-            if suite.get("before"):
-                print("\n== First: %s" % suite["before"], flush=True)
-                env = dict(os.environ, **{k: str(v) for k, v in suite.get("env", {}).items()})
-                if subprocess.run(suite["before"], shell=True, env=env).returncode:
-                    raise Stop("'%s' failed, and the tests need it first." % suite["before"], "a repo where that command passes.")
+            first(suite)
             began = time.monotonic()
             bad, done, notes = run(suite, mine, report, began + minutes * 60 - spent)
             spent += time.monotonic() - began

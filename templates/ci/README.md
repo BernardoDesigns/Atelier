@@ -219,16 +219,39 @@ that one's tests along, five times too: `"args": "--no-deps"` leaves them out.
 What it can't see: a test the PR doesn't change, even when the PR's code or a
 helper file makes it shaky. A test that fails one time in five is caught about
 two times in three, and a rarer one less often. The files run by themselves, so
-a failure that needs the whole suite's load may not show.
+a failure that needs a busy machine may not show: a Canon test that held alone
+failed 10 of 12 times on an overloaded one. The nightly hunt runs under the
+whole suite's load.
 
 "new browser tests" shows up as its own check. Require it like the other two
 once it has run, or leave it as a red mark that stops a merge on green.
 
 A host with checks and paperwork of its own, such as the portfolio, takes this
-part alone: `install.py --tests-only`, which also brings the two warnings below.
+part alone: `install.py --tests-only`, which also brings the nightly hunt and
+the two warnings below.
 
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.
+
+## The nightly hunt for older shaky tests
+
+A fourth workflow, `shaky-tests.yml` (U92), is for the tests that were there
+already. Once a night it runs every browser suite on the default branch, whole,
+up to five times inside 100 minutes, with no retries. It reads the same
+`.github/new-tests.json`.
+
+- A test that fails on some runs and passes on others gets a line under
+  `## Known failures` in `docs/atelier-findings.md`, in a pull request of its
+  own. Seen again on a later night, the line gets a second date, and then the
+  test is fixed before the next feature.
+- A test that fails on every run is broken, not shaky. The night goes red.
+- A suite too slow for two whole runs is named, with a warning.
+
+GitHub lets a workflow open a pull request only when the owner allows it once,
+under Settings, Actions, General. Until then the night goes red with the branch
+that holds the lines. GitHub also starts no checks on a pull request that a
+workflow opened: fill in the description, then close and reopen it. In a public
+repo the minutes are free. In a private one, a slow suite can use thousands a month.
 
 ## One open PR per shared file
 

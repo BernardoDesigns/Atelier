@@ -1,0 +1,91 @@
+# Hunts for browser tests that fail now and then, written by Atelier's host CI
+# kit (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
+# --keep-checks to refresh it, rather than editing this file by hand.
+#
+# new-tests.yml only sees a test a PR changes. This one is for the tests that
+# were there already (U92). Once a night it runs every browser suite on the
+# default branch, whole, up to five times. A test that fails on some runs and
+# passes on others goes on the Known failures list in docs/atelier-findings.md,
+# in a pull request of its own. A test that fails every time turns the night red.
+name: Shaky tests
+
+on:
+  schedule:
+    - cron: "41 8 * * *" # 08:41 UTC, away from the busy top of the hour
+  workflow_dispatch:
+
+concurrency:
+  group: shaky-tests
+
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    name: the whole suite, again and again
+    runs-on: ubuntu-latest
+    # The runs stop at 100 minutes. The rest is the install and the builds.
+    timeout-minutes: 130
+    outputs:
+      shaky: ${{ steps.night.outputs.shaky }}
+    steps:
+      - uses: actions/checkout@v5
+#[pnpm]
+      - uses: pnpm/action-setup@v4
+#[pnpm-version]
+        with:
+          version: 10
+#[/pnpm-version]
+#[/pnpm]
+#[corepack]
+      - run: corepack enable
+#[/corepack]
+      - uses: actions/setup-node@v5
+        with:
+          @@NODE@@
+          cache: @@PM@@
+      - run: @@INSTALL@@
+      - name: Install browsers
+        run: @@EXEC@@ playwright install $(python3 -I -B .github/atelier/new-tests.py browsers)
+      - name: Up to five whole runs, no retries
+        id: night
+        run: python3 -I -B .github/atelier/new-tests.py night
+
+  # Its own job, so nothing the repo installs or tests runs where code can be written.
+  list:
+    name: write them on the list
+    needs: hunt
+    if: ${{ !cancelled() && needs.hunt.outputs.shaky != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Put each one on the Known failures list, in a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHAKY: ${{ needs.hunt.outputs.shaky }}
+          RUN: ${{ github.run_id }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          python3 -I -B .github/atelier/new-tests.py note "$RUN"
+          git add docs/atelier-findings.md
+          if git diff --cached --quiet; then echo "All of them are on the list already."; exit 0; fi
+          branch="shaky-tests-$RUN"
+          git switch -c "$branch"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "List the tests that failed now and then last night"
+          git push origin "$branch"
+          {
+            echo "Last night's runs of the whole browser suite found tests that fail now and then. This adds them to the Known failures list. The second date on a line means it is fixed before the next feature."
+            echo
+            echo "The runs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            echo
+            echo "GitHub starts no checks on a pull request that a workflow opens. Fill in this repo's own description, then close and reopen it, and they run."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base "$BASE" --head "$branch" --title "List the tests that failed now and then last night" --body-file "$RUNNER_TEMP/body.md" || {
+            echo "::error::The lines are on the branch $branch, but GitHub let no pull request be opened. Allow it once, in the repo's Settings, Actions, General: Allow GitHub Actions to create and approve pull requests."
+            exit 1
+          }
