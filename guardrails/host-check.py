@@ -403,6 +403,12 @@ def addendum(data, path):
         " Major here also means: %s." % "; ".join(rv["major"]) if rv["major"] else "",
         " No minor or major findings on: %s." % "; ".join(
             "%s (%s)" % (q["path"], q["why"]) for q in rv["quiet"]) if rv["quiet"] else ""))
+    if os.path.isfile(os.path.join(".github", "atelier", "pr-check.sh")):
+        lines.append("- Before a pull request opens: commit, fetch main, and run `bash .github/atelier/pr-check.sh <file with "
+                     "the description>` until it prints two ok lines.")
+    if os.path.isfile(os.path.join(".github", "atelier", "cloud-browsers.sh")):
+        lines.append('- In a cloud container, run the browser tests before the push: `PLAYWRIGHT_BROWSERS_PATH="$(bash '
+                     '.github/atelier/cloud-browsers.sh)"` in front of the command.')
     lines += ["- Team: " + t for t in data["team"]]
     return "\n".join(lines + [END])
 

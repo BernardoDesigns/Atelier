@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New browser tests run five times before the merge (U89). The host CI kit brings a third workflow, `new-tests.yml`, with `guardrails/new-tests.py`: each Playwright file a PR adds or changes gets five fresh runs with no retries, and the first failure stops the PR. A 12 minute cap holds the runs, and a file it leaves out is named on the PR. A PR with no such file is done in seconds. It can't see a test the PR doesn't change.
 - Browser tests in a cloud container (U88). `guardrails/cloud-browsers.sh`, the portfolio's own from its PR 280, comes with the kit and lends the container's browser to a repo whose Playwright asks for another build, so the suite runs before the push.
+- A yes that opens a locked file carries the question it answered (U80): `Locked files: <rule> | asked: "<the question>" | "<the owner's words>" | <time>`. The question has to name each rule. Read back over Canon, seven PRs quoted a yes with nothing to show what was asked, four of them the same general permission.
+- What a PR leaves behind lives in the repo's own lists, and GitHub reads them on every PR, whoever opened it (U85), with `guardrails/pr-ledgers.py`: a `Finding:` line, `Reversals: none` or its rows, and a new line in `docs/atelier-try-it.md` for each check a person owes.
+- A failing test is explained away once (U82, U83). It goes under `## Known failures` in the findings file, and the second PR that explains it away is refused until it is fixed or the owner's words let it stand. A test down twice also holds the next new piece.
+- `pr-check.sh` runs GitHub's paperwork check on a draft, before the PR opens (U91).
 
 ### Fixed
 

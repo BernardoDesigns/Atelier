@@ -135,6 +135,11 @@ before=$(cat "$R/AGENTS.md")
 hc docs/atelier-host.md --write
 want "a second --write changes nothing" 0 "host: AGENTS.md already up to date"
 want "a second --write adds no paths" 0 "already has every path"
+mkdir -p "$R/.github/atelier"; : >"$R/.github/atelier/pr-check.sh"; : >"$R/.github/atelier/cloud-browsers.sh"
+hc docs/atelier-host.md --write
+if grep -Fq 'bash .github/atelier/pr-check.sh' "$R/AGENTS.md" && grep -Fq 'cloud-browsers.sh)"' "$R/AGENTS.md" && ! grep -Fq 'pr-check.sh' <<<"$before"
+then ok "a host with the CI kit is told to check a description before the PR opens, and to run browser tests in the cloud"
+else no "the kit's two lines" "$(cat "$R/AGENTS.md")"; fi
 sed -i.tmp 's/- Build: npm run build/- Build: pnpm build/' "$R/docs/atelier-host.md"; rm -f "$R/docs/atelier-host.md.tmp"
 hc docs/atelier-host.md --write
 if [ "$(grep -c 'atelier:host start' "$R/AGENTS.md")" -eq 1 ] && grep -Fq 'build `pnpm build`' "$R/AGENTS.md" \

@@ -3,11 +3,13 @@
 #
 #   pr-files.sh <file with the PR body> [<base>]     run from the host repo's root
 #
-# Three rules the owner set, read off the files themselves, so it doesn't matter how an edit was made.
+# Four rules the owner set, read off the files themselves, so it doesn't matter how an edit was made.
 # The lane guard only sees Claude's Write and Edit tools, and a script went around it (Canon PR 104).
 #
-# 1. A locked file changed: every rule it falls under has a line in the body with the owner's yes.
-#      Locked files: <rule, rule> | "<the owner's words>" | <yyyy-mm-dd hh:mm>
+# 1. A locked file changed: every rule it falls under has a line in the body with the owner's yes, and the
+#    question that yes answered names the rule (U80). "You have my permission", said in general, opened
+#    four Canon PRs.
+#      Locked files: <rule, rule> | asked: "<the question>" | "<the owner's words>" | <yyyy-mm-dd hh:mm>
 #    The rules are the "protected" list of .claude/lane-rules.json as the base has it, so a PR can't
 #    drop a rule and edit what it covered, plus Atelier's four defaults, plus what does the
 #    checking: that file, .github/atelier/ and the paperwork workflow.
@@ -17,13 +19,15 @@
 #    sketch-check.py --new. Older sketches are left alone.
 #
 # 3. "Nothing built:" (U69) holds only when the PR changes no code. Stories and docs/ don't count.
+# 4. The repo's own lists: findings, reversals, what a person has to try, and known failures (U82, U83,
+#    U85). All of it comes from pr-ledgers.py.
 #
 # <base> can be left out on a merge commit, where it is HEAD^1: GitHub checks out a PR merged into
 # its base. Anywhere else name the base branch, and the comparison starts where the two split.
 # Exit 0: "files: ok". Exit 1: one line per problem. Exit 2: it can't tell, which is never an ok.
-# Reads only. The host CI kit copies it beside lane-lib.sh and sketch-check.py (templates/ci/install.py).
+# Reads only. The host CI kit copies it beside lane-lib.sh, sketch-check.py and pr-ledgers.py (templates/ci/install.py).
 #
-# What it cannot see: a PR that edits the paperwork workflow to skip this check, whether the owner really said the quoted words, and whether a component a
+# What it cannot see: a PR that edits the paperwork workflow to skip this check, whether the question was really asked and the owner really said the quoted words, and whether a component a
 # sketch names was used or redrawn by hand.
 
 stop() { printf '%s\n' "pr-files: $1" "Accepts: $2" >&2; exit 2; }
@@ -48,7 +52,7 @@ odd=$(printf '%s\n' "$changed" | grep '^"' | head -n 1)
 # What a reader of the PR sees: a line inside an HTML comment says nothing to anybody.
 body=$(python3 -I -B -c 'import re, sys; sys.stdout.buffer.write(re.sub(rb"<!--.*?(-->|\Z)", b"", sys.stdin.buffer.read().replace(b"\r", b""), flags=re.S))' <"$f") \
     || stop "couldn't read the PR body." "the same command once python3 runs here."
-missing=""
+missing=""; ledger_accepts=""
 add() { missing="$missing- $1
 "; }
 
@@ -61,8 +65,15 @@ if git cat-file -e "$base:$RULES" 2>/dev/null; then
 .github/workflows/paperwork.yml
 $LANE_DEFAULT_RULES
 $rules"
-    yes_re='^(- )?Locked files: [^|]*[^|[:space:]] [|] ["“][^<>]*[^<>[:space:]"”][^<>]*["”] [|] [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}[[:space:]]*$'
-    said=$(printf '%s\n' "$body" | grep -E "$yes_re" | sed -E 's/^(- )?Locked files: //; s/ [|] .*//' | awk '{ print; gsub(/,/, "\n"); print }' | sed 's/^[[:space:]`]*//; s/[[:space:]`]*$//')
+    q='["“][^<>|]*[^<>|[:space:]"”][^<>|]*["”]'; when='[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}[[:space:]]*$'
+    yes=$(grep -E "^(- )?Locked files: [^|]*[^|[:space:]] [|] (asked: $q [|] )?$q [|] $when" <<<"$body" | sed -E 's/^(- )?Locked files: //')
+    # Does this line's first part list the rule? Does its question name it, with or without the last slash?
+    lists() { sed 's/ [|] .*//' <<<"$1" | awk '{ print; gsub(/,/, "\n"); print }' | sed 's/^[[:space:]`]*//; s/[[:space:]`]*$//' | grep -Fqx -- "$2"; }
+    asks() {
+        local bare
+        bare=$(sed 's#/$##; s/[][\.*^$+?(){}|]/\\&/g' <<<"$2")
+        sed -nE 's/^[^|]* [|] asked: ([^|]*) [|] .*/\1/p' <<<"$1" | grep -Eiq "(^|[^A-Za-z0-9_./-])$bare(/|[^A-Za-z0-9_/-]|\$)"
+    }
     while IFS= read -r rule; do
         [ -n "$rule" ] || continue
         hit=""; n=0
@@ -70,7 +81,16 @@ $rules"
             [ -n "$file" ] && lane_rule_matches "$file" "$rule" && { n=$((n + 1)); hit=${hit:-$file}; }
         done <<<"$changed"
         [ "$n" -gt 0 ] || continue
-        grep -Fqx -- "$rule" <<<"$said" || add "locked: this PR changes $hit$([ "$n" -eq 1 ] || printf ' and %s more' "$((n - 1))") under '$rule', and nothing quotes the owner's yes. Add: Locked files: $rule | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>"
+        why="nothing quotes the owner's yes"
+        while IFS= read -r line; do
+            lists "$line" "$rule" || continue
+            asks "$line" "$rule" && { why=""; break; }
+            case "$line" in
+                *" | asked: "*) why="the question on its line doesn't name '$rule', so the answer wasn't about it" ;;
+                *) why="its line doesn't say what the owner was asked" ;;
+            esac
+        done <<<"$yes"
+        [ -z "$why" ] || add "locked: this PR changes $hit$([ "$n" -eq 1 ] || printf ' and %s more' "$((n - 1))") under '$rule', and $why. Ask the owner about '$rule' by name, then add: Locked files: $rule | asked: \"<the question, naming $rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>"
     done < <(printf '%s\n' "$rules" | awk '!seen[$0]++')
 fi
 
@@ -91,6 +111,12 @@ if [ -n "$code_files" ] && grep -q '^Nothing built:' <<<"$body"; then
     add "steps: the description says 'Nothing built:', and this PR changes $code_files. Run the gap test and the Critic, or quote the owner: Skipped on the owner's word: \"<their words>\""
 fi
 
+out=$(python3 -I -B "$here/pr-ledgers.py" "$f" "$base" 2>&1); code=$?
+{ [ "$code" -eq 0 ] || { [ "$code" -eq 1 ] && grep -q '^ledger: ' <<<"$out"; }; } || stop "pr-ledgers.py couldn't run: $out" "the same command once pr-ledgers.py is beside this script. In a host repo, re-run the CI kit's installer with --keep-checks."
+while IFS= read -r line; do
+    case "$line" in "ledger: "*) add "${line#ledger: }" ;; "Accepts: "*) ledger_accepts=" For the repo's lists, ${line#Accepts: }" ;; esac
+done <<<"$out"
+
 [ -z "$missing" ] || { printf '%s\n' "The files this PR changes need more than its description says:" "${missing%$'\n'}" \
-    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body that names each rule. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it. Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
+    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | asked: \"<the question, naming each rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it.$ledger_accepts Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
 echo "files: ok"

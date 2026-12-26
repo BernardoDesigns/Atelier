@@ -26,8 +26,15 @@ sketch first, heavy. The gate checks it against the build's marker.
 The Finding line is what this build ran into and what to do instead, or: none, and why. The
 same words have to be in the host's docs/atelier-findings.md, committed, or the gate blocks.
 
-Only when a locked file changed, one more line, read by the host's paperwork check (U70):
-    Locked files: engine/ | "yes, fix all of them" | 2026-12-23 13:13
+Reversals: none says no earlier pick was undone. With one undone, leave that line out and fill
+the ## Reversals table instead.
+
+Only when a locked file changed, one more line, read by the host's paperwork check (U70, U80).
+The question the owner answered names each rule:
+    Locked files: engine/ | asked: "May I change engine/ to fix the three rounding bugs?" | "yes, fix all of them" | 2026-12-23 13:13
+
+Before the PR opens, bash .github/atelier/pr-check.sh .atelier/pr-body.md says what GitHub's
+paperwork check would refuse (U91).
 -->
 
 Lane: <quick fix, logic, sketch first, or sketch first, heavy>
@@ -36,6 +43,7 @@ Steps not run: <none, or the rest. Why: the reason>
 Gap test: <n gaps, n answered>
 Models: <Builder and the alias it ran on, one per piece when the build was split, Critic and the alias, as disciplines/models.md says. A quick fix leaves this out>
 Finding: <what bit. Instead: what to do>
+Reversals: none
 
 ## Done when, proven
 
@@ -59,7 +67,7 @@ Finding: <what bit. Instead: what to do>
 
 ## Reversals
 
-<One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in docs/atelier-findings.md. The form is in disciplines/lanes.md. Delete this section when nothing flipped.>
+<One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in docs/atelier-findings.md. The form is in disciplines/lanes.md. Delete this section when nothing flipped, and the Reversals: none line when something did.>
 
 ## Critique
 

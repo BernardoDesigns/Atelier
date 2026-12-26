@@ -26,7 +26,7 @@ HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lan
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork pr-files host-check contract-check gap-test
-new-tests cloud-browsers"
+new-tests cloud-browsers pr-ledgers pr-check"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -57,6 +57,8 @@ refuse pr-files no-base bash "$G/pr-files.sh" floor.md nowhere
 (cd "$tmp" && git init -q files && cd files && c() { git add -A; git -c user.name=t -c user.email=t@example.com commit -qm x; } \
     && mkdir -p .claude auth && echo '{"protected":[]}' >.claude/lane-rules.json && c && echo x >auth/a && c \
     && refuse pr-files locked bash "$G/pr-files.sh" "$repo/floor.md")
+refuse pr-ledgers no-file python3 -I -B "$G/pr-ledgers.py" nosuch.md HEAD
+refuse pr-check no-file bash "$G/pr-check.sh" nosuch.md
 refuse new-tests no-base python3 -I -B "$G/new-tests.py"
 refuse new-tests unknown-base python3 -I -B "$G/new-tests.py" nowhere
 refuse cloud-browsers no-playwright bash "$G/cloud-browsers.sh"

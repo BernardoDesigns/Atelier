@@ -320,5 +320,18 @@ printf '# Atelier status\n\n## Next\n- S2a\n\n## Owed\n- Focus ring on a real ph
 call "$rg" sess-G "$OPEN" SPEC.md feat/g --lane sketch-first; code=$?
 expect "focus budget: a focus line owed by a person doesn't hold the Builder" "$([ $code -eq 0 ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
 
+# U82: a test down twice under Known failures holds a new piece too, until it is fixed or the owner lets it stand.
+rk=$(newrepo); mkdir -p "$rk/docs"
+printf '# Atelier findings\n\n## Known failures\n\n- e2e/lock.e2e.ts images | 2026-12-24 #247 | 2026-12-26 #282\n' >"$rk/docs/atelier-findings.md"
+call "$rk" sess-K "$OPEN" SPEC.md feat/k --lane sketch-first; code=$?
+expect "known failures: a new piece is held by a test down twice, and the test is named" \
+  "$([ $code -eq 1 ] && grep -Fq "e2e/lock.e2e.ts images" "$ROOT/call.err" && grep -q "^Accepts:" "$ROOT/call.err" && [ ! -e "$rk/.atelier/session.json" ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+call "$rk" sess-K "$OPEN" SPEC.md feat/k --lane logic; code=$?
+expect "known failures: a logic build that fixes it still opens" "$([ $code -eq 0 ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+rk=$(newrepo); mkdir -p "$rk/docs"
+printf '# Atelier findings\n\n## Known failures\n\n- e2e/a.e2e.ts x | 2026-12-24 #1\n- e2e/b.e2e.ts y | 2026-12-24 #1 | 2026-12-26 #2 | left: "leave it"\n' >"$rk/docs/atelier-findings.md"
+call "$rk" sess-K "$OPEN" SPEC.md feat/k --lane sketch-first; code=$?
+expect "known failures: one down once, or left on the owner's words, holds nothing" "$([ $code -eq 0 ]; echo $?)" "exit $code: $(cat "$ROOT/call.err")"
+
 echo "session-scripts: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
