@@ -12,6 +12,10 @@
 # what the PR leaves in the repo's own lists: findings, reversals, checks a
 # person has to try, and tests known to fail (pr-ledgers.py).
 #
+# "shared files" is a job of its own: it fails while a PR opened earlier changes
+# one of the same files (U86). It never locks for good: a PR nobody touched for
+# three days holds nothing, and editing the description runs it again.
+#
 # Ask before you open the PR, with the work committed and main fetched:
 #   bash .github/atelier/pr-check.sh <file with the description>
 #
@@ -30,6 +34,7 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read # "shared files" reads which files the other open PRs change
 
 jobs:
   paperwork:
@@ -64,3 +69,19 @@ jobs:
         run: |
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
           bash "$RUNNER_TEMP/base/.github/atelier/pr-files.sh" "$RUNNER_TEMP/pr-body.md"
+
+  shared-files:
+    name: shared files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }} # the base branch's copy of the check, as above
+      - name: No earlier open PR changes the same file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -f .github/atelier/open-pr-check.sh ]; then bash .github/atelier/open-pr-check.sh --pr "$PR"
+          else echo "The base branch doesn't have this check yet. It starts with the next PR."; fi

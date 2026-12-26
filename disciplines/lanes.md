@@ -196,11 +196,13 @@ The PR gate refuses an `## Owed` line that hands the owner a check (the two defa
 
 ## One owner per file
 
-Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, as the only command on the line:
+Before the marker opens, list the files the work will touch (from the SPEC, or by finding the component) and run this from the host repo, alone on the line:
 
 `~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
 
-A folder counts as every file in it. Exit 1 means an open PR already touches one. The first open PR owns that file until it merges, so stop: show the user what it printed, and offer to take the ask to that PR instead. Build here only if the user says so. If it says a PR was not checked, pass that on. The list is a guess until the work is done, so run it again on the files that really changed before you report.
+A folder counts as every file in it. Exit 1: an open PR already touches one. The first open PR owns that file until it merges. Stop, show the user what it printed, and offer to take the ask there. Build here only if they say so. Say which PRs weren't checked. Run it again on the files that really changed before you report.
+
+A host's own rule about who may edit what names the setup it was written for, and ends with it (U86).
 
 ## When an ask outgrows its lane
 

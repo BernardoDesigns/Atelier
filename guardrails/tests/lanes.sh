@@ -377,19 +377,25 @@ expect "floor: run-tests.sh --as records each check on its own, leaves tests.jso
 (cd "$F" && "$G/run-tests.sh" --as lint true) >/dev/null 2>&1; code=$?
 expect "floor: run-tests.sh --as takes no other name" "$([ $code -eq 2 ] && [ ! -e "$F/.atelier/floor/lint.json" ]; echo $?)" "exit $code"
 
-# 5. open-pr-check.sh (T2), with a gh that reads canned answers
+# 5. open-pr-check.sh (T2, U86), with a gh that reads canned answers
 mkdir -p "$ROOT/bin"
 cat >"$ROOT/bin/gh" <<'STUB'
 #!/bin/bash
-case "$1 $2" in
-    "pr list") [ -f "$GH/list.json" ] && cat "$GH/list.json" ;;
-    "api --paginate") n=${3#*pulls/}; cat "$GH/${n%%/*}.files" 2>/dev/null ;;
+[ "$1" = api ] || exit 1
+case "$2" in
+    *'/pulls?state=open'*'&page=1') cat "$GH/list.json" 2>/dev/null ;;
+    *'/files?'*'&page=1') n=${2#*pulls/}; f="$GH/${n%%/*}.files"; [ -f "$f" ] && jq -R '{filename: .}' "$f" | jq -s . ;;
+    */pulls/*) jq -r --argjson n "${2##*/}" '.[] | select(.number == $n) | .base.ref' "$GH/list.json" ;;
+    *) echo '[]' ;;
 esac
 STUB
 chmod +x "$ROOT/bin/gh"
 export GH="$ROOT/gh"; mkdir -p "$GH"
 opc() { (cd "$1" && shift && PATH="$ROOT/bin:$PATH" "$G/open-pr-check.sh" "$@") >"$ROOT/out" 2>&1; code=$?; out=$(cat "$ROOT/out"); }
-row() { jq -n --argjson n "$1" --arg b "$2" '{number: $n, title: "PR \($n)", headRefName: $b, isCrossRepository: false, url: "https://x/pull/\($n)"}'; }
+row() { # <number> <branch> [<days since anyone touched it>] [<base>]
+    jq -n --argjson n "$1" --arg b "$2" --argjson d "${3:-0}" --arg base "${4:-main}" '{number: $n, title: "PR \($n)", html_url: "https://x/pull/\($n)",
+        head: {ref: $b, sha: "0000000000000000000000000000000000000000", repo: {full_name: "o/r"}}, base: {ref: $base, repo: {full_name: "o/r"}}, updated_at: (now - $d * 86400 - 60 | todateiso8601)}'
+}
 { row 9 feat/b; row 7 feat/a; row 5 feat/x; } | jq -s . >"$GH/list.json"
 printf 'src/Bar.tsx\nsrc/kit/Menu.tsx\n' >"$GH/9.files"; printf 'src/Bar.tsx\n' >"$GH/7.files"; printf 'src/Own.tsx\n' >"$GH/5.files"
 r=$(newrepo); mkdir -p "$r/src"
@@ -401,6 +407,20 @@ opc "$r/src" Bar.tsx
 expect "owner: paths are read from the current folder" "$([ $code -eq 1 ]; echo $?)" "exit $code: $out"
 opc "$r" src/Bar src/Own.tsx
 expect "owner: half a name is no match, the branch's own PR is left out, and it says what it read" "$([ $code -eq 0 ] && grep -q 'none of the 2 open PRs read' <<<"$out"; echo $?)" "exit $code: $out"
+opc "$r" --pr 9
+expect "owner: on a PR, one opened before it that shares a file stops it, by name" "$([ $code -eq 1 ] && grep -q 'pull/7 .*src/Bar.tsx' <<<"$out"; echo $?)" "exit $code: $out"
+opc "$r" --pr 7
+expect "owner: and the earlier one of the two goes ahead" "$([ $code -eq 0 ] && grep -q 'none of the 1 open PRs read' <<<"$out"; echo $?)" "exit $code: $out"
+{ row 9 feat/b 0 feat/a; row 7 feat/a 0 feat/x; row 5 feat/x; } | jq -s . >"$GH/list.json"; printf 'src/Bar.tsx\n' >"$GH/5.files"
+opc "$r" --pr 9
+expect "owner: a stack doesn't block itself" "$([ $code -eq 0 ]; echo $?)" "exit $code: $out"
+{ row 9 feat/b; row 7 feat/a 4; } | jq -s . >"$GH/list.json"
+opc "$r" --pr 9
+expect "owner: a PR nobody touched for three days holds nothing, and is named" "$([ $code -eq 0 ] && grep -q 'note: .*pull/7.*for 4 days' <<<"$out"; echo $?)" "exit $code: $out"
+{ row 9 feat/b; row 7 feat/a 2; } | jq -s . >"$GH/list.json"; opc "$r" --pr 9
+expect "owner: two days is still held" "$([ $code -eq 1 ]; echo $?)" "exit $code: $out"
+printf 'CHANGELOG.md\ndocs/atelier-findings.md\npackage-lock.json\n' | tee "$GH/7.files" >"$GH/9.files"; opc "$r" --pr 9
+expect "owner: the lists every build adds a line to are free" "$([ $code -eq 0 ]; echo $?)" "exit $code: $out"
 rm "$GH/9.files"; opc "$r" src/Other.tsx
 expect "owner: a PR it couldn't read is named, not passed over" "$([ $code -eq 0 ] && grep -q 'not checked.*pull/9' <<<"$out" && grep -q 'none of the 1 open PRs read' <<<"$out"; echo $?)" "exit $code: $out"
 rm "$GH/list.json"; opc "$r" src/Bar.tsx

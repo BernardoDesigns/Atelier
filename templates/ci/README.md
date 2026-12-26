@@ -228,6 +228,22 @@ part alone: `install.py --tests-only`, which also brings the two warnings below.
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.
 
+## One open PR per shared file
+
+A second job in `paperwork.yml`, `shared files` (U86), fails while a PR opened
+earlier changes one of the same files, and names that PR. When the earlier one
+has merged or closed, edit the description to run it again. The changelog,
+the repo's own lists and lockfiles are free, a PR nobody touched for three days holds nothing,
+and neither does the PR this one is stacked on. It blocks a merge only once the
+owner adds `shared files` to the required checks. Before a build starts, ask
+the same thing: `bash .github/atelier/open-pr-check.sh <path>...`.
+
+## Before a release tag
+
+`python3 -I -B .github/atelier/release-check.py <commit>` (U79) asks GitHub
+about the exact commit the tag will point to. It refuses one that is red, still
+running or never checked, and names the check.
+
 ## Two warnings about slow and shaky tests
 
 Neither ever fails a PR.

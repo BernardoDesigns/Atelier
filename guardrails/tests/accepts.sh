@@ -26,7 +26,7 @@ HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lan
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork pr-files host-check contract-check gap-test
-new-tests cloud-browsers pr-ledgers pr-check wait-check check-times"
+new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -58,6 +58,8 @@ refuse pr-files no-base bash "$G/pr-files.sh" floor.md nowhere
     && mkdir -p .claude auth && echo '{"protected":[]}' >.claude/lane-rules.json && c && echo x >auth/a && c \
     && refuse pr-files locked bash "$G/pr-files.sh" "$repo/floor.md")
 refuse wait-check no-base python3 -I -B "$G/wait-check.py"
+refuse release-check a-branch python3 -I -B "$G/release-check.py" main
+refuse open-pr-check no-number bash "$G/open-pr-check.sh" --pr
 refuse check-times no-run python3 -I -B "$G/check-times.py" owner/repo
 refuse pr-ledgers no-file python3 -I -B "$G/pr-ledgers.py" nosuch.md HEAD
 refuse pr-check no-file bash "$G/pr-check.sh" nosuch.md

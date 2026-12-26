@@ -4,7 +4,7 @@ host repo, on the user's yes. It says what Atelier can't guess about this repo: 
 system lives, the breakpoints in pixels, the spacing scale, the paths no build touches, and the
 commands that lint and test it. The Builder, the spec interview and the Critic read it. Where it
 and Atelier's defaults disagree, this file wins for this repo.
-Eleven sections, in this order. One fact per line. Delete this comment first. Before the file is
+Eleven sections and an optional last one, in this order. One fact per line. Delete this comment first. Before the file is
 final, run from the host repo's root:
 python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 -->
@@ -70,3 +70,8 @@ python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md
 ## Team constraints
 
 <one line per rule the team holds that the code doesn't show, for example - Release branches are cut on Thursdays. Or the one line - None.>
+
+## Saved data
+
+- Live site: <where the live app keeps what people save: a database, a blob store, files in a repo, or nothing>
+- Previews: <one of: own store, can't save, nothing saved, shared, unknown. After the first two, add how: own store | drafts go under preview/. Shared means a preview writes where the live site reads, and that is a gap to fix before a build adds anything that saves>
