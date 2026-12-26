@@ -58,7 +58,7 @@ All ran: `Steps not run: none`. The log goes in the body (U76): `Assumptions: 1 
 
 **Two are never skipped (U69):** the gap test and the Critic, also when a session builds directly. A fresh agent each, given `gap-test.md` and `agents/critic.md`. The check refuses a PR without them, unless it says `Nothing built: <reason>` (only a sketch, a SPEC or docs) or `Skipped on the owner's word: "<their words>"`.
 
-**Read off the files (U70), in every lane.** A locked file that changed, by script or by hand, needs the owner's yes in the PR body: `Locked files: <rule, rule> | "<their words>" | <yyyy-mm-dd hh:mm>`. A new sketch folder names the real components it is drawn from, or says `none, everything is new`.
+**Read off the files (U70), in every lane.** A locked file that changed, by script or by hand, needs the owner's yes in the PR body: `Locked files: <rule, rule> | asked: "<the question>" | "<their words>" | <yyyy-mm-dd hh:mm>`. The question names each rule (U80): a yes to something else opens no file. A new sketch folder names the real components it is drawn from, or says `none, everything is new`.
 
 ### The pick beside the page (U58)
 
@@ -106,7 +106,7 @@ Run the e2e against the production build where the host can. If it needs a serve
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did. An emulator is not a phone.
 - A commit after a recorded run makes it stale, so run it again.
-- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` got no machine from GitHub, so nothing was tested. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. The same tests passed on the owner's Mac`. It is not a failure and not a pass, and one more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` got no machine from GitHub, so nothing was tested. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. The same tests passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
 
 ## The carry
 
@@ -121,12 +121,14 @@ Every lane leaves what it learned, quick fixes included. The PR body carries a l
 `Finding: a fixed bar hides the focused field on a phone. Instead: scroll the field into view when it takes focus.`
 
 - Write what bit and what to do instead, in words that help somebody who wasn't there. A bug's cause is a finding. "Fixed the bar" is not.
-- With nothing to report, write `Finding: none, <reason>`, in three words or more. Never make one up to fill the line. Two findings get two lines.
+- With nothing to report, write `Finding: none, <reason>`, in three words or more. Never make one up. Two get two.
 - **The same words go in `docs/atelier-findings.md` in the host repo**, in the same PR, as `- <yyyy-mm-dd>, <lane>: <the words>`. Start the file from `~/.claude/atelier/templates/atelier-findings.md`. Commit it by name. The PR gate blocks a finding that isn't in the committed file, and the commit leaves the recorded tests good.
 - **The next build reads the file before it starts**, and names the lines that touch its work.
-- Delete a line when the code makes its trap impossible, in the PR that does it.
-- Every PR adds to this file and to the status files, so the one owner rule below doesn't cover them. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit of a host's work reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages as an approved trap, through the Atelier build thread, with a `Source:` tag. The owner's yes was the review, so nobody asks twice (U61). Findings nobody marked are not left behind (U59): every audit ends with one card that lists the findings Atelier doesn't have yet and asks the owner which to keep, one card per audit, never one per build. So the host never writes an Owed line that asks the owner to take a lesson to the Atelier project: the status check refuses one.
+- Delete a line in the PR that makes its trap impossible.
+- The one owner rule below doesn't cover this file or the status files. On a conflict, keep both sides.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that lists the findings nobody marked and asks the owner which to keep (U59). So the host never writes an Owed line that asks the owner to take a lesson to Atelier: the status check refuses one.
+
+**A test that fails now and then, or that you can't make pass (U82, U83),** goes there once, under `## Known failures`: `- <test file> <its name> | <yyyy-mm-dd> #<PR>`. The second time, add the date, and fixing it comes before the next feature. A rerun until green is no fix. Only the owner lets one stand: `| left: "<their words>"`.
 
 ## What flipped
 
@@ -141,8 +143,8 @@ When a call that was made gets reversed (a pick, a layout, a rule, a scope), log
 ```
 
 - **What flipped** names both sides, so the next build knows which one lost. **Caught at** says where (sketch, build, preview, review) and whether that was before or after the merge. **Cost** is time or rework, as near as you can tell, and `none` is an answer.
-- A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet.
-- Write your own flipped recommendations down too.
+- A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet. Your own flipped recommendation is.
+- With none, the body says `Reversals: none`.
 - The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match.
 - **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or the line `Nothing flipped today.`
 
@@ -154,9 +156,9 @@ Every line under `## Owed`, in a PR body and in a status file, holds one debt an
 `- The quote's attribution becomes an inline field. Owner: the next cms build, cms lane.`
 
 - **The owner** is a person, a ticket or a named build. "Someone" and "TBD" are refused. If you don't know, ask.
-- **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, and always in a project that has no such parts.
+- **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, also in a project with no such parts.
 - **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight.
-- **A proof tool's own failure is never owed by a person** (U56). When a walk stops at preflight, or a render or film was rate limited, the line is in `.atelier/tool-bugs.md` and goes to the Atelier build thread as an Atelier bug. It never becomes an Owed line asking the owner to check by hand.
+- **A proof tool's own failure is never owed by a person** (U56). When a walk stops at preflight, or a render or film was rate limited, the line is in `.atelier/tool-bugs.md` and goes to the Atelier build thread as an Atelier bug.
 
 Two debts are owed by default, and the PR gate blocks a body that leaves one out. They don't hold the merge, they keep the green honest:
 
@@ -168,16 +170,14 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 
 ### A budget for the owed list (U55)
 
-Canon's owed list grew from 8 to 31 in one stretch, and 9 of the owner's 19 lines were checks Claude could run itself. So:
-
 - **Only three kinds go to a person:** a real phone, by ear, and real time (a clock, a limit that lifts, a day that turns). The line says which, in those words. The PR gate refuses a person-owned check that names none of them.
 - **Everything else is Claude's.** Run it, signed in on mock mode when it needs an account, and log the result in the line: `- "a return can never be lost": only checked against a fake, so I closed one signed in, mock run 2026-12-21: the rental stayed on the list. Owner: Claude, this lane.` The gate refuses a Claude-owned check with no `mock run <date>: <what you saw>`.
-- **One batch per stretch.** The owner's checks go to them as one set of cards at the end of a stretch of builds, never one card per PR.
+- **One batch per stretch.** The owner's checks go to them as one set of cards at the end of a stretch of builds. Until then each is a line in the host's `docs/atelier-try-it.md`, added in its PR (U85).
 - **Focus first.** A focus bug the Builder owes (an Owed line in the status file that names focus, owned by the Builder or Claude) holds the next new piece: `session-open.sh` refuses a sketch-first lane until it is cleared, in a quick fix or a logic build.
 
 ### A hand check is run first (U42)
 
-A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. Canon PR 50's check got the owner stuck twice. So the PR body carries a `## Hand check` section:
+A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. So the PR body carries a `## Hand check` section:
 
 ```
 ## Hand check
@@ -190,7 +190,7 @@ Start: signed out, in a fresh window
 
 - **Run first:** who ran it and when. Never write it before the run.
 - **Start:** the state it starts from. Sign-in steps always start signed out.
-- **Each step names its tab,** so the owner never wonders which window a step means.
+- **Each step names its tab.**
 
 The PR gate refuses an `## Owed` line that hands the owner a check (the two defaults above, or anything to do by hand) when the section is missing or any of the three is. The owner still does the final look, and the Owed line stays until they have.
 
@@ -207,6 +207,8 @@ A folder counts as every file in it. Exit 1 means an open PR already touches one
 Stop as soon as you see it, before the next edit. Say which lane it is in, which one it needs now, and what made it grow: a behaviour that has to be chosen, a new thing to look at, a risk nobody saw. Go on only on the user's yes. Then do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with the new lane. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
 
 ## Closing
+
+Before a PR opens, `bash .github/atelier/pr-check.sh <body file>` in the host says what GitHub would refuse (U91).
 
 The wrap command closes every lane, and takes the marker's `lane` from `.atelier/session.json`.
 

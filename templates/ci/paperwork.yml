@@ -7,8 +7,13 @@
 # line names its owner (or the one line "none"), and a "## Floor" section.
 # .github/atelier/pr-paperwork.sh reads it, with the same reader Atelier's PR
 # gate uses. pr-files.sh beside it reads the files the PR changes: a locked one
-# needs the owner's yes in the description, and a new sketch folder names the
-# real components it is drawn from.
+# needs the owner's yes in the description, with the question it answered, and a
+# new sketch folder names the real components it is drawn from. It also asks for
+# what the PR leaves in the repo's own lists: findings, reversals, checks a
+# person has to try, and tests known to fail (pr-ledgers.py).
+#
+# Ask before you open the PR, with the work committed and main fetched:
+#   bash .github/atelier/pr-check.sh <file with the description>
 #
 # It is its own workflow so that editing the description runs it again
 # without running the build again. "paperwork" is a second check to require,
@@ -52,7 +57,7 @@ jobs:
         run: |
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
           bash "$RUNNER_TEMP/base/.github/atelier/pr-paperwork.sh" "$RUNNER_TEMP/pr-body.md"
-      - name: Locked files have the owner's yes, new sketches name their real components
+      - name: Locked files, new sketches, and the repo's own lists
         if: ${{ !cancelled() }}
         env:
           BODY: ${{ github.event.pull_request.body }}

@@ -11,7 +11,7 @@ put() { mkdir -p "$R/$(dirname "$1")"; printf '%b' "$2" >"$R/$1"; }
 commit() { g add -A; g commit -qm x; }
 start() { g checkout -q -f -B pr main; } # a fresh PR branch
 try() { # <name> <exit code> <text the output must hold> <body>
-    printf '%b\n' "${4:-nothing}" >"$B"
+    printf '%b\n' "${4:-nothing}" >"$B"; [ -n "$LISTS" ] || printf 'Finding: none, only a test repo\nReversals: none\n' >>"$B"
     out=$(cd "$R" && bash "$G/pr-files.sh" "$B" main 2>&1); code=$?
     if [ "$code" -eq "$2" ] && grep -Fq -- "$3" <<<"$out"; then echo "PASS pr-files/$1"; pass=$((pass + 1)); else echo "FAIL pr-files/$1: exit $code: $out"; fail=$((fail + 1)); fi
 }
@@ -19,23 +19,31 @@ mkdir -p "$R"; git -C "$R" init -q -b main
 put .claude/lane-rules.json '{"protected":["engine/","lib/kb/"]}\n'
 put engine/a.ts 'a\n'; put lib/kb/b.ts 'b\n'; put app/c.ts 'c\n'; put components/Card.tsx 'x\n'
 put docs/sketches/old/sketch.md '# Sketch: old\n'; commit
-YES='| "yes to both" | 2026-12-23 17:01'
+YES='| "yes to both" | 2026-12-23 17:01'; LISTS=""
+ASK() { printf '| asked: "May I change %s for the fix?" %s' "$1" "$YES"; }
 
 start; put app/c.ts 'c2\n'; commit; try "an open file asks nothing" 0 "files: ok"
 start; put engine/a.ts 'a2\n'; put engine/new.ts 'n\n'; commit
 try "a locked file with no yes is refused" 1 "engine/a.ts and 1 more under 'engine/'"
-try "with the owner's words it goes through" 0 "files: ok" "Locked files: engine/ $YES"
-try "a yes for another rule is no yes" 1 "under 'engine/'" "Locked files: lib/kb/ $YES"
+try "with the owner's words it goes through" 0 "files: ok" "Locked files: engine/ $(ASK engine/)"
+try "U80: a yes with no question on the line is refused" 1 "doesn't say what the owner was asked" "Locked files: engine/ $YES"
+try "U80: a question that doesn't name the rule is refused" 1 "the question on its line doesn't name 'engine/'" "Locked files: engine/ $(ASK 'anything I need')"
+try "U80: a folder that only starts the same isn't the rule" 1 "doesn't name 'engine/'" "Locked files: engine/ $(ASK engine-room/)"
+try "U80: the name in a sentence, without its slash, counts" 0 "files: ok" "Locked files: engine/ $(ASK 'Engine, and nothing else,')"
+try "U80: a file inside the folder names it too" 0 "files: ok" "Locked files: engine/ $(ASK engine/a.ts)"
+try "U80: the template's question is no question" 1 "under 'engine/'" "Locked files: engine/ | asked: \"<the question>\" $YES"
+try "a yes for another rule is no yes" 1 "under 'engine/'" "Locked files: lib/kb/ $(ASK lib/kb/)"
 try "the template's placeholder is no yes" 1 "under 'engine/'" "Locked files: engine/ | \"<the owner's words>\" | 2026-12-23 17:01"
 try "a yes with no time is refused" 1 "under 'engine/'" 'Locked files: engine/ | "yes"'
 put lib/kb/b.ts 'b2\n'; commit
-try "two rules take two names" 1 "under 'lib/kb/'" "Locked files: engine/ $YES"
-try "one line can name both" 0 "files: ok" "- Locked files: \`engine/\`, lib/kb/ $YES"
+try "two rules take two names" 1 "under 'lib/kb/'" "Locked files: engine/ $(ASK engine/)"
+try "U80: two rules on one line, and a question about one, opens one" 1 "doesn't name 'lib/kb/'" "Locked files: engine/, lib/kb/ $(ASK engine/)"
+try "one line can name both" 0 "files: ok" "- Locked files: \`engine/\`, lib/kb/ $(ASK 'engine/ and lib/kb/')"
 start; g rm -q engine/a.ts; commit; try "a deleted locked file counts" 1 "engine/a.ts under 'engine/'"
 start; g mv engine/a.ts app/a.ts; commit; try "a locked file moved away counts" 1 "engine/a.ts under 'engine/'"
 start; put .claude/lane-rules.json '{"protected":[]}\n'; put engine/a.ts 'a3\n'; commit
 try "dropping the rule in the same PR doesn't open it" 1 "engine/a.ts under 'engine/'"
-try "the list of locks is locked too" 1 "under '.claude/lane-rules.json'" "Locked files: engine/ $YES"
+try "the list of locks is locked too" 1 "under '.claude/lane-rules.json'" "Locked files: engine/ $(ASK engine/)"
 start; put auth/x.ts 'x\n'; commit; try "Atelier's own defaults count" 1 "under 'auth/'"
 
 S=docs/sketches/new/sketch.md
@@ -54,7 +62,7 @@ start; put docs/sketches/old/sketch.md '# Sketch: old, touched\n'; commit; try "
 start; put 'engine/q"b.ts' 'x\n'; commit; try "a name git has to quote is never an ok" 2 "a name it can't read"
 start; put 'engine/é b.ts' 'x\n'; commit; try "a name with a space and an accent is read" 1 "under 'engine/'"
 start; put engine/a.ts 'a5\n'; commit
-try "a yes nobody can see is no yes" 1 "under 'engine/'" "<!--\\nLocked files: engine/ $YES\\n-->"
+try "a yes nobody can see is no yes" 1 "under 'engine/'" "<!--\\nLocked files: engine/ $(ASK engine/)\\n-->"
 start; put .github/atelier/pr-files.sh 'echo\n'; commit; try "the check itself is locked" 1 "under '.github/atelier/'"
 start; put app/c.ts 'c4\n'; commit; try "nothing built, with code in it, is refused" 1 "says 'Nothing built:', and this PR changes app/c.ts" "Nothing built: only a small thing"
 start; put docs/a.md 'd\n'; put stories/x.stories.tsx 'd\n'; commit; try "nothing built holds for docs and stories" 0 "files: ok" "Nothing built: only a sketch"
@@ -64,7 +72,7 @@ if [ $code -eq 2 ] && grep -Fq "not a merge commit" <<<"$out"; then echo "PASS p
 start; put $S "$HEADS"; commit; mkdir -p "$ROOT/bin"; printf '#!/bin/sh\ncase "$*" in *sketch-check*) echo broken; exit 1 ;; esac\nexec %s "$@"\n' "$(command -v python3)" >"$ROOT/bin/python3"; chmod +x "$ROOT/bin/python3"
 real=$PATH; PATH="$ROOT/bin:$PATH"; try "a sketch check that broke is never an ok" 2 "couldn't run"; PATH=$real
 g checkout -q main; put .claude/lane-rules.json '{"protected":["lib/a,b/"]}\n'; put lib/a,b/x.ts 'x\n'; commit; start; put lib/a,b/x.ts 'y\n'; commit
-try "a rule with a comma can be named" 0 "files: ok" "Locked files: lib/a,b/ $YES"
+try "a rule with a comma can be named" 0 "files: ok" "Locked files: lib/a,b/ $(ASK lib/a,b/)"
 
 g checkout -q main; put .claude/lane-rules.json 'broken'; commit; start; put app/c.ts 'c3\n'; commit
 try "a list of locks it can't read is never an ok" 2 "can't be read"
@@ -72,6 +80,58 @@ g checkout -q main; g rm -q .claude/lane-rules.json; commit; start; put engine/a
 try "a repo with no list has no locks" 0 "files: ok"
 out=$(cd "$R" && bash "$G/pr-files.sh" "$B" nowhere 2>&1); code=$?
 if [ $code -eq 2 ] && grep -Fq "can't find the base" <<<"$out"; then echo "PASS pr-files/no base is never an ok"; pass=$((pass + 1)); else echo "FAIL pr-files/no base: $code $out"; fail=$((fail + 1)); fi
+
+# The repo's own lists (U82, U83, U85).
+LISTS=1; F=docs/atelier-findings.md; OK='Finding: none, nothing bit here\nReversals: none'
+BIT='a fixed bar hides the field. Instead: scroll it into view'; ROW='| 2026-12-24 10:00 | Built B, picked A | preview | an hour |'
+g checkout -q main; put $F "# Atelier findings\n\n## Findings\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n\n## Known failures\n"; commit
+start; put app/c.ts 'c9\n'; commit
+try "U85: no Finding line is refused" 1 "finding: no 'Finding:' line" "Reversals: none"
+try "U85: nothing about reversals is refused" 1 "reversals: nothing says" "Finding: none, nothing bit here"
+try "U85: a none with no reason is refused" 1 "a none needs its reason" "Finding: none\nReversals: none"
+try "U85: both said goes through" 0 "files: ok" "$OK"
+try "U85: a finding that isn't in the file is refused" 1 "these words aren't in $F" "Finding: $BIT\nReversals: none"
+try "U85: a reversal that isn't in the file is refused" 1 "this row isn't under ## Reversals" "Finding: none, nothing bit here\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW"
+put $F "# Atelier findings\n\n## Findings\n\n- 2026-12-24, logic: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW\n\n## Known failures\n"; commit
+try "U85: with both in the file it goes through" 0 "files: ok" "Finding: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW"
+PHONE='\n## Owed\n\n- A look on a real phone, in Safari\n  and with VoiceOver. Owner: Bernardo, this lane.'
+try "U85: a check a person owes, in no list, is refused" 1 "try-it list: '- A look on a real phone" "$OK\n$PHONE"
+try "U85: a line Claude owes asks for no list" 0 "files: ok" "$OK\n\n## Owed\n\n- A look on a real phone, mock run 2026-12-21: fine. Owner: Claude, this lane."
+try "U85: a look another thread or lane owes asks for no list" 0 "files: ok" "$OK\n\n## Owed\n\n- Look at it on a real phone. Owner: Polish portfolio thread\n- Try it by hand. Owner: cms"
+try "U85: a decision a person owes is no check" 0 "files: ok" "$OK\n\n## Owed\n\n- The plan for the next stretch. Owner: Bernardo, this lane."
+put docs/eyeball-list.md '# Try it\n\n- Open /ask in Safari on a phone\n'; commit
+try "U85: with a new line in the list it goes through, the portfolio's name for it too" 0 "files: ok" "$OK\n$PHONE"
+
+T='lib/__tests__/actions.test.ts'; EXC="\n\n## Floor\n\n- Could not test: \`$T\` read-only folder fails only in this container, it runs as root"
+start; put app/c.ts 'c10\n'; commit
+try "U83: a failure explained away and not written down is refused" 1 "$T fails and $F has no line for it" "$OK$EXC"
+try "U83: an excuse that names no test is refused" 1 "doesn't name its file" "$OK\n\n## Floor\n\n- Tests: 1 failed, and it fails only in this container"
+try "U83: a proof that a test fails without the fix is no excuse" 0 "files: ok" "$OK\n\n## Floor\n\n- Tests: \`$T\` fails without the fix and passes with it"
+top="# Atelier findings\n\n## Findings\n\n## Known failures\n\n"
+put $F "$top- $T read-only folder | 2026-12-25 #268\n"; commit; try "U83: written down the first time, it goes through" 0 "files: ok" "$OK$EXC"
+g checkout -q main; put $F "$top- $T read-only folder | 2026-12-25 #268\n"; commit
+start; put $F "$top- $T read-only folder | 2026-12-25 #268 | 2026-12-26 #271\n"; commit
+try "U83: the second PR that explains it away is refused" 1 "was already written down (2026-12-25" "$OK$EXC"
+try "U83: a short name for the same file is the same test" 1 "was already written down" "$OK\n\nKnown failure: actions.test.ts"
+put $F "$top- $T read-only folder | 2026-12-25 #268 | left: \"fine, only the container\"\n"; commit
+try "U83: the owner's words let it stand" 0 "files: ok" "$OK$EXC"
+put $F "$top"; commit; try "U83: fixed, with its line taken out, it goes through" 0 "files: ok" "$OK"
+g checkout -q main; put $F "$top- e2e/lock.e2e.ts images | 2026-12-24 #247 | 2026-12-26 #282\n"; commit
+start; put app/c.ts 'c11\n'; commit
+try "U82: a test down twice holds a new piece" 1 "e2e/lock.e2e.ts has failed 2 times now and then" "Lane: sketch first\n$OK"
+try "U82: and lets a quick fix through" 0 "files: ok" "Lane: quick fix\n$OK"
+put $F "$top"; commit; try "U82: the piece that takes its line out goes through" 0 "files: ok" "Lane: sketch first\n$OK"
+real=$PATH; printf '#!/bin/sh\ncase "$*" in *pr-ledgers*) echo broken; exit 1 ;; esac\nexec %s "$@"\n' "$(PATH=${PATH#"$ROOT/bin:"} command -v python3)" >"$ROOT/bin/python3"
+PATH="$ROOT/bin:$PATH"; try "a list reader that broke is never an ok" 2 "pr-ledgers.py couldn't run" "$OK"; PATH=$real
+
+# U91: the same two scripts, on a draft, before the PR opens.
+draft() { out=$(cd "$R" && bash "$G/pr-check.sh" "$@" 2>&1); code=$?; }
+is() { if [ "$2" -eq "$3" ] && grep -Fq -- "$4" <<<"$out"; then echo "PASS pr-check/$1"; pass=$((pass + 1)); else echo "FAIL pr-check/$1: exit $2: $out"; fail=$((fail + 1)); fi; }
+full="$G/tests/fixtures/pr-paperwork/full.md"; { cat "$full"; printf '\nFinding: none, nothing bit here\nReversals: none\n'; } | grep -v '^Finding: [^n]' >"$B"
+start; put app/c.ts 'c12\n'; commit
+printf 'nothing\n' >"$ROOT/bare.md"; draft "$ROOT/bare.md" main; is "a bare draft hears from both scripts" $code 1 "- lane: "; is "in one run" $code 1 "- finding: "
+draft "$ROOT/none.md" main; is "no draft is never an ok" $code 2 "Accepts:"
+draft "$B" nowhere; is "no base is never an ok" $code 2 "can't find the base"
 
 echo "pr-files: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

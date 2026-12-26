@@ -80,7 +80,7 @@ esac
 while IFS= read -r rule; do
     [ -n "$rule" ] || continue
     if lane_rule_matches "$rel" "$rule"; then
-        deny "$rel is protected by rule '$rule' in .claude/lane-rules.json. Ask the user before touching it." "a write to a path no rule in .claude/lane-rules.json covers. For this path, the user makes the change or lifts the rule. A script is no way around it: GitHub reads the changed files and asks for the user's words on a 'Locked files:' line (U70)."
+        deny "$rel is protected by rule '$rule' in .claude/lane-rules.json. Ask the user before touching it." "a write to a path no rule in .claude/lane-rules.json covers. For this path, the user makes the change or lifts the rule. A script is no way around it: GitHub reads the changed files and asks for the user's words on a 'Locked files:' line, with a question that names the rule (U70, U80)."
     fi
 done < <(jq -r '.protected[]' "$rules")
 exit 0

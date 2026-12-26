@@ -126,6 +126,16 @@ Fix it first in a quick fix or a logic build, then open this one." "a status fil
     fi
 fi
 
+# U82: a test that has failed now and then twice is fixed before the next new piece.
+if [ "$lane" = sketch-first ] || [ "$lane" = sketch-first-heavy ]; then
+    shaky=$(python3 -I -B "$here/pr-ledgers.py" --twice "$dir/docs/atelier-findings.md" 2>/dev/null)
+    if [ -n "$shaky" ]; then
+        stop 1 "a test has failed now and then more than once, and a new piece waits until it is fixed:
+$shaky
+Fix it first in a quick fix or a logic build, which takes its line out. Then open this one." "a docs/atelier-findings.md with no test down twice under ## Known failures, or the owner's words on its line: | left: \"<their words>\"."
+    fi
+fi
+
 if [ -f "$marker" ]; then
     owner=$(jq -r 'if (.sessionId | type) == "string" then .sessionId else "" end' "$marker" 2>/dev/null)
     mspec=$(jq -r '.spec // ""' "$marker" 2>/dev/null)

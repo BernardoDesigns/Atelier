@@ -270,7 +270,7 @@ code, out = install(root)
 flow = os.path.join(root, ".github", "workflows", "paperwork.yml")
 script = os.path.join(root, ".github", "atelier", "pr-paperwork.sh")
 lib = os.path.join(root, ".github", "atelier", "paperwork-lib.sh")
-more = [os.path.join(root, ".github", "atelier", f) for f in ("pr-files.sh", "lane-lib.sh", "sketch-check.py")]
+more = [os.path.join(root, ".github", "atelier", f) for f in ("pr-files.sh", "pr-ledgers.py", "pr-check.sh", "lane-lib.sh", "sketch-check.py")]
 check("paperwork: the workflow and its scripts land in the host, and the output says so",
       all(os.path.isfile(p) for p in [flow, script, lib] + more) and "PR paperwork: wrote" in out, out)
 check("paperwork: the host's scripts are the guardrails' own, byte for byte",
@@ -373,7 +373,7 @@ git("add", "-A"); git("commit", "-qm", "pr")
 git("checkout", "-q", "main"); git("commit", "-q", "--allow-empty", "-m", "main moved on"); git("merge", "-q", "--no-ff", "pr", "-m", "merge")
 said = os.path.join(tempfile.mkdtemp(prefix="host-ci-kit-"), "body.md")
 for body, ok, want in [("nothing", False, "engine/a.ts under 'engine/'"),
-                       ('Locked files: engine/ | "go ahead" | 2026-12-23 17:01', True, "files: ok")]:
+                       ('Finding: none, only a test\nReversals: none\nLocked files: engine/ | asked: "May I change engine/?" | "go ahead" | 2026-12-23 17:01', True, "files: ok")]:
     with open(said, "w") as f:
         f.write(body + "\n")
     q = subprocess.run(["bash", more[0], said], cwd=root, capture_output=True, text=True)

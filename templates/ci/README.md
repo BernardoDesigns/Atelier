@@ -129,12 +129,23 @@ matter whether they were edited by hand, by Claude or by a script:
 
 - A locked file, one under a rule in the base branch's
   `.claude/lane-rules.json`, or that file and this check's own, needs the owner's yes on a
-  line that names the rule: `Locked files: <rule, rule> | "<their words>" |
-  <yyyy-mm-dd hh:mm>`. A repo with no such file has no locks here.
+  line that names the rule: `Locked files: <rule, rule> | asked: "<the
+  question>" | "<their words>" | <yyyy-mm-dd hh:mm>`. The question has to name
+  each rule too (U80), so a yes to something else opens nothing. A repo with no
+  such file has no locks here.
 - A new folder under `docs/sketches/` names the real components it is drawn
   from, with where each came from, or says `none, everything is new`. Older
   sketches are left alone.
 - `Nothing built:` is refused on a PR that changes code.
+- What the PR leaves in the repo's own lists (U82, U83, U85), read by
+  `pr-ledgers.py`. A `Finding:` line whose words are in
+  `docs/atelier-findings.md`, or `none` and why. `Reversals: none`, or a table
+  whose rows are in that file. A new line in `docs/atelier-try-it.md` when an
+  Owed line hands a person a check (`docs/eyeball-list.md` counts too). And a
+  failing test that the description explains away is written down once, under
+  `## Known failures`. The second PR that explains it away is refused until it
+  is fixed, or the owner's words say to leave it. A sketch first PR also waits
+  for any test that is down twice.
 
 Both scripts run as the base branch has them, so a PR can't rewrite the check
 that reads it. A new version counts from the PR after the one that brings it.
@@ -143,9 +154,18 @@ It can't stop a PR that edits `paperwork.yml` itself, though that shows as a
 locked file until it does. It can't tell whether the quoted words were really said, or whether a component
 a sketch names was used or redrawn.
 
-The installer copies five scripts into `.github/atelier/`:
-`pr-paperwork.sh`, `paperwork-lib.sh`, `pr-files.sh`, `lane-lib.sh` and
-`sketch-check.py`, straight from Atelier's
+Ask before the PR opens (U91), with the work committed and `main` fetched:
+
+```sh
+bash .github/atelier/pr-check.sh <file with the description>
+```
+
+It runs the same two scripts on your draft, so the first run on GitHub is
+green. It reads this branch's copy of them, not the base's.
+
+The installer copies seven scripts into `.github/atelier/`:
+`pr-paperwork.sh`, `paperwork-lib.sh`, `pr-files.sh`, `pr-ledgers.py`,
+`pr-check.sh`, `lane-lib.sh` and `sketch-check.py`, straight from Atelier's
 `guardrails/`. They are the same readers the PR gate and the sketch round use, so the two can't
 disagree about what an Owed line or a Floor line is. Don't edit the copies.
 Re-run the installer with `--keep-checks` to refresh them.
