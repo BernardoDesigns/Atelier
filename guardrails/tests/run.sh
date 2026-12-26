@@ -2,7 +2,7 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
-#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, cloud-browsers)
+#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, cloud-browsers, wait-check, check-times)
 #
 # After the hook fixtures it prints one "accepts:" line per hook that refused something: does
 # every refusal say what it would accept (accepts-lib.sh)? accepts.sh asks the same of the gates
@@ -108,6 +108,8 @@ if [ -z "$only" ] || [ "$only" = conventions-parts ]; then known=1; run_suite co
 if [ -z "$only" ] || [ "$only" = sketch-pair ]; then known=1; run_suite sketch-pair.sh 1; fi
 if [ -z "$only" ] || [ "$only" = never-ran ]; then known=1; run_suite never-ran.sh 1; fi
 if [ -z "$only" ] || [ "$only" = new-tests ]; then known=1; run_suite new-tests.sh 1; fi
+if [ -z "$only" ] || [ "$only" = wait-check ]; then known=1; run_suite wait-check.sh 1; fi
+if [ -z "$only" ] || [ "$only" = check-times ]; then known=1; run_suite check-times.sh 1; fi
 if [ -z "$only" ] || [ "$only" = cloud-browsers ]; then known=1; run_suite cloud-browsers.sh 1; fi
 if [ -z "$only" ] || [ "$only" = pr-files ]; then known=1; run_suite pr-files.sh 1; fi
 if [ -z "$only" ] || [ "$only" = promise-check ]; then known=1; run_suite promise-check.sh 1; fi

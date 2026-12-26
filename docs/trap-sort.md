@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,7 +9,7 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 64 |
+| script | 65 |
 | judgment | 65 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
@@ -162,6 +162,7 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F145 A switch that shuts its owner out | judgment | What a way back is depends on the feature |  |
 | F146 A list of exceptions that keeps growing | judgment | Whether a rule is being patched again is in its history, not in the diff |  |
 | F147 A field that zooms the phone in | script | A field's computed size is a number | Render: warn on a field under 16px at a phone size |
+| F148 A test that waits for silence, over and over | script | The word and the loop are both in the file | Ships: `guardrails/wait-check.py` warns on the line |
 
 ## What this does not say
 

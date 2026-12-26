@@ -223,10 +223,28 @@ a failure that needs the whole suite's load may not show.
 once it has run, or leave it as a red mark that stops a merge on green.
 
 A host with checks and paperwork of its own, such as the portfolio, takes this
-part alone: `install.py --new-tests`.
+part alone: `install.py --tests-only`, which also brings the two warnings below.
 
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.
+
+## Two warnings about slow and shaky tests
+
+Neither ever fails a PR.
+
+- **Close to the time limit (U81).** `test-times.yml` waits for the host's other
+  workflows to end, and compares each job with its own `timeout-minutes`. Past
+  80% it puts a neutral check on the commit, named `time limit: <workflow>`,
+  with the slowest test files, and says when the parts of a split suite are
+  uneven. A job with no limit set is left alone. GitHub wants the watched
+  workflows by name, so re-run the installer with `--keep-checks` after adding
+  one. It counts from the merge that brings it, since GitHub runs this kind of
+  workflow from the default branch only.
+- **Waiting for the wrong thing (U87, U90).** In `new-tests.yml`,
+  `wait-check.py` reads the test files a PR changes. It warns on the line that
+  waits for a quiet network (`networkidle`) inside a loop, and on a unit test
+  that waits in real time with no fake clock. For a whole repo:
+  `python3 .github/atelier/wait-check.py --files <file>...`.
 
 ## Browser tests in a cloud container
 

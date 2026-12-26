@@ -291,7 +291,7 @@ check("nightly: once a night or by hand, never on a push, and it may ask for a j
                 "jobs": ["run again what never ran"]}, p.stderr or json.dumps(shape))
 # A PR's new browser tests, five times (U89), only where there is a Playwright test runner.
 fresh = os.path.join(root, ".github", "workflows", "new-tests.yml")
-pair = [os.path.join(root, ".github", "atelier", f) for f in ("new-tests.py", "cloud-browsers.sh")]
+pair = [os.path.join(root, ".github", "atelier", f) for f in ("new-tests.py", "wait-check.py", "cloud-browsers.sh", "check-times.py")]
 check("new tests: the workflow and its scripts land in a host with Playwright, and the output says so",
       all(os.path.isfile(f) and open(f).read() == open(os.path.join(GUARDRAILS, os.path.basename(f))).read() for f in pair)
       and os.path.isfile(fresh) and "New browser tests: wrote" in out, out)
@@ -304,7 +304,7 @@ for name in ("all-scripts", "pnpm", "yarn", "frozen-server"):
                         "puts JSON.dump({on: (y['on'] || y[true]).keys, perms: y['permissions'], jobs: y['jobs'].length, steps: j['steps']})",
                         path], capture_output=True, text=True)
     shape = json.loads(p.stdout) if p.returncode == 0 else {}
-    late = shape.get("steps", [])[2:]
+    late = shape.get("steps", [])[3:]
     check("new tests: %s gets one job on a PR, read only, and nothing is installed when the PR has no new test" % name,
           shape.get("on") == ["pull_request"] and shape.get("perms") == {"contents": "read"} and shape.get("jobs") == 1
           and len(late) >= 6 and all(s.get("if", "").startswith("steps.new.outputs.any") for s in late)
@@ -322,15 +322,30 @@ check("new tests: --keep-checks brings it to a host that has the older kit",
 r2 = host("all-scripts")
 os.makedirs(os.path.join(r2, ".github", "workflows"))
 open(os.path.join(r2, OUT), "w").write("mine\n")
-code, out2 = install(r2, "--new-tests")
-check("new tests: --new-tests brings those three files alone to a host with checks of its own",
-      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml"]
-      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["cloud-browsers.sh", "new-tests.py"]
+code, out2 = install(r2, "--tests-only")
+check("new tests: --tests-only brings the tests' files alone to a host with checks of its own",
+      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "test-times.yml"]
+      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "wait-check.py"]
       and written(r2) == "mine\n", out2)
-code, out2 = install(host("no-scripts"), "--new-tests")
-check("new tests: --new-tests with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
-code, out2 = install(host("all-scripts"), "--new-tests", "--force")
-check("new tests: --new-tests with --force is refused", code == 1 and "Leave" in out2, out2)
+code, out2 = install(host("no-scripts"), "--tests-only")
+check("new tests: --tests-only with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
+code, out2 = install(host("all-scripts"), "--tests-only", "--force")
+check("new tests: --tests-only with --force is refused", code == 1 and "Leave" in out2, out2)
+# U81: the watcher names the host's own workflows, and none that take seconds.
+r2 = host("all-scripts")
+os.makedirs(os.path.join(r2, ".github", "workflows"))
+open(os.path.join(r2, ".github", "workflows", "gate.yaml"), "w").write("name: \"Gate: e2e\" # ours\non: push\njobs: {}\n")
+install(r2)
+p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                    "y = YAML.load_file(ARGV[0]); puts JSON.dump({on: (y['on'] || y[true])['workflow_run'], perms: y['permissions']})",
+                    os.path.join(r2, ".github", "workflows", "test-times.yml")], capture_output=True, text=True)
+shape = json.loads(p.stdout) if p.returncode == 0 else {}
+check("time limits: it watches the host's workflows by name when they end, and can write a check, not code",
+      shape == {"on": {"workflows": ["Checks", "Gate: e2e", "New browser tests"], "types": ["completed"]},
+                "perms": {"contents": "read", "actions": "read", "checks": "write"}}, p.stderr or json.dumps(shape))
+install(r2, "--keep-checks")
+check("time limits: a refresh keeps the same list, never itself",
+      '["Checks", "Gate: e2e", "New browser tests"]' in open(os.path.join(r2, ".github", "workflows", "test-times.yml")).read())
 text = open(flow).read()
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "

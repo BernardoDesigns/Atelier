@@ -1,0 +1,32 @@
+# Warns before a check runs out of time, written by Atelier's host CI kit
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer with
+# --keep-checks to refresh it, rather than editing this file by hand. Do that
+# after adding a workflow too: the list below names the ones it watches.
+#
+# When one of them ends, .github/atelier/check-times.py compares each job with
+# its own timeout-minutes (U81). Past 80% it puts a neutral check on the commit,
+# with the slowest test files. It never fails a PR.
+name: Time limits
+
+on:
+  workflow_run:
+    workflows: [@@WATCH@@]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  checks: write # to put the warning on the commit
+
+jobs:
+  time-limits:
+    name: time limits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5 # the default branch's copy of the script, never the PR's
+      - name: How much of its time did each job use?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: python3 -I -B .github/atelier/check-times.py --post "$GITHUB_REPOSITORY" "$RUN"

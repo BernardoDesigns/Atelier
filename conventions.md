@@ -504,3 +504,9 @@ A shared UI component is a contract (a `components/ui` file, or the folder the h
 Source: plan
 Check: The PR gate runs `guardrails/contract-check.sh`, so a drop it can see is its to catch. Did the owner say yes before the change, and not after it was built? Where the script says `not checked`, and for what it can't see (a narrower type, a prop that became required, a changed default), does the diff take anything away from a shared component?
 Status: approved
+
+### C108
+A test about time never waits for it. A unit test uses a fake clock and moves it by hand, and a browser test waits for the thing itself: the text, the state, the request it needs. No sleep, no longer timeout, no quiet network (F148). A real wait is slow on every run and wrong on a busy machine.
+Source: plan
+Check: `guardrails/wait-check.py` warns about a real wait it can see. Does any new or changed test wait a set time, or race one, inside a helper it can't see?
+Status: approved

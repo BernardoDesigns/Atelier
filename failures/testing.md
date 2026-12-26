@@ -187,3 +187,11 @@ Shows up as: It passes on GitHub's Linux machines and fails on every Mac, becaus
 Instead: Give each its own folder, or a name that differs by more than case.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F148
+Name: A test that waits for silence, over and over
+Trap: One test opens every story or page, and waits each time for the network to go quiet (`networkidle`).
+Shows up as: One file takes most of a check's time, and a busy machine pushes it over the limit.
+Instead: Wait for the thing itself: the story is drawn and its own steps are done. Keep one quiet wait only where a late request is what the test looks for.
+Source: wrap:2026-12-26 (my generalisation)
+Status: approved
