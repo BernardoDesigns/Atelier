@@ -25,6 +25,8 @@ Promises:
 - [ ] Marking returned removes the row from the list at once.
 - [ ] A failed return shows an error in the panel and the rental stays open.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

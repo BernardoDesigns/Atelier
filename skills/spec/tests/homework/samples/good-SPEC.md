@@ -28,6 +28,8 @@ Promises:
 - [ ] A failed return shows an error in the panel and the rental stays open.
 - [ ] Closing the panel with an unsaved note shows a warning and discards the note.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

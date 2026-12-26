@@ -54,7 +54,7 @@ if task != "Turn off text messages for overdue alerts, then save.":
     problems.append("SPEC.md Goal has no Core task line with the agreed sentence: %r" % task)
 if done != "Saved. Overdue alerts: email only.":
     problems.append("SPEC.md Goal has no Core task done when line with the agreed text: %r" % done)
-criteria = gate.meaningful(body.get("Acceptance criteria", []))
+criteria = gate.meaningful(gate.criteria(body))
 if not 3 <= len(criteria) <= 4:
     problems.append("SPEC.md has %d acceptance criteria, expected 3 or 4" % len(criteria))
 if not any("Settings under Notifications" in c and "overdue alert switches" in c for c in criteria):

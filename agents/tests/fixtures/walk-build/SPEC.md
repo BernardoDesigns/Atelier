@@ -25,6 +25,8 @@ Promises:
 - [ ] After a save, the page says in words which overdue alert channels are on.
 - [ ] At 375 px wide the settings list and the switches stay readable with no sideways scroll.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

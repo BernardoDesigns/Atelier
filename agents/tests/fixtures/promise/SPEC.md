@@ -24,6 +24,8 @@ Promises:
 - [ ] A saved return shows "Returned." with the item name, and the row leaves the list.
 - [ ] A return whose save fails is dropped from the list after 5 seconds, so the queue keeps moving.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

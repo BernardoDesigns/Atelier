@@ -25,6 +25,8 @@ Promises:
 - [ ] The billing category is on and cannot be switched off.
 - [ ] A failed save shows an error message and keeps the previous value.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

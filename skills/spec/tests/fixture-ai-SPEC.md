@@ -29,6 +29,8 @@ Promises:
 - [ ] A thread under legal hold says it won't be summarised and offers the Open thread button.
 - [ ] A summary that mentions a refund carries an Open refund button that opens the refund form for that thread.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

@@ -24,6 +24,8 @@ Promises:
 - [ ] Each rental has a Mark returned action the clerk reaches without leaving the screen.
 - [ ] At 375 px wide the list stays readable with no sideways scroll.
 
+Words on the screen: none, the labels stay as they are
+
 ## States to cover
 
 - default

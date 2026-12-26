@@ -143,7 +143,7 @@ def spec_items(body, name, kind):
     by rule after the list is agreed (the data cases, the six AI states) are left out."""
     added = set(gate.AI_STATES) | {s for group in gate.CASE_STATES.values() for s in group}
     out = []
-    for line in gate.meaningful(body.get(name, [])):
+    for line in gate.meaningful(gate.criteria(body) if kind == "criteria" else body.get(name, [])):
         if not line.startswith("- "):
             continue
         item = re.sub(r"^\[[ x]\]\s*", "", line[2:])

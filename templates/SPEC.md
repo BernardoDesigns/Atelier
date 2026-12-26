@@ -49,9 +49,17 @@ A line that rests on a design standard carries the Patterns Library line that ba
 - [ ] Every control on the phone layout has a tap area of at least 44 × 44 pt.
   Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07
 The gate checks the entry, the value, the source and the date. A value no entry covers says "not from the library" on the criterion.
-A criterion with something that comes and goes (a toast, a sheet, a dialog, a popover) carries three lines indented under it (U50): "Dismissed by:" (tap outside, swipe, Escape, a button), "Stays:" (seconds, or "until" the person acts) and "Haptic:" (the action that buzzes on a touch device, or "none" and why). The gate refuses a new SPEC without them. -->
+A criterion with something that comes and goes (a toast, a sheet, a dialog, a popover) carries three lines indented under it (U50): "Dismissed by:" (tap outside, swipe, Escape, a button), "Stays:" (seconds, or "until" the person acts) and "Haptic:" (the action that buzzes on a touch device, or "none" and why). The gate refuses a new SPEC without them.
+After the last criterion come the words a person reads (U94): every heading, button and message this build adds or changes, beside the state it shows in, approved by the owner. The Builder uses them exactly. A state with nothing to read says so: "- loading | no words: a spinner, nothing to read". A build that changes no words says "Words on the screen: none, <reason of three words or more>" in place of the list. Example:
+Words on the screen:
+- default | button: "Save changes"
+- error | message: "Couldn't save. Your changes are still here." -->
 
 - [ ] 
+
+Words on the screen:
+
+- 
 
 ## States to cover
 
