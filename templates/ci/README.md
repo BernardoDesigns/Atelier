@@ -137,6 +137,8 @@ matter whether they were edited by hand, by Claude or by a script:
   from, with where each came from, or says `none, everything is new`. Older
   sketches are left alone.
 - `Nothing built:` is refused on a PR that changes code.
+- A PR that says it makes something faster carries `Speed: <what> | before
+  <time> | after <time> | <how, and how many runs>`, three runs or more (U95).
 - What the PR leaves in the repo's own lists (U82, U83, U85), read by
   `pr-ledgers.py`. A `Finding:` line whose words are in
   `docs/atelier-findings.md`, or `none` and why. `Reversals: none`, or a table

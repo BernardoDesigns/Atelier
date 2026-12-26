@@ -86,6 +86,13 @@ LISTS=1; F=docs/atelier-findings.md; OK='Finding: none, nothing bit here\nRevers
 BIT='a fixed bar hides the field. Instead: scroll it into view'; ROW='| 2026-12-24 10:00 | Built B, picked A | preview | an hour |'
 g checkout -q main; put $F "# Atelier findings\n\n## Findings\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n\n## Known failures\n"; commit
 start; put app/c.ts 'c9\n'; commit
+FAST='This makes the browser check quicker.'
+try "U95: a claimed speedup with no numbers is refused" 1 "speed: this PR says it makes something faster" "$OK\n\n$FAST"
+try "U95: with both times and the runs it goes through" 0 "files: ok" "$OK\nSpeed: the browser check | before 14.2 min | after 7.5 min | its GitHub job, 5 runs each\n\n$FAST"
+try "U95: one run of each is not enough" 1 "the middle one of three runs" "$OK\nSpeed: the browser check | before 14.2 min | after 7.5 min | its GitHub job, 1 runs\n\n$FAST"
+try "U95: the template's line is not a number" 1 "speed: this line needs" "$OK\nSpeed: <what> | before <time> | after <time> | <how>\n\n$FAST"
+try "U95: words about something else say so" 0 "files: ok" "$OK\nSpeed: none, the words are about typing\n\n$FAST"
+try "U95: a PR that claims nothing isn't asked, as on Canon PR 134" 0 "files: ok" "$OK\n\n- A1: A second press, or another tab that was faster, never adds twice"
 try "U85: no Finding line is refused" 1 "finding: no 'Finding:' line" "Reversals: none"
 try "U85: nothing about reversals is refused" 1 "reversals: nothing says" "Finding: none, nothing bit here"
 try "U85: a none with no reason is refused" 1 "a none needs its reason" "Finding: none\nReversals: none"

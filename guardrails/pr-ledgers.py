@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does a PR leave what it owes in the repo's own lists? (U82, U83, U85)
+"""Does a PR leave what it owes in the repo's own lists? (U82, U83, U85, U95)
 
     python3 -I -B pr-ledgers.py <file with the PR body> <base commit>     run from the host repo's root
     python3 -I -B pr-ledgers.py --twice <findings file>    the tests written down twice and not left, a line each
@@ -19,10 +19,13 @@ the host's repo, and this reads them on every PR, whoever opened it:
      - <test file> <its name> | <yyyy-mm-dd> <run or PR> | <yyyy-mm-dd> <run or PR>
      - <test file> <its name> | <yyyy-mm-dd> <run or PR> | left: "<the owner's words>"
 5. A test written down twice is fixed before the next feature: a sketch first PR waits for it.
+6. A PR that says it makes something faster shows it (U95), the middle of three runs or more each:
+     Speed: <what> | before <time> | after <time> | <how it was measured, and how many runs>
+   or "Speed: none, <why>" when the words were about something else.
 
 Prints "ledgers: ok", or one "ledger: <problem>" line each, and exits 1. Exit 2: it can't tell.
 What it can't see: a reversal the body calls none, a flaky test nobody wrote down, and a failure
-explained in words it doesn't know (EXCUSE below).
+explained, or a speedup claimed, in words it doesn't know (EXCUSE and FASTER below).
 Tests: bash guardrails/tests/pr-files.sh.
 """
 import re
@@ -42,6 +45,12 @@ HAND = re.compile(r"\breal (?:phone|iPhone|iPad|device)\b|(?<!\btried )\bby (?:e
 # "cms" and "site" are lanes, and a thread is Claude: a person is written as a name, or as the owner.
 A_PERSON = re.compile(r"^(?:[A-Z]|the owner\b)")
 NOT_A_PERSON = re.compile(r"^(?:claude|the (?!owner\b)|builder|critic|a |an |ticket|nobody|none)|build|\bthread\b|\blane\b", re.I)
+FASTER = re.compile(r"\b(?:make|making|made|is|are|now|run|get|build|load|finish|start)(?:s|es)?\b[^.|\n]{0,60}\b(?:faster|quicker)\b"
+                    r"|\b\d+(?:%| ?x| times) (?:faster|quicker)\b|\bspe(?:ed|d)(?:s|ing)? up\b|\bspeedup\b"
+                    r"|\b(?:saves?|cuts?|takes?) (?:about )?[\d.]+ (?:s|sec|seconds?|min|minutes?) off\b", re.I)
+TIME = r"[\d.]+ ?(?:ms|s|sec|seconds?|m|min|minutes?|h|hours?)\b(?: ?[\d.]+ ?(?:s|sec|seconds?)\b)?"
+SPEED = re.compile(r"(\S.*?) \| before " + TIME + r"[^|]* \| after " + TIME + r"[^|]* \| (\S.*)", re.I)
+RUNS = re.compile(r"\b(\d+|three|four|five|six|seven|eight|nine|ten) (?:\w+ )?(?:runs|times)\b", re.I)
 SEEN = re.compile(r"\|\s*\d{4}-\d{2}-\d{2}\b")
 LEFT = re.compile(r"\|\s*left: [\"“][^<>]*[^<>\s\"”][^<>]*[\"”]")
 
@@ -132,6 +141,22 @@ def check(body, base):
             problems += ["try-it list: '%s' hands a person a check, and this PR adds no line to %s. Add it there, worded so "
                          "they can do it without reading the PR" % (line[:90], TRY_IT[0]) for line in owed]
 
+    speeds = re.findall(r"^(?:- )?Speed:[ \t]*(.*?)[ \t]*$", body, re.M)
+    claim = next((x for x in items(re.sub(r"```.*?```|`[^`\n]*`|^(?:- )?Speed:.*$", "", body, flags=re.S | re.M)) if FASTER.search(x)), None)
+    if claim and not speeds:
+        problems.append("speed: this PR says it makes something faster and doesn't show it: '%s'. Add: Speed: <what> | before "
+                        "<time> | after <time> | <how, and how many runs>, or take the words out" % claim[:110])
+    for line in speeds:
+        none = re.match(r"none\b[,.:]?\s*(.*)", line, re.I)
+        got = SPEED.fullmatch(line)
+        runs = got and RUNS.search(got.group(2))
+        if none and words(none.group(1)) >= 3:
+            continue
+        if not got or re.search(r"<[^>]+>", line):
+            problems.append("speed: this line needs what got faster, both times and how they were measured: %s" % line[:110])
+        elif not runs or (runs.group(1).isdigit() and int(runs.group(1)) < 3):
+            problems.append("speed: GitHub's timings wobble, so each time is the middle one of three runs or more, and the line says how many: %s" % line[:110])
+
     now, before = known(here), known(there)
     proof = [x for name in ("Floor", "Done when, proven", "Owed") for x in items(section(body, name))
              if FAILED.search(x) and EXCUSE.search(x)] + re.findall(r"^Known failure: .*$", body, re.M)
@@ -193,7 +218,8 @@ def main(argv):
         print("ledger: " + p)
     if problems:
         print("Accepts: a line 'Finding: <what bit. Instead: what to do>' or 'Finding: none, <why>', a line 'Reversals: none' or "
-              "a table under '## Reversals', a new line in %s for each check a person owes, and a failing test that is fixed, or "
+              "a table under '## Reversals', a new line in %s for each check a person owes, a line "
+              "'Speed: <what> | before <time> | after <time> | <how, and how many runs>' for a claim that something got faster, and a failing test that is fixed, or "
               "written down once under '## Known failures' in %s." % (TRY_IT[0], FINDINGS))
         return 1
     print("ledgers: ok")

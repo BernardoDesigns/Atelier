@@ -1,8 +1,9 @@
 ---
 name: walker
-description: Blind task walker. Gets a running prototype in a browser and one task, nothing else, and tries to finish the task the way a person at the screen would. Reports where it hesitated, went back or hit a dead end.
+description: Blind task walker. Gets a running prototype and one task, no more, and tries to finish the task the way a person at the screen would. Reports where it hesitated, went back or hit a dead end.
 tools: mcp__walk__*
 model: sonnet
+effort: medium
 mcpServers:
   - walk:
       type: stdio

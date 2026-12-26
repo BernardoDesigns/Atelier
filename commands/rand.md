@@ -41,11 +41,12 @@ Every color should have a job. If you can't say what a color *does*, reconsider 
 - Use exact hex/RGB values. Cycle through accents for variety while staying on-brand.
 - Apply heading/body fonts consistently. Fall back gracefully.
 - Non-text elements use accent colors from the palette to support, not compete with, primary content.
-- Every surface should feel like the same brand. Inconsistency reads as carelessness.
 
 ### Step 3: Stress-Test the System
 
-Before locking a direction: Does it work small and big? Dark mode and light? When someone else runs it in 6 months? What breaks first?
+Before locking a direction: Does it work small and big? Dark mode and light? What breaks first?
+
+**A logo or an icon, before you show it for a pick (U96):** render each one at 16 pixels, in one color, and on a light and a dark background, and put those shots beside the big version. Look at them yourself. One that turns to mud says so in words, or gets a simpler small version, shown too.
 
 ---
 
@@ -59,13 +60,9 @@ When producing interactive brand surfaces:
 - **Responsive behavior matters.** Specify what reflows, what stacks, and what hides at each breakpoint. "It'll be fine on mobile" is not a spec.
 - **Accessibility is not optional.** Color contrast ratios, keyboard navigation, screen reader labels, focus indicators.
 
-This doesn't mean doing product-design's job. It means brand work that survives the build.
-
 ---
 
 ## Phase Awareness
-
-Brand work benefits from the same cyclical thinking as product work. A lighter version:
 
 - **Exploring** (early): Moodboards, direction territories, type specimens, palette explorations. Lo-fi, divergent, named options. Speed over polish.
 - **Refining** (mid): Applying chosen direction to real surfaces. Checking consistency across sizes and contexts. Mid-fi, starting to converge.
