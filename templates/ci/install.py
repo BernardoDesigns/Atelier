@@ -14,7 +14,10 @@ left out.
 It also writes the PR paperwork check: .github/workflows/paperwork.yml and the
 scripts it runs, copied from Atelier's guardrails into .github/atelier/. And the
 nightly job that runs again what never got a machine: .github/workflows/nightly.yml
-with its script (U60). --keep-checks refreshes those and leaves checks.yml alone.
+with its script (U60). And, in a repo with Playwright, the job that runs a PR's new browser
+tests five times: .github/workflows/new-tests.yml with its script (U89), beside the one that
+lends a cloud container's browser to those tests (U88). --keep-checks refreshes all of those
+and leaves checks.yml alone.
 """
 import argparse
 import json
@@ -31,6 +34,11 @@ NIGHTLY = [
     (os.path.join(HERE, "nightly.yml"), os.path.join(".github", "workflows", "nightly.yml")),
     (os.path.join(GUARDRAILS, "never-ran.sh"), os.path.join(".github", "atelier", "never-ran.sh")),
 ]
+# New browser tests five times (U89), and a cloud container's browser lent to them (U88). The
+# workflow is filled in like checks.yml, since it installs the host.
+NEW_TESTS = os.path.join(".github", "workflows", "new-tests.yml")
+BROWSER_SCRIPTS = [(os.path.join(GUARDRAILS, f), os.path.join(".github", "atelier", f))
+                   for f in ("new-tests.py", "cloud-browsers.sh")]
 # PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -191,9 +199,44 @@ def frozen_row(root, deps, names, run, run_bin):
     return "          - name: e2e\n            run: %s\n            browser: true" % cmd
 
 
-def render(root, branch):
+def read_pkg(root):
     with open(os.path.join(root, "package.json")) as f:
-        pkg = json.load(f)
+        return json.load(f)
+
+
+def pm_blocks(pm, declared):
+    """The #[name] blocks a package manager needs."""
+    if pm == "pnpm":
+        return {"pnpm"} if declared.startswith("pnpm@") else {"pnpm", "pnpm-version"}
+    return {"corepack"} if pm == "yarn-berry" else set()
+
+
+def fill(name, keep, values):
+    """A template from this folder with its blocks pruned and its @@TOKENS@@ filled."""
+    try:
+        with open(os.path.join(HERE, name)) as f:
+            text = prune(f.read(), keep)
+    except OSError:
+        raise Refuse("%s is missing from the Atelier checkout, so the kit "
+                     "can't be installed. Restore it (git checkout) and re-run." % os.path.join(HERE, name))
+    for token, value in values:
+        text = text.replace("@@%s@@" % token, value)
+    return text
+
+
+def new_tests(root):
+    """The workflow that runs a PR's new browser tests five times, or None with no Playwright test runner."""
+    pkg = read_pkg(root)
+    if "@playwright/test" not in dict(pkg.get("dependencies") or {}, **(pkg.get("devDependencies") or {})):
+        return None
+    _, pm, declared = package_manager(root, pkg)
+    cache, install, _, run_bin = PMS[pm]
+    return fill("new-tests.yml", pm_blocks(pm, declared),
+                [("PM", cache), ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)])
+
+
+def render(root, branch):
+    pkg = read_pkg(root)
     lock, pm, declared = package_manager(root, pkg)
     cache, install, run, run_bin = PMS[pm]
     picked, left = pick(pkg.get("scripts") or {})
@@ -214,13 +257,7 @@ def render(root, branch):
     if hosted is not None and "e2e" in names:
         e2e = None  # the host's own E2E command is the e2e row; frozen replays ride in it or not at all
 
-    keep = set()
-    if pm == "pnpm":
-        keep.add("pnpm")
-        if not declared.startswith("pnpm@"):
-            keep.add("pnpm-version")
-    if pm == "yarn-berry":
-        keep.add("corepack")
+    keep = pm_blocks(pm, declared)
     if browser or e2e:
         keep.add("playwright")
     if "build" in names and "next" in deps:
@@ -245,13 +282,11 @@ def render(root, branch):
         rows.append("          - name: install\n            run: echo 'Installed from the lockfile. "
                     "No check scripts yet, so add some and re-run the installer.'")
 
-    with open(os.path.join(HERE, "checks.yml")) as f:
-        text = prune(f.read(), keep)
-    for token, value in [("MATRIX", "\n".join(rows)), ("PM", cache), ("LOCKFILE", lock),
+    text = fill("checks.yml", keep, [
+                         ("MATRIX", "\n".join(rows)), ("PM", cache), ("LOCKFILE", lock),
                          ("CHECKS", ", ".join(names) or "none yet, install only"),
                          ("LEFT_OUT", "; ".join(left + skipped) or "nothing"), ("BRANCH", branch),
-                         ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)]:
-        text = text.replace("@@%s@@" % token, value)
+                         ("NODE", node_line(root, pkg)), ("INSTALL", install), ("EXEC", run_bin)])
     return text, pm, lock, names, left, skipped, hosted is not None
 
 
@@ -261,7 +296,7 @@ def main(argv):
     ap.add_argument("--branch", default="main")
     ap.add_argument("--force", action="store_true", help="overwrite an existing checks.yml")
     ap.add_argument("--keep-checks", action="store_true",
-                    help="refresh the paperwork and nightly files only, and leave checks.yml as the host tuned it")
+                    help="refresh the paperwork, nightly and new-tests files only, and leave checks.yml as the host tuned it")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
     try:
@@ -274,8 +309,9 @@ def main(argv):
                          "overwrite it too, with any change made to it by hand." % OUT)
         if not args.keep_checks:
             text, pm, lock, names, left, skipped, hosted = render(args.root, args.branch)
-        copies = []
-        for src, dest in PAPERWORK + NIGHTLY:
+        fresh = new_tests(args.root)
+        copies = [] if fresh is None else [(NEW_TESTS, fresh)]
+        for src, dest in PAPERWORK + NIGHTLY + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
                     copies.append((dest, f.read()))
@@ -290,10 +326,13 @@ def main(argv):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(body)
+    browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
+                    else "New browser tests: nothing written, @playwright/test isn't a dependency here")
     if args.keep_checks:
         print("Kept %s as it is." % OUT)
         print("PR paperwork: wrote %s" % ", ".join(d for _, d in PAPERWORK))
         print("Nightly: wrote %s" % ", ".join(d for _, d in NIGHTLY))
+        print(browser_line)
         return 0
     print("Wrote %s (%s, from %s)." % (OUT, pm, lock))
     print("Commands: from %s" % (HOST_FILE if hosted else "package.json scripts (no Commands section in %s)" % HOST_FILE))
@@ -302,6 +341,7 @@ def main(argv):
     print("Left out:%s" % ("\n  ".join([""] + left) if left else " nothing"))
     print("PR paperwork: wrote %s" % ", ".join(d for _, d in PAPERWORK))
     print("Nightly: wrote %s" % ", ".join(d for _, d in NIGHTLY))
+    print(browser_line)
     print('Next: commit them on a branch, open a PR, then require "checks ok" and "paperwork" (%s). '
           "Once both have run, ask the owner before %s --branch %s --yes turns them on."
           % (os.path.join(HERE, "README.md"), os.path.join(HERE, "require.py"), args.branch))

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New browser tests run five times before the merge (U89). The host CI kit brings a third workflow, `new-tests.yml`, with `guardrails/new-tests.py`: each Playwright file a PR adds or changes gets five fresh runs with no retries, and the first failure stops the PR. A 12 minute cap holds the runs, and a file it leaves out is named on the PR. A PR with no such file is done in seconds. It can't see a test the PR doesn't change.
+- Browser tests in a cloud container (U88). `guardrails/cloud-browsers.sh`, the portfolio's own from its PR 280, comes with the kit and lends the container's browser to a repo whose Playwright asks for another build, so the suite runs before the push.
+
+### Fixed
+
+- Two of the guardrail tests failed in a cloud container, where root writes to a read-only folder anyway. They now refuse the write itself.
+
 ## [2.14.0] - 2026-12-25
 
 Every build but a quick fix goes through the gap test and the Critic, and GitHub checks for both. A locked file needs the owner's yes on the PR, however it was edited. A PR says which of its lane's steps ran and which didn't. The Builder's open questions come to the owner before the build, not after it. A shared component can't lose a prop without his yes. And the files Claude loads have a ceiling. Before a sketch is drawn, Eames or Rand walks the whole view: six stops from arrival to its worst day, each with a next step and a feeling, and one line per new part saying its job, where else it lives and what it must never do.

@@ -38,13 +38,13 @@ From the host repo's root, on a branch:
 
 ```sh
 python3 ~/.claude/atelier/templates/ci/install.py
-git add .github/workflows/checks.yml .github/workflows/paperwork.yml .github/workflows/nightly.yml .github/atelier
+git add .github/workflows .github/atelier
 ```
 
 Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
 if the default branch isn't `main`, `--force` to overwrite an existing
 `checks.yml`. After an Atelier update, re-run it with `--keep-checks`: that
-refreshes the PR paperwork and nightly files and leaves `checks.yml` alone, with
+refreshes the PR paperwork, nightly and new-tests files and leaves `checks.yml` alone, with
 whatever you tuned in it. After adding or removing a script, re-run it with
 `--force`, which rewrites `checks.yml` too, so put your own changes back.
 
@@ -161,6 +161,65 @@ whether an Owed line for another lane reached that lane's status file. The PR
 gate checks those. A PR that is not a build, such as a dependency bump, still
 needs the three: `Lane: quick fix`, `none` under Owed, and six Floor lines
 that say `none` and why.
+
+## New browser tests, five runs in a row
+
+A browser test that passes once and fails the next day turns main red for
+everybody. So in a repo with `@playwright/test`, a third workflow,
+`new-tests.yml`, runs each browser test file a PR adds or changes five times
+before the merge (U89), with `.github/atelier/new-tests.py`:
+
+- Five fresh runs, each with its own server, the way the suite really runs.
+  Retries are 0 whatever the config says. It stops at the first failure and
+  names the test and the run.
+- A PR with no such file is done in seconds, before anything is installed.
+- The runs stop at 12 minutes in all. The first run times each file, and the
+  ones that don't fit four more are left out, longest first. Each one left out
+  is named, as a warning on the PR, with how often it did run.
+- The command comes from `package.json`: the script that calls
+  `playwright test` with the config that owns the file, and whatever the script
+  does before that, such as a build.
+
+When a suite needs more than that, say so in `.github/new-tests.json`, which is
+the host's own file. The installer never writes it:
+
+```json
+{"suites": [
+  {"config": "playwright.config.ts", "before": "npm run build-storybook", "args": "--project=chromium"},
+  {"config": "playwright.hosted.config.ts", "before": "npm run build", "env": {"DEMO_MODE": "readonly"}}
+]}
+```
+
+Only `config` is needed. With this file, a suite it doesn't list isn't run, and
+its files are named as left out. A project that depends on another one brings
+that one's tests along, five times too: `"args": "--no-deps"` leaves them out.
+
+What it can't see: a test the PR doesn't change, even when the PR's code or a
+helper file makes it shaky. A test that fails one time in five is caught about
+two times in three, and a rarer one less often. The files run by themselves, so
+a failure that needs the whole suite's load may not show.
+
+"new browser tests" shows up as its own check. Require it like the other two
+once it has run, or leave it as a red mark that stops a merge on green.
+
+By hand, before the push, with the work committed:
+`python3 .github/atelier/new-tests.py origin/main`.
+
+## Browser tests in a cloud container
+
+A cloud container has a browser, but often another build than the repo's
+Playwright asks for, and it can't download the right one. So the tests got
+skipped there, and GitHub found the failures one round at a time. The installer
+also brings `.github/atelier/cloud-browsers.sh` (U88), which offers the browser
+that is there under the name Playwright looks for:
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH="$(bash .github/atelier/cloud-browsers.sh)" npm run e2e
+```
+
+Run the whole browser suite with it before the push, and say in the PR's Floor
+that the run used the container's browser. On a laptop it changes nothing.
+GitHub's own run stays the one that counts, since its browser is the pinned one.
 
 ## Checks that never ran
 
