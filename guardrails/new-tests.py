@@ -292,6 +292,9 @@ def night(found):
                     raise Stop("no test failed under %s, but Playwright ended with %d. The lines above say why." % (suite["config"], code),
                                "a suite that ends with 0, or with a failing test.")
                 whole += by_itself
+                # In a run that ended by itself, a skipped test comes after a failure in its file, such as a
+                # setup that broke. That file had its run. Only the clock cuts one off.
+                cut = [] if by_itself else cut
                 for f in took:
                     finished[f] = finished.get(f, 0) + (f not in cut)
                 for key in set(bad):
