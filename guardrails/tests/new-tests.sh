@@ -96,6 +96,14 @@ is "every suite ran five times, the first failure stopped nothing" "$(runs old) 
 is "and it hands the list on" "$(sed -n 's/^shaky=//p' "$GITHUB_OUTPUT" | jq -c .)" '[{"file":"e2e/gate/new.e2e.ts","title":"counts new","failed":1,"runs":5}]'
 start; put e2e/gate/new.e2e.ts "$(spec new true)"; commit; : >"$GITHUB_OUTPUT"
 try "a test that fails every time is broken, not shaky" 1 "broken: e2e/gate/new.e2e.ts" night; is "and isn't listed" "$(cat "$GITHUB_OUTPUT")" "shaky="
+# Playwright skips the rest of a file whose setup failed. Canon's first nights read that as a run cut off, and said 0 broken.
+setup() { printf '%s\n' "import { test, expect } from '@playwright/test'; import fs from 'node:fs'; test.describe.configure({ mode: 'serial' });
+test.beforeAll(() => { const f = process.env.COUNT + 'new'; fs.appendFileSync(f, 'x'); const n = fs.statSync(f).size; expect(!($1)).toBe(true); });
+test('one', () => {}); test('two', () => {});"; }
+start; put e2e/gate/new.e2e.ts "$(setup true)"; commit; : >"$GITHUB_OUTPUT"
+try "a file whose setup fails every time is broken" 1 'broken: e2e/gate/new.e2e.ts "one" failed on all 5 of its runs' night
+start; put e2e/gate/new.e2e.ts "$(setup 'n === 2')"; commit
+try "and one whose setup fails now and then is shaky" 0 'shaky: e2e/gate/new.e2e.ts "one" failed on 1 of 5 runs' night
 start; put e2e/gate/new.e2e.ts "$(spec new false)"; commit; : >"$GITHUB_OUTPUT"; try "a night where all holds is ok" 0 "found 0 shaky and 0 broken" night
 start; put e2e/gate/long.e2e.ts "$(spec long false 'await new Promise((r) => setTimeout(r, 6000));')"; commit
 NIGHT_MINUTES=0.15 try "a night too short for two runs says so" 0 "::warning::new-tests: e2e/gate/playwright.config.ts: 1 whole run, too few" night

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The nightly hunt counts a file whose setup fails (U92). Playwright skips the rest of such a file, and the hunt took that for a run cut off by the clock, so Canon's first two nights had a setup that failed five times out of five and ended green with "0 broken". Now it is named as broken, or as shaky when it fails on some runs.
+
 ## [2.15.0] - 2026-12-26
 
 Checks that hold still, and paperwork that lives in the repo. A browser test a PR adds or changes runs five times before the merge, a nightly run hunts the older shaky ones, and warnings name a check that is close to its time limit or a test that waits for the wrong thing. A failing test can be explained away once. A yes that opens a locked file carries the question it answered. A release tag points only at a commit GitHub calls green. And from the Dec 26 articles, the owner's four picks: a screen's words are settled in the SPEC, each agent's thinking effort is set, a speed fix shows its before and after, and Rand tries every logo small and in one color.
