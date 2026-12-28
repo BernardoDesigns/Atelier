@@ -60,7 +60,8 @@ main() {
             said="A newer Atelier is waiting. It wasn't pulled, because a build is open in $build. It updates at the first session start after that build is closed with /wrap."
         elif err=$(git -C "$dir" merge --ff-only --quiet origin/main 2>&1); then
             now=$(git -C "$dir" rev-parse --short HEAD)
-            note=" Its files changed as this session started: if a command, agent or rule you already loaded differs from the file in ~/.claude/atelier, the file is right."
+            note="
+For Claude: Atelier's files changed as this session started: if a command, agent or rule you already loaded differs from the file in ~/.claude/atelier, the file is right."
             said=$("$LC" 2>/dev/null)
             said="Atelier updated from $was to $now.${said:+
 $said}"
