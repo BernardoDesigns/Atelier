@@ -1,6 +1,6 @@
 # The gap test
 
-A design system is only as complete as the questions it can answer without its designer. The gap test asks those questions before the build, when an answer costs a sentence, and not after it, when it costs a pass. It runs in the logic and sketch first lanes, once the SPEC is written and before the build opens. It pays most on a promoted Sketch's rebuild. A quick fix has no SPEC, a Sketch no build, and in diverge mode the options are the guesses: none runs it.
+The gap test asks what a build would have to guess before the build, when an answer costs a sentence, and not after it, when it costs a pass. It runs in the logic and sketch first lanes, once the SPEC is written and before the build opens. A quick fix has no SPEC, a Sketch no build, and in diverge mode the options are the guesses: none runs it.
 
 ## Around the dry run
 
@@ -34,9 +34,10 @@ Read what a build reads: the SPEC, the files step 2 of your Start section names,
 - a token the direction doesn't give
 - a behavior with no line
 - words on the screen with no line
+- an ask that can add to an earlier decision or replace it, and no word on which (U114): look where `asks.md` says decisions are kept, and give both readings
 - a stop in the sketch's `## Life` with no still and no SPEC line
 
-Look it up before you write it down. A question the files answer is not a gap. Neither is a choice nobody would notice: that goes in the assumptions log during the build, as always. Code in a promoted Sketch is no answer, because what it guessed is the question.
+Look it up before you write it down. A question the files answer is not a gap. Neither is a choice nobody would notice: that goes in the assumptions log. Code in a promoted Sketch is no answer: its guess is the question.
 
 Hand back only the list, the gap that would cost most first, each with the answer you would pick and why in a few words, or the one line `Gaps: 0`:
 

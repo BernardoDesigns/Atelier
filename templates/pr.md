@@ -46,10 +46,11 @@ paperwork check would refuse (U91).
 -->
 
 Lane: <quick fix, logic, sketch first, or sketch first, heavy>
-Steps run: <each step of the lane that ran, as disciplines/lanes.md names them. A quick fix leaves out these five lines, except in a locked folder: there it says Critic, and has the Last fix line>
+Steps run: <each step of the lane that ran, as disciplines/lanes.md names them. A quick fix leaves out these six lines, except in a locked folder: there it says Critic, and has the Last fix and Critic read up to lines>
 Steps not run: <none, or the rest. Why: the reason>
 Gap test: <n gaps, n answered>
 Last fix: <read by a fresh Critic, and what it said. Or none, the last pass asked for no change>
+Critic read up to: <the commit the last Critic had in front of it. Code pushed after it goes to a fresh Critic first>
 Test proof: <what test-proof.sh show prints, as disciplines/test-proof.md says. A quick fix leaves this out>
 Not checked in the cloud: <blind walk, motion check. Only in a sketch first build made in a cloud container>
 Models: <Builder and the alias it ran on, one per piece when the build was split, Critic and the alias, as disciplines/models.md says. A quick fix leaves this out>

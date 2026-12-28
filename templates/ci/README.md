@@ -114,7 +114,11 @@ when one of four things is missing:
   `Gap test: <n> gaps, <n> answered`. A log of guesses that ran is in the body
   too (U76): `Assumptions: <n> logged`, then `- A1: <the choice>` for each, or
   `Assumptions: <n> logged, listed in #<PR>` in a stack. When the Critic ran, a
-  `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104)
+  `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104), and
+  `Critic read up to: <commit>` names the version it read (U113). Code committed
+  after that is refused, with the commits nobody read. Docs and the base branch
+  merged in don't count. By hand, with the work committed:
+  `python3 .github/atelier/read-up-to.py <file with the description> origin/main`
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or
@@ -247,7 +251,7 @@ part alone: `install.py --tests-only`, which also brings the nightly hunt and
 the two warnings below. It brings one check on the description too, `pr
 steps` (U98), because a host's own check never asks for the gap test and the
 Critic. `pr-steps.yml` reads the lane in the host's words, such as `Lane: site
-and cms, logic`, and asks for the steps lines above. A host with the kit's
+and cms, logic`, and asks for the steps lines above, the version the Critic read included. A host with the kit's
 `paperwork.yml` doesn't get it. Ask before the PR opens:
 `bash .github/atelier/pr-steps.sh <file with the description>`.
 

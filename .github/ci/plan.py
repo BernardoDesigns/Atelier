@@ -36,7 +36,7 @@ SUITES = {
         "aurora-usage/", "setup.sh", "dev-aliases.sh", "README.md"] + CONTRACTS),
     "host-ci": ("bash templates/ci/tests/check.sh", None, [
         "templates/ci/", "guardrails/pr-paperwork.sh", "guardrails/paperwork-lib.sh",
-        "guardrails/pr-steps.sh", "guardrails/published-content.py", "guardrails/pr-files.sh", "guardrails/pr-ledgers.py", "guardrails/pr-check.sh", "guardrails/lane-lib.sh", "guardrails/sketch-check.py",
+        "guardrails/pr-steps.sh", "guardrails/published-content.py", "guardrails/read-up-to.py", "guardrails/pr-files.sh", "guardrails/pr-ledgers.py", "guardrails/pr-check.sh", "guardrails/lane-lib.sh", "guardrails/sketch-check.py",
         "guardrails/never-ran.sh", "guardrails/new-tests.py", "guardrails/cloud-browsers.sh",
         "guardrails/wait-check.py", "guardrails/check-times.py", "guardrails/open-pr-check.sh", "guardrails/release-check.py",
         "guardrails/tests/fixtures/pr-paperwork/"]),

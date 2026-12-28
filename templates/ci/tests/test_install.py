@@ -337,7 +337,7 @@ open(os.path.join(r2, OUT), "w").write("mine\n")
 code, out2 = install(r2, "--tests-only")
 check("new tests: --tests-only brings the tests' files alone to a host with checks of its own",
       code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "pr-steps.yml", "shaky-tests.yml", "test-times.yml"]
-      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "paperwork-lib.sh", "pr-steps.sh", "wait-check.py"]
+      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "paperwork-lib.sh", "pr-steps.sh", "read-up-to.py", "wait-check.py"]
       and written(r2) == "mine\n", out2)
 # U98: such a host's own PR check never asks for the gap test and the Critic, so this one comes along.
 steps_flow = os.path.join(r2, ".github", "workflows", "pr-steps.yml")
@@ -403,6 +403,24 @@ code, out2 = as_github("nothing")
 check("published content: a PR that rewrites the check is still read by the base's copy", code == 1 and '"Mine" -> "Theirs"' in out2, out2)
 code, out2 = as_github('Published files: content/a.json | asked: "Change a.json?" | "yes" | 2026-12-28 13:13')
 check("published content: and the description reaches it", code == 0 and "published content: ok" in out2, out2)
+# U113: both ways of installing ask which commit the Critic read, on the PR's own commits and not GitHub's merge.
+for ways, wf in ([], "paperwork.yml"), (["--tests-only"], "pr-steps.yml"):
+    r2 = host("all-scripts")
+    install(r2, *ways)
+    said = open(os.path.join(r2, ".github", "workflows", wf)).read()
+    steps_of = json.dumps([s for s in json.loads(subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+        "puts JSON.dump(YAML.load_file(ARGV[0])['jobs'].values[0]['steps'].map { |s| s['run'] }.compact)", os.path.join(r2, ".github", "workflows", wf)],
+        capture_output=True, text=True).stdout) if "base/.github" in s and "pr-files.sh\" \"" not in s and "pr-paperwork.sh\" \"" not in s and "pr-steps.sh\" \"" not in s])
+    g("init", "-q", "-b", "main"); g("add", "-A"); g("commit", "-qm", "x"); g("checkout", "-q", "-b", "pr")
+    put("app/a.ts", "a"); g("add", "-A"); g("commit", "-qm", "The build")
+    read = g("rev-parse", "HEAD").stdout.strip()
+    put("app/a.ts", "b"); put(".github/atelier/read-up-to.py", "print('ok')\n"); g("commit", "-qam", "One more thing")
+    last = g("rev-parse", "HEAD").stdout.strip()
+    g("checkout", "-q", "main"); put("app/other.ts", "o"); g("add", "-A"); g("commit", "-qm", "Theirs"); g("merge", "-q", "--no-ff", "-m", "m", "pr")
+    code, out2 = as_github("Steps run: Critic\nCritic read up to: " + read)
+    check("read up to: code pushed after the Critic is refused, by the base's copy (%s)" % wf, code == 1 and "One more thing: app/a.ts" in out2 and "Theirs" not in out2, out2)
+    code, out2 = as_github("Steps run: Critic\nCritic read up to: " + last)
+    check("read up to: and the last commit read passes (%s)" % wf, code == 0 and "read up to: ok" in out2 and "fetch-depth: 0" in said, out2)
 r2 = host("all-scripts")
 _, out2 = install(r2)
 check("published content: a host with no list gets neither", "Published content" not in out2
@@ -448,10 +466,10 @@ check("paperwork: its own workflow, one job named paperwork beside it, re-run wh
       shape.get("jobs") == ["paperwork", "shared-files"] and shape.get("name") == "paperwork"
       and "edited" in (shape.get("types") or []), p.stderr or json.dumps(shape))
 check("paperwork: the body reaches the script through the environment, never pasted into the run line",
-      text.count("BODY: ${{ github.event.pull_request.body }}") == text.split("shared-files:")[0].count("run: |") - 1 == 2
+      text.count("BODY: ${{ github.event.pull_request.body }}") == text.split("shared-files:")[0].count("run: |") - 1 == 3
       and all("${{" not in part.split("- name:")[0] for part in text.split("shared-files:")[0].split("run: |")[1:])
       and ".github/atelier/pr-paperwork.sh" in text and ".github/atelier/pr-files.sh" in text)
-check("paperwork: the checkout holds the base too, so pr-files.sh can see what the PR changes", "fetch-depth: 2" in text)
+check("paperwork: the checkout holds the base and every commit, so the checks can see what the PR changes and when (U113)", "fetch-depth: 0" in text)
 
 
 # U70: the host's own copy, on a real merge commit, as GitHub checks a PR out.
@@ -498,7 +516,7 @@ with open(os.path.join(root, "engine", "a.ts"), "w") as f:
 git("add", "-A"); git("commit", "-qm", "sly")
 git("checkout", "-q", "-f", "main~1"); git("merge", "-q", "--no-ff", "sly", "-m", "merge")
 env = dict(os.environ, RUNNER_TEMP=tempfile.mkdtemp(prefix="host-ci-kit-"), BODY="nothing")
-take, words, files = step_scripts(flow)
+take, words, files = step_scripts(flow)[:3]
 q = [subprocess.run(["bash", "-e", "-c", s], cwd=root, env=env, capture_output=True, text=True) for s in (take, words, files)]
 check("files: a PR that rewrites the check is read by the base branch's copy",
       q[0].returncode == 0 and q[1].returncode == 1 and "- lane:" in q[1].stdout and q[2].returncode == 1

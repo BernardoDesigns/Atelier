@@ -162,3 +162,11 @@ Shows up as: iPhone zooms the page in when the field is tapped and stays zoomed 
 Instead: Set fields at 16px or more on touch screens. Where the size has to stay, cap the zoom on that page only, and never on public pages.
 Source: wrap:2026-12-25 (my generalisation)
 Status: approved
+
+### F161
+Name: A helper that outlives its field
+Trap: A dot, handle or menu is placed from an element's box on every frame, and keeps its reference after a re-render swaps that element out.
+Shows up as: The old element measures as an empty box at 0,0, so the helper sits in the page's top left corner (portfolio PR 314).
+Instead: Before drawing, check that the element is still in the page (`isConnected`, a box with a size). End the browser test by asserting nothing of the helper is left once its owner goes.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved

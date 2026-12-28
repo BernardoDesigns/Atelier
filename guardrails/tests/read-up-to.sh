@@ -1,0 +1,73 @@
+#!/bin/bash
+# Tests for read-up-to.py (U113): code pushed after the Critic's last read is refused.
+# Prints PASS/FAIL lines for run.sh. Runs in a mktemp repo, no network.
+
+unset GITHUB_ACTIONS   # only on GitHub may the base be left out, so each case sets its own
+G="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT=$(mktemp -d); trap 'rm -rf "$ROOT"' EXIT
+R="$ROOT/repo"; B="$ROOT/body.md"
+pass=0; fail=0
+g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
+put() { mkdir -p "$R/$(dirname "$1")"; printf '%b' "$2" >"$R/$1"; }
+commit() { g add -A; g commit -qm "${1:-x}"; }
+at() { g rev-parse --short=7 HEAD; }
+n=0
+start() { g checkout -q -f -B pr main; n=$((n + 1)); put app/a.ts "built $n\\n"; commit "The build"; READ=$(at); }
+ok() { echo "PASS read-up-to/$1"; pass=$((pass + 1)); }
+no() { echo "FAIL read-up-to/$1: exit $code: $out"; fail=$((fail + 1)); }
+run() { out=$(cd "$R" && python3 -I -B "$G/read-up-to.py" "$B" ${BASE-main} 2>&1); code=$?; }
+try() { # <name> <exit code> <text the output must hold> <body>
+    printf '%b\n' "${4-Steps run: SPEC, Critic\nCritic read up to: $READ}" >"$B"; run
+    if [ "$code" -eq "$2" ] && grep -Fq -- "$3" <<<"$out"; then ok "$1"; else no "$1"; fi
+}
+hushed() { if grep -Fq -- "$2" <<<"$out"; then no "$1"; else ok "$1"; fi; }
+
+mkdir -p "$R"; git -C "$R" init -q -b main; put app/a.ts 'a\n'; put app/b.ts '1\n2\n3\n4\n5\n6\n7\n8\n9\n'; commit
+
+start
+try "the version the Critic read is the one that merges" 0 "read up to: ok"
+try "a full name, in backticks, is read too" 0 "read up to: ok" "Steps run: Critic\n- Critic read up to: \`$(g rev-parse HEAD)\`."
+try "no line is refused" 1 "doesn't say which version" "Steps run: Critic\nLast fix: read by a fresh Critic, holds"
+try "nor is a placeholder one" 1 "doesn't say which version" "Steps run: Critic\nCritic read up to: <commit>"
+try "nor one in a comment" 1 "doesn't say which version" "Steps run: Critic\n<!--\nCritic read up to: $READ\n-->"
+try "a PR with no Critic is asked nothing" 0 "no Critic ran" "Lane: quick fix"
+try "nor one whose Critic didn't run" 0 "no Critic ran" "Steps run: SPEC\nSteps not run: Critic. Why: only a sketch"
+try "the owner's word skips it" 0 "owner's word" "Steps run: Critic\nSkipped on the owner's word: \"merge it, I'll look\""
+try "an empty one doesn't" 1 "doesn't say which version" "Steps run: Critic\nSkipped on the owner's word: \"<their words>\""
+
+put app/a.ts 'after\n'; commit "A late change"
+try "code after it is refused, with its commit and file" 1 "$(at) A late change: app/a.ts"
+put docs/findings.md 'd\n'; put README.md 'r\n'; put app/CHANGELOG.md 'c\n'; commit "Only docs"
+try "docs beside it aren't named" 1 "A late change"; hushed "not one of them" "Only docs"
+g checkout -q "$READ" -- app/a.ts; commit "Undone"
+try "a change taken back leaves nothing unread" 0 "read up to: ok"
+start; put docs/a.md 'd\n'; put .github/atelier/x.sh 'x\n'; commit; try "docs and the kit's own copies don't count" 0 "read up to: ok"
+start; put commands/build.md 'd\n'; commit "Words that steer"; try "a Markdown file outside docs/ does" 1 "commands/build.md"
+start; g mv app/a.ts app/z.ts; commit "Moved"; try "a move is code nobody read" 1 "app/z.ts"
+start; chmod +x "$R/app/a.ts"; g update-index --chmod=+x app/a.ts; g commit -qm "Mode"; try "and so is a file made runnable" 1 "app/a.ts"
+start; put 'app/a *b.ts' 'x\n'; commit "Odd"; try "an odd name is named" 1 "app/a *b.ts"
+
+g checkout -q -f main; put app/other.ts 'theirs\n'; put app/b.ts '1\n2\n3\n4\n5\n6\n7\n8\nnine\n'; commit "Theirs"
+g checkout -q -f -B pr main~1; put app/b.ts 'one\n2\n3\n4\n5\n6\n7\n8\n9\n'; commit "The build"; READ=$(at)
+g merge -q --no-edit main; try "the base merged in is nobody's new code" 0 "read up to: ok"
+put app/b.ts 'one\n2\n3\n4\nfive\n6\n7\n8\nnine\n'; g add -A; g commit -q --amend --no-edit
+try "a merge that changed something by hand is" 1 "app/b.ts"
+put app/other.ts 'mine\n'; commit "Mine"; g checkout -q main -- app/other.ts app/b.ts; commit "Back"
+try "a file put back as the base has it isn't" 0 "read up to: ok"
+
+start; OLD=$READ; g commit -q --amend -m "Renamed"; try "a commit that was rebased away is refused, with why" 1 "isn't in this PR" "Steps run: Critic\nCritic read up to: $OLD"
+try "and so is one that never was" 1 "isn't in this PR" "Steps run: Critic\nCritic read up to: deadbee"
+READ=$(at); BASE=nowhere try "no base is never an ok" 2 "Accepts:"
+BASE="" try "nor is leaving it out by hand" 2 "no base branch"
+rm "$B"; run; if [ "$code" -eq 2 ]; then ok "nor no body"; else no "nor no body"; fi
+git clone -q --depth 1 "file://$R" "$ROOT/shallow" 2>/dev/null; keep=$R; R="$ROOT/shallow"
+BASE=HEAD try "a commit a shallow copy doesn't have is never an ok" 1 "isn't in this PR" "Steps run: Critic\nCritic read up to: deadbee"; R=$keep
+
+# On GitHub HEAD is the PR merged into its base: the PR's own last commit is what counts.
+start; g checkout -q -f main; g merge -q --no-ff -m m pr; export GITHUB_ACTIONS=true
+BASE="" try "on GitHub the merge it made isn't unread" 0 "read up to: ok"
+start; put app/a.ts 'late\n'; commit "Late"; g checkout -q -f main; g merge -q --no-ff -X theirs -m m pr
+BASE="" try "and a late commit still is" 1 "Late: app/a.ts"
+
+echo "read-up-to: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

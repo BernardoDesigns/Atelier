@@ -60,6 +60,7 @@ PAPERWORK = [
     (os.path.join(GUARDRAILS, "pr-paperwork.sh"), os.path.join(".github", "atelier", "pr-paperwork.sh")),
     (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
     (os.path.join(GUARDRAILS, "pr-files.sh"), os.path.join(".github", "atelier", "pr-files.sh")),
+    (os.path.join(GUARDRAILS, "read-up-to.py"), os.path.join(".github", "atelier", "read-up-to.py")),
     (os.path.join(GUARDRAILS, "pr-ledgers.py"), os.path.join(".github", "atelier", "pr-ledgers.py")),
     (os.path.join(GUARDRAILS, "pr-check.sh"), os.path.join(".github", "atelier", "pr-check.sh")),
     (os.path.join(GUARDRAILS, "open-pr-check.sh"), os.path.join(".github", "atelier", "open-pr-check.sh")),
@@ -72,6 +73,7 @@ PAPERWORK = [
 STEPS = [
     (os.path.join(HERE, "pr-steps.yml"), os.path.join(".github", "workflows", "pr-steps.yml")),
     (os.path.join(GUARDRAILS, "pr-steps.sh"), os.path.join(".github", "atelier", "pr-steps.sh")),
+    (os.path.join(GUARDRAILS, "read-up-to.py"), os.path.join(".github", "atelier", "read-up-to.py")),
     (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
 ]
 # Published content (U112): only in a host that names what its CMS publishes, in this file.

@@ -129,3 +129,11 @@ Shows up as: It works on a laptop and in every test. On Vercel the switch is dro
 Instead: Give every switch a value (`?password=1`), and press the link on the deployed preview before anyone is asked to look.
 Source: wrap:2026-12-28 (my generalisation)
 Status: approved
+
+### F160
+Name: A preview that publishes to the live site
+Trap: A CMS runs on a pull request's preview and publishes to the main branch. The preview's editor knows a field that main's code doesn't.
+Shows up as: The publish says it worked, then every deploy of main fails on the unknown field until the pull request merges (portfolio, 35 minutes on Dec 28).
+Instead: On a preview, save drafts and refuse to publish, in words that say where to do it. Add a test that publishes from a preview and expects the refusal.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
