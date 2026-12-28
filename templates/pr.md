@@ -55,6 +55,10 @@ Reversals: none
 
 <Every PR keeps this section. One entry per thing the PR says is done: the command you ran and the line it printed. With no SPEC, write them free-form, the command in backticks and its output beside it. A bug that was fixed shows its before and after here, pasted from fix-proof.sh show. When the SPEC has a Core task done when line, one line per quoted string (or the whole text, if it quotes nothing), as - "the string": `the walk command` printed `the met line`. The PR gate checks each against the walk log, which must have met its check and ended after the last commit.>
 
+## Changed for you
+
+<What this PR changes that the owner already had and didn't ask to change, one line each: what it was, what it is now, and why. A size says both numbers at phone, tablet and desktop, measured. Or: Nothing you already had has changed. The merge ask opens with these same lines (U99, disciplines/asks.md).>
+
 ## Owed
 
 <What can't be proven yet, one line each with why. A done-when string goes here as - "the string": why it can't be proven yet, in three words or more. The PR gate accepts that in place of a proof. Every line ends with who owes it and in which lane of the project, as Owner: Bernardo, this lane. The gate refuses a line with no owner, and one addressed to another lane has to be in that lane's status file too, word for word. A check handed to a person names one of real phone, by ear or real time; anything else is run by Claude and logged in the line as mock run <yyyy-mm-dd>: <what you saw>, Owner: Claude (U55). A line Claude owes is also in docs/atelier-status.md, word for word, or says Not filed: <why> before its Owner (U105). Two debts are owed by default: the hand check of a promise checked only against a fake, and a real phone for touch work, as - Touch on a real phone: what to try and where. against: preview. The forms are in disciplines/lanes.md. Delete this section when nothing is owed.>

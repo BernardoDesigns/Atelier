@@ -52,6 +52,11 @@ An AI that acts (files, sends, changes, deletes) carries an AI actions block und
     Unsure: asks with options
 A stricter step than the one its reach and undo call for is allowed, a looser one is not. States to cover
 then lists "action log", and "undo window" too when any action can be undone.
+
+An AI SPEC says under Goal whether a stranger can set off a call the owner pays for (U108):
+    Public and paid: no, <why, three words or more>
+    Public and paid: yes
+    - Cap a day: <...>      and the same for: Cap a visitor, At the limit, Logged, Off switch
 """
 
 import hashlib
@@ -818,6 +823,34 @@ def gaps(text):
     return problems, want
 
 
+# U108: when strangers can set off a call the owner pays for, the SPEC answers five questions about it.
+COST_HEAD = "Public and paid:"
+COST_FIVE = ["Cap a day", "Cap a visitor", "At the limit", "Logged", "Off switch"]
+
+
+def cost_gate(body):
+    """An AI SPEC says whether the public can spend the owner's money, and on a yes answers the five."""
+    goal = [l.strip() for l in body.get("Goal", [])]
+    button = [BUTTON_RE.fullmatch(l) for l in goal if l.startswith("Button version:")]
+    if not button or not button[0] or button[0].group("model").strip().rstrip(".") == NO_MODEL:
+        return []
+    heads = [i for i, l in enumerate(goal) if l.startswith(COST_HEAD)]
+    said = goal[heads[0]][len(COST_HEAD):].strip() if heads else ""
+    if said.startswith("no,") and real_reason(said[3:]):
+        return []
+    if said.rstrip(".") != "yes":
+        return ["Goal: an AI SPEC needs '" + COST_HEAD + " no, <why, three words or more>', or '" + COST_HEAD + " yes' with a line for each of: "
+                + ", ".join(COST_FIVE)]
+    answers = {}
+    for l in goal[heads[0] + 1:]:
+        if not l.startswith("- "):
+            break
+        name, _, what = l[2:].partition(":")
+        answers[name.strip()] = what
+    return ["Goal: public AI that costs money needs '- %s: <three words or more>' (disciplines/spec-ai-cost.md)" % n
+            for n in COST_FIVE if "<" in answers.get(n, "") or not real_reason(answers.get(n, ""))]
+
+
 def spec_gate(text, need_promises=True):
     """The refusal rule from SKILL.md, for writing a new SPEC: returns what is missing.
     need_promises=False only for SPECs recorded before U14 (the homework real runs), which are
@@ -847,6 +880,7 @@ def spec_gate(text, need_promises=True):
         if sketch_gate(body)[1]:
             missing.extend(arrival_gate(body))
         missing.extend(visible_gate(body))
+        missing.extend(cost_gate(body))
         missing.extend(state_questions(body))
         missing.extend(behavior_gate(body))
         if nothing_visible(body) is None:

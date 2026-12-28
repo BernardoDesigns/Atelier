@@ -9,6 +9,7 @@ Form after an edit: none, nothing replaces an editable form
 Focus when gone: none, no control comes and goes with a state
 
 Button version: a Show first and last message toggle that expands the row in place. Model needed for: condensing a long thread into two plain sentences.
+Public and paid: no, only signed-in agents of one company use it
 
 AI actions:
 - tags the thread with its topic | narrow, reversible | runs, then reports

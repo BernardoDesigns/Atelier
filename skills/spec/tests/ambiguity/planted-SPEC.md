@@ -9,6 +9,7 @@ Form after an edit: none, nothing replaces an editable form
 Focus when gone: none, no control comes and goes with a state
 
 Button version: a toggle that shows more of the thread. Model needed for: making long threads easier to read.
+Public and paid: no, only signed-in agents of one company use it
 
 ## User and core tension
 
