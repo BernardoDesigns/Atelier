@@ -8,7 +8,8 @@ changed the editor twice more. The words still stood there and the check stayed 
 commit the last Critic had in front of it:
   Critic read up to: <commit>
 Code committed after it is code nobody read, and is refused with its commits and files. What doesn't count:
-- the base branch merged in, unless the merge itself changed something, as a conflict settled by hand does
+- the base branch merged in, unless the merge itself changed something, as a conflict settled by hand does,
+  or it merged three branches or more at once, which git can't take apart
 - docs/, README.md, CHANGELOG.md, and the CI kit's own copies in .github/atelier/
 Every other commit counts by itself, whatever the files look like in the end. So a change made and then taken
 back is asked about too: working out that it left nothing behind is where two earlier versions of this went wrong.
@@ -145,8 +146,8 @@ def main(argv):
         print("- " + clean("%s %s: %s%s" % (sha, title, ", ".join(paths[:SHOWN]), more)))
     if waived:
         return 0
-    print("Accepts: a fresh Critic that reads that change alone (git diff %s HEAD), then '%s' with the commit it read and "
-          "'Last fix:' with what it said. Or the owner's word on the same line: '%s, the rest on the owner's word: \"<their words>\"'" % (seen[:7], FORM, FORM))
+    print("Accepts: a fresh Critic that reads those commits alone (git show <commit> for each), then '%s' with the commit it read and "
+          "'Last fix:' with what it said. Or the owner's word on the same line: '%s, the rest on the owner's word: \"<their words>\"'" % (FORM, FORM))
     return 1
 
 

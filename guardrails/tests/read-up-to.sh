@@ -47,6 +47,7 @@ try "with two lines the last one counts" 0 "read up to: ok" "Steps run: Critic\n
 keep=$R; R="$R/app"; try "it sees the same from a folder inside the repo" 1 "A late change: app/a.ts"; R=$keep
 g checkout -q "$READ" -- app/a.ts; commit "Undone"
 try "a change taken back is asked about too, both halves" 1 "Undone: app/a.ts"
+if grep -Fq "A late change: app/a.ts" <<<"$out"; then ok "and the first half is listed"; else no "and the first half is listed"; fi
 start; put docs/a.md 'd\n'; put .github/atelier/x.sh 'x\n'; commit; try "docs and the kit's own copies don't count" 0 "read up to: ok"
 start; put commands/build.md 'd\n'; commit "Words that steer"; try "a Markdown file outside docs/ does" 1 "commands/build.md"
 start; g mv app/a.ts app/z.ts; commit "Moved"; try "a move is code nobody read" 1 "app/z.ts"
