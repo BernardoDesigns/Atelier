@@ -12,6 +12,12 @@ Built by [Bernardo Garcia](https://www.bellwetherdesigns.io), a product designer
 
 What each version brought, in plain English. Newest first. The full technical detail is in [CHANGELOG.md](CHANGELOG.md). Every new version gets an entry here; [RELEASING.md](RELEASING.md) has the checklist.
 
+**[2.18.0](https://github.com/BernardoDesigns/atelier/releases/tag/v2.18.0), December 28, 2026: read what's there now**
+
+Before work is called done, a second reader goes over it with fresh eyes. This morning that reader had finished, and then the work changed twice more. The note still said it had been read, and it was, just not that version. Now the note has to name the exact version the reader saw, and anything added later is stopped until somebody reads it too. Think of a proofreader's signature that only counts for the page they signed.
+
+The agents also got better at one kind of misunderstanding. When you ask for something that might cancel an older decision of yours, they now show you both ways to take it and ask which one you meant, before they build. And two new mistakes went into the book of things to watch for, so the next project doesn't repeat them.
+
 **[2.17.0](https://github.com/BernardoDesigns/atelier/releases/tag/v2.17.0), December 28, 2026: hands off my words**
 
 I write my portfolio in my own editor, and Claude builds the site around it. Both end up in the same place, like two people hanging things on one wall. This morning a build showed up holding a photo of that wall from an hour earlier, ready to put my old words back over the ones I had just published. Nothing complained. It was only test text, but it could have been a real case study. So there's now a lock on everything I publish. A build that would change a page or a photo of mine gets stopped, and I see the old words and the new words side by side. The only way past it is me saying yes to a question that names the page. My own publishing works as it always did. One smaller thing comes along: when Claude writes a new check that says something can't happen, somebody now breaks the code on purpose to see whether the check notices.

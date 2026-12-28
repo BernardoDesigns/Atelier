@@ -80,6 +80,7 @@ start; printf 'P\0mine' >"$R/app/p.png"; commit "A picture"; READ=$(at)
 g checkout -q -f -B pic main; printf 'P\0theirs' >"$R/app/p.png"; commit "Theirs"; g checkout -q pr; g merge -q --no-edit pic >/dev/null 2>&1
 g checkout -q --ours -- app/p.png; g add -A; g commit -q --no-edit
 BASE=pic try "a picture kept as ours in a conflict is named too" 1 "app/p.png"
+BASE=pic try "and the command it gives" 1 "git show -m <commit>"; if g show -m --format= --name-only HEAD | grep -Fxq app/p.png; then ok "shows that picture"; else no "shows that picture"; fi
 start; put docs/n.md 'mine\n'; commit; READ=$(at); g checkout -q -f -B words main; put docs/n.md 'theirs\n'; commit
 g checkout -q pr; g merge -q --no-edit words >/dev/null 2>&1; put docs/n.md 'both\n'; g add -A; g commit -q --no-edit
 keep=$R; R="$R/app"; BASE=words try "a conflict in docs/ isn't, from any folder" 0 "read up to: ok"; R=$keep

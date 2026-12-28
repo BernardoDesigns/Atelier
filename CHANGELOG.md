@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+## [2.18.0] - 2026-12-28
 
-- The last fix names the version that was read (U113). A PR whose Critic ran says `Critic read up to: <commit>`, and `guardrails/read-up-to.py` refuses it when the code changed after that, naming the commits and files. Main merged in cleanly doesn't count, nor do docs, the changelog and `.github/atelier/`. Every other commit does, so a change made and then taken back needs a read too, and so does main's work thrown away in a merge, or a merge of three branches at once. The owner can let the rest through, in words on the same line, and it is still listed. It runs on GitHub in both CI kits, and before the push by hand or through `pr-check.sh`. A host gets it when its kit is refreshed, and in a host that has a kit already the refresh itself isn't held.
-- An ask that might replace an older rule is asked about before the build (U114), with both readings and what the owner would see change. In `disciplines/asks.md`, and a line in the gap test.
-- Two traps from portfolio PRs 314 and 316: a preview that publishes to the live site (F160), and a helper that outlives its field (F161).
+Read what's there now. A pull request says which version of the code its last reader saw, and is stopped when the code changed after that. An ask that might end an older rule gets a question first, with both readings, before anything is built. Two traps go into the book. All four come from the portfolio's pull requests 314 and 316 on the same morning.
+
+Model change: none
+
+Still owed: the new check hasn't stopped a new pull request yet, only a replay of an old one, and no host has it until its kit is refreshed (U113). The question about older rules tied with the plain gap test, one run each, and no real ask has met it (U114). `pr-paperwork.sh` still reads steps lines inside an HTML comment. From 2.17.0: no build has run the planted break (U97), and no new pull request has been stopped by the published content lock (U112), which the portfolio now requires. From 2.16.0, unchanged: no SPEC has answered the five money questions (U108), nobody has used the launch page (U106), nothing checks U99 and U101, and F154 waits for a real trackpad. From 2.15.0 and before: no real SPEC has a words list (U94), Rand has drawn no logo under the new rule (U96), and walking the house (U72), a model per piece (U74) and the Sketch track have never been seen in a real build.
 
 ### Rivals
 
@@ -19,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 |---|---|---|---|
 | The commit the Critic read, checked against the branch (U113) | The `Last fix:` line alone, which says a Critic read it and not which version | Portfolio PR 314 replayed with the first commit as the read one: the plain line passes, the new check goes red and names the two commits no Critic had seen, the lint fix after them and the page put back at the end. A made-up PR that only merged main in stays green. One real PR, so it says nothing about how often this happens: wins | a second per PR, one line in the body, and a fresh read when code lands late |
 | Asking whether a new ask ends an old rule (U114) | The gap test as it was | The Dec 27 ask about the edit dot, with the Dec 25 rule in the files, given once to each: both raised the question first and gave both readings. The set can't show an ask that never reaches a gap test, which is what the paragraph in `asks.md` is for: ties | nothing more to read: both files are shorter than before |
+
+### Added
+
+- The last fix names the version that was read (U113). A PR whose Critic ran says `Critic read up to: <commit>`, and `guardrails/read-up-to.py` refuses it when the code changed after that, naming the commits and files. Main merged in cleanly doesn't count, nor do docs, the changelog and `.github/atelier/`. Every other commit does, so a change made and then taken back needs a read too, and so does main's work thrown away in a merge, or a merge of three branches at once. The owner can let the rest through, in words on the same line, and it is still listed. It runs on GitHub in both CI kits, and before the push by hand or through `pr-check.sh`. A host gets it when its kit is refreshed, and in a host that has a kit already the refresh itself isn't held.
+- An ask that might replace an older rule is asked about before the build (U114), with both readings and what the owner would see change. In `disciplines/asks.md`, and a line in the gap test.
+- Two traps from portfolio PRs 314 and 316: a preview that publishes to the live site (F160), and a helper that outlives its field (F161).
 
 ## [2.17.0] - 2026-12-28
 
@@ -1230,6 +1238,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.18.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.18.0
 [2.17.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.17.0
 [2.16.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.16.0
 [2.15.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.15.0
