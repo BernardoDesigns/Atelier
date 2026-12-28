@@ -113,3 +113,19 @@ Shows up as: The page answers "locked" in a browser and in every test, and its c
 Instead: List what the build made and ask the deployed preview for each one, signed out. A gate names the kinds of file it lets through, never "anything with an extension".
 Source: wrap:2026-12-25 (my generalisation)
 Status: approved
+
+### F152
+Name: A new address the lock doesn't know
+Trap: A build serves files from a new address, after the site's lock was made.
+Shows up as: The site says it is locked, and the new address still answers. F141 is about copies the framework makes. This one is an address a later build adds.
+Instead: The SPEC says what each new address answers while the site is locked, with a test that asks for it signed out.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F155
+Name: A link switch with no value
+Trap: A page reads a switch with no value from its address, such as `?password`.
+Shows up as: It works on a laptop and in every test. On Vercel the switch is dropped when a proxy rewrites the request, so the link does nothing (portfolio PR 310).
+Instead: Give every switch a value (`?password=1`), and press the link on the deployed preview before anyone is asked to look.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved

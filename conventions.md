@@ -510,3 +510,21 @@ A test about time never waits for it. A unit test uses a fake clock and moves it
 Source: plan
 Check: `guardrails/wait-check.py` warns about a real wait it can see. Does any new or changed test wait a set time, or race one, inside a helper it can't see?
 Status: approved
+
+### C109
+A sign-in form always has a name field that a password manager can file the password under, shown or not (`autocomplete="username"`). A move to a new domain tells the owner that the saved password doesn't come along.
+Source: wrap:2026-12-28 (my generalisation)
+Check: Does every form with a password field also have a filled `username` field? If the address changed, does the PR say to save the password again?
+Status: approved
+
+### C110
+A preview shows the live site's published content and never writes to it. When it can't, the message with the link says what will be missing. A store of its own is safe and can still be empty, so the owner looks at a page with nothing on it.
+Source: wrap:2026-12-28 (my generalisation)
+Check: Was the preview opened before the link was sent, and does it show the content the live site shows? If not, does the message say what is missing? Can nothing done there change the live site?
+Status: approved
+
+### C111
+Before an AI-enlarged photo goes live, it is compared with its original at full size: faces, lettering, hands and edges. One with invented detail is repaired or left out, and the owner sees the pairs. 5 of 34 had details that were never there.
+Source: wrap:2026-12-28 (my generalisation)
+Check: Does the PR list each enlarged photo with what the comparison found, and did the owner see the pairs?
+Status: approved

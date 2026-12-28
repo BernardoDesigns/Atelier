@@ -127,7 +127,7 @@ Status: approved
 Name: A jump link that reads as Back
 Trap: A page gives the browser's Back button a meaning, and also has a link that jumps within the page, such as "Skip to main content" or a menu's placeholder `#`.
 Shows up as: The jump adds a history step, so the page takes it for Back and throws the person out of what they were reading.
-Instead: Ignore history steps that only change the part after `#`, give no control a bare `#` address, and test the skip link on the page that listens for Back.
+Instead: Have the link move the focus itself and add nothing to the history. Ignoring the extra step isn't enough: going back to it, the browser still puts the focus on the content, not where the person was (Canon PR 143). Give no control a bare `#` address, and test the skip link, then an answer, then Back.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
 
