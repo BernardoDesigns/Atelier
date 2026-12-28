@@ -39,6 +39,7 @@ permissions:
 jobs:
   paperwork:
     name: paperwork
+    if: github.event.pull_request.state == 'open' # an edit after the merge asks nothing (U111)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -72,6 +73,7 @@ jobs:
 
   shared-files:
     name: shared files
+    if: github.event.pull_request.state == 'open' # an edit after the merge asks nothing (U111)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

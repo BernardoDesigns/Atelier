@@ -376,7 +376,15 @@ check("time limits: it watches the host's workflows by name when they end, and c
 install(r2, "--keep-checks")
 check("time limits: a refresh keeps the same list, never itself",
       '["Checks", "Gate: e2e", "New browser tests"]' in open(os.path.join(r2, ".github", "workflows", "test-times.yml")).read())
+check("U110: the installer names the host's own workflow that runs a browser suite, and none of the kit's",
+      "Setup:" not in install(host("all-scripts"))[1])
+open(os.path.join(r2, ".github", "workflows", "gate.yaml"), "a").write("# npx playwright test\n")
+_, out2 = install(r2, "--keep-checks")
+check("U110: and asks for its whole setup", "Setup: gate.yaml already runs a browser suite here" in out2, out2)
 text = open(flow).read()
+check("U111: a closed PR asks nothing, in every job that an edited description starts",
+      all(t.count("if: github.event.pull_request.state == 'open'") == t.count("    runs-on:")
+          for t in (text, open(os.path.join(os.path.dirname(INSTALL), "pr-steps.yml")).read())))
 p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                     "y = YAML.load_file(ARGV[0]); on = y['on'] || y[true]; "
                     "puts JSON.dump({types: on['pull_request']['types'], jobs: y['jobs'].keys, "

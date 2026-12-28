@@ -24,6 +24,7 @@ permissions:
 jobs:
   steps:
     name: pr steps
+    if: github.event.pull_request.state == 'open' # an edit after the merge asks nothing (U111)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

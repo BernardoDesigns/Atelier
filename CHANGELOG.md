@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The last fix is always read (U104). A PR whose Critic ran says `Last fix: read by a fresh Critic, <what it said>` or `Last fix: none, <why>`. "It wasn't read" is refused, unless the owner says so. The Critic has a short review for it.
 - A quick fix in a locked folder still gets a Critic (U107), in `pr-files.sh`. The CI kit's own copies aren't counted.
 - A sketch first build made in a cloud container names what it couldn't check, the blind walk and the motion check (U109). Asked in the container, by `pr-check.sh` and the PR gate, because GitHub can't tell where a PR was built.
+- What Claude owes is written where the next build reads it (U105). `pr-ledgers.py` asks for each Owed line of Claude's, the Builder's or a build's in the host's status file, word for word, or for the reason it isn't there.
+- The try-it list gets shorter (U100). A new line says why it has to be the owner, and the thread where the owner says they used something ticks its line. How to sort a long list is in `disciplines/try-it.md`.
+- A check that repeats another one copies its whole setup (U110). The CI kit's README example shows a step beside the build, and the installer names the host's own workflows that run a browser suite, to read first.
 
 ### Changed
 
@@ -21,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editing a description after the merge no longer turns a check red (U111). `paperwork`, `shared files` and `pr steps` skip a closed pull request. Canon PRs 138 and 159 went red that way, after they had merged fine.
 - The nightly hunt counts a file whose setup fails (U92). Playwright skips the rest of such a file, and the hunt took that for a run cut off by the clock, so Canon's first two nights had a setup that failed five times out of five and ended green with "0 broken". Now it is named as broken, or as shaky when it fails on some runs.
 
 ## [2.15.0] - 2026-12-26
