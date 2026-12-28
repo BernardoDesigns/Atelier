@@ -170,7 +170,7 @@ What the walk already caught in a guess: Return has to be an owner call (the dem
 
 ## P4. Prove a new test can fail (U97)
 
-**Status:** planned 2026-12-27, not built. Waits for the owner's go and his answers to the two open questions below. Order of work: the replay first, the permanent step only if the replay earns it.
+**Status:** the replay ran 2026-12-28 on the owner's go ("Merge it and run the trial"). 3 of 132 tests stayed green (section 3). The permanent step is not built and waits for his keep or drop.
 
 **Why.** A test written by the same agent that wrote the code tends to repeat its assumptions, so it can pass and still catch nothing. 2.15.0 runs a new browser test five times to catch shaky ones (U89), but nothing checks that a new test can go red. Source: article learnings #140 (mutation testing).
 
@@ -202,7 +202,18 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 
 **If none stay green, say so and propose dropping the step.**
 
-**Rivals row.** Mechanism: one planted break per new or changed test. Plain version: today's tests, trusted because they pass. Compared on: how many tests in the replay stayed green against a break in the code they cover. Cost: the minutes per test, from the same replay. Result: not tested.
+**Rivals row.** Mechanism: one planted break per new or changed test. Plain version: today's tests, trusted because they pass. Compared on: how many tests in the replay stayed green against a break in the code they cover. Cost: the minutes per test, from the same replay. Result: 3 of 132 tests stayed green, 1 of them on something no other test noticed.
+
+**What the replay found (2026-12-28).**
+
+- **Builds:** portfolio pull requests 296, 297, 299, 301, 304, 305, 306, 307, 308 and 310. The ten newest that weren't quick fixes were all in the portfolio. Canon's newest one (its pull request 157) is just older, so Canon isn't in this count.
+- **Tests:** 132 added or changed, each tried once, at the newest of the ten builds that touched it: 109 unit and 23 browser. 129 went red, 3 stayed green, none couldn't be run. Every file came back identical.
+- **Stayed green, no other test noticed:** "refuses an SVG and a file that isn't an image, in words" (`lib/media/__tests__/image.test.ts`). Its sample SVG has no size, so it is unreadable whatever the code does. With the refusal broken, a real SVG was taken.
+- **Stayed green, another test noticed:** "the sheet seen on the way to the sign-in dialog does not come down again after the password" (`e2e/gate/entry-and-pin.e2e.ts`). It waits up to five seconds for the sheet to be gone, and a wrongly repeated sheet leaves by itself before that. A unit test caught the same break.
+- **Stayed green, another test noticed:** "follows the pointer itself: the browser's own drag and drop ... is gone" (`lib/edit/__tests__/photo-roll-editor.test.ts`). It reads the source for the names of the handlers, so it passes when letting go moves nothing. The browser test of the roll caught the same break, tried on pull request 306.
+- **Cost:** about 2 seconds of machine time a unit test and 24 a browser test, and about 22 minutes in all with the browser tests' before runs. Picking a fair break means reading the code under each test, and that was most of the work.
+- **Two breaks needed a second go.** One changed nothing, because another line did the same job, so a fair one was planted and the test went red. Three tests lean on the tests before them in their file, so they ran with the whole file.
+- **Limits.** One plain break per test, so a subtler one could still slip by. The breaks were picked by one agent that wrote none of the tests but had read them.
 
 ### 4. Open questions for the owner
 
