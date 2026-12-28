@@ -168,11 +168,57 @@ What the walk already caught in a guess: Return has to be an owner call (the dem
 - Its SPEC's states trace back to the stops, and its gap test finds no gap about a stop.
 - A planted `sketch.md` with `next: nothing`, a missing stop or a Jobs line with no `never:` fails the check, and one written before this lands still passes.
 
+## P4. Prove a new test can fail (U97)
+
+**Status:** planned 2026-12-27, not built. Waits for the owner's go and his answers to the two open questions below. Order of work: the replay first, the permanent step only if the replay earns it.
+
+**Why.** A test written by the same agent that wrote the code tends to repeat its assumptions, so it can pass and still catch nothing. 2.15.0 runs a new browser test five times to catch shaky ones (U89), but nothing checks that a new test can go red. Source: article learnings #140 (mutation testing).
+
+**Not in scope.** The Sketch track and the quick fix lane. A full mutation run: this is one planted break per test.
+
+### 1. The step
+
+For each test a build adds or changes, on the logic and sketch first lanes:
+
+1. Run the test on the finished code. It has to pass, or there is nothing to prove yet.
+2. Plant one break in the code that test covers: flip a condition, drop a line or change a value. The test file itself is never touched.
+3. Run only that test. It has to fail on what it checks. A break that stops the code from loading (a syntax error, a missing import) turns every test red and proves nothing, so it doesn't count.
+4. Restore the code and confirm the files are exactly what they were before the break.
+
+**A test that stays green against the break is a finding.** The Builder strengthens it and runs the step again, or says why it can't be broken.
+
+**The pull request gains one line:** `Test proof: <n> tests, <n> went red, <n> stayed green.` The counts are the final ones. A test that stayed green is named under the line, with the Builder's reason.
+
+### 2. What it reuses
+
+- `guardrails/fix-proof.sh` already records a command that fails and then passes, and refuses an "after" when no file changed. The step has the same shape, but needs a record of its own: `fix-proof.sh show` lists every record in the PR as a bug that was fixed.
+- `guardrails/run-tests.sh` already runs a chosen test and records the result. The planted run can't go to its usual record, `.atelier/tests.json`, because that would log the build's tests as failing. It needs a separate name, the way `--as` keeps the floor checks apart.
+- `atelier_tree` in `guardrails/tree-lib.sh` already gives one fingerprint of the files as they stand. The same fingerprint before and after is the "tree is clean" check, and it works with uncommitted work in the folder.
+- A frozen walk already has to fail on a planted break before it is kept (U22, `render/freeze.mjs`). It is proven, so this step skips it.
+
+### 3. The replay that decides it
+
+Before this becomes a permanent step, replay it over the tests added or changed in the last ten merged builds in Canon and the portfolio, read as ten in all, the newest first, quick fixes left out. Work in throwaway copies, and push nothing to either repo. Report the builds used, the tests tried, how many went red, how many stayed green (each one named), how many couldn't be run, and the minutes it took.
+
+**If none stay green, say so and propose dropping the step.**
+
+**Rivals row.** Mechanism: one planted break per new or changed test. Plain version: today's tests, trusted because they pass. Compared on: how many tests in the replay stayed green against a break in the code they cover. Cost: the minutes per test, from the same replay. Result: not tested.
+
+### 4. Open questions for the owner
+
+1. **Who plants the break?** The Builder, or a fresh agent, so the test's author doesn't pick an easy one.
+2. **Does a test that stays green block the pull request, or only warn?**
+
+**Done when.**
+
+- The replay's numbers are in the Rivals table, and the owner has said keep or drop.
+- If kept: a planted test that checks nothing is caught, a good test goes red and the files come back identical, a break that only stops the code from loading isn't counted, and a build's PR carries the `Test proof:` line. A quick fix and a Sketch are never asked for it.
+
 ## Later
 
 Approved as later on 2026-12-06 (Canon rehearsal R5). Not designed yet.
 
 - **A second user on demo SPECs** (item 14, Canon finding 5). An optional SPEC line naming the visitor who judges a demo and their one takeaway per showcase question, so the Critic can check it. Closer to Eames's product judgment than to a gate.
 - **The render harness films Storybook iframes** (item 17, Canon finding 21). Motion mode skips Storybook targets today, so a Storybook-only host can't make a strip. Until then, a SPEC marks those transitions `not filmable: <reason>`.
-- **Figma flows, with the in-between states** (U65 follow-on, article #132, approved as later on 2026-12-23). Group `docs/figma/frames.json` into flows that include the states between frames, so the gap test sees a missing in-between state as a gap. Waits for a second project that starts in Figma.
-- **A second real run of the Figma compare** (U52, U65 follow-on, approved as later on 2026-12-23). Run the per-part compare on real work a second time before it says anything louder than a warning. Waits for the same second Figma project.
+- **Figma flows, with the in-between states** (U65 follow-on, article #132, approved as later on 2026-12-23). Group `docs/figma/frames.json` into flows that include the states between frames, so the gap test sees a missing in-between state as a gap. Waits for a second project that starts in Figma. The Custom CMS is not a second Figma-first project, since that part of the portfolio is largely done (owner, 2026-12-27). Parked until the owner names a new project that starts in Figma.
+- **A second real run of the Figma compare** (U52, U65 follow-on, approved as later on 2026-12-23). Run the per-part compare on real work a second time before it says anything louder than a warning. Waits for the same second Figma project. The Custom CMS is not a second Figma-first project, since that part of the portfolio is largely done (owner, 2026-12-27). Parked until the owner names a new project that starts in Figma.
