@@ -27,11 +27,16 @@ already, it is left out, because that one asks.
 A host with a CMS names what it publishes in .github/published-content.json. Every way of running this
 then brings the check that keeps a build off those files (U112): .github/workflows/published-content.yml
 with its script. A host with no such file gets neither.
+
+--stale [ref] writes nothing. It names each file a refresh would change, one per line after a first line
+with the way to refresh (--keep-checks or --tests-only), and exits 3 (U115). guardrails/kit-check.sh runs it.
+A file the host already has as it should be at <ref>, its main, is left out: this branch is only behind.
 """
 import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +110,29 @@ PMS = {
     "yarn": ("yarn", "yarn install --frozen-lockfile", "yarn run", "yarn"),
     "yarn-berry": ("yarn", "yarn install --immutable", "yarn run", "yarn"),
 }
+
+
+def stale(root, ref, copies):
+    """The files a refresh would change, on disk and at ref both."""
+    def told(text):  # which workflows to watch follows the host's own files, so it says nothing about age
+        return re.sub(r"^    workflows: \[.*\]$", "", text, flags=re.M)
+
+    old = []
+    for dest, body in copies:
+        have = []
+        try:
+            with open(os.path.join(root, dest), encoding="utf-8", errors="replace") as f:
+                have.append(f.read())
+        except OSError:
+            pass
+        if ref:
+            p = subprocess.run(["git", "-C", root, "show", "%s:./%s" % (ref, dest.replace(os.sep, "/"))],
+                               capture_output=True, text=True, errors="replace")
+            if p.returncode == 0:
+                have.append(p.stdout)
+        if not any(told(h) == told(body) for h in have):
+            old.append(dest)
+    return old
 
 
 class Refuse(Exception):
@@ -362,8 +390,13 @@ def main(argv):
                     help="refresh the paperwork, nightly and new-tests files only, and leave checks.yml as the host tuned it")
     ap.add_argument("--tests-only", action="store_true",
                     help="write the new-tests, test-times and pr-steps files only, for a host that has its own checks and paperwork")
+    ap.add_argument("--stale", nargs="?", const="", metavar="ref",
+                    help="write nothing: name the files a refresh would change, and exit 3 if there are any")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
+    if args.stale is not None:  # the way this host took the kit is the way it is refreshed
+        args.keep_checks = os.path.exists(os.path.join(args.root, PAPERWORK[0][1]))
+        args.tests_only = not args.keep_checks
     try:
         if not os.path.exists(os.path.join(args.root, "package.json")):
             raise Refuse("no package.json in %s" % os.path.abspath(args.root))
@@ -395,6 +428,11 @@ def main(argv):
     except Refuse as e:
         print("install.py: nothing written: %s" % e, file=sys.stderr)
         return 1
+    if args.stale is not None:
+        old = stale(args.root, args.stale, copies)
+        if old:
+            print("\n".join(["--tests-only" if args.tests_only else "--keep-checks"] + old))
+        return 3 if old else 0
     for dest, body in ([] if args.keep_checks or args.tests_only else [(OUT, text)]) + copies:
         path = os.path.join(args.root, dest)
         os.makedirs(os.path.dirname(path), exist_ok=True)

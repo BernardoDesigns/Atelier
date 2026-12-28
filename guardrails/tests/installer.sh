@@ -36,7 +36,7 @@ norm() { # <file> <guardrails-dir>: absolute checkout path -> __G__
 S() { echo "$1/.claude/settings.json"; }
 hashf() { shasum "$1" | cut -d' ' -f1; }
 jeq() { [ "$(jq -S . "$1")" = "$(jq -S . "$2")" ]; }
-NEWPATHS='conventions-injector\.sh|lane-guard\.sh|fast-gate\.sh|dod-gate\.sh|pr-gate\.sh'
+NEWPATHS='conventions-injector\.sh|lane-guard\.sh|fast-gate\.sh|dod-gate\.sh|pr-gate\.sh|session-start\.sh'
 
 # 1. default run equals the baseline captured from the original installer
 h=$(newhome)
@@ -49,7 +49,7 @@ default_state="$ROOT/default-state.json"; cp "$(S "$h")" "$default_state"
 # 2. default installs none of the new hooks
 ! grep -qE "$NEWPATHS" "$(S "$h")"; check default-installs-no-new-hooks $?
 
-# 3. enforce adds the five hooks with the right events and matchers
+# 3. enforce adds the six hooks with the right events and matchers
 h=$(newhome)
 inst "$h" "$INSTALL" --enforce >/dev/null 2>&1; code=$?
 s=$(S "$h")
@@ -61,25 +61,26 @@ jq -e '
   and cmd("PreToolUse"; "Bash"; "/guardrails/pr-gate.sh")
   and cmd("PreToolUse"; "Bash"; "/guardrails/net-host-guard.py")
   and ([.hooks.Stop[].hooks[].command | select(contains("/guardrails/dod-gate.sh"))] | length == 1)
+  and cmd("SessionStart"; "startup|resume|clear"; "/guardrails/session-start.sh")
   and ([.hooks.PreToolUse[].hooks[].command | select(contains("outside-repo-guard.sh"))] | length == 1)
   and ([.hooks.PreToolUse[].hooks[].command | select(contains("net-host-guard.py"))] | length == 1)
 ' "$s" >/dev/null 2>&1
-check enforce-adds-five-hooks $? "exit $code"
+check enforce-adds-six-hooks $? "exit $code"
 
 # 4. PreToolUse hooks fail closed (exit 2); Stop and PostToolUse fail open (exit 1, never exit 2)
 n=$(jq -r '[.hooks.PreToolUse[].hooks[].command | select(test("conventions-injector|lane-guard|pr-gate"))
             | select(contains("exit 2") and contains("[ -x"))] | length' "$s")
 [ "$n" -eq 3 ]; check enforce-pretooluse-commands-fail-closed $? "$n of 3 wrapped"
-n=$(jq -r '[(.hooks.PostToolUse[], .hooks.Stop[]) | .hooks[].command | select(test("fast-gate|dod-gate"))
+n=$(jq -r '[(.hooks.PostToolUse[], .hooks.Stop[], .hooks.SessionStart[]) | .hooks[].command | select(test("fast-gate|dod-gate|session-start"))
             | select(contains("exit 1") and (contains("exit 2") | not) and contains("[ -x"))] | length' "$s")
-[ "$n" -eq 2 ]; check enforce-stop-and-posttooluse-commands-fail-open $? "$n of 2 wrapped"
+[ "$n" -eq 3 ]; check enforce-stop-posttooluse-and-sessionstart-commands-fail-open $? "$n of 3 wrapped"
 
 # 5. enforce twice: no duplicates, second run changes nothing
 before=$(hashf "$s")
 inst "$h" "$INSTALL" --enforce >/dev/null 2>&1
 after=$(hashf "$s")
-dups=$(jq -r '[.hooks[][] | .hooks[].command | select(test("conventions-injector|lane-guard|fast-gate|dod-gate|pr-gate"))] | length' "$s")
-[ "$before" = "$after" ] && [ "$dups" -eq 5 ]; check enforce-is-idempotent $? "5 expected, got $dups"
+dups=$(jq -r '[.hooks[][] | .hooks[].command | select(test("conventions-injector|lane-guard|fast-gate|dod-gate|pr-gate|session-start"))] | length' "$s")
+[ "$before" = "$after" ] && [ "$dups" -eq 6 ]; check enforce-is-idempotent $? "6 expected, got $dups"
 enforced_hash=$(hashf "$s")
 
 # 6. enforce then relax is jq-equal to the pre-enforce file; user keys and hooks survive
@@ -144,10 +145,10 @@ else
 fi
 chmod 755 "$h/.claude"
 
-# 12. default and --relax call no new script: run both from a copy with the five scripts moved away
+# 12. default and --relax call no new script: run both from a copy with the six scripts moved away
 mkdir -p "$ROOT/c1" "$ROOT/c2" && cp -R "$G" "$ROOT/c1/guardrails"
 mkdir -p "$ROOT/gcopy-away"
-for f in conventions-injector lane-guard fast-gate dod-gate pr-gate; do mv "$ROOT/c1/guardrails/$f.sh" "$ROOT/gcopy-away/"; done
+for f in conventions-injector lane-guard fast-gate dod-gate pr-gate session-start; do mv "$ROOT/c1/guardrails/$f.sh" "$ROOT/gcopy-away/"; done
 h=$(newhome)
 inst "$h" "$ROOT/c1/guardrails/install.sh" >/dev/null 2>&1; code=$?
 [ "$code" -eq 0 ] && [ "$(norm "$(S "$h")" "$ROOT/c1/guardrails")" = "$(jq -S . "$FX/baseline-settings.json")" ]
@@ -161,14 +162,14 @@ inst "$h" "$ROOT/c1/guardrails/install.sh" --relax >/dev/null 2>&1; code=$?
 h=$(newhome)
 cp -R "$G" "$ROOT/c2/guardrails"
 inst "$h" "$ROOT/c2/guardrails/install.sh" --enforce >/dev/null 2>&1
-for f in dod-gate fast-gate pr-gate lane-guard conventions-injector; do mv "$ROOT/c2/guardrails/$f.sh" "$ROOT/gcopy-away/$f.sh.2"; done
+for f in dod-gate fast-gate pr-gate lane-guard conventions-injector session-start; do mv "$ROOT/c2/guardrails/$f.sh" "$ROOT/gcopy-away/$f.sh.2"; done
 for f in pr-gate lane-guard conventions-injector; do
     cmd=$(jq -r --arg f "$f" '.hooks.PreToolUse[].hooks[].command | select(contains($f))' "$(S "$h")")
     msg=$(bash -c "$cmd" 2>&1 </dev/null); code=$?
     [ "$code" -eq 2 ] && grep -qi 'missing' <<<"$msg"; check "missing-$f-fails-closed" $? "exit $code: $msg"
 done
-for f in dod-gate fast-gate; do
-    cmd=$(jq -r --arg f "$f" '(.hooks.Stop[], .hooks.PostToolUse[]) | .hooks[].command | select(contains($f))' "$(S "$h")")
+for f in dod-gate fast-gate session-start; do
+    cmd=$(jq -r --arg f "$f" '(.hooks.Stop[], .hooks.PostToolUse[], .hooks.SessionStart[]) | .hooks[].command | select(contains($f))' "$(S "$h")")
     msg=$(bash -c "$cmd" 2>&1 </dev/null); code=$?
     [ "$code" -eq 1 ] && grep -qi 'missing' <<<"$msg"; check "missing-$f-fails-open" $? "exit $code: $msg"
 done

@@ -539,6 +539,14 @@ check("refresh: with neither flag it is refused, and names both", code == 1 and 
 code, out = install(root, "--keep-checks")
 check("refresh: --keep-checks rewrites the paperwork files and leaves checks.yml as it was",
       code == 0 and os.path.isfile(flow) and open(tuned).read().endswith("# tuned by hand\n") and "Kept" in out, out)
+code, out = install(root, "--stale")
+check("stale: right after a refresh there is nothing to name", code == 0 and not out, out)
+os.remove(os.path.join(root, ".github", "atelier", "pr-files.sh"))
+open(os.path.join(root, ".github", "atelier", "pr-check.sh"), "a").write("# old\n")
+code, out = install(root, "--stale")
+check("stale: names a missing file and a changed one, and how to refresh, and writes nothing",
+      code == 3 and out.split() == ["--keep-checks", ".github/atelier/pr-files.sh", ".github/atelier/pr-check.sh"]
+      and not os.path.exists(os.path.join(root, ".github", "atelier", "pr-files.sh")), out)
 code, out = install(host("all-scripts"), "--keep-checks")
 check("refresh: --keep-checks with no checks.yml is refused", code == 1 and "to keep" in out, out)
 
