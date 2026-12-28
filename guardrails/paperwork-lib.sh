@@ -175,6 +175,24 @@ dod_bad_cloud() { # <lane words> <body> <", <steps that ran>,">
     echo "- cloud: this build ran in a cloud container, where the blind walk and the motion check don't run, and nothing says so. Add: Not checked in the cloud: $want   (or: Not checked in the cloud: none, <three words or more>)"
 }
 
+# U97: a new test that says refused, gone or not repeated is tried on a planted break, and the body says how it
+# went (test-proof.sh show prints it). The owner's pick, Dec 28 2026: this warns and never blocks. Prints one
+# warning, or nothing. On GitHub it shows as a yellow note on the check.
+#   Test proof: <n> tests, <n> went red, <n> stayed green.     (then "- Stayed green: <name> ..." for each, with why)
+#   Test proof: none, <three words or more>
+dod_warn_test_proof() { # <lane words> <body>
+    local said at="Warning:"
+    case "$1" in logic|"sketch first"|"sketch first, heavy") ;; *) return 0 ;; esac
+    [ "${GITHUB_ACTIONS:-}" != true ] || at="::warning title=Test proof::"
+    printf '%s\n' "$2" | grep -Eq '^Nothing built:' && return 0
+    said=$(_dod_trim "$(printf '%s\n' "$2" | tr -d '\r' | sed -nE 's/^(- )?Test proof://p' | head -n 1)")
+    if ! _dod_none_why "$said" && ! printf '%s\n' "$said" | grep -Eq '^[0-9]+ tests?, [0-9]+ went red, [0-9]+ stayed green'; then
+        echo "$at nothing says whether a new test for something refused, gone or not repeated can fail. Run the test proof (disciplines/test-proof.md in Atelier) and add the line test-proof.sh show prints. This doesn't stop the PR."
+    elif printf '%s\n' "$2" | grep -Eq '^- Stayed green: .*<'; then
+        echo "$at a test stayed green on a broken copy of the code, and its line doesn't say why it can't notice. This doesn't stop the PR."
+    fi
+}
+
 # U98: the lane in a host whose Lane: line has words of its own, such as "Lane: site and cms, logic (the picker)".
 # Prints the lane as DOD_LANE_WORDS has it, whichever is named first, or nothing.
 dod_loose_lane() { # <body>

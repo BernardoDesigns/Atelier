@@ -2,7 +2,7 @@
 # Tests for pr-steps.sh (U98), and for the lines it shares with pr-paperwork.sh: the last fix (U104)
 # and what a cloud container can't check (U109). Prints PASS/FAIL lines for run.sh. No network.
 
-unset CLAUDE_CODE_REMOTE
+unset CLAUDE_CODE_REMOTE GITHUB_ACTIONS   # both change what is said, so each case sets its own
 G="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
@@ -27,6 +27,20 @@ try "U104: saying nothing about it is refused" 1 "last fix:" "Lane: cms, logic\n
 try "U104: a none needs its reason" 1 "last fix:" "Lane: cms, logic\n$RAN\nLast fix: none"
 try "U104: read by a fresh Critic goes through" 0 "steps: ok" "Lane: cms, logic\n$RAN\n- Last fix: read by a fresh Critic, it holds"
 try "U104: the owner can let it stand" 0 "steps: ok" "Lane: cms, logic\n$RAN\nSkipped on the owner's word: \"leave that one\""
+
+quiet() { # <name> <body>: goes through with no warning
+    try "$1" 0 "steps: ok" "$2"
+    if grep -q "arning" <<<"$out"; then echo "FAIL pr-steps/$1, and quietly: $out"; fail=$((fail + 1)); else echo "PASS pr-steps/$1, and quietly"; pass=$((pass + 1)); fi
+}
+L="Lane: cms, logic\n$RAN\n$NONE"
+try "U97: no word on the test proof is a warning" 0 "Warning: nothing says whether a new test" "$L"
+try "U97: and the PR still goes through" 0 "steps: ok" "$L"
+quiet "U97: the counts" "$L\nTest proof: 4 tests, 3 went red, 1 stayed green.\n- Stayed green: no-sheet (\`a.test.ts\`), with this broken: it comes twice. The clock can't be reached from a test"
+try "U97: one that stayed green says why" 0 "doesn't say why it can't notice" "$L\nTest proof: 1 tests, 0 went red, 1 stayed green.\n- Stayed green: no-sheet (\`a.test.ts\`), with this broken: it comes twice. <why it can't notice>"
+quiet "U97: none, with its reason" "$L\nTest proof: none, no new test says refused, gone or not repeated"
+quiet "U97: a quick fix is never asked" 'Lane: site, quick fix'
+quiet "U97: a PR with nothing built neither" "Lane: cms, logic\nSteps run: SPEC\nSteps not run: gap test, Builder, assumptions log, Critic. Why: only a SPEC here\nNothing built: only a SPEC here"
+GITHUB_ACTIONS=true try "U97: on GitHub it is a yellow note" 0 "::warning title=Test proof::" "$L"
 
 SKETCH="Steps run: SPEC, gap test, renders, sketch check, Critic\nSteps not run: Builder, assumptions log. Why: built in one session\nGap test: 0 gaps\n$NONE"
 HEAVY="Steps run: SPEC, gap test, renders, Critic\nSteps not run: Builder, assumptions log, walk. Why: a cloud build in one session\nGap test: 0 gaps\n$NONE"

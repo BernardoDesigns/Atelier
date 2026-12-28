@@ -170,7 +170,7 @@ What the walk already caught in a guess: Return has to be an owner call (the dem
 
 ## P4. Prove a new test can fail (U97)
 
-**Status:** the replay ran 2026-12-28 on the owner's go ("Merge it and run the trial"). 3 of 132 tests stayed green (section 3). The owner kept it on 2026-12-28, narrowed to tests that say something is refused, gone or not repeated (section 4). Not built yet.
+**Status:** the replay ran 2026-12-28 on the owner's go ("Merge it and run the trial"). 3 of 132 tests stayed green (section 3). The owner kept it on 2026-12-28, narrowed to tests that say something is refused, gone or not repeated (section 4). Built in `claude/test-proof`. Waiting on the last Done when below: a real build's PR.
 
 **Why.** A test written by the same agent that wrote the code tends to repeat its assumptions, so it can pass and still catch nothing. 2.15.0 runs a new browser test five times to catch shaky ones (U89), but nothing checks that a new test can go red. Source: article learnings #140 (mutation testing).
 

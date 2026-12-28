@@ -60,6 +60,8 @@ All ran: `Steps not run: none`. The log goes in the body (U76): `Assumptions: 1 
 
 **A second reader (U104, U107, U109).** The Critic's last fix and a quick fix in a locked folder get one, and a cloud build names the checks it dropped. Read `~/.claude/atelier/disciplines/second-reader.md` before the PR: it has their lines.
 
+**Can it fail? (U97)** `disciplines/test-proof.md`, not in a quick fix.
+
 **Read off the files (U70), in every lane.** A locked file that changed, by script or by hand, needs the owner's yes in the PR body: `Locked files: <rule, rule> | asked: "<the question>" | "<their words>" | <yyyy-mm-dd hh:mm>`. The question names each rule (U80): a yes to something else opens no file. A new sketch folder names the real components it is drawn from, or says `none, everything is new`.
 
 ### The pick beside the page (U58)
@@ -67,7 +69,7 @@ All ran: `Steps not run: none`. The log goes in the body (U76): `Assumptions: 1 
 In both sketch first lanes, once the last pass is committed, run `~/.claude/atelier/guardrails/sketch-pair.sh make <sketch folder> <still> <render png>`, show the owner both pictures, and commit `built.png`. The PR body carries them under `## Sketch beside build`, printed by `sketch-pair.sh show <commit>`, with two lines:
 
 - `Changed since the pick:` what a person would notice, colour, line weight, size and density included, even when the sketch was `structure only`. A SPEC that asked for the change doesn't take it off this line.
-- `Rough walk:` only when the blind walk hit a dead end, was unsure twice or went back twice, with where it struggled. A task that got done in the end was still hard to do.
+- `Rough walk:` only when the blind walk hit a dead end, was unsure twice or went back twice, with where it struggled.
 
 ### Show the bug first
 
@@ -106,7 +108,7 @@ Run the e2e against the production build where the host can. If it needs a serve
 - A line that doesn't apply says `none, <reason>` in three words or more. `Could not test:` may say `nothing, <reason>`.
 - **Throwaway content.** A proof never edits, publishes or deletes content somebody uses. Make your own, prove it there, and remove it.
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
-- **Could not test** is what a reader would otherwise assume you did. An emulator is not a phone.
+- **Could not test** is what a reader would otherwise assume you did.
 - A commit after a recorded run makes it stale, so run it again.
 - **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` got no machine from GitHub, so nothing was tested. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. The same tests passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
 

@@ -25,4 +25,5 @@ f=${1:-}
 . "$(dirname "$0")/paperwork-lib.sh" || { printf '%s\n' "pr-paperwork: paperwork-lib.sh is not beside this script." "Accepts: the same command once paperwork-lib.sh is back. In a host repo, re-run the CI kit's installer with --force." >&2; exit 2; }
 dod_paperwork "$(cat "$f")"
 [ -z "$PAPERWORK_MISSING" ] || { printf '%s\n' "This PR's description is missing its paperwork:" "$PAPERWORK_MISSING" "$ACCEPTS"; exit 1; }
+dod_warn_test_proof "$(dod_loose_lane "$(cat "$f")")" "$(cat "$f")" # a warning, never a refusal (U97)
 echo "paperwork: ok"
