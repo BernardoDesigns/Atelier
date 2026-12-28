@@ -2,7 +2,7 @@
 # Tests for pr-steps.sh (U98), and for the lines it shares with pr-paperwork.sh: the last fix (U104)
 # and what a cloud container can't check (U109). Prints PASS/FAIL lines for run.sh. No network.
 
-unset CLAUDE_CODE_REMOTE
+unset CLAUDE_CODE_REMOTE GITHUB_ACTIONS   # both change what is said, so each case sets its own
 G="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; fail=0
