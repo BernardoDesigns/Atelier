@@ -1,0 +1,49 @@
+# Which steps ran, for a repo with a PR check of its own, written by Atelier's
+# host CI kit (~/.claude/atelier/templates/ci/install.py). Re-run the installer
+# with --tests-only to refresh it, rather than editing this file by hand.
+#
+# The gap test and the Critic are owed by every build that isn't a quick fix,
+# and this repo's own check doesn't ask for them (U98). So a PR's description
+# says which steps ran, which did not and why, and who read the last fix.
+#
+# Ask before you open the PR:
+#   bash .github/atelier/pr-steps.sh <file with the description>
+name: PR steps
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: pr-steps-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  steps:
+    name: pr steps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the PR merged into its base, and that base to take the check from
+      # The script runs as the base branch has it, so a PR can't change the check that reads it.
+      # The first PR that brings it has no base copy, so its own is used.
+      - name: Take the check from the base branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          if git cat-file -e HEAD^1:.github/atelier/pr-steps.sh 2>/dev/null; then
+            git archive HEAD^1 .github/atelier | tar -x -C "$RUNNER_TEMP/base"
+          else
+            mkdir -p "$RUNNER_TEMP/base/.github" && cp -R .github/atelier "$RUNNER_TEMP/base/.github/"
+          fi
+      - name: The description says which steps ran
+        env:
+          # Passed as an environment variable, never pasted into the script.
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          bash "$RUNNER_TEMP/base/.github/atelier/pr-steps.sh" "$RUNNER_TEMP/pr-body.md"

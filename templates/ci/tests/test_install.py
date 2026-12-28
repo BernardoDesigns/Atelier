@@ -263,6 +263,7 @@ check("no package.json: refused", code == 1 and "no package.json" in out, out)
 
 # 4. PR paperwork (U40): the installer copies the check into the host, and the host's copy
 # reads a PR body the way the PR gate does, with nothing from the Atelier checkout beside it.
+os.environ.pop("CLAUDE_CODE_REMOTE", None)  # a cloud container sets it, and the paperwork asks for one line more there
 GUARDRAILS = os.path.join(HERE, "..", "..", "..", "guardrails")
 BODIES = os.path.join(GUARDRAILS, "tests", "fixtures", "pr-paperwork")
 root = host("all-scripts")
@@ -335,9 +336,27 @@ os.makedirs(os.path.join(r2, ".github", "workflows"))
 open(os.path.join(r2, OUT), "w").write("mine\n")
 code, out2 = install(r2, "--tests-only")
 check("new tests: --tests-only brings the tests' files alone to a host with checks of its own",
-      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "shaky-tests.yml", "test-times.yml"]
-      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "wait-check.py"]
+      code == 0 and sorted(os.listdir(os.path.join(r2, ".github", "workflows"))) == ["checks.yml", "new-tests.yml", "pr-steps.yml", "shaky-tests.yml", "test-times.yml"]
+      and sorted(os.listdir(os.path.join(r2, ".github", "atelier"))) == ["check-times.py", "cloud-browsers.sh", "new-tests.py", "paperwork-lib.sh", "pr-steps.sh", "wait-check.py"]
       and written(r2) == "mine\n", out2)
+# U98: such a host's own PR check never asks for the gap test and the Critic, so this one comes along.
+steps_flow = os.path.join(r2, ".github", "workflows", "pr-steps.yml")
+p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                    "y = YAML.load_file(ARGV[0]); puts JSON.dump({on: (y['on'] || y[true]), perms: y['permissions'], "
+                    "jobs: y['jobs'].values.map { |j| j['name'] }})", steps_flow], capture_output=True, text=True)
+shape = json.loads(p.stdout) if p.returncode == 0 else {}
+check("steps: --tests-only brings a read-only check that runs again when the description is edited",
+      "PR steps: wrote" in out2 and shape.get("perms") == {"contents": "read"} and shape.get("jobs") == ["pr steps"]
+      and "edited" in shape.get("on", {}).get("pull_request", {}).get("types", []), p.stderr or json.dumps(shape))
+body = os.path.join(r2, "body.md")
+open(body, "w").write("Lane: site and cms, logic (the picker)\n")
+p = subprocess.run(["bash", os.path.join(r2, ".github", "atelier", "pr-steps.sh"), body], capture_output=True, text=True)
+check("steps: the host's copy refuses a logic PR that says nothing about them", p.returncode == 1 and "gap test" in p.stdout, p.stdout + p.stderr)
+r2 = host("all-scripts")
+install(r2)
+_, out2 = install(r2, "--tests-only")
+check("steps: a host with the kit's paperwork check doesn't get a second one",
+      "PR steps" not in out2 and not os.path.exists(os.path.join(r2, ".github", "workflows", "pr-steps.yml")), out2)
 code, out2 = install(host("no-scripts"), "--tests-only")
 check("new tests: --tests-only with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
 code, out2 = install(host("all-scripts"), "--tests-only", "--force")

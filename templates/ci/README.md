@@ -113,7 +113,8 @@ when one of four things is missing:
   `Skipped on the owner's word: "<their words>"`, and a gap test that ran says
   `Gap test: <n> gaps, <n> answered`. A log of guesses that ran is in the body
   too (U76): `Assumptions: <n> logged`, then `- A1: <the choice>` for each, or
-  `Assumptions: <n> logged, listed in #<PR>` in a stack
+  `Assumptions: <n> logged, listed in #<PR>` in a stack. When the Critic ran, a
+  `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104)
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or
@@ -133,6 +134,8 @@ matter whether they were edited by hand, by Claude or by a script:
   question>" | "<their words>" | <yyyy-mm-dd hh:mm>`. The question has to name
   each rule too (U80), so a yes to something else opens nothing. A repo with no
   such file has no locks here.
+- A quick fix that changes a locked file says `Steps run: Critic` and has its
+  `Last fix:` line (U107). Refreshing this kit's own copies isn't counted.
 - A new folder under `docs/sketches/` names the real components it is drawn
   from, with where each came from, or says `none, everything is new`. Older
   sketches are left alone.
@@ -228,7 +231,12 @@ once it has run, or leave it as a red mark that stops a merge on green.
 
 A host with checks and paperwork of its own, such as the portfolio, takes this
 part alone: `install.py --tests-only`, which also brings the nightly hunt and
-the two warnings below.
+the two warnings below. It brings one check on the description too, `pr
+steps` (U98), because a host's own check never asks for the gap test and the
+Critic. `pr-steps.yml` reads the lane in the host's words, such as `Lane: site
+and cms, logic`, and asks for the steps lines above. A host with the kit's
+`paperwork.yml` doesn't get it. Ask before the PR opens:
+`bash .github/atelier/pr-steps.sh <file with the description>`.
 
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.

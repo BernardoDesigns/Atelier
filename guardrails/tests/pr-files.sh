@@ -2,6 +2,7 @@
 # Tests for pr-files.sh (U70): a locked file needs the owner's yes, a new sketch its real components.
 # Prints PASS/FAIL lines for run.sh. Runs in a mktemp repo, no network.
 
+unset CLAUDE_CODE_REMOTE   # a cloud container sets it, and the paperwork asks for one line more there (U109)
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d); trap 'rm -rf "$ROOT"' EXIT
 R="$ROOT/repo"; B="$ROOT/body.md"
@@ -39,6 +40,17 @@ put lib/kb/b.ts 'b2\n'; commit
 try "two rules take two names" 1 "under 'lib/kb/'" "Locked files: engine/ $(ASK engine/)"
 try "U80: two rules on one line, and a question about one, opens one" 1 "doesn't name 'lib/kb/'" "Locked files: engine/, lib/kb/ $(ASK engine/)"
 try "one line can name both" 0 "files: ok" "- Locked files: \`engine/\`, lib/kb/ $(ASK 'engine/ and lib/kb/')"
+# U107: a quick fix skips the reviews, except in a locked folder.
+start; put engine/a.ts 'a9\n'; commit; OK="Locked files: engine/ $(ASK engine/)"; QF="Lane: quick fix\\n$OK"; NONE='Last fix: none, the pass asked for nothing'
+try "U107: a quick fix in a locked folder with no Critic is refused" 1 "changes engine/a.ts, a locked file, still gets a fresh Critic" "$QF"
+try "U107: in a host's own lane words too" 1 "still gets a fresh Critic" "Lane: cms, quick fix (one check)\\n$OK"
+try "U107: with the Critic and the last fix it goes through" 0 "files: ok" "$QF\\nSteps run: Critic\\n$NONE"
+try "U107: the Critic with no word on the last fix is refused" 1 "last fix:" "$QF\\nSteps run: Critic"
+try "U107: nothing built is no way out" 1 "still gets a fresh Critic" "$QF\\nNothing built: only one small thing"
+try "U107: the owner's word is" 0 "files: ok" "$QF\\nSkipped on the owner's word: \"skip the review\""
+try "U107: another lane isn't asked here, its steps are asked elsewhere" 0 "files: ok" "Lane: logic\\n$OK"
+start; put app/c.ts 'c9\n'; commit; try "U107: a quick fix outside the locked folders isn't asked" 0 "files: ok" "Lane: quick fix"
+start; put .github/atelier/pr-files.sh 'echo\n'; commit; try "U107: refreshing the kit's own copies isn't asked" 0 "files: ok" "Lane: quick fix\\nLocked files: .github/atelier/ $(ASK .github/atelier/)"
 start; g rm -q engine/a.ts; commit; try "a deleted locked file counts" 1 "engine/a.ts under 'engine/'"
 start; g mv engine/a.ts app/a.ts; commit; try "a locked file moved away counts" 1 "engine/a.ts under 'engine/'"
 start; put .claude/lane-rules.json '{"protected":[]}\n'; put engine/a.ts 'a3\n'; commit

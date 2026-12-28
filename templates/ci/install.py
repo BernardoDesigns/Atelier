@@ -20,7 +20,9 @@ lends a cloud container's browser to those tests (U88). --keep-checks refreshes 
 and leaves checks.yml alone. And the
 warning before a check runs out of time: .github/workflows/test-times.yml with its script (U81).
 --tests-only brings the tests' part alone, without checks, paperwork or the nightly job, to a host
-with those of its own.
+with those of its own. A host whose own PR check would never ask for the gap test and the Critic gets
+one that does (U98): .github/workflows/pr-steps.yml with its script. With the kit's paperwork.yml there
+already, it is left out, because that one asks.
 """
 import argparse
 import json
@@ -46,7 +48,7 @@ BROWSER_SCRIPTS = [(os.path.join(GUARDRAILS, f), os.path.join(".github", "atelie
 # A warning before a check runs out of time (U81). GitHub wants the watched workflows by name.
 TIMES = os.path.join(".github", "workflows", "test-times.yml")
 TIMES_SCRIPT = (os.path.join(GUARDRAILS, "check-times.py"), os.path.join(".github", "atelier", "check-times.py"))
-QUICK = ("PR paperwork", "Never ran", "Time limits", "Shaky tests")  # the kit's own: seconds, or a cap it keeps itself
+QUICK = ("PR paperwork", "PR steps", "Never ran", "Time limits", "Shaky tests")  # the kit's own: seconds, or a cap it keeps itself
 # PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -60,6 +62,13 @@ PAPERWORK = [
     (os.path.join(GUARDRAILS, "release-check.py"), os.path.join(".github", "atelier", "release-check.py")),
     (os.path.join(GUARDRAILS, "lane-lib.sh"), os.path.join(".github", "atelier", "lane-lib.sh")),
     (os.path.join(GUARDRAILS, "sketch-check.py"), os.path.join(".github", "atelier", "sketch-check.py")),
+]
+
+# The steps alone (U98), for a host whose PR check is its own and so never asks for them.
+STEPS = [
+    (os.path.join(HERE, "pr-steps.yml"), os.path.join(".github", "workflows", "pr-steps.yml")),
+    (os.path.join(GUARDRAILS, "pr-steps.sh"), os.path.join(".github", "atelier", "pr-steps.sh")),
+    (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
 ]
 
 # check: the scripts that count for it, first match wins
@@ -328,7 +337,7 @@ def main(argv):
     ap.add_argument("--keep-checks", action="store_true",
                     help="refresh the paperwork, nightly and new-tests files only, and leave checks.yml as the host tuned it")
     ap.add_argument("--tests-only", action="store_true",
-                    help="write the new-tests and test-times files only, for a host that has its own checks and paperwork")
+                    help="write the new-tests, test-times and pr-steps files only, for a host that has its own checks and paperwork")
     args = ap.parse_args(argv)
     out = os.path.join(args.root, OUT)
     try:
@@ -347,7 +356,8 @@ def main(argv):
         if args.tests_only and fresh is None:
             raise Refuse("@playwright/test isn't a dependency here, so there is no browser test to run.")
         copies = [] if fresh is None else [(NEW_TESTS, fresh), (SHAKY_TESTS, new_tests(args.root, "shaky-tests.yml"))]
-        for src, dest in ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
+        steps = STEPS if args.tests_only and not os.path.exists(os.path.join(args.root, PAPERWORK[0][1])) else []
+        for src, dest in steps + ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
                     copies.append((dest, f.read()))
@@ -369,6 +379,8 @@ def main(argv):
                     else "New browser tests: nothing written, @playwright/test isn't a dependency here")
     browser_line += "\nTime limits: wrote %s, %s" % (TIMES, TIMES_SCRIPT[1])
     if args.tests_only:
+        if steps:
+            print("PR steps: wrote %s" % ", ".join(d for _, d in steps))
         print(browser_line)
         return 0
     if args.keep_checks:

@@ -9,6 +9,7 @@
 #
 # Run: bash guardrails/tests/accepts.sh   (prints PASS/FAIL lines; needs python3 and git)
 
+unset CLAUDE_CODE_REMOTE   # a cloud container sets it, and the paperwork asks for one line more there (U109)
 T="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$T/../.." && pwd)"
 G="$ROOT/guardrails"
@@ -25,7 +26,7 @@ trap 'rm -rf "$tmp" "$ACCEPTS_DIR"' EXIT
 HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lane-guard dod-gate pr-gate"
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
-parse-verdict spec_gate check_transcript pr-paperwork pr-files host-check contract-check gap-test
+parse-verdict spec_gate check_transcript pr-paperwork pr-steps pr-files host-check contract-check gap-test
 new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
@@ -52,6 +53,9 @@ for f in "$T"/fixtures/pr-paperwork/bad-*.md; do
     refuse pr-paperwork "$(basename "$f" .md)" bash "$G/pr-paperwork.sh" "$f"
 done
 refuse pr-paperwork no-file bash "$G/pr-paperwork.sh" nosuch.md
+printf 'Lane: cms, logic\n' >steps.md
+refuse pr-steps no-steps bash "$G/pr-steps.sh" steps.md
+refuse pr-steps no-file bash "$G/pr-steps.sh" nosuch.md
 refuse pr-files no-file bash "$G/pr-files.sh" nosuch.md
 refuse pr-files no-base bash "$G/pr-files.sh" floor.md nowhere
 (cd "$tmp" && git init -q files && cd files && c() { git add -A; git -c user.name=t -c user.email=t@example.com commit -qm x; } \
