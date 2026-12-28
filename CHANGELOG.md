@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Render harness, reduced motion: a dialog, menu, list or popover that a click, key or drag opens outside its own section is compared again. Since #147 the content check looked only inside the section of the control, so a dialog in a portal at the end of `body` could stay see-through, sit below the screen or never open under reduced motion, and the check passed. Its content must now be showing in the reduced run too, and a button that says the same as the dialog's title doesn't count for it. `details.openedLayers` names what was compared. A layer that was already open before the trigger is left out. A toast or a tooltip outside the section is still not compared. (issue #148)
+
 ## [2.18.0] - 2026-12-28
 
 Read what's there now. A pull request says which version of the code its last reader saw, and is stopped when the code changed after that. An ask that might end an older rule gets a question first, with both readings, before anything is built. Two traps go into the book. All four come from the portfolio's pull requests 314 and 316 on the same morning.

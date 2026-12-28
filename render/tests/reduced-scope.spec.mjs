@@ -74,3 +74,56 @@ test('a card that reduced motion really hides still fails, by name, after a drag
     expect(c.reason).toContain('Noon is missing at the end of the reduced run');
   }
 });
+
+test.describe('issue 148: a layer the trigger opens outside its own section', () => {
+  let P;
+  const verdict = (state) => P.manifest.shots.find((s) => s.state === state && s.motion).motion[0].checks['reduced-motion'];
+  const film = (state, query) => ({
+    state, url: `/portal.html${query}`,
+    motion: { shots, transitions: [{ name: 'open', trigger: [{ click: '#open' }], windowMs: 400 }] },
+  });
+  test.beforeAll(async () => {
+    test.setTimeout(300000);
+    P = await renderMotion('reduced-portal', [
+      film('good', ''), film('body', '?body'), film('title', '?title'), film('parked', '?parked'), film('never', '?never'),
+      film('menu', '?body&role=menu'), film('notice', '?notice'),
+    ], { fixtureDir: 'reduced-scope' });
+    expect(P.res.code, P.res.stdout + P.res.stderr).toBe(0);
+  });
+
+  test('a dialog that opens whole under reduced motion passes, and the check names it', () => {
+    const c = verdict('good');
+    expect(c.status, JSON.stringify(c)).toBe('pass');
+    expect(c.details.contentScope).toMatch(/^section#project/);
+    expect(c.details.openedLayers).toEqual([expect.stringMatching(/^div#confirm/)]);
+  });
+
+  test('a dialog whose words stay at opacity 0 fails, by name, and so does a menu', () => {
+    for (const state of ['body', 'menu']) {
+      const c = verdict(state);
+      expect(c.status, `${state}: ${JSON.stringify(c)}`).toBe('fail');
+      expect(named(c), state).toEqual(['text:This cannot be undone']);
+      expect(c.reason).toContain('This cannot be undone is missing from what the trigger opened');
+    }
+  });
+
+  test('the button does not stand in for a hidden title that says the same', () => {
+    const c = verdict('title');
+    expect(c.status, JSON.stringify(c)).toBe('fail');
+    expect(named(c)).toEqual(['text:Delete project']);
+  });
+
+  test('a sheet left below the screen and a dialog that never opens fail', () => {
+    for (const state of ['parked', 'never']) {
+      const c = verdict(state);
+      expect(c.status, `${state}: ${JSON.stringify(c)}`).toBe('fail');
+      expect(named(c), state).toEqual(['text:Delete project', 'text:This cannot be undone']);
+    }
+  });
+
+  test('a dialog that was open before the click is not this film\'s content', () => {
+    const c = verdict('notice');
+    expect(c.status, JSON.stringify(c)).toBe('pass');
+    expect(c.details.openedLayers).toBeUndefined();
+  });
+});

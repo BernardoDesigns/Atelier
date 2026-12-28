@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>a click opens a dialog in a portal at the end of body</title>
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  section { padding: 24px; }
+  /* A box that moves in the button's own section, so the film has movement with no dialog in it too. */
+  #mark { width: 24px; height: 24px; background: #36c; transition: translate 200ms ease-out; }
+  .on #mark { translate: 80px 0; }
+  .layer { position: fixed; left: 24px; bottom: 24px; width: 260px; padding: 16px; background: #fff; border: 1px solid #888; }
+  @keyframes rise { from { opacity: 0; translate: 0 40px; } to { opacity: 1; translate: 0 0; } }
+  .layer { animation: rise 200ms ease-out both; }
+  @media (prefers-reduced-motion: reduce) {
+    #mark { transition: none; }
+    .layer { animation: none; }
+    /* The faults, one per state: the entrance is dropped and so is where it ends. */
+    .body .layer p { opacity: 0; }        /* the words stay see-through */
+    .title .layer h2 { opacity: 0; }      /* only the title, which says the same as the button */
+    .parked .layer { translate: 0 100vh; } /* a sheet left below the screen */
+    .never .layer { display: none; }      /* nothing opens */
+    .notice #notice { opacity: 0; }       /* not this film's: it was showing before the click */
+  }
+</style>
+</head>
+<body>
+<main>
+  <section id="project"><h1>Project</h1><button id="open">Delete project</button><div id="mark"></div></section>
+</main>
+<script>
+  // ?<fault> names the fault. ?role=<role> opens another kind of layer. ?notice has a dialog open from the start.
+  const q = new URLSearchParams(location.search);
+  document.documentElement.className = [...q.keys()].join(' ');
+  const portal = (id, role, html) => {
+    const el = document.createElement('div');
+    el.id = id;
+    el.setAttribute('role', role);
+    el.setAttribute('aria-label', id);
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  };
+  if (q.has('notice')) portal('notice', 'dialog', '<p>We use cookies</p>');
+  document.getElementById('open').addEventListener('click', () => {
+    document.documentElement.classList.add('on');
+    if (!q.has('notice')) portal('confirm', q.get('role') || 'dialog', '<h2>Delete project</h2><p>This cannot be undone</p>').className = 'layer';
+  });
+</script>
+</body>
+</html>
