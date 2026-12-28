@@ -670,8 +670,9 @@ const PAGE_INIT = String.raw`(() => {
 
   // The content under root right now: visible text and visible media/controls, as stable strings, each with
   // where it sits and how opaque it is. across: leave out what sits wholly left or right of the viewport. What
-  // is above or below it stays in: a reveal left hidden below the fold is content that is missing.
-  const pieces = (root, across) => {
+  // is above or below it stays in: a reveal left hidden below the fold is content that is missing. down: leave
+  // that out too.
+  const pieces = (root, across, down) => {
     const state = {};
     for (const el of root ? allIn(root, []) : []) {
       if (SKIP.has(el.tagName)) continue;
@@ -683,6 +684,7 @@ const PAGE_INIT = String.raw`(() => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) continue;
       if (across && (r.right <= 0 || r.left >= innerWidth)) continue;
+      if (down && (r.bottom <= 0 || r.top >= innerHeight)) continue;
       if (getComputedStyle(el).visibility !== 'visible') continue;
       const op = opacityOf(el);
       if (op < ${USABLE_OPACITY}) continue;
@@ -708,6 +710,19 @@ const PAGE_INIT = String.raw`(() => {
     const state = pieces(subjectOf(target), true);
     const keys = Object.keys(state).sort();
     return withState ? keys.map((k) => [k, state[k]]) : keys;
+  };
+  // Layers: dialogs, menus, lists and popovers, which a page often puts in a portal at the end of body, outside
+  // the section of the control that opens them. A layer the trigger opened is this film's content wherever it
+  // sits (issue 148). One that was already showing is not: only its own section's film compares it. A layer is
+  // read inside the viewport only, so a sheet left parked below the screen is missing, as one parked beside it is.
+  const LAYER = 'dialog,[role=dialog],[role=alertdialog],[aria-modal=true],[role=menu],[role=listbox],[popover]';
+  const showing = () => (document.body ? allIn(document.body, []) : []).filter((el) => el.matches(LAYER))
+    .map((el) => [el, Object.keys(pieces(el, true, true))]).filter(([, keys]) => keys.length);
+  let before = new Set();
+  M.markLayers = () => { before = new Set(showing().map(([el]) => el)); };
+  M.opened = () => {
+    const now = showing().filter(([el]) => !before.has(el));
+    return { layers: now.map(([el]) => describe(el)), content: [...new Set(now.flatMap(([, keys]) => keys))].sort() };
   };
   // After a drag: everything still there in the dragged control's container, in view or not. The container is
   // the nearest box that clips or scrolls, the control itself included, or else the control's parent.
@@ -1064,6 +1079,14 @@ export function checkReducedMotion(normal, reduced) {
   // piece that is gone, hidden or transparent there is still missing.
   const have = new Set([...reduced.content, ...(reduced.reachable || [])]);
   const missing = normal.content.filter((c) => !have.has(c)).map((c) => [c, 'missing at the end of the reduced run']);
+  // A layer the trigger opened (a dialog in a portal) is compared with the layers of the reduced run alone: its
+  // title is often the same words as the button that opened it, and the button must not stand in for it.
+  const haveOpened = new Set([...reduced.opened.content, ...(reduced.reachable || [])]);
+  const listed = new Set(missing.map(([c]) => c));
+  for (const c of normal.opened.content) {
+    if (!haveOpened.has(c) && !listed.has(c)) missing.push([c, 'missing from what the trigger opened at the end of the reduced run']);
+  }
+  const scope = { contentScope: normal.contentScope, ...(normal.opened.layers.length ? { openedLayers: normal.opened.layers } : {}) };
   // A scrub, position by position: a piece the normal run has brought to its end state (the box and opacity it
   // ends with) must be showing at that position in the reduced run too. A piece that only turns up later, or
   // never, fails at the first position it is owed (finding 12).
@@ -1084,7 +1107,7 @@ export function checkReducedMotion(normal, reduced) {
     return withUnchecked({
       status: 'fail',
       reason: `${missing.length} piece(s) of content the normal run ends with are missing from the reduced-motion run: ${violations[0].element.replace(/^(text|el):/, '')} is ${violations[0].value}`,
-      details: { normalMovingElements: normal.movement.length, contentScope: normal.contentScope, violations },
+      details: { normalMovingElements: normal.movement.length, ...scope, violations },
     }, normal, keys);
   }
   // Styles still changed in the reduced run with no Animation to explain it (most often a script). Their box,
@@ -1093,7 +1116,7 @@ export function checkReducedMotion(normal, reduced) {
   const scripted = reduced.jsDriven.length;
   const reason = `${normal.movement.length} element(s) move normally, none move under reduced motion, and the final content is present${normal.scrub ? ' at each position the normal run has it finished' : ''}`
     + (scripted ? `; ${scripted} element(s) still changed under reduced motion with no Animation to explain it (box, transform and paint geometry compared, nothing else)` : '');
-  return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length, contentScope: normal.contentScope } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
+  return withUnchecked({ status: 'pass', reason, details: { normalMovingElements: normal.movement.length, ...scope } }, { ...normal, jsDriven: reduced.jsDriven }, [...keys, 'jsDriven']);
 }
 
 export function checkLayoutShift(tokens, transition, cap) {
@@ -1330,6 +1353,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
       await page.clock.runFor(500);
       await page.evaluate('window.__atelierMotion.settle()');
       await page.evaluate(reapply);
+      if (!isScrub) await page.evaluate('window.__atelierMotion.markLayers()');
       await page.evaluate(`window.__atelierMotion.begin(true, ${isScrub})`);
       if (!isScrub && !pathKind) await applySteps(page, transition.trigger);
     }
@@ -1437,6 +1461,8 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const subject = JSON.stringify(steps.map(targetOf).filter((s) => typeof s === 'string').pop() || (pathKind ? transition.trigger[pathKind] : null));
     const content = await page.evaluate(`window.__atelierMotion.content(false, ${subject})`);
     const contentScope = await page.evaluate(`window.__atelierMotion.subject(${subject})`);
+    // The layers the trigger opened. A load film and a scrub compare the whole page, so they have none.
+    const opened = isLoad || isScrub ? { layers: [], content: [] } : await page.evaluate('window.__atelierMotion.opened()');
     // A drag, as a path or as a trigger step: what is still in the dragged control's container at the end.
     const dragStepOf = steps.findLast((s) => s.drag);
     const dragged = pathKind === 'drag' ? transition.trigger.drag : dragStepOf ? dragStepOf.drag[0] : null;
@@ -1453,7 +1479,7 @@ async function captureIn(context, { url, target, transition, primary, tokens, re
     const fingerprint = sha(JSON.stringify(samples), ...frames.map((f) => f.buf));
     return {
       samples, frames, frameTimes, content, observed, scrollDriven, stepErrors, shiftSupported, shifts, pixelsDiffer, fingerprint, scrub: isScrub, scrollYs, labels,
-      contentAt, reachable, contentScope, positions: isScrub ? positionsOf(transition) : null,
+      contentAt, reachable, contentScope, opened, positions: isScrub ? positionsOf(transition) : null,
       positional: !!acts || !!pathKind,
       truncated: samples.some((s) => s.truncated),
       iframes: Math.max(0, ...samples.map((s) => s.iframes)),
