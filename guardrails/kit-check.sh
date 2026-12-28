@@ -15,7 +15,10 @@
 # two releases copies what is on main that day. templates/ci/install.py --stale does the comparing,
 # each version with its own installer.
 #
-# Says nothing for: a folder that isn't in a git repo, a project with no .github/atelier/, a project
+# Run from a folder that isn't in a git repo, it checks each project directly inside it, one line or
+# none for each: a cloud session starts in the folder that holds its repos, not in one of them.
+#
+# Says nothing for: a project with no .github/atelier/, a project
 # with a build open (the refresh would land in the middle of it), a branch that is only behind a main
 # that is up to date, and a project the installer can't read. Nor when it can't tell: no release tag
 # here, or a release from before --stale (2.18.0 and older).
@@ -23,7 +26,14 @@
 # Tests: bash guardrails/tests/session-start.sh.
 
 here=$(cd "$(dirname "$0")" && pwd)
-top=$(git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null) || exit 0
+if ! top=$(git -C "${1:-.}" rev-parse --show-toplevel 2>/dev/null); then
+    for d in "${1:-.}"/*/.github/atelier; do
+        d=${d%/.github/atelier}
+        # A repo of its own, or this would call itself again.
+        [ -e "$d/.git" ] && git -C "$d" rev-parse --show-toplevel >/dev/null 2>&1 && bash "$here/kit-check.sh" "$d"
+    done
+    exit 0
+fi
 [ -d "$top/.github/atelier" ] && [ ! -f "$top/.atelier/session.json" ] || exit 0
 home=$(cd "$here/.." && pwd)
 old=$(python3 -I -B "$home/templates/ci/install.py" "$top" --stale 2>/dev/null)

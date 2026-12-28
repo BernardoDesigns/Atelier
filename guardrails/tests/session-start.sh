@@ -101,6 +101,11 @@ expect "refreshed between two releases, and Atelier moved on: not old" "$(has "A
 release v1.1.0; start "$P"
 expect "a new release: the project's old checks named, how to refresh only for Claude" "$(has "checks in shop are older than the last release, v1.1.0" "1 file (pr-steps.sh)" && grep -q 'install.py --tests-only' <<<"$told" && grep -q "only on the user's yes" <<<"$told"; echo $?)"
 expect "the project itself is untouched" "$([ -z "$(git -C "$P" status --porcelain)" ]; echo $?)"
+# A cloud session starts in the folder that holds its repos.
+W="$ROOT/work"; mkdir -p "$W/notes/.github/atelier"; g clone -q "$ROOT/shop.git" "$W/shop"; g clone -q "$ROOT/shop.git" "$W/till"; start "$W"
+expect "started in the folder that holds the projects: each old one named" "$([ $code -eq 0 ] && has "checks in shop are older" "checks in till are older" && [ "$(grep -c kit-check <<<"$user")" -eq 2 ]; echo $?)"
+mkdir "$W/till/.atelier"; echo '{"sessionId":"s1"}' >"$W/till/.atelier/session.json"; start "$W"
+expect "one of them has a build open: only the other is named" "$(has "checks in shop are older" && ! grep -q "checks in till" <<<"$out"; echo $?)"
 mkdir "$P/.atelier"; echo '{"sessionId":"s1"}' >"$P/.atelier/session.json"; start "$P"
 expect "with a build open in the project: the refresh isn't offered" "$([ -z "$out" ]; echo $?)"
 rm -r "$P/.atelier"

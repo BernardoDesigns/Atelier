@@ -15,6 +15,7 @@
 #   4. A change setup.sh has to install (a hook, a permission, an extra): says to run it, at every
 #      start until it has run. setup.sh leaves its commit in ~/.claude/atelier-setup.
 #   5. Checks in this project older than Atelier's last release: live-check.sh says so, through kit-check.sh.
+#      Started in a folder that holds projects, as a cloud session is: in each of them.
 #
 # A build is open when a folder has .atelier/session.json: /build and /tend write it, /wrap and
 # /tend take it away. The folders are the ones session-open.sh lists in ~/.claude/atelier-builds/,
