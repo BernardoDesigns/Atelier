@@ -14,9 +14,7 @@ What each version brought, in plain English. Newest first. The full technical de
 
 **[2.18.0](https://github.com/BernardoDesigns/atelier/releases/tag/v2.18.0), December 28, 2026: read what's there now**
 
-Before work is called done, a second reader goes over it with fresh eyes. This morning that reader had finished, and then the work changed twice more. The note still said it had been read, and it was, just not that version. Now the note has to name the exact version the reader saw, and anything added later is stopped until somebody reads it too. Think of a proofreader's signature that only counts for the page they signed.
-
-The agents also got better at one kind of misunderstanding. When you ask for something that might cancel an older decision of yours, they now show you both ways to take it and ask which one you meant, before they build. And two new mistakes went into the book of things to watch for, so the next project doesn't repeat them.
+Before a build is called done, a second reader goes over it with fresh eyes. This morning one of my builds had been read, and then it changed twice more. The note still said a reader had been through it, and one had, just not through that version. So now the note names the exact version the reader saw, and code added later gets stopped until somebody reads it too, or I say it's fine. Think of a proofreader's signature that only counts for the page they signed. Two smaller things come along. When I ask for something that might cancel an older decision of mine, there's now a written rule to show me both ways to take it and ask which one I meant, before anything gets built. And two new mistakes went into the book of things to watch for. I tried the version check on this morning's build and it caught the late changes. It isn't in my projects yet, that comes with their next update. The rule about older decisions hasn't earned its keep yet: in a small trial, the old way asked the same question.
 
 **[2.17.0](https://github.com/BernardoDesigns/atelier/releases/tag/v2.17.0), December 28, 2026: hands off my words**
 
