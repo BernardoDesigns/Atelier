@@ -2,7 +2,7 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
-#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, cloud-browsers, pr-steps, wait-check, check-times, release-check)
+#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, test-proof, cloud-browsers, pr-steps, wait-check, check-times, release-check)
 #
 # After the hook fixtures it prints one "accepts:" line per hook that refused something: does
 # every refusal say what it would accept (accepts-lib.sh)? accepts.sh asks the same of the gates
@@ -105,6 +105,7 @@ if [ -z "$only" ] || [ "$only" = lane-init ]; then known=1; run_lane_init_tests;
 if [ -z "$only" ] || [ "$only" = session-scripts ]; then known=1; run_session_tests; fi
 if [ -z "$only" ] || [ "$only" = lanes ]; then known=1; run_suite lanes.sh 1; fi
 if [ -z "$only" ] || [ "$only" = fix-proof ]; then known=1; run_suite fix-proof.sh 1; fi
+if [ -z "$only" ] || [ "$only" = test-proof ]; then known=1; run_suite test-proof.sh 1; fi
 if [ -z "$only" ] || [ "$only" = conventions-parts ]; then known=1; run_suite conventions-parts.sh 1; fi
 if [ -z "$only" ] || [ "$only" = sketch-pair ]; then known=1; run_suite sketch-pair.sh 1; fi
 if [ -z "$only" ] || [ "$only" = never-ran ]; then known=1; run_suite never-ran.sh 1; fi

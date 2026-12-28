@@ -46,6 +46,7 @@ Steps run: <each step of the lane that ran, as disciplines/lanes.md names them. 
 Steps not run: <none, or the rest. Why: the reason>
 Gap test: <n gaps, n answered>
 Last fix: <read by a fresh Critic, and what it said. Or none, the last pass asked for no change>
+Test proof: <what test-proof.sh show prints, as disciplines/test-proof.md says. A quick fix leaves this out>
 Not checked in the cloud: <blind walk, motion check. Only in a sketch first build made in a cloud container>
 Models: <Builder and the alias it ran on, one per piece when the build was split, Critic and the alias, as disciplines/models.md says. A quick fix leaves this out>
 Finding: <what bit. Instead: what to do>

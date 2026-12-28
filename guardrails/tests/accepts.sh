@@ -27,7 +27,7 @@ HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lan
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork pr-steps pr-files host-check contract-check gap-test
-new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check"
+test-proof new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -87,6 +87,15 @@ refuse fix-proof after-no-before bash "$G/fix-proof.sh" after never-shown
 refuse fix-proof test-passes bash "$G/fix-proof.sh" before passes-now test true
 refuse fix-proof shot-elsewhere bash "$G/fix-proof.sh" before wrong-place shot shots/a.png it looks wrong
 refuse fix-proof line-not-there bash "$G/fix-proof.sh" before no-such-text line SPEC.md "text that is not in it"
+
+refuse test-proof no-verb bash "$G/test-proof.sh"
+(cd "$tmp/bare" && refuse test-proof no-atelier bash "$G/test-proof.sh" show)
+refuse test-proof bad-name bash "$G/test-proof.sh" start Not_A_Name floor.md true
+refuse test-proof already-fails bash "$G/test-proof.sh" start fails-now floor.md false
+refuse test-proof never-started bash "$G/test-proof.sh" broken never-started floor.md the floor is gone
+bash "$G/test-proof.sh" start no-break floor.md true >/dev/null
+refuse test-proof no-break bash "$G/test-proof.sh" broken no-break floor.md the floor is gone
+refuse test-proof not-tried bash "$G/test-proof.sh" show
 
 printf '# SPEC: thing\nStatus: shipped 2026-12-17, PR #12\n\n## Task\n' >SPEC.md
 refuse spec-status shipped bash "$G/spec-status.sh" SPEC.md

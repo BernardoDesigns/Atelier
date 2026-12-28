@@ -27,4 +27,5 @@ lane=$(dod_loose_lane "$body")
 if [ -z "$lane" ]; then missing="- lane: no 'Lane:' line that names a quick fix, logic or sketch first, so nothing says which steps this PR owes"
 else missing=$(dod_bad_steps "$lane" "$body"); fi
 [ -z "$missing" ] || { printf '%s\n' "This PR doesn't say which of its steps ran:" "$missing" "$ACCEPTS"; exit 1; }
+dod_warn_test_proof "$lane" "$body" # a warning, never a refusal (U97)
 echo "steps: ok"

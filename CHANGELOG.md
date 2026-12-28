@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| One planted break under a new test that says refused, gone or not repeated (U97) | Today's tests, trusted because they pass | replayed over 132 tests from ten portfolio builds: 3 stayed green, all of this kind, 1 of them on something no other test noticed. No build has run the step yet | about 2 seconds a unit test and 24 a browser test, and a fresh agent that reads the code under each one |
+
+### Added
+
+- A new test that says something is refused, gone or not repeated is tried on a broken copy of the code before the build is called ready (U97). A fresh agent breaks one line, `guardrails/test-proof.sh` runs the test and puts the file back, and the PR says how many noticed. A test that stays green warns and never blocks. The steps are in `disciplines/test-proof.md`. The owner's pick, 2026-12-28, after the replay.
+
 ## [2.16.0] - 2026-12-28
 
 No build skips its readers. A gap test and a Critic are asked for in every project, one with checks of its own included, somebody always reads the last fix, and a quick fix in a locked folder gets a Critic. What Claude owes goes where the next build looks, and the owner's own list of things to try gets shorter. A merge ask opens with what changed that nobody asked for, and a pick that works against the goal is asked about on its own. Slow browser tests get their five runs, and the nights are longer. All of it comes from 23 lessons the owner approved, out of the portfolio's pull requests 266 to 311 and Canon's 121 to 159.
