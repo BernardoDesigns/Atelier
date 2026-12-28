@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87, and F149 to F159 from the portfolio's and Canon's audits of Dec 28 (U102). F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -163,6 +163,17 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F146 A list of exceptions that keeps growing | judgment | Whether a rule is being patched again is in its history, not in the diff |  |
 | F147 A field that zooms the phone in | script | A field's computed size is a number | Render: warn on a field under 16px at a phone size |
 | F148 A test that waits for silence, over and over | script | The word and the loop are both in the file | Ships: `guardrails/wait-check.py` warns on the line |
+| F149 A drag tested with made-up events | script | A `dragstart` or `drop` sent by a test is in the file | Warn on a dispatched drag event in a test |
+| F150 Motion that crosses a page load | judgment | What the next page needs to know depends on the motion |  |
+| F151 Two ways in, each right alone | judgment | Which paths cross a sign-in is known only to the design |  |
+| F152 A new address the lock doesn't know | script | The routes a PR adds are in its diff | Ask each new route signed out on a locked preview. Shares F141's check |
+| F153 A wrapper that cuts off a style | judgment | A selector that stops matching leaves no trace in the diff |  |
+| F154 A part that follows from another layer | judgment | Which layer a part lives in is a design choice |  |
+| F155 A link switch with no value | script | A link that ends in a bare `?word` is in the file | Warn on one. Rough |
+| F156 A short animation the test missed | judgment | How long an animation lasts and how often a test looks are in two files |  |
+| F157 Progress steps that claim work | judgment | Whether the words match the work is a reading of both |  |
+| F158 A test that reads leftover folders | judgment | Which folders a scan should skip depends on the test |  |
+| F159 A log check tripped by the machine itself | judgment | Whose address a line holds is known only to the test |  |
 
 ## What this does not say
 

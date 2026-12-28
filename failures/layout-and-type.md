@@ -176,3 +176,20 @@ Shows up as: The part of the page that follows the section, often the footer, sh
 Instead: Open it with the last parts of the page behind it and check what is on top across its whole surface, not only at its middle.
 Source: wrap:2026-12-25 (my generalisation)
 Status: approved
+
+### F153
+Name: A wrapper that cuts off a style
+Trap: An element gets a wrapper, and a rule that named it as a direct child (`>`) stops matching.
+Shows up as: Nothing looks wrong until the layer has to flip or scroll. A Settings panel ran off the bottom of the window (portfolio PR 296).
+Instead: Search the styles for each child selector that named the element, and test a layer where it has to flip.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F154
+Name: A part that follows from another layer
+Trap: A part drawn in the outer window follows a block inside an editor's canvas or a scrolling page.
+Shows up as: It trails the block on every scroll by a frame or more. A test in a hidden browser can't see it.
+Instead: Draw it inside the block's own frame. When it can't live there, the script that places it also has to make the scroll: moving it in the scroll event still left it a frame behind (portfolio PRs 305 and 306).
+Source: wrap:2026-12-28 (my generalisation)
+Status: draft
+Verify: on the owner's trackpad, that the menu no longer flutters when the script makes the scroll.

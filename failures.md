@@ -12,12 +12,12 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 
 ## Pages
 
-- `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (8)
+- `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (10)
 - `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (20)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (22)
-- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (22)
-- `failures/testing.md`: Storybook, Playwright, the render harness and test records (24)
-- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (13)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (24)
+- `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (23)
+- `failures/testing.md`: Storybook, Playwright, the render harness and test records (28)
+- `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (15)
 - `failures/design-system.md`: components, the direction, colours and tokens (7)
 - `failures/process.md`: SPECs, estimates, scope, lanes, critiques and reading the owner (26)
 
@@ -169,3 +169,14 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F146 A list of exceptions that keeps growing | process | approved
 - F147 A field that zooms the phone in | focus-and-input | approved
 - F148 A test that waits for silence, over and over | testing | approved
+- F149 A drag tested with made-up events | testing | approved
+- F150 Motion that crosses a page load | motion | approved
+- F151 Two ways in, each right alone | motion | approved
+- F152 A new address the lock doesn't know | environment | approved
+- F153 A wrapper that cuts off a style | layout-and-type | approved
+- F154 A part that follows from another layer | layout-and-type | draft
+- F155 A link switch with no value | environment | approved
+- F156 A short animation the test missed | testing | approved
+- F157 Progress steps that claim work | state-and-copy | approved
+- F158 A test that reads leftover folders | testing | approved
+- F159 A log check tripped by the machine itself | testing | approved

@@ -65,3 +65,19 @@ Shows up as: The film stalls or shows an error state, and the time goes into fix
 Instead: Film where requests aren't rate limited, and read the app log for 429 before blaming a selector.
 Source: wrap:2026-12-21 (my generalisation)
 Status: approved
+
+### F150
+Name: Motion that crosses a page load
+Trap: A transition starts on one page and ends on the next, and it was sketched on one page.
+Shows up as: The second half loses the pointer or jumps, because a new page hears nothing about the mouse until it moves.
+Instead: List what the new page can't know when it first draws (the mouse, the scroll, the focus), carry it over, and test with the mouse at rest.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F151
+Name: Two ways in, each right alone
+Trap: A transition is built once for someone signed in and once for someone signed out.
+Shows up as: Someone who signs in on the way sees it twice (portfolio PR 304). Each half passed its own test.
+Instead: Walk the path that goes through the sign-in, not only each side of it: a browser that has been here before and is signed out.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved

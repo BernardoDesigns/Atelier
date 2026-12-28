@@ -195,3 +195,35 @@ Shows up as: One file takes most of a check's time, and a busy machine pushes it
 Instead: Wait for the thing itself: the story is drawn and its own steps are done. For a late request, wind the page's clock forward: silence missed 33 of 33 (Canon PR 153).
 Source: wrap:2026-12-26 (my generalisation)
 Status: approved
+
+### F149
+Name: A drag tested with made-up events
+Trap: A browser test of a drag sends the page its own `dragstart` and `drop` events.
+Shows up as: The test passes, and nobody with a real mouse can start the drag. Reordering photos never worked for the owner (portfolio PR 305).
+Instead: Press, move and release a real pointer in the test, and build the drag on pointer events, so touch works too.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F156
+Name: A short animation the test missed
+Trap: A test looks for an animation after the press that starts it.
+Shows up as: The animation lasts 0.4 seconds and the test looks again every half second, so a busy machine misses it. It had been passing by luck (Canon PR 157).
+Instead: Note it as it starts: add an `animationstart` listener before the press, and check the note.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F158
+Name: A test that reads leftover folders
+Trap: A test scans the project's files and doesn't say which ones are the project's.
+Shows up as: It fails on one machine only, on a copy of a file in a work folder an earlier session left behind (Canon PR 133).
+Instead: Ask git which files are tracked (`git ls-files`) and scan those.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
+
+### F159
+Name: A log check tripped by the machine itself
+Trap: A test checks that no visitor's address is in the server's log, and its visitors share the machine's own address.
+Shows up as: The server logs its own address when it starts, so the check fails with nothing leaked, or gets loosened until it can't fail.
+Instead: Give the test's visitors addresses set aside for examples (`203.0.113.7`), and look for exactly those (Canon PR 152).
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved

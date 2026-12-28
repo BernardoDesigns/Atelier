@@ -177,3 +177,11 @@ Shows up as: An older or odder result gets a sentence that isn't true of it, suc
 Instead: Before you build it, run the sentences over every saved result and read each one beside its numbers.
 Source: wrap:2026-12-23 (my generalisation)
 Status: approved
+
+### F157
+Name: Progress steps that claim work
+Trap: A page shows the steps of some work, and a step's words say more than what happened.
+Shows up as: Rules are called "read" that nobody read, and "Still working" hides a check that failed (Canon PR 151).
+Instead: Tie each step to the event that proves it, count only what that event counted, and let a failure take the place of the step at once.
+Source: wrap:2026-12-28 (my generalisation)
+Status: approved
