@@ -8,16 +8,16 @@ When the Critic's last pass asks for a change, no second reader saw the code tha
 - the finding it answers, word for word
 - these words: `Code-only review of one fix. Say whether it answers the finding and whether it breaks anything beside it. No scores and no Trace. Open with "Last fix: holds" or "Last fix: does not hold", then each finding with its Diff: line.`
 
-If it doesn't hold, fix it, then have the new fix read the same way. After a second one that doesn't hold, stop and show the user. The PR body says which it was, and the check refuses a PR without it:
+If it doesn't hold, fix it and have the new fix read the same way. After a second miss, stop and show the user. The PR body has to say which it was:
 
 - `Last fix: read by a fresh Critic, <what it said>`
 - `Last fix: none, the last pass asked for no change`
 
-Either way it says `Critic read up to: <commit>`, the last commit a Critic had in front of it (U113). Later code, a lint fix too, goes to a fresh `critic` first, or the check refuses the PR. Docs and main merged in don't count. Only the owner waives it: `Critic read up to: <commit>, the rest on the owner's word: "<their words>"`.
+Either way it says `Critic read up to: <commit>`, the last commit a Critic saw (U113). Later code, a lint fix too, goes to a fresh `critic`, or the PR is refused. Docs and main merged in don't count. Only the owner waives it: `Critic read up to: <commit>, the rest on the owner's word: "<their words>"`.
 
 ## A quick fix in a locked folder (U107)
 
-A quick fix skips the reviews, but not when it changes a file under a locked rule. There a fresh `critic` reads the diff, code-only, with the fix in one sentence as its SPEC. The body says `Steps run: Critic` and has both lines above. No gap test. Refreshing the CI kit's own copies isn't counted.
+A quick fix skips the reviews, but not when it changes a file under a locked rule. There a fresh `critic` reads the diff, code-only, with the fix in one sentence as its SPEC. The body says `Steps run: Critic` and has both lines above. No gap test. The CI kit's own copies don't count.
 
 ## In a cloud container (U109)
 

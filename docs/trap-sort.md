@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 65 |
-| judgment | 67 |
+| script | 70 |
+| judgment | 82 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.

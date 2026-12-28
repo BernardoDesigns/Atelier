@@ -70,6 +70,18 @@ late; put app/other.ts 'mine\n'; commit "Mine"; READ=$(at); g merge -q --no-edit
 g checkout -q --ours -- app/other.ts; g add -A; g commit -q --no-edit
 try "a conflict settled by keeping ours is code nobody read" 1 "app/other.ts"
 READ=$(at); try "until a Critic has read the merge" 0 "read up to: ok"
+g checkout -q -f -B twice main; start; put app/a.ts 'B\n'; commit "A to B"; READ=$(at)
+g checkout -q -f twice; put app/a.ts 'B\n'; commit "The same on main"; g checkout -q pr; g merge -q --no-edit twice
+g checkout -q -f twice; put app/a.ts 'C\n'; commit "Then C"; g checkout -q pr; g merge -q --no-edit twice
+BASE=twice try "main merged in twice, cleanly, isn't refused for a conflict nobody had" 0 "read up to: ok"
+put app/a.ts 'D\n'; commit "Then D"; BASE=twice try "and a late commit after both still is" 1 "Then D: app/a.ts"
+start; printf 'P\0mine' >"$R/app/p.png"; commit "A picture"; READ=$(at)
+g checkout -q -f -B pic main; printf 'P\0theirs' >"$R/app/p.png"; commit "Theirs"; g checkout -q pr; g merge -q --no-edit pic >/dev/null 2>&1
+g checkout -q --ours -- app/p.png; g add -A; g commit -q --no-edit
+BASE=pic try "a picture kept as ours in a conflict is named too" 1 "app/p.png"
+start; put docs/n.md 'mine\n'; commit; READ=$(at); g checkout -q -f -B words main; put docs/n.md 'theirs\n'; commit
+g checkout -q pr; g merge -q --no-edit words >/dev/null 2>&1; put docs/n.md 'both\n'; g add -A; g commit -q --no-edit
+keep=$R; R="$R/app"; BASE=words try "a conflict in docs/ isn't, from any folder" 0 "read up to: ok"; R=$keep
 g checkout -q -f -B side main; put app/side.ts 's\n'; commit "Side"; g checkout -q -f main; g checkout -q -f -b third; put app/third.ts 't\n'; commit "Third"
 start; g merge -q --no-edit side third; put app/a.ts 'by hand\n'; g add -A; g commit -q --amend --no-edit
 try "a merge of three branches can't hide a change" 1 "app/a.ts"

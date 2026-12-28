@@ -21,7 +21,8 @@ HEAD^2. Anywhere else name the base branch, such as origin/main. It needs the wh
 Exit 0: "read up to: ok". Exit 1: what nobody read, or the line that is missing. Exit 2: it can't tell, which
 is never an ok. Reads only. The CI kit copies it into a host (templates/ci/install.py).
 
-What it cannot see: whether a Critic really read that commit, or anything at all.
+What it cannot see: whether a Critic really read that commit, or anything at all, and whether code was pushed
+after the owner gave their word on the rest.
 Tests: bash guardrails/tests/read-up-to.sh.
 """
 import os
@@ -72,9 +73,9 @@ def names(out):
     return [p for p in out.strip("\n").split("\0") if p]
 
 
-def expected(seen, base):
-    """The files as they'd be had nothing happened since `seen` but the base merged in, and where that conflicts."""
-    out = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", seen, base)
+def merge(one, other):
+    """The files git gets by merging two commits by itself, and the ones it can't settle."""
+    out = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", one, other)
     if out.returncode not in (0, 1) or not out.stdout:
         raise Stop("git couldn't work out what the base branch adds by itself.", "the same command with git 2.38 or newer and the whole history.")
     tree, *conflicts = names(out.stdout.decode("utf-8", "surrogateescape"))
@@ -84,20 +85,26 @@ def expected(seen, base):
 def unread(seen, base, head):
     """One row per commit after `seen` with code of its own in it: the commit, its title, its files."""
     merged = ask("merge-base", base, head).strip()  # the newest commit of the base branch that this PR holds
-    tree, conflicts = expected(seen, merged)
+    # What this PR would hold had nothing happened since `seen` but the base merged in. A file that differs from it is
+    # only a suspect: main merged in twice can differ from main merged in once. A commit below has to have touched it.
+    tree, conflicts = merge(seen, merged)
     left = names(ask("diff-tree", "-r", "--no-relative", "--no-renames", "--name-only", "-z", tree, head)) + conflicts
     left = {p for p in left if counts(p)}
-    rows, told = [], set()
+    rows, told, knot = [], set(), False
     for row in ask("rev-list", "--reverse", "--topo-order", "--parents", head, "^" + seen, "^" + base).splitlines():
         sha, *parents = row.split()
         # A merge counts for what it changed by hand: its difference from the merge git makes by itself.
         how = ("show", "--remerge-diff", "--format=") if len(parents) > 1 else ("diff-tree", "--root", "-r", "--no-commit-id")
-        paths = [p for p in names(ask(*how, "--no-relative", "--no-renames", "--name-only", "-z", sha)) if p in left]
+        paths = names(ask(*how, "--no-relative", "--no-renames", "--name-only", "-z", sha))
+        if len(parents) == 2:  # a picture kept as ours leaves no difference to show, so its conflict is asked for
+            paths += merge(*parents)[1]
+        knot = knot or len(parents) > 2
+        paths = [p for p in dict.fromkeys(paths) if p in left]
         if paths:
             rows.append((sha[:7], ask("log", "-1", "--format=%s", sha).strip(), paths))
             told.update(paths)
-    if left - told:  # such as a merge of three branches, which git can't take apart
-        rows.append((head[:7], "changed on the way here, by no one commit", sorted(left - told)))
+    if knot and left - told:  # git can't take a merge of three branches apart
+        rows.append((head[:7], "changed in a merge of three branches or more", sorted(left - told)))
     return rows
 
 
@@ -129,6 +136,7 @@ def main(argv):
         return 1
     (name, rest), = said
     seen = commit(name)
+    os.chdir(ask("rev-parse", "--show-toplevel").rstrip("\n"))  # merge-tree names files from where it stands
     if not seen or git("merge-base", "--is-ancestor", seen, head).returncode:
         print("The Critic read up to %s, and that commit isn't in this PR. A rebase or an amend gives a commit a new name." % name)
         print("Accepts: '%s' with a commit of this branch. After a rebase that changed no code, that is the commit's new name." % FORM)
