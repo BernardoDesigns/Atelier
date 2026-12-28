@@ -25,6 +25,9 @@
 # Exit 0, go on: level (no output), or a one-line warning that it is ahead of origin/main,
 # not on main, not a git checkout, or that origin could not be reached. An unreachable origin
 # never blocks, and a stale origin/main from an earlier fetch is never used to judge.
+#
+# Level, it also asks whether the project it is called from has old copies of Atelier's checks
+# (kit-check.sh, U115), and prints that line. Only then: an old checkout can't judge a project's age.
 
 home=${ATELIER_HOME:-$HOME/.claude/atelier}
 dir=$(cd "$home" 2>/dev/null && pwd -P)
@@ -32,23 +35,10 @@ if [ -z "$dir" ]; then
     echo "live-check: no Atelier checkout at $home. Run setup.sh from the Atelier checkout, then build again."
     exit 1
 fi
-# fetch_main: fetch origin main quietly, giving up after ATELIER_FETCH_TIMEOUT seconds. Exit 0 only
-# when the fetch finished and worked.
-fetch_main() {
-    local pid i
-    GIT_TERMINAL_PROMPT=0 git -C "$dir" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 \
-        fetch --quiet origin main >/dev/null 2>&1 &
-    pid=$!
-    for ((i = 0; i < ${ATELIER_FETCH_TIMEOUT:-5} * 10; i++)); do
-        kill -0 "$pid" 2>/dev/null || break
-        sleep 0.1
-    done
-    if kill -0 "$pid" 2>/dev/null; then
-        kill "$pid" 2>/dev/null
-        return 1
-    fi
-    wait "$pid"
-}
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=fetch-lib.sh
+. "$here/fetch-lib.sh"
+fetch_main() { atelier_fetch_main "$dir"; }
 # commits <n>: "1 commit" or "<n> commits".
 commits() { if [ "$1" -eq 1 ]; then echo "1 commit"; else echo "$1 commits"; fi; }
 if [ "${1:-}" = --where ]; then
@@ -118,5 +108,7 @@ fi
 if [ "$ahead" -gt 0 ]; then
     s=s; [ "$ahead" -eq 1 ] && s=
     echo "live-check: the Atelier checkout at $dir is $ahead commit$s ahead of origin/main ($head vs $remote), so /build runs on rules that aren't merged. Carrying on."
+    exit 0
 fi
+bash "$here/kit-check.sh" .
 exit 0

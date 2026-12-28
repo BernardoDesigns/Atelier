@@ -73,7 +73,7 @@ fi
 # The checkout it points at stays on main: every command reads it live, so a
 # branch checked out there changes the rules under a running build (motion-lab
 # finding 2), and is pulled after every merge, since on main is not the same
-# as having the merged fix (finding 4). Development happens in a worktree. Commands print the ref they
+# as having the merged fix (finding 4): guardrails/session-start.sh does it. Development happens in a worktree. Commands print the ref they
 # read (guardrails/live-check.sh --ref).
 ATELIER_LINK="$CLAUDE_DIR/atelier"
 GIT_DIR_ABS="$(cd "$REPO_DIR" 2>/dev/null && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P)"
@@ -93,7 +93,7 @@ else
     if ln -sfn "$REPO_DIR" "$ATELIER_LINK"; then
         echo "Done! ~/.claude/atelier -> $REPO_DIR"
         echo "Keep $REPO_DIR on main: every Atelier command reads it. Develop in a worktree, e.g. git -C $REPO_DIR worktree add ../Atelier-dev"
-        echo "After any Atelier PR merges, pull it: git -C $REPO_DIR pull --ff-only"
+        echo "A new Claude Code session pulls it after a merge, unless a build is open. By hand: git -C $REPO_DIR pull --ff-only"
         BRANCH_NOW="$(git -C "$REPO_DIR" branch --show-current 2>/dev/null)"
         if [ -n "$BRANCH_NOW" ] && [ "$BRANCH_NOW" != main ]; then
             echo "WARNING: $REPO_DIR is on $BRANCH_NOW, not main, so Atelier commands will run that branch's rules. Switch it back to main."
@@ -276,10 +276,11 @@ if ! command -v python3 >/dev/null 2>&1; then
     echo "WARNING: python3 not found. The network guardrail is a python3 script, so it will block every Bash tool call in Claude Code until python3 is installed. Continuing with the install anyway."
 fi
 # --enforce also installs the five build-session hooks (conventions injector,
-# fast gate, lane guard, Stop gate, PR gate). The build-session hooks only act
+# fast gate, lane guard, Stop gate, PR gate) and the session-start hook, which pulls
+# this checkout when no build is open (U115). The build-session hooks only act
 # in a session that opened a build with /build (the marker .atelier/session.json,
 # bound to that session), and the lane guard only acts in a repo that has run
-# guardrails/lane-guard-init.sh. To undo just those five hooks:
+# guardrails/lane-guard-init.sh. To undo just those six hooks:
 #     bash guardrails/install.sh --relax
 if ! bash "$REPO_DIR/guardrails/install.sh" --enforce; then
     SKIPPED="$SKIPPED
@@ -379,6 +380,11 @@ if [ -s "$ATELIER_BACKUP_LOG" ]; then
 elif [ -z "$ATELIER_BACKUP_LOG" ]; then
     echo ""
     echo "Note: no temp file for the backup log, so the pre-run originals are not listed. Each backup path was printed above."
+fi
+# The commit this setup installed. guardrails/session-start.sh compares it with what it pulls, and says
+# when setup.sh has something new to install (U115).
+if [ "$IN_LINKED_WORKTREE" = 0 ]; then
+    git -C "$REPO_DIR" rev-parse HEAD > "$CLAUDE_DIR/atelier-setup" 2>/dev/null || rm -f "$CLAUDE_DIR/atelier-setup"
 fi
 if [ -n "$SKIPPED" ]; then
     echo ""

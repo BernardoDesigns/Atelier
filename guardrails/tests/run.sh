@@ -1,7 +1,7 @@
 #!/bin/bash
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
-#   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
+#   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, session-start, reason-parity,
 #                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, test-proof, cloud-browsers, pr-steps, read-up-to, published-content, wait-check, check-times, release-check)
 #
 # After the hook fixtures it prints one "accepts:" line per hook that refused something: does
@@ -86,6 +86,7 @@ run_lane_init_tests() { run_suite lane-init.sh 0; }
 run_session_tests() { run_suite session-scripts.sh 1; }
 run_loop_gap_tests() { run_suite loop-gaps.sh 1; }
 run_live_check_tests() { run_suite live-check.sh 1; }
+run_session_start_tests() { run_suite session-start.sh 1; }
 run_reason_parity_tests() { run_suite reason-parity.sh 1; }
 run_exec_bit_tests() { run_suite exec-bits.sh 1; }
 run_gate_baseline_tests() { run_suite fast-gate-baseline.sh 1; }
@@ -123,6 +124,7 @@ if [ -z "$only" ] || [ "$only" = contract-check ]; then known=1; run_suite contr
 if [ -z "$only" ] || [ "$only" = host-check ]; then known=1; run_suite host-check.sh 1; fi
 if [ -z "$only" ] || [ "$only" = loop-gaps ]; then known=1; run_loop_gap_tests; fi
 if [ -z "$only" ] || [ "$only" = live-check ]; then known=1; run_live_check_tests; fi
+if [ -z "$only" ] || [ "$only" = session-start ]; then known=1; run_session_start_tests; fi
 if [ -z "$only" ] || [ "$only" = reason-parity ]; then known=1; run_reason_parity_tests; fi
 if [ -z "$only" ] || [ "$only" = exec-bits ]; then known=1; run_exec_bit_tests; fi
 if [ -z "$only" ] || [ "$only" = bash32 ]; then known=1; run_suite bash32.sh 1; fi

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Atelier keeps itself up to date (U115). When a Claude Code session starts, `guardrails/session-start.sh` pulls the installed checkout if it is behind `origin/main`, and says from which version to which. It never pulls while a build is open anywhere on the machine: it names that build, says how to close it, and tries again at the next start. It only ever steps forward on a clean `main`. When what it pulled needs `setup.sh`, it says so at every start until that has run. Run `bash setup.sh` once to turn it on. `guardrails/install.sh --relax` takes it off with the build-session hooks. What it can't see: a `/build` still asking its questions, and work that never opened a build.
+- A project with old copies of Atelier's checks is named (U115), at the start of a session and in the first step of `/build`, with the offer of a refresh pull request. Nothing starts without the owner's yes. `guardrails/kit-check.sh` compares the files themselves, through `templates/ci/install.py --stale`, so a project needs no version written in it. Tried on two real projects: the portfolio, refreshed the same day, gets no word, and Canon is told about 10 files.
+
 ### Fixed
 
 - Render harness, reduced motion: a dialog, menu, list or popover that a click, key or drag opens outside its own section is compared again. Since #147 the content check looked only inside the section of the control, so a dialog in a portal at the end of `body` could stay see-through, sit below the screen or never open under reduced motion, and the check passed. Its content must now be showing in the reduced run too, and a button that says the same as the dialog's title doesn't count for it. `details.openedLayers` names what was compared. A layer that was already open before the trigger is left out. A toast or a tooltip outside the section is still not compared. (issue #148)

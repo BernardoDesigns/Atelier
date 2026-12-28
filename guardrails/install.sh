@@ -28,12 +28,15 @@
 #                fast-gate.sh             PostToolUse Write|Edit
 #                pr-gate.sh               PreToolUse  Bash
 #                dod-gate.sh              Stop
-#   --relax    remove exactly those five hooks, and nothing else. The two
+#              and one that acts when a session starts, build or not: it pulls the Atelier
+#              checkout unless a build is open, and says when a project's checks are old (U115):
+#                session-start.sh         SessionStart startup|resume|clear
+#   --relax    remove exactly those six hooks, and nothing else. The two
 #              hooks above and every permission rule stay.
 #
 # Two wrappers. PreToolUse hooks (conventions injector, lane guard, PR gate) fail
 # CLOSED: a missing or non-executable script exits 2 and blocks the tool call.
-# The Stop hook and the PostToolUse fast gate fail OPEN: a missing script prints
+# The Stop hook, the PostToolUse fast gate and the SessionStart hook fail OPEN: a missing script prints
 # a one-line warning and exits 1 (a non-blocking error), never 2, so a missing
 # file can't trap every session in every repo.
 #
@@ -102,11 +105,12 @@ LANE_HOOK="$G/lane-guard.sh"
 FAST_HOOK="$G/fast-gate.sh"
 DOD_HOOK="$G/dod-gate.sh"
 PR_HOOK="$G/pr-gate.sh"
+START_HOOK="$G/session-start.sh"
 # Matched as substrings of a hook command, from any checkout.
-ENFORCE_PATHS='["/guardrails/conventions-injector.sh","/guardrails/lane-guard.sh","/guardrails/fast-gate.sh","/guardrails/dod-gate.sh","/guardrails/pr-gate.sh"]'
+ENFORCE_PATHS='["/guardrails/conventions-injector.sh","/guardrails/lane-guard.sh","/guardrails/fast-gate.sh","/guardrails/dod-gate.sh","/guardrails/pr-gate.sh","/guardrails/session-start.sh"]'
 
 if [ "$RELAX" -eq 1 ]; then
-    # Removes only the five entries --enforce added. Calls no hook script and
+    # Removes only the six entries --enforce added. Calls no hook script and
     # merges no permission rules.
     if [ ! -s "$SETTINGS" ]; then
         echo "Nothing to relax: $SETTINGS is missing or empty"
@@ -114,7 +118,7 @@ if [ "$RELAX" -eq 1 ]; then
     fi
     if RELAXED=$(jq --argjson paths "$ENFORCE_PATHS" '
             def ours: any(.hooks[]?; (.command // "") as $c | any($paths[]; . as $p | $c | contains($p)));
-            reduce ("PreToolUse", "PostToolUse", "Stop") as $e (.;
+            reduce ("PreToolUse", "PostToolUse", "Stop", "SessionStart") as $e (.;
                 if .hooks[$e] then
                     .hooks[$e] |= map(select(ours | not))
                     | if .hooks[$e] == [] then del(.hooks[$e]) else . end
@@ -162,16 +166,17 @@ if MERGED=$(jq \
     if [ "$ENFORCE" -eq 1 ]; then
         # PreToolUse hooks get the same fail-closed wrapper as the two hooks above.
         # The Stop hook and the fast gate get a fail-open one (warn, exit 1).
-        # Entries for these five scripts (from any checkout) are dropped first,
+        # Entries for these six scripts (from any checkout) are dropped first,
         # then the current ones are added, so re-running upgrades in place
         # without duplicates.
-        chmod +x "$CONV_HOOK" "$LANE_HOOK" "$FAST_HOOK" "$DOD_HOOK" "$PR_HOOK" 2>/dev/null
+        chmod +x "$CONV_HOOK" "$LANE_HOOK" "$FAST_HOOK" "$DOD_HOOK" "$PR_HOOK" "$START_HOOK" 2>/dev/null
         MSG_OPEN="Atelier guardrail script missing, so this check was skipped; restore it or re-run guardrails/install.sh"
         wrap() { echo "[ -x '$1' ] && exec '$1' || { echo '$MSG' >&2; exit 2; }"; }
         wrap_open() { echo "[ -x '$1' ] && exec '$1' || { echo '$MSG_OPEN' >&2; exit 1; }"; }
         if MERGED=$(jq --argjson paths "$ENFORCE_PATHS" \
                 --arg cc "$(wrap "$CONV_HOOK")" --arg lc "$(wrap "$LANE_HOOK")" --arg pc "$(wrap "$PR_HOOK")" \
-                --arg fc "$(wrap_open "$FAST_HOOK")" --arg dc "$(wrap_open "$DOD_HOOK")" '
+                --arg fc "$(wrap_open "$FAST_HOOK")" --arg dc "$(wrap_open "$DOD_HOOK")" \
+                --arg sc "$(wrap_open "$START_HOOK")" '
                 def ours: any(.hooks[]?; (.command // "") as $c | any($paths[]; . as $p | $c | contains($p)));
                 def keep($e): [(.hooks[$e] // [])[] | select(ours | not)];
                 .hooks.PreToolUse = (keep("PreToolUse")
@@ -181,6 +186,8 @@ if MERGED=$(jq \
                 | .hooks.PostToolUse = (keep("PostToolUse")
                     + [{matcher: "Write|Edit", hooks: [{type: "command", command: $fc}]}])
                 | .hooks.Stop = (keep("Stop") + [{hooks: [{type: "command", command: $dc}]}])
+                | .hooks.SessionStart = (keep("SessionStart")
+                    + [{matcher: "startup|resume|clear", hooks: [{type: "command", command: $sc, timeout: 60}]}])
             ' <<<"$MERGED"); then
             LABEL="guardrails and build-session hooks (--enforce)"
             BLABEL="guardrails-enforce"

@@ -45,7 +45,8 @@ Commit, push, open a PR. The PR is the first run. Options: `--branch <name>`
 if the default branch isn't `main`, `--force` to overwrite an existing
 `checks.yml`. After an Atelier update, re-run it with `--keep-checks`: that
 refreshes the PR paperwork, nightly and new-tests files and leaves `checks.yml` alone, with
-whatever you tuned in it. After adding or removing a script, re-run it with
+whatever you tuned in it. You don't have to remember: a new session and `/build` both say when a
+project's copies are old (`guardrails/kit-check.sh`), and `--stale` names the files and writes nothing. After adding or removing a script, re-run it with
 `--force`, which rewrites `checks.yml` too, so put your own changes back.
 
 No checks on the first PR of a brand-new repo? GitHub sometimes misses a PR

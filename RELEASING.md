@@ -2,7 +2,7 @@
 
 Every version gets two write-ups: the technical one in `CHANGELOG.md` and a plain-English one in the README. A release isn't ready until both exist.
 
-**After any Atelier PR merges, release or not:** pull the linked checkout, `git -C ~/LocalDev/Atelier pull --ff-only`. Merged on GitHub isn't installed until then, and every command reads the installed one. Its ref line says `N commits behind origin/main` until you do.
+**After any Atelier PR merges, release or not:** the linked checkout has to be pulled. A new Claude Code session does it, unless a build is open (`guardrails/session-start.sh`, U115). By hand: `git -C ~/LocalDev/Atelier pull --ff-only`. Merged on GitHub isn't installed until then, and every command reads the installed one. Its ref line says `N commits behind origin/main` until you do.
 
 ## Checklist
 
