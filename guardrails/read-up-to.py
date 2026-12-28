@@ -146,7 +146,7 @@ def main(argv):
         print("- " + clean("%s %s: %s%s" % (sha, title, ", ".join(paths[:SHOWN]), more)))
     if waived:
         return 0
-    print("Accepts: a fresh Critic that reads those commits alone (git show <commit> for each), then '%s' with the commit it read and "
+    print("Accepts: a fresh Critic that reads those commits alone (git show -m <commit> for each), then '%s' with the commit it read and "
           "'Last fix:' with what it said. Or the owner's word on the same line: '%s, the rest on the owner's word: \"<their words>\"'" % (FORM, FORM))
     return 1
 
