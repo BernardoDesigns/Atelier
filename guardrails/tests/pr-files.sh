@@ -109,10 +109,14 @@ try "U85: no Finding line is refused" 1 "finding: no 'Finding:' line" "Reversals
 try "U85: nothing about reversals is refused" 1 "reversals: nothing says" "Finding: none, nothing bit here"
 try "U85: a none with no reason is refused" 1 "a none needs its reason" "Finding: none\nReversals: none"
 try "U85: both said goes through" 0 "files: ok" "$OK"
-try "U85: a finding that isn't in the file is refused" 1 "these words aren't in $F" "Finding: $BIT\nReversals: none"
+try "U85: a finding that isn't in the file is refused" 1 "these words aren't in a file in docs/atelier-findings/" "Finding: $BIT\nReversals: none"
 try "U85: a reversal that isn't in the file is refused" 1 "this row isn't under ## Reversals" "Finding: none, nothing bit here\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW"
 put $F "# Atelier findings\n\n## Findings\n\n- 2026-12-24, logic: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW\n\n## Known failures\n"; commit
 try "U85: with both in the file it goes through" 0 "files: ok" "Finding: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW"
+g checkout -q main; start; put docs/atelier-findings/feat-x.md "# Atelier findings: feat/x\n\n## Findings\n\n- 2026-12-28, logic: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW\n"; commit
+try "U116: with both in the branch's own file it goes through, the shared one untouched" 0 "files: ok" "Finding: $BIT\n\n## Reversals\n\n| When | What flipped | Caught at | Cost |\n|---|---|---|---|\n$ROW"
+try "U116: words in no file are still refused" 1 "these words aren't in a file in docs/atelier-findings/" "Finding: nobody wrote this one down anywhere\nReversals: none"
+g checkout -q main; start; put $F "# Atelier findings\n\n## Findings\n\n- 2026-12-24, logic: $BIT\n\n## Known failures\n"; put app/c.ts 'c9\n'; commit
 PHONE='\n## Owed\n\n- A look on a real phone, in Safari\n  and with VoiceOver. Owner: Bernardo, this lane.'
 try "U85: a check a person owes, in no list, is refused" 1 "try-it list: '- A look on a real phone" "$OK\n$PHONE"
 try "U85: a line Claude owes asks for no list" 0 "files: ok" "$OK\n\n## Owed\n\n- A look on a real phone, mock run 2026-12-21: fine. Owner: Claude, this lane."

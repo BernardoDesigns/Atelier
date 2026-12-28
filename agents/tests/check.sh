@@ -694,7 +694,7 @@ build_reports_lines() {
   grep -Fq 'source lines' "$BUILD" && grep -Fq 'total lines' "$BUILD" \
     && grep -Fq "past the SPEC's stop line or the cap" "$BUILD" && grep -Fq 'size rule in `~/.claude/atelier/disciplines/size.md`' "$BUILD"
 }
-SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob).atelier/**'"
+SRC_PATHSPEC="-- . ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)e2e/**' ':(exclude,glob)**/__tests__/**' ':(exclude,glob)**/*.stories.*' ':(exclude,glob)stories/**' ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/fixtures.*' ':(exclude,glob)**/*.css' ':(exclude,glob)**/*.scss' ':(exclude,glob)**/*.sass' ':(exclude,glob)**/*.less' ':(exclude,glob)**/LICENSE*' ':(exclude,glob)**/LICENCE*' ':(exclude,glob)**/OFL*' ':(exclude,glob)**/NOTICE*' ':(exclude,glob)**/COPYING*' ':(exclude,glob)**/vendor/**' ':(exclude,glob)**/third-party/**' ':(exclude,glob)**/third_party/**' ':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob)docs/atelier-findings/**' ':(exclude,glob).atelier/**'"
 builder_source_only() {
   has "$SIZEW" "git diff --shortstat <base>...HEAD $SRC_PATHSPEC" && has "$SIZEW" "git diff --shortstat HEAD $SRC_PATHSPEC" \
     && has "$BUILDER" "source lines" && has "$BUILDER" "total lines"
@@ -729,8 +729,8 @@ source_pathspec_counts_source_only() {
       printf 'a\nb\nc\n' > "$f"
     done
     # Motion-lab finding 8: the SPEC and Atelier's own files in the host never count. The host's other docs do.
-    mkdir -p docs/sketches/edit-bar apps/web .atelier
-    for f in SPEC.md apps/web/SPEC.md docs/sketches/edit-bar/sketch.md docs/sketches/edit-bar/sheet.html docs/direction.md docs/atelier-status.md docs/atelier-status-cms.md docs/atelier-findings.md .atelier/assumptions.md docs/notes.md; do
+    mkdir -p docs/sketches/edit-bar docs/atelier-findings apps/web .atelier
+    for f in SPEC.md apps/web/SPEC.md docs/sketches/edit-bar/sketch.md docs/sketches/edit-bar/sheet.html docs/direction.md docs/atelier-status.md docs/atelier-status-cms.md docs/atelier-findings.md docs/atelier-findings/feat-x.md .atelier/assumptions.md docs/notes.md; do
       printf 'a\nb\nc\n' > "$f"
     done
     git add -A && git commit -q -m feat
@@ -2630,15 +2630,15 @@ check "found: build quotes the findings that touch the work before it opens anyt
   bash -c 'f=$(grep -n "docs/atelier-findings.md" "$0" | head -n 1 | cut -d: -f1); o=$(grep -n "session-open.sh <SPEC path>" "$0" | head -n 1 | cut -d: -f1); [ "$f" -lt "$o" ] \
     && grep -Fq "quote every line that touches this work" "$0" && grep -Fq "docs/atelier-findings.md" "$1" && grep -Fq "findings file you built around, quoted" "$1"' "$BUILD" "$BUILDER"
 check "found: wrap commits the finding before the PR, in every lane, and lanes.md and the PR template ask for it" \
-  bash -c 'f=$(grep -n "git add docs/atelier-findings.md" "$0" | cut -d: -f1); c=$(grep -n "^gh pr create .*pr-body.md$" "$0" | tail -n 1 | cut -d: -f1); [ "$f" -lt "$c" ] \
-    && grep -Fq "Then, in every lane, what was found" "$0" && grep -q "^## What was found$" "$1" && grep -q "^Finding: <" "$2" && [ -r "$3" ]' "$WRAP" "$ROOT/disciplines/lanes.md" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-findings.md"
+  bash -c 'f=$(grep -n "git add <the path it printed>" "$0" | cut -d: -f1); c=$(grep -n "^gh pr create .*pr-body.md$" "$0" | tail -n 1 | cut -d: -f1); [ "$f" -lt "$c" ] \
+    && grep -Fq "Then, in every lane, what was found" "$0" && grep -q "^## What was found$" "$1" && grep -q "^Finding: <" "$2" && [ -r "$3" ]' "$WRAP" "$ROOT/disciplines/lanes.md" "$ROOT/templates/pr.md" "$ROOT/templates/atelier-findings-pr.md"
 check "found: a line from the findings file is never passed off as the user's verdict, and is offered once" \
   bash -c 'grep -Fq "not the user'"'"'s verdict, so it may target \`failures.md\` or a check only" "$0" && grep -Fq "so it is never offered twice" "$0"' "$WRAP"
 # U32: a call that flipped is logged next to the findings. The gate is proven in lanes.sh.
 check "flip: wrap logs what flipped, build never rebuilds the side that lost, and a thread ends its day with the table" \
   bash -c 'h="| When | What flipped | Caught at | Cost |"; grep -Fq "look back over the session for calls that flipped" "$0" && grep -Fq "never build the side that lost without asking" "$1" \
     && grep -Fq "**At the end of a working day**" "$2" && grep -Fq "$h" "$2" && grep -Fqx "$h" "$3" && grep -Fq "$h" "$4" && grep -Fq "Nothing flipped today." "$5"' \
-  "$WRAP" "$BUILD" "$ROOT/disciplines/lanes.md" "$ROOT/templates/atelier-findings.md" "$ROOT/templates/pr.md" "$ROOT/global/CLAUDE.md"
+  "$WRAP" "$BUILD" "$ROOT/disciplines/lanes.md" "$ROOT/templates/atelier-findings-pr.md" "$ROOT/templates/pr.md" "$ROOT/global/CLAUDE.md"
 # N13: a shipped SPEC is history. The stamp itself is proven in guardrails/tests/lanes.sh.
 check "retire: wrap stamps after the PR exists and before the marker closes, on the build's branch" \
   bash -c 'c=$(grep -n "^gh pr create .*pr-body.md$" "$0" | tail -n 1 | cut -d: -f1); s=$(grep -n "spec-status.sh --ship <SPEC path> <PR number>$" "$0" | cut -d: -f1); e=$(grep -n "session-close.sh$" "$0" | tail -n 1 | cut -d: -f1)

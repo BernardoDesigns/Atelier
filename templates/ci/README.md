@@ -151,14 +151,15 @@ matter whether they were edited by hand, by Claude or by a script:
   <time> | after <time> | <how, and how many runs>`, three runs or more (U95).
 - What the PR leaves in the repo's own lists (U82, U83, U85), read by
   `pr-ledgers.py`. A `Finding:` line whose words are in
-  `docs/atelier-findings.md`, or `none` and why. `Reversals: none`, or a table
-  whose rows are in that file. A new line in `docs/atelier-try-it.md` when an
+  the branch's own file in `docs/atelier-findings/` (U116), or `none` and why.
+  `Reversals: none`, or a table whose rows are in that file. Lines already in the
+  shared `docs/atelier-findings.md` still count. A new line in `docs/atelier-try-it.md` when an
   Owed line hands a person a check (`docs/eyeball-list.md` counts too), and that
   line says why it has to be them: a phone, by ear, real time, or `Needs:` and
   what (U100). A line that Claude owes is under `## Owed` in
   `docs/atelier-status.md`, or says `Not filed: <why>` (U105). And a
   failing test that the description explains away is written down once, under
-  `## Known failures`. The second PR that explains it away is refused until it
+  `## Known failures` in `docs/atelier-findings.md`. The second PR that explains it away is refused until it
   is fixed, or the owner's words say to leave it. A sketch first PR also waits
   for any test that is down twice.
 

@@ -115,7 +115,7 @@ pr() {
         git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Project status"
     fi
     if [ -n "${KEPT:-}" ]; then # the findings file, committed unless KEPT_ONLY_ON_DISK
-        mkdir -p "$r/docs"; printf '# Atelier findings\n\n%s\n' "$KEPT" >"$r/docs/atelier-findings.md"
+        mkdir -p "$r/docs"; kf="$r/${KEPT_IN:-docs/atelier-findings.md}"; mkdir -p "$(dirname "$kf")"; printf '# Atelier findings\n\n%s\n' "$KEPT" >"$kf"
         [ -n "${KEPT_ONLY_ON_DISK:-}" ] || { git -C "$r" add docs; git -C "$r" -c user.name=t -c user.email=t@t commit -qm "Findings"; }
     fi
     [ -z "${PREP:-}" ] || "$PREP" "$r" # what a section below adds to the repo
@@ -242,27 +242,35 @@ expect "found: a placeholder is blocked" "$(says "still holds a <placeholder>"; 
 found "Finding: fixed it"
 expect "found: two words are not a finding" "$(says "say what bit"; echo $?)" "exit $code: $err"
 found "Finding: $WORDS"
-expect "found: a finding with no file in the repo is blocked, and the message names the file" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+expect "found: a finding with no file in the repo is blocked, and the message names the file" "$(says "isn't in this branch's findings file"; echo $?)" "exit $code: $err"
 KEPT="- 2026-12-17, quick fix: something else bit here."
 found "Finding: $WORDS"
-expect "found: a file without these words doesn't count" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+expect "found: a file without these words doesn't count" "$(says "isn't in this branch's findings file"; echo $?)" "exit $code: $err"
 KEPT="- 2026-12-17, quick fix: $WORDS"; KEPT_ONLY_ON_DISK=1
 found "Finding: $WORDS"
-expect "found: a line nobody committed doesn't count" "$(says "isn't in docs/atelier-findings.md"; echo $?)" "exit $code: $err"
+expect "found: a line nobody committed doesn't count" "$(says "isn't in this branch's findings file"; echo $?)" "exit $code: $err"
 KEPT_ONLY_ON_DISK=""
 found "Finding: $WORDS"
 expect "found: committed word for word it goes through, and that commit makes nothing stale" "$code" "$err"
 found "Finding: $WORDS"$'\n'"Finding: and a second one that was never kept"
 expect "found: each of two findings is checked" "$(says "a second one that was never kept': it isn't in"; echo $?)" "exit $code: $err"
+KEPT_IN=docs/atelier-findings/feat-x.md
+found "Finding: $WORDS"
+expect "found: a file of the branch's own counts too, and that commit makes nothing stale either (U116)" "$code" "$err"
+KEPT_IN=""
 # 4a-3. a reversal is logged in the body and the file (U32)
 ROW='| 2026-12-16 10:48 | Photo layout: built B, the owner picked A [centred] | preview, before merge | 2 minutes of CSS |'
 flip() { pr quick-fix "Lane: quick fix" "## Reversals" "" "| When | What flipped | Caught at | Cost |" "|---|---|---|---|" "$1"; }
 KEPT=""
 flip "$ROW"
-expect "flip: a row that isn't in the findings file is blocked" "$(says "isn't in docs/atelier-findings.md. Add the row"; echo $?)" "exit $code: $err"
+expect "flip: a row that isn't in the findings file is blocked" "$(says "isn't in this branch's findings file. Add the row"; echo $?)" "exit $code: $err"
 KEPT=$ROW
 flip "$ROW"
 expect "flip: with the same row committed it goes through" "$code" "$err"
+KEPT_IN=docs/atelier-findings/feat-x.md
+flip "$ROW"
+expect "flip: so does the row in a file of the branch's own (U116)" "$code" "$err"
+KEPT_IN=""
 KEPT='| 2026-12-16 10:48 | Photo layout |  | 2 minutes |'
 flip "$KEPT"
 expect "flip: a row with an empty cell is blocked" "$(says "needs four filled cells"; echo $?)" "exit $code: $err"
@@ -420,7 +428,7 @@ opc "$r" --pr 9
 expect "owner: a PR nobody touched for three days holds nothing, and is named" "$([ $code -eq 0 ] && grep -q 'note: .*pull/7.*for 4 days' <<<"$out"; echo $?)" "exit $code: $out"
 { row 9 feat/b; row 7 feat/a 2; } | jq -s . >"$GH/list.json"; opc "$r" --pr 9
 expect "owner: two days is still held" "$([ $code -eq 1 ]; echo $?)" "exit $code: $out"
-printf 'CHANGELOG.md\ndocs/atelier-findings.md\npackage-lock.json\n' | tee "$GH/7.files" >"$GH/9.files"; opc "$r" --pr 9
+printf 'CHANGELOG.md\ndocs/atelier-findings.md\ndocs/atelier-findings/feat-a.md\npackage-lock.json\n' | tee "$GH/7.files" >"$GH/9.files"; opc "$r" --pr 9
 expect "owner: the lists every build adds a line to are free" "$([ $code -eq 0 ]; echo $?)" "exit $code: $out"
 rm "$GH/9.files"; opc "$r" src/Other.tsx
 expect "owner: a PR it couldn't read is named, not passed over" "$([ $code -eq 0 ] && grep -q 'not checked.*pull/9' <<<"$out" && grep -q 'none of the 1 open PRs read' <<<"$out"; echo $?)" "exit $code: $out"

@@ -18,7 +18,7 @@
 # Exit 2: usage, or not a git repo.
 # Needs gh and jq. Reads only, through GitHub's REST API, the one a cloud container can reach.
 
-LEDGERS="CHANGELOG.md docs/atelier-findings.md docs/atelier-status.md docs/atelier-try-it.md docs/eyeball-list.md
+LEDGERS="CHANGELOG.md docs/atelier-findings.md docs/atelier-findings/ docs/atelier-status.md docs/atelier-try-it.md docs/eyeball-list.md
 package-lock.json pnpm-lock.yaml yarn.lock bun.lock bun.lockb"
 DAYS=3
 
@@ -80,8 +80,8 @@ while IFS=$'\t' read -r n branch fork _ sha idle url title; do
     files=$(files_of "$n") || { echo "open-pr-check: not checked, couldn't read the files of $url"; continue; }
     read_n=$((read_n + 1))
     both=$(WANT="$want" FREE="$LEDGERS" awk '
-        BEGIN { k = split(ENVIRON["WANT"], w, "\n"); m = split(ENVIRON["FREE"], f, /[ \n]+/); for (i = 1; i <= m; i++) free[f[i]] = 1 }
-        $0 in free { next }
+        BEGIN { k = split(ENVIRON["WANT"], w, "\n"); m = split(ENVIRON["FREE"], f, /[ \n]+/); }
+        { for (i = 1; i <= m; i++) if ($0 == f[i] || (f[i] ~ /\/$/ && index($0, f[i]) == 1)) next }
         { for (i = 1; i <= k; i++) if (w[i] != "" && ($0 == w[i] || index($0, w[i] "/") == 1)) { print; next } }' <<<"$files" \
         | sort -u | paste -sd' ' -)
     [ -n "$both" ] || continue

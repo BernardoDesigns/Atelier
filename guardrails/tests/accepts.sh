@@ -27,7 +27,7 @@ HOOK_GATES="outside-repo-guard net-host-guard conventions-injector fast-gate lan
 SCRIPT_GATES="floor-check status-check fix-proof sketch-pair never-ran spec-status open-pr-check run-tests promise-check
 sketch-check direction-check tend-note-check session-open session-close parse-kill-lines
 parse-verdict spec_gate check_transcript pr-paperwork pr-steps pr-files host-check contract-check gap-test
-test-proof new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check published-content read-up-to"
+test-proof new-tests cloud-browsers pr-ledgers pr-check wait-check check-times release-check published-content read-up-to findings-file merge-order"
 
 # refuse <gate> <case> <command...>: the command has to exit non-zero; its words are recorded.
 refuse() {
@@ -115,6 +115,8 @@ printf '# SPEC: next\nReplaces: gone.md\n\n## Task\n' >SPEC-next.md
 refuse spec-status ship-replaces-missing bash "$G/spec-status.sh" --ship SPEC-next.md 12
 
 refuse open-pr-check no-paths bash "$G/open-pr-check.sh"
+refuse merge-order no-number bash "$G/merge-order.sh"
+refuse findings-file on-main env -C "$(mktemp -d "$tmp/ff.XXXX")" bash -c 'git init -q -b main . && exec bash "$0"' "$G/findings-file.sh"
 refuse never-ran no-commit bash "$G/never-ran.sh" owner/repo
 refuse never-ran branch-name bash "$G/never-ran.sh" owner/repo main
 (cd "$tmp/bare" && refuse open-pr-check not-a-repo bash "$G/open-pr-check.sh" some/path)

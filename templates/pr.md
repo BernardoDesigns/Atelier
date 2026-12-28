@@ -24,7 +24,7 @@ The Lane line says which lane the build ran in: quick fix, logic, sketch first, 
 sketch first, heavy. The gate checks it against the build's marker.
 
 The Finding line is what this build ran into and what to do instead, or: none, and why. The
-same words have to be in the host's docs/atelier-findings.md, committed, or the gate blocks.
+same words have to be in the branch's own file in the host's docs/atelier-findings/, committed, or the gate blocks.
 
 A PR that says it makes something faster carries one more line, or the host's check refuses it (U95).
 Each time is the middle one of three runs or more:
@@ -83,7 +83,7 @@ Reversals: none
 
 ## Reversals
 
-<One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in docs/atelier-findings.md. The form is in disciplines/lanes.md. Delete this section when nothing flipped, and the Reversals: none line when something did.>
+<One table row per call that flipped, under the header | When | What flipped | Caught at | Cost |, the same rows as in the branch's file in docs/atelier-findings/. The form is in disciplines/lanes.md. Delete this section when nothing flipped, and the Reversals: none line when something did.>
 
 ## Critique
 

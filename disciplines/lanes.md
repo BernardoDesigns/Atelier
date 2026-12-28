@@ -1,6 +1,6 @@
 # Lanes
 
-A build's lane says how much ceremony the work gets. Whoever runs the build command settles the lane first, with the user, and the PR says which one it was.
+A build's lane says how much ceremony the work gets. Settle it first, with the user.
 
 Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/atelier/disciplines/tracks.md` (U64).
 
@@ -13,7 +13,7 @@ Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/at
 | Sketch first | Anything new that a person will look at | `sketch-first` | `Lane: sketch first` |
 | Sketch first, on its heavy setting | The same, when the piece carries risk | `sketch-first-heavy` | `Lane: sketch first, heavy` |
 
-- Name the lane you would take and why, in one line, and wait for the answer. If the user's message already names a lane, take it and don't ask. With nobody to ask, take `sketch-first-heavy` when there is a SPEC, and stop when there is none.
+- Name the lane you would take and why, in one line, and wait. If the user's message already names a lane, take it and don't ask. With nobody to ask, take `sketch-first-heavy` with a SPEC, else stop.
 - A quick fix never chooses a new behaviour. If the fix needs one chosen (what happens on a second click, where the panel opens), ship the fix without it and put that choice to the user as a pick of its own.
 - Sketch first goes heavy when the user asks for it, when the sketch was a playable one or a promoted Sketch (`Kind: promoted`, `tracks.md`), or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
 
@@ -83,7 +83,7 @@ After the fix, render the same plan again if it was a shot, and run `fix-proof.s
 
 ## The floor
 
-Every lane stands on the same floor, quick fixes included. No build is called ready until it holds.
+Every lane stands on the same floor, quick fixes included.
 
 **Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests CI gates a merge on) and the production-mode build. If you can't find one, ask. With no answer and no reason, don't start.
 
@@ -92,7 +92,7 @@ Every lane stands on the same floor, quick fixes included. No build is called re
 `~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
 `~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
 
-Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. On exit 1, fix what it names. Report the build as ready only after `floor: ok`.
+Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. On exit 1, fix what it names. Only `floor: ok` is ready.
 
 ```
 ## Floor
@@ -110,33 +110,32 @@ Run the e2e against the production build where the host can. If it needs a serve
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did.
 - A commit after a recorded run makes it stale, so run it again.
-- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` got no machine from GitHub, so nothing was tested. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. The same tests passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
+- **A small merge waits for a long build (U117).** Before you ask for a merge, and again before you merge, run `~/.claude/atelier/guardrails/merge-order.sh <PR number>`. A `WARNING` goes above the question, and your pick is the bigger PR first. The owner decides.
 
 ## The carry
 
-Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR.
-
-Say it before you start: which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
+Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say before you start which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
-Every lane leaves what it learned, quick fixes included. The PR body carries a line under its lane:
+Every lane, quick fixes included, puts what it learned under its lane in the PR body:
 
-`Finding: a fixed bar hides the focused field on a phone. Instead: scroll the field into view when it takes focus.`
+`Finding: a fixed bar hides the focused field on a phone. Instead: scroll it into view on focus.`
 
-- Write what bit and what to do instead, for somebody who wasn't there. A bug's cause is a finding. "Fixed the bar" is not.
-- With nothing to report: `Finding: none, <reason>`, three words or more. Never make one up.
-- **The same words go in `docs/atelier-findings.md` in the host repo**, in the same PR, as `- <yyyy-mm-dd>, <lane>: <the words>`. Start the file from `~/.claude/atelier/templates/atelier-findings.md`. Commit it by name. The PR gate blocks a finding that isn't in the committed file, and the commit leaves the recorded tests good.
-- **The next build reads the file before it starts**, and names the lines that touch its work.
-- Delete a line in the PR that makes its trap impossible.
-- The one owner rule below doesn't cover this file or the status files. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit reads this file and carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that lists the findings nobody marked and asks the owner which to keep (U59). So the host never writes an Owed line that asks the owner to take a lesson to Atelier: the status check refuses one.
+- Say what bit and what to do instead, for somebody who wasn't there. A bug's cause is one. "Fixed the bar" is not.
+- With none: `Finding: none, <reason>`, three words or more. Never make one up.
+- **The same words go in this branch's own file (U116)** as `- <yyyy-mm-dd>, <lane>: <the words>`. `~/.claude/atelier/guardrails/findings-file.sh` prints its path. Two PRs adding to one file clash. Start it from `~/.claude/atelier/templates/atelier-findings-pr.md` and commit it by name. The PR gate blocks a finding that isn't committed, and the commit leaves the recorded tests good.
+- **The next build reads them all before it starts**, `docs/atelier-findings.md` and `docs/atelier-findings/`, and names the lines that touch its work.
+- Delete a line once its trap is impossible.
+- The one owner rule below skips these and the status files. On a conflict, keep both sides.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit reads these files and carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that lists the findings nobody marked and asks the owner which to keep (U59). So no Owed line asks the owner to take a lesson to Atelier: the status check refuses one.
 
-**A test that fails now and then, or that you can't make pass (U82, U83),** goes there once, under `## Known failures`: `- <test file> <its name> | <yyyy-mm-dd> #<PR>`. The second time, add the date, and fixing it comes before the next feature. A rerun until green is no fix. Only the owner lets one stand: `| left: "<their words>"`.
+**A test that fails now and then, or that you can't make pass (U82, U83),** goes once in `docs/atelier-findings.md`, under `## Known failures`: `- <test file> <its name> | <yyyy-mm-dd> #<PR>`. The second time, add the date, and fixing it comes before the next feature. A rerun until green is no fix. Only the owner lets one stand: `| left: "<their words>"`.
 
 ## What flipped
 
-When a call that was made gets reversed (a pick, a layout, a rule, a scope), log it as one row:
+When a call gets reversed (a pick, a layout, a rule, a scope), log one row:
 
 ```
 ## Reversals
@@ -146,10 +145,9 @@ When a call that was made gets reversed (a pick, a layout, a rule, a scope), log
 | 2026-12-16 10:48 | Photo layout: built B, the owner picked A, centred | preview, before merge | 2 minutes of CSS |
 ```
 
-- **What flipped** names both sides. **Caught at** says where (sketch, build, preview, review), before or after the merge. **Cost** is time or rework, and `none` is an answer.
-- A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet. Your own flipped recommendation is.
-- With none, the body says `Reversals: none`.
-- The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match.
+- **What flipped** names both sides. **Caught at** says where (sketch, build, preview, review), before or after the merge. **Cost** is time or rework, or `none`.
+- A bug isn't a reversal. Neither is a pick between options nobody had built or promised. Your own flipped recommendation is.
+- The row, or `Reversals: none`, goes in the PR body, and the row, word for word, under `## Reversals` in the branch's findings file. The PR gate checks the two match.
 - **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or the line `Nothing flipped today.`
 
 ## What is owed
@@ -205,7 +203,7 @@ Before the marker opens, list the files the work will touch (from the SPEC, or b
 
 `~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
 
-A folder counts as every file in it. Exit 1: an open PR already touches one. The first open PR owns that file until it merges. Stop, show the user what it printed, and offer to take the ask there. Build here only if they say so. Say which PRs weren't checked. Run it again on the files that really changed before you report.
+A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build here only if they say so. Say which PRs weren't checked. Run it again on the files that really changed before you report.
 
 A host's own rule about who may edit what names the setup it was written for, and ends with it (U86).
 

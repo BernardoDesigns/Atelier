@@ -7,12 +7,13 @@
 Wrap-up notes kept by habit went quiet: no Canon PR from 121 to 152 left a finding. So they are files in
 the host's repo, and this reads them on every PR, whoever opened it:
 
-  docs/atelier-findings.md   ## Findings, ## Reversals and ## Known failures
+  docs/atelier-findings/     a file per pull request, with ## Findings and ## Reversals (U116)
+  docs/atelier-findings.md   the older findings and reversals, which still count, and ## Known failures
   docs/atelier-try-it.md     what a person has to try by hand (docs/eyeball-list.md counts too)
   docs/atelier-status*.md    ## Owed, what Claude still has to do
 
-1. "Finding:" is in the body. It says "none, <reason>", or its words are in the findings file.
-2. "Reversals: none" is in the body, or a ## Reversals table whose rows are in the findings file.
+1. "Finding:" is in the body. It says "none, <reason>", or its words are in a findings file.
+2. "Reversals: none" is in the body, or a ## Reversals table whose rows are in a findings file.
 3. An Owed line that hands a person a check (a real phone, by ear, Safari, by hand) comes with a new
    line in the try-it list.
 4. A failing test explained away ("fails only in this container") is written down once, under
@@ -38,6 +39,7 @@ import subprocess
 import sys
 
 FINDINGS = "docs/atelier-findings.md"
+OWN = "docs/atelier-findings/"  # one file per branch, named by findings-file.sh, so two PRs never clash
 TRY_IT = ["docs/atelier-try-it.md", "docs/eyeball-list.md"]
 TEST_FILE = re.compile(r"[\w@./()\[\]-]*\.(?:test|spec|e2e|cy)\.[cm]?[jt]sx?\b|[\w./-]*(?:test_\w+|\w+_test)\.(?:py|go|rb)\b")
 FAILED = re.compile(r"\bfail(?:s|ed|ing|ures?)?\b", re.I)
@@ -118,11 +120,14 @@ def known(text):
 def check(body, base):
     problems = []
     here, there = (re.sub(r"<!--.*?(?:-->|\Z)", "", git("show", "%s:%s" % (c, FINDINGS)), flags=re.S) for c in ("HEAD", base))
+    # -z: a name with an accent comes as it is, not quoted
+    kept_in = [here] + [re.sub(r"<!--.*?(?:-->|\Z)", "", git("show", "HEAD:" + name), flags=re.S)
+                        for name in git("ls-tree", "-r", "-z", "--name-only", "HEAD", OWN).split("\0") if name.endswith(".md")]
 
     said = re.findall(r"^(?:- )?Findings?:[ \t]*(.*?)[ \t]*$", body, re.M)
     if not said:
         problems.append("finding: no 'Finding:' line. Add what this PR ran into and what to do instead, with the same "
-                        "words in %s, or: Finding: none, <why, three words or more>" % FINDINGS)
+                        "words in %s<this branch>.md, or: Finding: none, <why, three words or more>" % OWN)
     for line in said:
         none = re.match(r"none\b[,.:]?\s*(.*)", line, re.I)
         if re.search(r"<[^>]+>", line):
@@ -131,17 +136,17 @@ def check(body, base):
             problems.append("finding: a none needs its reason, in three words or more")
         elif not none and words(line) < 3:
             problems.append("finding: '%s' doesn't say what bit and what to do instead" % line)
-        elif not none and line not in here:
-            problems.append("finding: these words aren't in %s, where the next build would read them: %s" % (FINDINGS, line[:90]))
+        elif not none and not any(line in text for text in kept_in):
+            problems.append("finding: these words aren't in a file in %s, where the next build would read them: %s" % (OWN, line[:90]))
 
     flipped = rows(section(body, "Reversals"))
     if not flipped and not re.search(r"^(?:- )?Reversals?: none\b", body, re.M | re.I):
         problems.append("reversals: nothing says whether this PR undoes an earlier pick. Add: Reversals: none, or a "
-                        "'## Reversals' table with its row, and the same row under ## Reversals in %s" % FINDINGS)
-    kept = rows(section(here, "Reversals"))
+                        "'## Reversals' table with its row, and the same row under ## Reversals in %s<this branch>.md" % OWN)
+    kept = [row.strip() for text in kept_in for row in rows(section(text, "Reversals"))]
     for row in flipped:
-        if row.strip() not in [k.strip() for k in kept]:
-            problems.append("reversals: this row isn't under ## Reversals in %s: %s" % (FINDINGS, row[:110]))
+        if row.strip() not in kept:
+            problems.append("reversals: this row isn't under ## Reversals in a file in %s: %s" % (OWN, row[:110]))
 
     owed = []
     for line in items(section(body, "Owed")):
@@ -251,7 +256,7 @@ def main(argv):
         print("ledger: " + p)
     if problems:
         print("Accepts: a line 'Finding: <what bit. Instead: what to do>' or 'Finding: none, <why>', a line 'Reversals: none' or "
-              "a table under '## Reversals', a new line in %s for each check a person owes, saying why it is theirs, each debt of Claude's under '## Owed' in "
+              "a table under '## Reversals', both also in this branch's own file in docs/atelier-findings/, a new line in %s for each check a person owes, saying why it is theirs, each debt of Claude's under '## Owed' in "
               "docs/atelier-status.md, a line "
               "'Speed: <what> | before <time> | after <time> | <how, and how many runs>' for a claim that something got faster, and a failing test that is fixed, or "
               "written down once under '## Known failures' in %s." % (TRY_IT[0], FINDINGS))
