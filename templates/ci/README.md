@@ -268,9 +268,10 @@ in any of its ways:
 It writes `published-content.yml` and its script. A pull request that changes,
 adds or deletes a file on the list goes red, and the log shows the words before
 and after. An entry that ends in `/` is a folder, and `*` stands for anything in
-a file's name. An entry that matches no file is an error, because it protects
-nothing. Leave the tests' own samples out with `except`. The list is read
-from the base branch, so a pull request can't shorten it first.
+a file's name. When a pull request writes the list, an entry that matches no
+file is an error, because it protects nothing. Leave the tests' own samples out
+with `except`. The list is read from the base branch, so a pull request can't
+shorten it first.
 
 When the owner asked for content to move, the description says so, with the
 question that named the files:
