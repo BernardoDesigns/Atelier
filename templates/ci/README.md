@@ -114,7 +114,13 @@ when one of four things is missing:
   `Gap test: <n> gaps, <n> answered`. A log of guesses that ran is in the body
   too (U76): `Assumptions: <n> logged`, then `- A1: <the choice>` for each, or
   `Assumptions: <n> logged, listed in #<PR>` in a stack. When the Critic ran, a
-  `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104)
+  `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104), and
+  `Critic read up to: <commit>` names the version it read (U113). Code committed
+  after that is refused, with the commits nobody read. Docs and the base branch
+  merged in don't count, but a change made and then taken back does. The owner can let
+  the rest through: `Critic read up to: <commit>, the rest on the owner's word:
+  "<their words>"`. By hand, with the work committed:
+  `python3 .github/atelier/read-up-to.py <file with the description> origin/main`
 - a `## Owed` section where every line ends `Owner: <who>, <lane> lane.`, or
   that holds the one line `none`
 - a `## Floor` section with its six lines, each saying what was done, or
@@ -135,7 +141,7 @@ matter whether they were edited by hand, by Claude or by a script:
   each rule too (U80), so a yes to something else opens nothing. A repo with no
   such file has no locks here.
 - A quick fix that changes a locked file says `Steps run: Critic` and has its
-  `Last fix:` line (U107). Refreshing this kit's own copies isn't counted.
+  `Last fix:` and `Critic read up to:` lines (U107, U113). Refreshing this kit's own copies isn't counted.
 - A new folder under `docs/sketches/` names the real components it is drawn
   from, with where each came from, or says `none, everything is new`. Older
   sketches are left alone.
@@ -155,7 +161,7 @@ matter whether they were edited by hand, by Claude or by a script:
   is fixed, or the owner's words say to leave it. A sketch first PR also waits
   for any test that is down twice.
 
-Both scripts run as the base branch has them, so a PR can't rewrite the check
+The scripts run as the base branch has them, so a PR can't rewrite the check
 that reads it. A new version counts from the PR after the one that brings it.
 
 It can't stop a PR that edits `paperwork.yml` itself, though that shows as a
@@ -168,12 +174,12 @@ Ask before the PR opens (U91), with the work committed and `main` fetched:
 bash .github/atelier/pr-check.sh <file with the description>
 ```
 
-It runs the same two scripts on your draft, so the first run on GitHub is
+It runs the same scripts on your draft, so the first run on GitHub is
 green. It reads this branch's copy of them, not the base's.
 
-The installer copies seven scripts into `.github/atelier/`:
+The installer copies eight scripts into `.github/atelier/`:
 `pr-paperwork.sh`, `paperwork-lib.sh`, `pr-files.sh`, `pr-ledgers.py`,
-`pr-check.sh`, `lane-lib.sh` and `sketch-check.py`, straight from Atelier's
+`pr-check.sh`, `lane-lib.sh`, `read-up-to.py` and `sketch-check.py`, straight from Atelier's
 `guardrails/`. They are the same readers the PR gate and the sketch round use, so the two can't
 disagree about what an Owed line or a Floor line is. Don't edit the copies.
 Re-run the installer with `--keep-checks` to refresh them.
@@ -247,9 +253,10 @@ part alone: `install.py --tests-only`, which also brings the nightly hunt and
 the two warnings below. It brings one check on the description too, `pr
 steps` (U98), because a host's own check never asks for the gap test and the
 Critic. `pr-steps.yml` reads the lane in the host's words, such as `Lane: site
-and cms, logic`, and asks for the steps lines above. A host with the kit's
+and cms, logic`, and asks for the steps lines above, the version the Critic read included. A host with the kit's
 `paperwork.yml` doesn't get it. Ask before the PR opens:
-`bash .github/atelier/pr-steps.sh <file with the description>`.
+`bash .github/atelier/pr-steps.sh <file with the description>` and
+`python3 .github/atelier/read-up-to.py <file with the description> origin/main`.
 
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.

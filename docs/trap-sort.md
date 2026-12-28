@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87, and F149 to F159 from the portfolio's and Canon's audits of Dec 28 (U102). F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87, and F149 to F159 from the portfolio's and Canon's audits of Dec 28 (U102), as were F160 and F161 later that day. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 65 |
-| judgment | 65 |
+| script | 70 |
+| judgment | 82 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.
@@ -174,6 +174,8 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F157 Progress steps that claim work | judgment | Whether the words match the work is a reading of both |  |
 | F158 A test that reads leftover folders | judgment | Which folders a scan should skip depends on the test |  |
 | F159 A log check tripped by the machine itself | judgment | Whose address a line holds is known only to the test |  |
+| F160 A preview that publishes to the live site | judgment | Where a publish lands depends on the host's CMS. A test in the build can prove it |  |
+| F161 A helper that outlives its field | judgment | A script can't tell a stale element from a live one by reading. A browser test can |  |
 
 ## What this does not say
 

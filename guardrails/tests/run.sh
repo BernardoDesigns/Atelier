@@ -2,7 +2,7 @@
 # Guardrail test runner.
 #   bash guardrails/tests/run.sh              every hook, then the extra suites
 #   bash guardrails/tests/run.sh <hook-name>  one fixtures dir (or: installer, lane-init, session-scripts, lanes, loop-gaps, live-check, reason-parity,
-#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, test-proof, cloud-browsers, pr-steps, published-content, wait-check, check-times, release-check)
+#                                             exec-bits, bash32, fast-gate-baseline, fast-gate-real, accepts, new-tests, test-proof, cloud-browsers, pr-steps, read-up-to, published-content, wait-check, check-times, release-check)
 #
 # After the hook fixtures it prints one "accepts:" line per hook that refused something: does
 # every refusal say what it would accept (accepts-lib.sh)? accepts.sh asks the same of the gates
@@ -115,6 +115,7 @@ if [ -z "$only" ] || [ "$only" = release-check ]; then known=1; run_suite releas
 if [ -z "$only" ] || [ "$only" = check-times ]; then known=1; run_suite check-times.sh 1; fi
 if [ -z "$only" ] || [ "$only" = cloud-browsers ]; then known=1; run_suite cloud-browsers.sh 1; fi
 if [ -z "$only" ] || [ "$only" = pr-steps ]; then known=1; run_suite pr-steps.sh 1; fi
+if [ -z "$only" ] || [ "$only" = read-up-to ]; then known=1; run_suite read-up-to.sh 1; fi
 if [ -z "$only" ] || [ "$only" = published-content ]; then known=1; run_suite published-content.sh 1; fi
 if [ -z "$only" ] || [ "$only" = pr-files ]; then known=1; run_suite pr-files.sh 1; fi
 if [ -z "$only" ] || [ "$only" = promise-check ]; then known=1; run_suite promise-check.sh 1; fi

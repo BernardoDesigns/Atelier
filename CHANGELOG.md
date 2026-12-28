@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The last fix names the version that was read (U113). A PR whose Critic ran says `Critic read up to: <commit>`, and `guardrails/read-up-to.py` refuses it when the code changed after that, naming the commits and files. Main merged in cleanly doesn't count, nor do docs, the changelog and `.github/atelier/`. Every other commit does, so a change made and then taken back needs a read too, and so does main's work thrown away in a merge, or a merge of three branches at once. The owner can let the rest through, in words on the same line, and it is still listed. It runs on GitHub in both CI kits, and before the push by hand or through `pr-check.sh`. A host gets it when its kit is refreshed, and in a host that has a kit already the refresh itself isn't held.
+- An ask that might replace an older rule is asked about before the build (U114), with both readings and what the owner would see change. In `disciplines/asks.md`, and a line in the gap test.
+- Two traps from portfolio PRs 314 and 316: a preview that publishes to the live site (F160), and a helper that outlives its field (F161).
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The commit the Critic read, checked against the branch (U113) | The `Last fix:` line alone, which says a Critic read it and not which version | Portfolio PR 314 replayed with the first commit as the read one: the plain line passes, the new check goes red and names the two commits no Critic had seen, the lint fix after them and the page put back at the end. A made-up PR that only merged main in stays green. One real PR, so it says nothing about how often this happens: wins | a second per PR, one line in the body, and a fresh read when code lands late |
+| Asking whether a new ask ends an old rule (U114) | The gap test as it was | The Dec 27 ask about the edit dot, with the Dec 25 rule in the files, given once to each: both raised the question first and gave both readings. The set can't show an ask that never reaches a gap test, which is what the paragraph in `asks.md` is for: ties | nothing more to read: both files are shorter than before |
+
 ## [2.17.0] - 2026-12-28
 
 A build never touches what the owner published. In a project with a CMS, a pull request that would change a published page or photo is stopped, and the log shows the words before and after. It comes from the portfolio's pull request 314, which carried an old copy of a page and would have undone two publishes with every check green. Beside it goes the one thing already waiting on main: a new test that says something is refused, gone or not repeated is tried on a broken copy of the code.

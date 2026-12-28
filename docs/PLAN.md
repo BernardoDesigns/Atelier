@@ -228,7 +228,7 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 
 ## P5. A build never changes published content
 
-**Status:** added 2026-12-28 on the owner's word ("yes add that to the plan, I dont want a build to the portfolio itself to ever mess with it's content"). Built the same day on their card pick, "Build it now". Not released, and not in the portfolio yet.
+**Status:** added 2026-12-28 on the owner's word ("yes add that to the plan, I dont want a build to the portfolio itself to ever mess with it's content"). Built the same day on their card pick, "Build it now". Released in 2.17.0, and a required check in the portfolio since that morning (portfolio PR 315).
 
 **Why.** In a host with a CMS, the owner's published words and the code share one repo and one branch. Portfolio pull request 314 sat on top of a publish made 19 minutes earlier, and its one commit put back the page's title, client and role from the version before it. The likely cause is an old copy of the file carried along with the code. Git saw no conflict, because the commit reads as a deliberate edit. The description didn't mention it, all its checks were green, and its Critic line didn't name it. The words were test text this time. Real copy would have gone the same way.
 

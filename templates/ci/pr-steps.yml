@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 2 # the PR merged into its base, and that base to take the check from
+          fetch-depth: 0 # the PR merged into its base, that base to take the check from, and every commit between (U113)
       # The script runs as the base branch has it, so a PR can't change the check that reads it.
       # The first PR that brings it has no base copy, so its own is used.
       - name: Take the check from the base branch
@@ -48,3 +48,11 @@ jobs:
         run: |
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
           bash "$RUNNER_TEMP/base/.github/atelier/pr-steps.sh" "$RUNNER_TEMP/pr-body.md"
+      - name: The Critic read the code as it is now
+        if: ${{ !cancelled() }}
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          if [ -f "$RUNNER_TEMP/base/.github/atelier/read-up-to.py" ]; then python3 -I -B "$RUNNER_TEMP/base/.github/atelier/read-up-to.py" "$RUNNER_TEMP/pr-body.md"
+          else echo "The base branch doesn't have this check yet. It starts with the next PR."; fi

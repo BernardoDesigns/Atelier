@@ -15,7 +15,7 @@
 # quick fix in a locked folder (pr-files.sh asks there, in a host with the whole kit).
 # Tests: bash guardrails/tests/pr-steps.sh.
 
-ACCEPTS="Accepts: a line 'Lane:' that names a quick fix, logic, sketch first, or sketch first, heavy. In every lane but a quick fix: 'Steps run: <steps>' and 'Steps not run: <steps>. Why: <three words or more>' that name each of the lane's steps once between them, with the gap test and the Critic run unless a line 'Nothing built: <three words or more>' or 'Skipped on the owner's word: \"<their words>\"' says otherwise, 'Gap test: <n> gaps, <n> answered', 'Last fix: read by a fresh Critic, <what it said>' or 'Last fix: none, <three words or more>', and 'Assumptions: <n> logged' with one line '- A1: <the choice>' each. Edit the PR description and the check runs again."
+ACCEPTS="Accepts: a line 'Lane:' that names a quick fix, logic, sketch first, or sketch first, heavy. In every lane but a quick fix: 'Steps run: <steps>' and 'Steps not run: <steps>. Why: <three words or more>' that name each of the lane's steps once between them, with the gap test and the Critic run unless a line 'Nothing built: <three words or more>' or 'Skipped on the owner's word: \"<their words>\"' says otherwise, 'Gap test: <n> gaps, <n> answered', 'Last fix: read by a fresh Critic, <what it said>' or 'Last fix: none, <three words or more>', 'Critic read up to: <commit>' (read-up-to.py reads that one), and 'Assumptions: <n> logged' with one line '- A1: <the choice>' each. Edit the PR description and the check runs again."
 f=${1:-}
 [ -n "$f" ] && [ -r "$f" ] || { printf '%s\n' "pr-steps: no file with the PR body at '$f'." "Accepts: pr-steps.sh <a file that holds the PR body>." >&2; exit 2; }
 # shellcheck source=paperwork-lib.sh
