@@ -86,6 +86,10 @@ long=$(printf 'word %.0s' $(seq 80))
 start; put site.json "{\"line\":\"$long\"}\n"; commit; g checkout -q -f main; g merge -q pr
 start; put site.json "{\"line\":\"${long}and a new end\"}\n"; commit
 try "a change at the end of a long paragraph shows" 1 'word and a new end"'
+start; put site.json "{\"line\":[\"${long}and a third end\",\"one more\"]}\n"; commit; g checkout -q -f main; g merge -q pr
+start; put site.json "{\"line\":[\"${long}and a fourth end\",\"and more\",\"one more\"]}\n"; commit
+try "and with a paragraph put in right after it" 1 'and a third end" -> ...'
+says "the new one is shown as new" 'put in: line[]: "and more"'
 start; put site.json '{"b":"B","a":"A"}\n'; commit; g checkout -q -f main; g merge -q pr
 start; put site.json '{"a":"A","b":"B"}\n'; commit; try "names in another order aren't lost words" 1 "written out differently"
 hushed "and nothing is taken out" "taken out"
@@ -103,7 +107,7 @@ hushed "and what came after it hasn't changed" 'two'
 start; put "content/a b\"c.md" 'x\n'; commit; try "a file with an odd name is still seen" 1 'content/a b"c.md: added'
 start; put site.json '{"a":1,"b":1,"c":1,"d":1,"e":1,"f":1,"g":1,"h":1,"i":1}\n'; commit; try "a long list is cut, and says so" 1 "and 2 more"
 
-start; put $LIST '{"published":["nothing/"]}\n'; put "$PAGE" "$OLD"; commit
+start; put $LIST '{"published":["app/"]}\n'; put "$PAGE" "$OLD"; commit
 try "a PR can't drop a folder from the list and edit it" 1 "$PAGE: changed"
 says "and the list itself is refused" "$LIST: changed"
 start; g rm -q $LIST; commit; try "nor delete the list" 1 "$LIST: deleted"
@@ -129,13 +133,27 @@ g checkout -q -f main; put "$PAGE" "${NEW/custom cms/designer}"; commit; g check
 try "a stale copy is refused" 1 "$PAGE: changed"
 g checkout -q main -- "$PAGE"; commit; try "put back as the refusal says, it passes" 0 "published content: ok"
 
+g checkout -q -f main; keep=$(cat "$R/$LIST")
 for odd in content ./content/ /content/ contnet/; do
-    g checkout -q -f main; put $LIST "{\"published\":[\"site.json\",\"$odd\"]}\n"; commit; start; put app/a.ts "$odd\n"; commit
+    start; put $LIST "{\"published\":[\"site.json\",\"$odd\"]}\n"; commit
     try "an entry that protects nothing is an error, never an ok ($odd)" 2 "'$odd' in $LIST matches no file"
 done
+# The owner deletes the last photo from the CMS: an ordinary day, and no reason to stop every build.
+g checkout -q -f main; g rm -q -r public/media; commit
+start; put app/a.ts 'a7\n'; commit; try "a folder the owner emptied stops nobody" 0 "published content: ok"
+put public/media/b.png 'b'; commit; try "and is still theirs" 1 "public/media/b.png: added"
+start; put $LIST '{"published":["content/"]}\n'; commit
+try "the owner's yes changes the list" 0 "published content: ok" "$(LINE $LIST "May I take public/media/ out of $LIST?")"
+g checkout -q -f main; put $LIST 'not json\n'; commit; start; put app/a.ts 'a8\n'; commit
+try "a list nobody can read is an error, never an ok" 2 "can't be read on the base"
+put $LIST "$keep"; put public/media/c.png 'c'; commit
+try "and the PR that mends it needs the owner" 1 "$LIST: changed"
+try "and passes with their yes" 0 "published content: ok" "$(LINE "$LIST, public/media/" "May I mend $LIST and put a photo in public/media/?")"
+g checkout -q -f main; g merge -q pr
+start; if (cd "$R/content" && printf x >"$(printf 'b\377d.json')") 2>/dev/null; then commit; try "a name that isn't UTF-8 is still seen" 1 "1 published file,"; else ok "a name that isn't UTF-8 is still seen (this disk takes none)"; fi
 g checkout -q -f main; put 'app/[slug]/copy.json' '{"a":1}\n'; put $LIST '{"published":["app/[slug]/copy.json"]}\n'; commit
 start; put 'app/[slug]/copy.json' '{"a":2}\n'; commit; try "brackets in a path are only brackets" 1 "copy.json: changed"
-g checkout -q -f main; put $LIST '{"published":[]}\n'; commit; start; put app/a.ts 'a6\n'; commit
+start; put $LIST '{"published":[]}\n'; commit
 try "a list that names nothing is an error, never an ok" 2 "can't be read"
 
 echo "published-content: $pass passed, $fail failed"

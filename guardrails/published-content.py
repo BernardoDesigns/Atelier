@@ -74,24 +74,34 @@ def start(base):
     return out.stdout.decode().strip()
 
 
-def listed(base):
-    """The host's list as the base has it. The PR that brings the list has no base copy, so its own is read."""
-    ref = base if blob(base, LIST) is not None else "HEAD"
+def read_list(ref):
+    """The list as a commit has it: None when it isn't there, False when it can't be read."""
     raw = blob(ref, LIST)
     if raw is None:
         return None
     try:
         data = json.loads(raw)
         published, but = data["published"], data.get("except", [])
-        if not published or not all(isinstance(x, list) and all(isinstance(e, str) and e.strip() for e in x) for x in (published, but)):
-            raise ValueError
+        if published and all(isinstance(x, list) and all(isinstance(e, str) and e.strip() for e in x) for x in (published, but)):
+            return published, but
     except (ValueError, KeyError, TypeError, AttributeError):
-        raise Stop("%s can't be read." % LIST, '{"published": ["content/"], "except": ["content/samples/"]} in it, with at least one published entry.')
-    paths = git("ls-tree", "-r", "-z", "--name-only", ref).stdout.decode("utf-8", "replace").split("\0")
-    for entry in published:  # "content" and "./content/" match nothing, and an entry like that protects nothing
-        if not any(under(path, entry) for path in paths):
-            raise Stop("'%s' in %s matches no file, so it protects nothing." % (entry, LIST), "a path from the repo's root that is there. A folder ends in /, and nothing starts with / or ./.")
-    return published, but
+        pass
+    return False
+
+
+def listed(base):
+    """The host's list as the base has it. The PR that brings the list, or mends one nobody could read, is read by its own."""
+    old, new = read_list(base), read_list("HEAD")
+    if blob("HEAD", LIST) not in (None, blob(base, LIST)):  # this PR writes the list, so it has to hold
+        if new is False:
+            raise Stop("%s can't be read." % LIST, '{"published": ["content/"], "except": ["content/samples/"]} in it, with at least one published entry.')
+        paths = git("ls-tree", "-r", "-z", "--name-only", "HEAD").stdout.decode("utf-8", "surrogateescape").split("\0")
+        for entry in new[0]:  # "content" and "./content/" match nothing, and an entry like that protects nothing
+            if not any(under(path, entry) for path in paths):
+                raise Stop("'%s' in %s matches no file, so it protects nothing." % (entry, LIST), "a path from the repo's root that is there. A folder ends in /, and nothing starts with / or ./.")
+    if old is False and not new:
+        raise Stop("%s can't be read on the base." % LIST, "a change that writes it again, with the owner's yes that names it.")
+    return old or new
 
 
 def under(path, entry):
@@ -128,19 +138,35 @@ def turned(old, new):
     return "%s -> %s" % (short(old, start), short(new, start))
 
 
+def uneven(gone, come, say):
+    """Parts taken out and put in, where a long one that only changed late is shown as changed."""
+    lines, come = [], list(come)
+    for where, x in gone:
+        twin = next((c for c in come if c[0] == where and len(os.path.commonprefix([clean(x), clean(c[1])])) > WIDTH - 40), None)
+        if twin:
+            come.remove(twin)
+        lines.append(say(where) + turned(x, twin[1]) if twin else "taken out: " + say(where) + short(x))
+    return lines + ["put in: " + say(where) + short(y) for where, y in come]
+
+
+def matched(a, b):
+    # The patient reading is slow on thousands of lines, and those get the quick one.
+    return difflib.SequenceMatcher(None, a, b, autojunk=max(len(a), len(b)) > 4000).get_opcodes()
+
+
 def differences(old, new):
     """What changed between two versions of a file, one line each, as a reader would say it."""
     try:
         a, b = [[] if x is None else leaves(json.loads(x)) for x in (old, new)]
         lines = []
-        for kind, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        for kind, i, j, k, m in matched(a, b):
             gone, come = a[i:j], b[k:m]
             if kind == "equal":
                 continue
             if [w for w, _ in gone] == [w for w, _ in come]:
                 lines += ["%s: %s" % (short(w), turned(x, y)) for (w, x), (_, y) in zip(gone, come) if x != y]
             else:
-                lines += ["taken out: %s: %s" % (short(w), short(x)) for w, x in gone] + ["put in: %s: %s" % (short(w), short(y)) for w, y in come]
+                lines += uneven(gone, come, lambda where: short(where) + ": ")
         return lines or ["the same words, written out differently"]
     except (ValueError, RecursionError):
         pass
@@ -149,11 +175,11 @@ def differences(old, new):
     except UnicodeDecodeError:
         return ["%s bytes -> %s bytes" % tuple("no" if x is None else len(x) for x in (old, new))]
     lines = []
-    for kind, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+    for kind, i, j, k, m in matched(a, b):
         if kind == "replace" and j - i == m - k:
             lines += ["line %d: %s" % (i + n + 1, turned(x, y)) for n, (x, y) in enumerate(zip(a[i:j], b[k:m]))]
         elif kind != "equal":
-            lines += ["taken out: " + short(x) for x in a[i:j]] + ["put in: " + short(y) for y in b[k:m]]
+            lines += uneven([("", x) for x in a[i:j]], [("", y) for y in b[k:m]], lambda where: "")
     return lines or ["only its line ends"]
 
 
@@ -196,14 +222,14 @@ def main(argv):
     out = git("diff", "--no-renames", "--name-status", "-z", base, "HEAD")
     if out.returncode:
         raise Stop("git couldn't compare HEAD with '%s'." % base, "the same command once 'git diff %s HEAD' works here." % base)
-    parts = out.stdout.decode("utf-8", "replace").split("\0")
+    parts = out.stdout.decode("utf-8", "surrogateescape").split("\0")
     refused = []
     for kind, path in zip(parts[::2], parts[1::2]):
         ours = path == LIST and blob(base, LIST) is not None
         if not ours and not (any(under(path, e) for e in published) and not any(under(path, e) for e in but)):
             continue
-        now = [blob(ref, path) for ref in [base] + argv[1:2] if ref]
-        if blob("HEAD", path) in now:  # only its mode changed, or it was put back as the named branch has it now
+        head = blob("HEAD", path)
+        if (head is not None or kind == "D") and head in [blob(ref, path) for ref in [base] + argv[1:2] if ref]:  # only its mode changed, or it was put back as the named branch has it now
             continue
         why = allowed(path, body)
         if why:
@@ -214,7 +240,7 @@ def main(argv):
     print("This change touches %d published file%s, and a build never changes published content:" % (len(refused), "" if len(refused) == 1 else "s"))
     for kind, path, why in refused:
         print("- %s: %s, and %s" % (short(path), {"A": "added", "D": "deleted"}.get(kind[:1], "changed"), why))
-        lines = differences(blob(base, path), blob("HEAD", path))
+        lines = differences(blob(base, path), head)
         for line in lines[:SHOWN]:
             print("    " + line)
         if len(lines) > SHOWN:
