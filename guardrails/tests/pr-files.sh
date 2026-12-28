@@ -121,6 +121,24 @@ try "U85: a decision a person owes is no check" 0 "files: ok" "$OK\n\n## Owed\n\
 put docs/eyeball-list.md '# Try it\n\n- Open /ask in Safari on a phone\n'; commit
 try "U85: with a new line in the list it goes through, the portfolio's name for it too" 0 "files: ok" "$OK\n$PHONE"
 
+CL='\n\n## Owed\n\n- A clause with three versions\n  lists only two on its page. Owner: Claude, this lane.'; ST=docs/atelier-status.md
+stat() { put $ST "# Atelier status\n\n## Next\n\nThe next ticket.\n\n## Owed\n\n$1\n\n## Decisions\n\n$2\n\n## Splits\n"; commit; }
+start; put app/c.ts 'c12\n'; commit
+try "U105: a debt of Claude's with no status file is refused" 1 "owed: Claude owes '- A clause with three versions" "$OK$CL"
+stat '- Another debt. Owner: Claude, this lane.' '- A clause with three versions lists only two on its page.'
+try "U105: said under another heading isn't filed" 1 "owed: Claude owes" "$OK$CL"
+stat '- A clause with three versions lists only\n  two on its page. Owner: Builder, this lane.'
+try "U105: filed, whoever of ours it names and wherever it wraps, it goes through" 0 "files: ok" "$OK$CL"
+try "U105: not filed, with a reason, goes through" 0 "files: ok" "$OK\n\n## Owed\n\n- The next two pages. Not filed: their own PRs are open today. Owner: the next build, this lane."
+try "U105: not filed with no reason is refused" 1 "owed: Claude owes" "$OK\n\n## Owed\n\n- The next two pages. Not filed: later. Owner: Builder, this lane."
+try "U105: a ticket's debt isn't asked" 0 "files: ok" "$OK\n\n## Owed\n\n- The next two pages. Owner: ticket S4, this lane."
+g checkout -q main; put docs/atelier-try-it.md '# Try it\n\n- Old line, no reason\n'; commit
+start; put docs/atelier-try-it.md '# Try it\n\n- Old line, no reason\n- Open the menu and look\n'; commit
+try "U100: a new line that Claude could run is refused" 1 "doesn't say why it has to be the owner" "$OK"
+put docs/atelier-try-it.md '# Try it\n\n- Open the menu and look. Needs: their eyes on the new color\n- Tap the plus on your iPhone\n\n## Done\n\n- [x] Old line, no reason, 2026-12-28\n'; commit
+try "U100: with the reason it goes through, and a ticked line isn't asked" 0 "files: ok" "$OK"
+g checkout -q main; g rm -q docs/atelier-try-it.md; commit
+
 T='lib/__tests__/actions.test.ts'; EXC="\n\n## Floor\n\n- Could not test: \`$T\` read-only folder fails only in this container, it runs as root"
 start; put app/c.ts 'c10\n'; commit
 try "U83: a failure explained away and not written down is refused" 1 "$T fails and $F has no line for it" "$OK$EXC"

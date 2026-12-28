@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Does a PR leave what it owes in the repo's own lists? (U82, U83, U85, U95)
+"""Does a PR leave what it owes in the repo's own lists? (U82, U83, U85, U95, U100, U105)
 
     python3 -I -B pr-ledgers.py <file with the PR body> <base commit>     run from the host repo's root
     python3 -I -B pr-ledgers.py --twice <findings file>    the tests written down twice and not left, a line each
@@ -9,6 +9,7 @@ the host's repo, and this reads them on every PR, whoever opened it:
 
   docs/atelier-findings.md   ## Findings, ## Reversals and ## Known failures
   docs/atelier-try-it.md     what a person has to try by hand (docs/eyeball-list.md counts too)
+  docs/atelier-status*.md    ## Owed, what Claude still has to do
 
 1. "Finding:" is in the body. It says "none, <reason>", or its words are in the findings file.
 2. "Reversals: none" is in the body, or a ## Reversals table whose rows are in the findings file.
@@ -22,6 +23,10 @@ the host's repo, and this reads them on every PR, whoever opened it:
 6. A PR that says it makes something faster shows it (U95), the middle of three runs or more each:
      Speed: <what> | before <time> | after <time> | <how it was measured, and how many runs>
    or "Speed: none, <why>" when the words were about something else.
+7. An Owed line that Claude, the Builder or a build owes is under ## Owed in a status file, word for word,
+   or says "Not filed: <why>" before its Owner (U105). One with a mock run logged is done, and isn't asked.
+8. A new line in the try-it list says why it has to be the owner: a phone, by ear, real time, or
+   "Needs: <their eyes on what, or which account of theirs>" (U100). Claude runs the rest.
 
 Prints "ledgers: ok", or one "ledger: <problem>" line each, and exits 1. Exit 2: it can't tell.
 What it can't see: a reversal the body calls none, a flaky test nobody wrote down, and a failure
@@ -45,6 +50,11 @@ HAND = re.compile(r"\breal (?:phone|iPhone|iPad|device)\b|(?<!\btried )\bby (?:e
 # "cms" and "site" are lanes, and a thread is Claude: a person is written as a name, or as the owner.
 A_PERSON = re.compile(r"^(?:[A-Z]|the owner\b)")
 NOT_A_PERSON = re.compile(r"^(?:claude|the (?!owner\b)|builder|critic|a |an |ticket|nobody|none)|build|\bthread\b|\blane\b", re.I)
+CLAUDE = re.compile(r"^(?:claude|(?:the |a |this |next |fresh )*(?:builder|build))\b", re.I)
+MOCK = re.compile(r"\bmock run \d{4}-\d{2}-\d{2}\b", re.I)
+NOT_FILED = re.compile(r"\bNot filed:\s*(.+?)\s*$", re.I)
+THEIRS = re.compile(r"\b(?:phone|iphone|ipad|tablet|real device|by ear|listen|hear|voiceover|nvda|screen reader|real time|midnight)s?\b", re.I)
+NEEDS = re.compile(r"\bNeeds:\s*(.+)$", re.I)
 FASTER = re.compile(r"\b(?:make|making|made|is|are|now|run|get|build|load|finish|start)(?:s|es)?\b[^.|\n]{0,60}\b(?:faster|quicker)\b"
                     r"|\b\d+(?:%| ?x| times) (?:faster|quicker)\b|\bspe(?:ed|d)(?:s|ing)? up\b|\bspeedup\b"
                     r"|\b(?:saves?|cuts?|takes?) (?:about )?[\d.]+ (?:s|sec|seconds?|min|minutes?) off\b", re.I)
@@ -89,6 +99,10 @@ def words(text):
 
 def same(a, b):
     return a == b or a.endswith("/" + b) or b.endswith("/" + a)
+
+
+def plain(text):
+    return re.sub(r"[\s`*]+", " ", re.sub(r"^\s*[-*+]\s+", "", text)).strip(" .").lower()
 
 
 def known(text):
@@ -140,6 +154,25 @@ def check(body, base):
         if not added:
             problems += ["try-it list: '%s' hands a person a check, and this PR adds no line to %s. Add it there, worded so "
                          "they can do it without reading the PR" % (line[:90], TRY_IT[0]) for line in owed]
+
+    filed = {plain(x.split("Owner:")[0]) for name in git("ls-files", "docs/atelier-status*.md").splitlines()
+             for x in items(section(re.sub(r"<!--.*?(?:-->|\Z)", "", git("show", "HEAD:" + name), flags=re.S), "Owed"))}
+    for line in items(section(body, "Owed")):
+        what, _, who = line.rpartition("Owner:")
+        why = NOT_FILED.search(what.strip().rstrip("."))
+        if not CLAUDE.search(who.strip()) or MOCK.search(what) or plain(what) in filed:
+            continue
+        if not why or words(why.group(1)) < 3 or "<" in why.group(1):
+            problems.append("owed: Claude owes '%s', and no status file has it, so nobody will pick it up. Add the line word for "
+                            "word under ## Owed in docs/atelier-status.md, or end it with: Not filed: <why>. %s" % (line[:90], "Owner:" + who))
+
+    here_now, was = ({plain(x): x for name in TRY_IT for x in items(git("show", "%s:%s" % (c, name))) if re.match(r"[-*] ", x)} for c in ("HEAD", base))
+    if was:  # a list that is new here is somebody's old notes moved in
+        for key, line in here_now.items():
+            needs = NEEDS.search(line)
+            if key not in was and not THEIRS.search(line) and not re.match(r"[-*] \[[xX]\]", line) and (not needs or words(needs.group(1)) < 2):
+                problems.append("try-it list: '%s' doesn't say why it has to be the owner. Name the phone, the ear or the real time it "
+                                "takes, or end it with: Needs: <their eyes on what, or which account>. Anything else Claude runs" % line[:90])
 
     speeds = re.findall(r"^(?:- )?Speed:[ \t]*(.*?)[ \t]*$", body, re.M)
     claim = next((x for x in items(re.sub(r"```.*?```|`[^`\n]*`|^(?:- )?Speed:.*$", "", body, flags=re.S | re.M)) if FASTER.search(x)), None)
@@ -218,7 +251,8 @@ def main(argv):
         print("ledger: " + p)
     if problems:
         print("Accepts: a line 'Finding: <what bit. Instead: what to do>' or 'Finding: none, <why>', a line 'Reversals: none' or "
-              "a table under '## Reversals', a new line in %s for each check a person owes, a line "
+              "a table under '## Reversals', a new line in %s for each check a person owes, saying why it is theirs, each debt of Claude's under '## Owed' in "
+              "docs/atelier-status.md, a line "
               "'Speed: <what> | before <time> | after <time> | <how, and how many runs>' for a claim that something got faster, and a failing test that is fixed, or "
               "written down once under '## Known failures' in %s." % (TRY_IT[0], FINDINGS))
         return 1

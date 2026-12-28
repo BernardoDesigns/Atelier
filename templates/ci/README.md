@@ -146,7 +146,10 @@ matter whether they were edited by hand, by Claude or by a script:
   `pr-ledgers.py`. A `Finding:` line whose words are in
   `docs/atelier-findings.md`, or `none` and why. `Reversals: none`, or a table
   whose rows are in that file. A new line in `docs/atelier-try-it.md` when an
-  Owed line hands a person a check (`docs/eyeball-list.md` counts too). And a
+  Owed line hands a person a check (`docs/eyeball-list.md` counts too), and that
+  line says why it has to be them: a phone, by ear, real time, or `Needs:` and
+  what (U100). A line that Claude owes is under `## Owed` in
+  `docs/atelier-status.md`, or says `Not filed: <why>` (U105). And a
   failing test that the description explains away is written down once, under
   `## Known failures`. The second PR that explains it away is refused until it
   is fixed, or the owner's words say to leave it. A sketch first PR also waits
@@ -214,12 +217,20 @@ the host's own file. The installer never writes it:
 ```json
 {"suites": [
   {"config": "playwright.config.ts", "before": "npm run build-storybook", "args": "--project=chromium"},
-  {"config": "playwright.hosted.config.ts", "before": "npm run build", "env": {"DEMO_MODE": "readonly"}}
+  {"config": "playwright.hosted.config.ts", "before": "npm run build && if [ -n \"$GITHUB_ACTIONS\" ]; then chmod -R a-w app data; fi", "env": {"DEMO_MODE": "readonly"}}
 ]}
 ```
 
 Only `config` is needed. With this file, a suite it doesn't list isn't run, and
 its files are named as left out.
+
+**Copy the whole setup, not only the build** (U110). When a workflow already
+runs the suite, read every step it has before the tests, and put each one here.
+Canon's hosted suite checks that the app can't write to its own folder. Its
+merge check made the folder read-only first, this file didn't, and the suite
+failed on every run of its first two nights. The second line above shows such a
+step, on GitHub only, so nobody's own copy gets locked. The installer names the
+workflows to read. Then run the check once by hand and see it pass.
 
 What it can't see: a test the PR doesn't change, even when the PR's code or a
 helper file makes it shaky. A test that fails one time in five is caught about

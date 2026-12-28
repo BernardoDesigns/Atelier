@@ -99,6 +99,18 @@ class Refuse(Exception):
     pass
 
 
+def suite_workflows(root):
+    """The host's own workflows that run a browser suite: what a new check has to copy its setup from (U110)."""
+    ours = {os.path.basename(x) for x in (OUT, NEW_TESTS, SHAKY_TESTS, TIMES)} | {os.path.basename(d) for _, d in PAPERWORK + NIGHTLY + STEPS}
+    folder, found = os.path.join(root, ".github", "workflows"), []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith((".yml", ".yaml")) and name not in ours:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                if "playwright" in f.read().lower():
+                    found.append(name)
+    return found
+
+
 def package_manager(root, pkg):
     found = [f for f in LOCKFILES if os.path.exists(os.path.join(root, f))]
     if not found:
@@ -377,6 +389,11 @@ def main(argv):
             f.write(body)
     browser_line = ("New browser tests: wrote %s" % ", ".join([NEW_TESTS, SHAKY_TESTS] + [d for _, d in BROWSER_SCRIPTS]) if fresh
                     else "New browser tests: nothing written, @playwright/test isn't a dependency here")
+    if fresh:
+        also = suite_workflows(args.root)
+        if also:
+            browser_line += ("\nSetup: %s already run%s a browser suite here. Read what they do before the tests, and give .github/new-tests.json "
+                             "all of it: every step, setting and folder, not only the build (U110)" % (", ".join(also), "s" if len(also) == 1 else ""))
     browser_line += "\nTime limits: wrote %s, %s" % (TIMES, TIMES_SCRIPT[1])
     if args.tests_only:
         if steps:
