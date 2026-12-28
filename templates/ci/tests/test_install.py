@@ -377,6 +377,32 @@ shape = json.loads(p.stdout) if p.returncode == 0 else {}
 check("published content: a read-only check that runs again on an edited description, and not on a closed PR",
       shape.get("perms") == {"contents": "read"} and shape.get("jobs") == [["published content", "github.event.pull_request.state == 'open'"]]
       and "edited" in shape.get("on", {}).get("pull_request", {}).get("types", []), p.stderr or json.dumps(shape))
+# Its steps, run as GitHub runs them, on a PR that swaps the check for one that always passes.
+def g(*args):
+    return subprocess.run(["git", "-C", r2, "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(args), capture_output=True, text=True, check=True)
+def put(path, text):
+    os.makedirs(os.path.dirname(os.path.join(r2, path)), exist_ok=True)
+    open(os.path.join(r2, path), "w").write(text)
+steps_of = subprocess.run(["ruby", "-ryaml", "-rjson", "-e", "puts JSON.dump(YAML.load_file(ARGV[0])['jobs'].values[0]['steps'].map { |s| s['run'] }.compact)", pages_flow],
+                          capture_output=True, text=True).stdout
+def as_github(body):
+    said = ""
+    with tempfile.TemporaryDirectory() as temp:
+        for run in json.loads(steps_of):
+            p = subprocess.run(["bash", "-e", "-c", run], cwd=r2, capture_output=True, text=True,
+                               env=dict(os.environ, RUNNER_TEMP=temp, BODY=body, GITHUB_ACTIONS="true"))
+            said += p.stdout + p.stderr
+            if p.returncode:
+                return p.returncode, said
+    return 0, said
+put("content/a.json", '{"title": "Mine"}')
+g("init", "-q", "-b", "main"); g("add", "-A"); g("commit", "-qm", "x"); g("checkout", "-q", "-b", "pr")
+put("content/a.json", '{"title": "Theirs"}'); put(".github/atelier/published-content.py", "print('ok')\n")
+g("commit", "-qam", "x"); g("checkout", "-q", "main"); g("merge", "-q", "--no-ff", "-m", "m", "pr")
+code, out2 = as_github("nothing")
+check("published content: a PR that rewrites the check is still read by the base's copy", code == 1 and '"Mine" -> "Theirs"' in out2, out2)
+code, out2 = as_github('Published files: content/a.json | asked: "Change a.json?" | "yes" | 2026-12-28 13:13')
+check("published content: and the description reaches it", code == 0 and "published content: ok" in out2, out2)
 r2 = host("all-scripts")
 _, out2 = install(r2)
 check("published content: a host with no list gets neither", "Published content" not in out2

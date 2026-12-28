@@ -62,7 +62,7 @@ refuse pr-files no-base bash "$G/pr-files.sh" floor.md nowhere
     && mkdir -p .claude auth && echo '{"protected":[]}' >.claude/lane-rules.json && c && echo x >auth/a && c \
     && refuse pr-files locked bash "$G/pr-files.sh" "$repo/floor.md")
 (cd "$tmp" && git init -q pages && cd pages && c() { git add -A; git -c user.name=t -c user.email=t@example.com commit -qm x; } \
-    && mkdir -p .github content && echo '{"published":["content/"]}' >.github/published-content.json && c && echo x >content/a && c \
+    && mkdir -p .github content && echo '{"published":["content/"]}' >.github/published-content.json && echo w >content/a && c && echo x >content/a && c \
     && refuse published-content a-page python3 -I -B "$G/published-content.py" - HEAD^)
 refuse published-content no-file python3 -I -B "$G/published-content.py" nosuch.md
 refuse published-content no-base python3 -I -B "$G/published-content.py" - nowhere

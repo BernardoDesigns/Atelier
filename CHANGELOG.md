@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-28
+
+A build never touches what the owner published. In a project with a CMS, a pull request that would change a published page or photo is stopped, and the log shows the words before and after. It comes from the portfolio's pull request 314, which carried an old copy of a page and would have undone two publishes with every check green. Beside it goes the one thing already waiting on main: a new test that says something is refused, gone or not repeated is tried on a broken copy of the code.
+
+Model change: none
+
+Still owed: neither new check has stopped a new pull request yet. The lock was read back over the portfolio's history, and the planted break over 132 old tests. A lock only shows red until the owner makes it a required check in that project's GitHub settings. From 2.16.0, unchanged: no SPEC has answered the five money questions (U108), nobody has used the launch page (U106), nothing checks U99 and U101, and F154 waits for a real trackpad. From 2.15.0 and before: no real SPEC has a words list (U94), Rand has drawn no logo under the new rule (U96), and walking the house (U72), a model per piece (U74) and the Sketch track have never been seen in a real build.
+
 ### Rivals
 
 | Mechanism | Plain version | Result | Cost |
@@ -1209,6 +1217,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.17.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.17.0
 [2.16.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.16.0
 [2.15.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.15.0
 [2.14.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.14.0

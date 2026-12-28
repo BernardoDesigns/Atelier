@@ -2,6 +2,7 @@
 # Tests for published-content.py (U112): a build never changes what the owner publishes from the CMS.
 # Prints PASS/FAIL lines for run.sh. Runs in a mktemp repo, no network.
 
+unset GITHUB_ACTIONS   # only on GitHub may the base be left out, so each case sets its own
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d); trap 'rm -rf "$ROOT"' EXIT
 R="$ROOT/repo"; B="$ROOT/body.md"
@@ -70,15 +71,29 @@ try "two pages, one yes: the other is still refused" 1 "humble.json: changed" "$
 hushed "and only the other" "atelier.json: changed"
 try "a folder the question names covers both" 0 "published content: ok" "$(LINE content/case-studies/ "May I add a field to every study in content/case-studies/?")"
 try "a folder the question doesn't name covers none" 1 "doesn't name 'content/case-studies/'" "$(LINE content/case-studies/ "May I add a field to every study?")"
+try "the word content doesn't name the folder content/" 1 "doesn't name 'content/'" "$(LINE content/ "Shall I build the content check?")"
+try "content/ with its slash does" 0 "published content: ok" "$(LINE content/ "May I move everything in content/?")"
+try "a file inside it is not the folder" 1 "doesn't name 'content/'" "$(LINE content/ "May I change content/site.json?")"
 try "no body yet: the same check before the push" 1 "2 published files"
 out=$(cd "$R" && python3 -I -B "$G/published-content.py" - main 2>&1); code=$?
-if [ "$code" -eq 1 ]; then ok "- stands for no description"; else no "- stands for no description"; fi
+if [ "$code" -eq 1 ] && grep -Fq "2 published files" <<<"$out"; then ok "- stands for no description"; else no "- stands for no description"; fi
 
 start; g rm -q "$PAGE"; commit; try "a deleted page is refused" 1 "$PAGE: deleted"
-start; put content/case-studies/new.json '{}\n'; commit; try "an added page is refused" 1 "new.json: added"
+says "and shows the words that would go" 'taken out: root.title: "Agentic Design studio"'
+start; put content/case-studies/new.json '{"title":"Brand new"}\n'; commit; try "an added page is refused" 1 "new.json: added"
+says "and shows its words" 'put in: title: "Brand new"'
+long=$(printf 'word %.0s' $(seq 80))
+start; put site.json "{\"line\":\"$long\"}\n"; commit; g checkout -q -f main; g merge -q pr
+start; put site.json "{\"line\":\"${long}and a new end\"}\n"; commit
+try "a change at the end of a long paragraph shows" 1 'word and a new end"'
+start; put site.json '{"b":"B","a":"A"}\n'; commit; g checkout -q -f main; g merge -q pr
+start; put site.json '{"a":"A","b":"B"}\n'; commit; try "names in another order aren't lost words" 1 "written out differently"
+hushed "and nothing is taken out" "taken out"
+start; chmod +x "$R/site.json"; commit; try "a change of mode changes no words" 0 "published content: ok"
+g checkout -q -f main; put site.json '{"line":"Hello"}\n'; commit
 start; g mv "$PAGE" content/fixtures/atelier.json; commit; try "a page moved out to a folder that is let through is refused" 1 "$PAGE: deleted"
 start; put public/media/a.png 'a\0377bc'; commit; try "a photo is refused, with its size" 1 "3 bytes -> 4 bytes"
-start; put site.json '{"line":"Hello",}\n'; commit; try "a page that no longer reads as JSON shows its lines" 1 'now: {"line":"Hello",}'
+start; put site.json '{"line":"Hello",}\n'; commit; try "a page that no longer reads as JSON shows its lines" 1 'line 1:'
 start; put site.json '{ "line": "Hello" }\n'; commit; try "the same words written out differently says that" 1 "written out differently"
 start; put site.json '{"line":"##[group]\\n::error::x"}\n'; commit; try "words that GitHub reads as orders are defused" 1 "# #[group]"
 start; put content/case-studies/humble.json '{"title":"Humble","doc":[{"t":"one"},{"t":""},{"t":"two"}]}\n'; commit; g checkout -q -f main; g merge -q pr
@@ -98,12 +113,28 @@ start; put app/a.ts 'a4\n'; commit
 g checkout -q -f main; put site.json '{"line":"Hello again"}\n'; commit; g checkout -q -f pr
 try "a publish made while the build ran isn't the build's" 0 "published content: ok"
 g checkout -q -f -B merged main; g merge -q --no-ff -m merge pr
+BASE="" try "a merge commit off GitHub isn't trusted to say where the PR starts" 2 "Accepts:"
+export GITHUB_ACTIONS=true
 BASE="" try "on GitHub's merge commit it reads the same" 0 "published content: ok"
 start; put "$PAGE" "$OLD"; commit; g checkout -q -f -B merged main; g merge -q --no-ff -m merge pr
 BASE="" try "and refuses the same" 1 "$PAGE: changed"
 start; put app/a.ts 'a5\n'; commit
-BASE="" try "with no merge commit and no base it can't tell" 2 "Accepts:"
+BASE="" try "even there, with no merge commit and no base it can't tell" 2 "Accepts:"
 BASE=nowhere try "nor with a base that isn't there" 2 "can't find the base"
+unset GITHUB_ACTIONS
+
+# The owner publishes after the branch split, and the build puts its stale copy back as main has it now.
+start; put "$PAGE" "$OLD"; commit
+g checkout -q -f main; put "$PAGE" "${NEW/custom cms/designer}"; commit; g checkout -q -f pr
+try "a stale copy is refused" 1 "$PAGE: changed"
+g checkout -q main -- "$PAGE"; commit; try "put back as the refusal says, it passes" 0 "published content: ok"
+
+for odd in content ./content/ /content/ contnet/; do
+    g checkout -q -f main; put $LIST "{\"published\":[\"site.json\",\"$odd\"]}\n"; commit; start; put app/a.ts "$odd\n"; commit
+    try "an entry that protects nothing is an error, never an ok ($odd)" 2 "'$odd' in $LIST matches no file"
+done
+g checkout -q -f main; put 'app/[slug]/copy.json' '{"a":1}\n'; put $LIST '{"published":["app/[slug]/copy.json"]}\n'; commit
+start; put 'app/[slug]/copy.json' '{"a":2}\n'; commit; try "brackets in a path are only brackets" 1 "copy.json: changed"
 g checkout -q -f main; put $LIST '{"published":[]}\n'; commit; start; put app/a.ts 'a6\n'; commit
 try "a list that names nothing is an error, never an ok" 2 "can't be read"
 

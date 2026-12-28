@@ -16,10 +16,11 @@ itself is refused like the files on it. A host with no such file is asked nothin
 
 The one way through is the owner's yes, for content that has to move, with the question it answered:
   Published files: <file or folder/, ...> | asked: "<the question, naming each>" | "<the owner's words>" | <yyyy-mm-dd hh:mm>
-The question names a file by its path or its file name, and a folder by its path.
+The question names a file by its path or its file name, and a folder by its path, last slash included.
 
-<base> can be left out on a merge commit, where it is HEAD^1: GitHub checks out a PR merged into its
-base. Anywhere else name the base branch, such as origin/main, and commit first.
+<base> can be left out on GitHub, which checks out a PR merged into its base: there it is HEAD^1.
+Anywhere else name the base branch, such as origin/main, and commit first. A file that reads as that
+branch has it now is no change, even when the branch moved on after yours split from it.
 Exit 0: "published content: ok". Exit 1: the files and their words. Exit 2: it can't tell, which is
 never an ok. Reads only. The CI kit copies it into a host that has the list (templates/ci/install.py).
 
@@ -28,8 +29,8 @@ and the owner really said the quoted words, and what changed inside a picture.
 Tests: bash guardrails/tests/published-content.sh.
 """
 import difflib
-import fnmatch
 import json
+import os
 import re
 import subprocess
 import sys
@@ -60,8 +61,9 @@ def blob(ref, path):
 
 def start(base):
     if not base:
-        if git("rev-parse", "-q", "--verify", "HEAD^2^{commit}").returncode:
-            raise Stop("HEAD is not a merge commit here, so it can't tell where this PR starts.",
+        # Off GitHub a merge commit may be main merged into the branch, where HEAD^1 is the branch itself.
+        if os.environ.get("GITHUB_ACTIONS") != "true" or git("rev-parse", "-q", "--verify", "HEAD^2^{commit}").returncode:
+            raise Stop("this isn't GitHub's merge of the PR, so it can't tell where the PR starts.",
                        "a checkout of the merged PR with its base in it (fetch-depth: 2 on GitHub), or the base branch as the second word, such as origin/main.")
         return "HEAD^1"
     if git("rev-parse", "-q", "--verify", base + "^{commit}").returncode:
@@ -74,9 +76,8 @@ def start(base):
 
 def listed(base):
     """The host's list as the base has it. The PR that brings the list has no base copy, so its own is read."""
-    raw = blob(base, LIST)
-    if raw is None:
-        raw = blob("HEAD", LIST)
+    ref = base if blob(base, LIST) is not None else "HEAD"
+    raw = blob(ref, LIST)
     if raw is None:
         return None
     try:
@@ -86,17 +87,23 @@ def listed(base):
             raise ValueError
     except (ValueError, KeyError, TypeError, AttributeError):
         raise Stop("%s can't be read." % LIST, '{"published": ["content/"], "except": ["content/samples/"]} in it, with at least one published entry.')
+    paths = git("ls-tree", "-r", "-z", "--name-only", ref).stdout.decode("utf-8", "replace").split("\0")
+    for entry in published:  # "content" and "./content/" match nothing, and an entry like that protects nothing
+        if not any(under(path, entry) for path in paths):
+            raise Stop("'%s' in %s matches no file, so it protects nothing." % (entry, LIST), "a path from the repo's root that is there. A folder ends in /, and nothing starts with / or ./.")
     return published, but
 
 
 def under(path, entry):
-    return path.startswith(entry) if entry.endswith("/") else fnmatch.fnmatchcase(path, entry)
+    if entry.endswith("/"):
+        return path.startswith(entry)
+    return re.fullmatch(".*".join(re.escape(part) for part in entry.split("*")), path, re.S) is not None
 
 
 def leaves(value, at=""):
     """A JSON value as [(where, what it says)], in order. A list's items share one place, so a removed one shifts nothing."""
     if isinstance(value, dict) and value:
-        pairs = [("%s.%s" % (at, k) if at else k, v) for k, v in value.items()]
+        pairs = [("%s.%s" % (at, k) if at else k, v) for k, v in sorted(value.items())]  # the order of names says nothing
     elif isinstance(value, list) and value:
         pairs = [(at + "[]", v) for v in value]
     else:
@@ -104,43 +111,57 @@ def leaves(value, at=""):
     return [leaf for where, each in pairs for leaf in leaves(each, where)]
 
 
-def short(text):
+def clean(text):
     # GitHub reads "##[" anywhere in a log line as an order, so it is parted.
-    text = "".join(c if c.isprintable() else " " for c in text).replace("##[", "# #[")
-    return text if len(text) <= WIDTH else text[:WIDTH] + "..."
+    return "".join(c if c.isprintable() else " " for c in text).replace("##[", "# #[")
+
+
+def short(text, start=0):
+    text = clean(text)
+    return ("..." if start else "") + text[start:start + WIDTH] + ("..." if len(text) > start + WIDTH else "")
+
+
+def turned(old, new):
+    """Two versions of one value, cut so that what differs shows."""
+    same = len(os.path.commonprefix([clean(old), clean(new)]))
+    start = max(0, same - 40) if max(len(old), len(new)) > WIDTH else 0
+    return "%s -> %s" % (short(old, start), short(new, start))
 
 
 def differences(old, new):
     """What changed between two versions of a file, one line each, as a reader would say it."""
     try:
-        if old is not None and new is not None:
-            a, b = leaves(json.loads(old)), leaves(json.loads(new))
-            lines = []
-            for kind, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-                gone, come = a[i:j], b[k:m]
-                if kind == "equal":
-                    continue
-                if [w for w, _ in gone] == [w for w, _ in come]:
-                    lines += ["%s: %s -> %s" % (short(w), short(x), short(y)) for (w, x), (_, y) in zip(gone, come) if x != y]
-                else:
-                    lines += ["taken out: %s: %s" % (short(w), short(x)) for w, x in gone] + ["put in: %s: %s" % (short(w), short(y)) for w, y in come]
-            return lines or ["the same words, written out differently"]
+        a, b = [[] if x is None else leaves(json.loads(x)) for x in (old, new)]
+        lines = []
+        for kind, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            gone, come = a[i:j], b[k:m]
+            if kind == "equal":
+                continue
+            if [w for w, _ in gone] == [w for w, _ in come]:
+                lines += ["%s: %s" % (short(w), turned(x, y)) for (w, x), (_, y) in zip(gone, come) if x != y]
+            else:
+                lines += ["taken out: %s: %s" % (short(w), short(x)) for w, x in gone] + ["put in: %s: %s" % (short(w), short(y)) for w, y in come]
+        return lines or ["the same words, written out differently"]
     except (ValueError, RecursionError):
         pass
     try:
         a, b = [(x or b"").decode("utf-8").splitlines() for x in (old, new)]
     except UnicodeDecodeError:
         return ["%s bytes -> %s bytes" % tuple("no" if x is None else len(x) for x in (old, new))]
-    if old is None or new is None:
-        return ["%s lines" % len(a or b)]
-    lines = [("was: " if l[0] == "-" else "now: ") + short(l[1:]) for l in list(difflib.unified_diff(a, b, n=0, lineterm=""))[2:] if l[0] in "-+"]
+    lines = []
+    for kind, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if kind == "replace" and j - i == m - k:
+            lines += ["line %d: %s" % (i + n + 1, turned(x, y)) for n, (x, y) in enumerate(zip(a[i:j], b[k:m]))]
+        elif kind != "equal":
+            lines += ["taken out: " + short(x) for x in a[i:j]] + ["put in: " + short(y) for y in b[k:m]]
     return lines or ["only its line ends"]
 
 
 def names(question, target):
     """Does the question name this file or folder? A file by its path or its file name, a folder by its path."""
-    ways = [target.rstrip("/")] if target.endswith("/") else [target, target.rsplit("/", 1)[-1]]
-    return any(re.search(r"(?<![\w./-])%s(?![\w-]|/\w|\.\w)" % re.escape(w), question, re.I) for w in ways)
+    if target.endswith("/"):  # with its slash, or "content/" would be named by any sentence about content
+        return re.search(r"(?<![\w./-])%s(?!\w)" % re.escape(target), question, re.I) is not None
+    return any(re.search(r"(?<![\w./-])%s(?![\w-]|/\w|\.\w)" % re.escape(w), question, re.I) for w in (target, target.rsplit("/", 1)[-1]))
 
 
 def allowed(path, body):
@@ -180,6 +201,9 @@ def main(argv):
     for kind, path in zip(parts[::2], parts[1::2]):
         ours = path == LIST and blob(base, LIST) is not None
         if not ours and not (any(under(path, e) for e in published) and not any(under(path, e) for e in but)):
+            continue
+        now = [blob(ref, path) for ref in [base] + argv[1:2] if ref]
+        if blob("HEAD", path) in now:  # only its mode changed, or it was put back as the named branch has it now
             continue
         why = allowed(path, body)
         if why:

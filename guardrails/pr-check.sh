@@ -15,6 +15,6 @@ f=${1:-}; base=${2:-origin/main}
 bash "$here/pr-paperwork.sh" "$f"; words=$?
 bash "$here/pr-files.sh" "$f" "$base"; files=$?
 pages=0
-if [ -f .github/published-content.json ] && [ -f "$here/published-content.py" ]; then python3 -I -B "$here/published-content.py" "$f" "$base"; pages=$?; fi
+if [ -f "$here/published-content.py" ]; then python3 -I -B "$here/published-content.py" "$f" "$base"; pages=$?; fi
 [ "$words" -le 1 ] && [ "$files" -le 1 ] && [ "$pages" -le 1 ] || exit 2
 [ "$words" -eq 0 ] && [ "$files" -eq 0 ] && [ "$pages" -eq 0 ]
