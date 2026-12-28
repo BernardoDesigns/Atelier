@@ -226,6 +226,42 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 - The replay's numbers are in the Rivals table, and the owner has said keep or drop. Both done 2026-12-28.
 - A planted test that checks nothing is caught, a good test goes red and the files come back identical, a break that only stops the code from loading isn't counted, and a build's PR carries the `Test proof:` line. A quick fix and a Sketch are never asked for it.
 
+## P5. A build never changes published content
+
+**Status:** added 2026-12-28 on the owner's word ("yes add that to the plan, I dont want a build to the portfolio itself to ever mess with it's content"). Not built. The questions in section 3 come first.
+
+**Why.** In a host with a CMS, the owner's published words and the code share one repo and one branch. Portfolio pull request 314 sat on top of a publish made 19 minutes earlier, and its one commit put back the page's title, client and role from the version before it. The likely cause is an old copy of the file carried along with the code. Git saw no conflict, because the commit reads as a deliberate edit. The description didn't mention it, all its checks were green, and its Critic line didn't name it. The words were test text this time. Real copy would have gone the same way.
+
+**Not in scope.** The CMS's own publishes, which go straight to main with no pull request.
+
+### 1. The rule
+
+- **A pull request that changes a file the CMS publishes is refused.** Added, edited and deleted files all count. It blocks, it doesn't warn, because the owner asked for never.
+- **The host names its published paths.** In the portfolio these are `content/` and `public/media/`. The tests' own files (`content/case-studies/sample-*`, `content/fixtures/`) are named as exceptions, so work on tests isn't stopped.
+- **The refusal shows the words.** For each file: the path, and each changed field before and after. It gives the fix for the common case, which is to put the file back as main has it.
+- **One way through.** Some builds have to change content, such as a new field every study needs. That takes the owner's yes, quoted in the description beside the question that named the files, in the shape the `Locked files:` line already has (U80). A general yes to the build doesn't count.
+- **The Builder checks before it pushes.** The same script runs on the branch, so a stale copy is put back before the pull request opens.
+
+### 2. What it reuses
+
+- `guardrails/pr-files.sh` already refuses a locked path without a quoted yes (U70, U80), and reads the list from the base, so a pull request can't unlock itself. Listing `content/` there is the plain version.
+- The portfolio can't use that as it stands. It has the tests-only kit, which leaves out `pr-files.sh`, and the lock names the file but not the words that change. So this ships in the tests-only kit too, as `pr-steps.sh` does (U98).
+- The check only blocks once the owner makes it required in the host's GitHub settings.
+
+### 3. Open questions for the owner
+
+1. **Photos too?** `public/media/` holds what the CMS uploads. Recommended: yes, the same rule.
+2. **Which hosts?** Recommended: any host that names published paths. A host that names none is never asked.
+
+**Rivals row.** Mechanism: the published content check, with the words before and after. Plain version: `content/` on the locked files list. Compared on: a replay over the portfolio's merged pull requests that touched `content/`, plus 314, counting what each one stops and how many of those stops were content changes the owner had asked for. Cost: a few seconds per pull request, and one question to the owner when a build has to change content.
+
+**Done when.**
+
+- Portfolio pull request 314's first commit (`471d78d`) is refused, and the refusal shows the three fields before and after.
+- A pull request that touches no published file passes without a word, and so does one that changes only a `sample-*` study.
+- A pull request that changes a study passes only with the owner's yes that names it, and a deleted study is refused like an edited one.
+- It is a required check in the portfolio.
+
 ## Later
 
 Approved as later on 2026-12-06 (Canon rehearsal R5). Not designed yet.
