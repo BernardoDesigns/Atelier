@@ -3,6 +3,7 @@
 # lane, the Lane line in the PR body, and open-pr-check.sh. Prints PASS/FAIL lines for run.sh.
 # Everything runs in mktemp dirs, and gh is a stub on PATH: no network, no real PR is read.
 
+unset CLAUDE_CODE_REMOTE   # a cloud container sets it, and the paperwork asks for one line more there (U109)
 G="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(mktemp -d); ROOT=$(cd "$ROOT" && pwd -P)
 export ATELIER_BUILDS_DIR="$ROOT/builds"   # never the real ~/.claude
@@ -99,7 +100,7 @@ record() {
 LESSONS="Lessons: none to offer, nothing new came up"
 HC_OK=$'## Hand check\n\nRun first: Claude, 2026-12-19 20:10, in Bernardo\'s browser\nStart: signed out, in a fresh window\n1. [Tab A] Open the desk and close one rental with the save failing.\n2. [Tab A] See the rental still on the list.'
 HANDCHECK=$HC_OK
-STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none\nGap test: 2 gaps, 2 answered\nAssumptions: 0 logged'
+STEPS=$'Steps run: SPEC, gap test, Builder, assumptions log, renders, walk, sketch check, Critic\nSteps not run: none\nGap test: 2 gaps, 2 answered\nLast fix: none, the last pass asked for no change\nAssumptions: 0 logged'
 pr() {
     local r lane=$1; shift; set -- "$STEPS" "$@"
     r=$(newrepo); mkdir -p "$r/.atelier"

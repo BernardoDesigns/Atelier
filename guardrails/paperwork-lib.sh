@@ -81,6 +81,14 @@ dod_floor_paper() { # <name> <what the line says>
 # built it. A PR whose log ran says how long it is and lists it, or names the PR of the stack that does:
 #   Assumptions: <n> logged                       (then one line each: - A1: <the choice>)
 #   Assumptions: <n> logged, listed in #<PR>
+# U104: the Critic's last pass can ask for a fix, and that fix was the one piece of code nobody read
+# (F140; six Canon PRs said so in their own words). So a PR whose Critic ran says one of:
+#   Last fix: read by a fresh Critic, <what it said>
+#   Last fix: none, <three words or more>         (the last pass asked for no change)
+# U109: a cloud container can't run the blind walk or the motion check against Storybook, and a
+# sketch first PR built in one says so (the owner's pick, Dec 28 2026):
+#   Not checked in the cloud: blind walk, motion check       (the light lane: motion check)
+#   Not checked in the cloud: none, <three words or more>    (they ran, or there is no motion)
 DOD_STEPS_ALWAYS='gap test, Critic'
 DOD_STEPS_logic='SPEC, gap test, Builder, assumptions log, Critic'
 DOD_STEPS_sketch_first='SPEC, gap test, Builder, assumptions log, renders, sketch check, Critic'
@@ -137,6 +145,45 @@ dod_bad_steps() { # <lane words> <body>
         fi ;;
     esac
     case "$ran" in *", assumptions log,"*) dod_bad_assumptions "$lines" ;; esac
+    case "$ran" in *", critic,"*) dod_bad_last_fix "$lines" ;; esac
+    dod_bad_cloud "$1" "$lines" "$ran"
+}
+
+# Is this a none with its reason, three words or more? "none, the last pass was clean" is.
+_dod_none_why() { # <what the line says>
+    [[ $1 =~ ^[Nn]one[,.:[:space:]] ]] && [[ $1 != *"<"*">"* ]] && [ "$(printf '%s\n' "${1#?one?}" | wc -w)" -ge 3 ]
+}
+
+# U104: prints one line when the body doesn't say that the last fix was read.
+dod_bad_last_fix() { # <body>
+    local said
+    said=$(_dod_trim "$(printf '%s\n' "$1" | tr -d '\r' | sed -nE 's/^(- )?Last fix://p' | head -n 1)")
+    _dod_none_why "$said" && return 0
+    [[ $said != *"<"*">"* ]] && printf '%s\n' "$said" | grep -Eq '^[Rr]ead by a fresh Critic[,.:] *[^[:space:]]+' && return 0
+    printf '%s\n' "$1" | grep -Eq "^Skipped on the owner[’']s word: [\"“][^<>]*[^<>[:space:]\"”][^<>]*[\"”]\.?[[:space:]]*$" && return 0
+    echo "- last fix: nothing says a second reader saw the last fix. Give a fresh Critic that fix alone, with the finding it answers, then add: Last fix: read by a fresh Critic, <what it said>   (or, when the last pass asked for no change: Last fix: none, <three words or more>)"
+}
+
+# U109: prints one line when a sketch first build in a cloud container doesn't name what it couldn't check.
+dod_bad_cloud() { # <lane words> <body> <", <steps that ran>,">
+    local said want="motion check"
+    [ "${CLAUDE_CODE_REMOTE:-}" = true ] || return 0
+    case "$1" in "sketch first") ;; "sketch first, heavy") [[ $3 == *", walk,"* ]] || want="blind walk, motion check" ;; *) return 0 ;; esac
+    said=$(_dod_trim "$(printf '%s\n' "$2" | sed -nE 's/^(- )?Not checked in the cloud://p' | head -n 1)")
+    _dod_none_why "$said" && return 0
+    [[ $said == *"motion check"* ]] && { [[ $want != blind* ]] || [[ $said == *"blind walk"* ]]; } && return 0
+    echo "- cloud: this build ran in a cloud container, where the blind walk and the motion check don't run, and nothing says so. Add: Not checked in the cloud: $want   (or: Not checked in the cloud: none, <three words or more>)"
+}
+
+# U98: the lane in a host whose Lane: line has words of its own, such as "Lane: site and cms, logic (the picker)".
+# Prints the lane as DOD_LANE_WORDS has it, whichever is named first, or nothing.
+dod_loose_lane() { # <body>
+    printf '%s\n' "$1" | tr -d '\r' | grep -iE '^Lane:' | head -n 1 | tr '[:upper:]' '[:lower:]' | awk '{
+        n = split("quick fix|logic|sketch first", w, "|"); best = 0
+        for (i = 1; i <= n; i++) { at = index($0, w[i]); if (at && (!best || at < best)) { best = at; lane = w[i] } }
+        if (lane == "sketch first" && substr($0, best) ~ /^sketch first, (on its )?heavy/) lane = "sketch first, heavy"
+        if (best) print lane
+    }'
 }
 
 # U76: prints one line when the log ran and the body doesn't carry it.

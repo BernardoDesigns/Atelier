@@ -204,7 +204,7 @@ Status: approved
 Name: The last fix nobody read
 Trap: A review says revise on its last pass, the fix goes in with a test, and the PR goes up.
 Shows up as: The only code no second reader saw is the code written to fix a fault.
-Instead: Give a fresh Critic only that fix and the finding it answers. When it isn't read, say so in the PR.
+Instead: Give a fresh Critic only that fix and the finding it answers. Saying in the PR that nobody read it is no way out: six Canon PRs did, and the check now refuses it.
 Source: wrap:2026-12-24 (my generalisation)
 Status: approved
 

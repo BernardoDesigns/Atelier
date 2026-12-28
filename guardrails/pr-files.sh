@@ -14,6 +14,8 @@
 #    drop a rule and edit what it covered, plus Atelier's four defaults, plus what does the
 #    checking: that file, .github/atelier/ and the paperwork workflow.
 #    A host with no such file has no locks here.
+#    A quick fix that changes one also has the Critic read it (U107): it says 'Steps run: Critic' and has
+#    its 'Last fix:' line. The kit's own copies (.github/atelier/, paperwork.yml) are left out of that.
 # 2. A new folder under docs/sketches/ names the real components it is drawn from, or says that
 #    everything in it is new (P47), and walks the house: ## Life and ## Jobs (U72). Both come from
 #    sketch-check.py --new. Older sketches are left alone.
@@ -25,7 +27,7 @@
 # <base> can be left out on a merge commit, where it is HEAD^1: GitHub checks out a PR merged into
 # its base. Anywhere else name the base branch, and the comparison starts where the two split.
 # Exit 0: "files: ok". Exit 1: one line per problem. Exit 2: it can't tell, which is never an ok.
-# Reads only. The host CI kit copies it beside lane-lib.sh, sketch-check.py and pr-ledgers.py (templates/ci/install.py).
+# Reads only. The host CI kit copies it beside lane-lib.sh, paperwork-lib.sh, sketch-check.py and pr-ledgers.py (templates/ci/install.py).
 #
 # What it cannot see: a PR that edits the paperwork workflow to skip this check, whether the question was really asked and the owner really said the quoted words, and whether a component a
 # sketch names was used or redrawn by hand.
@@ -36,6 +38,8 @@ f=${1:-}; base=${2:-}
 [ -n "$f" ] && [ -r "$f" ] || stop "no file with the PR body at '$f'." "pr-files.sh <a file that holds the PR body> [<base>]."
 # shellcheck source=lane-lib.sh
 . "$here/lane-lib.sh" 2>/dev/null || stop "lane-lib.sh is not beside this script." "the same command once it is back. In a host repo, re-run the CI kit's installer with --keep-checks."
+# shellcheck source=paperwork-lib.sh
+. "$here/paperwork-lib.sh" 2>/dev/null || stop "paperwork-lib.sh is not beside this script." "the same command once it is back. In a host repo, re-run the CI kit's installer with --keep-checks."
 command -v jq >/dev/null 2>&1 || stop "needs jq." "the same command once jq is installed."
 if [ -z "$base" ]; then
     git rev-parse -q --verify 'HEAD^2^{commit}' >/dev/null 2>&1 || stop "HEAD is not a merge commit here, so it can't tell where this PR starts." "a checkout of the merged PR with its base in it (fetch-depth: 2 on GitHub), or the base branch as the second word, such as origin/main."
@@ -52,7 +56,7 @@ odd=$(printf '%s\n' "$changed" | grep '^"' | head -n 1)
 # What a reader of the PR sees: a line inside an HTML comment says nothing to anybody.
 body=$(python3 -I -B -c 'import re, sys; sys.stdout.buffer.write(re.sub(rb"<!--.*?(-->|\Z)", b"", sys.stdin.buffer.read().replace(b"\r", b""), flags=re.S))' <"$f") \
     || stop "couldn't read the PR body." "the same command once python3 runs here."
-missing=""; ledger_accepts=""
+missing=""; ledger_accepts=""; risky=""
 add() { missing="$missing- $1
 "; }
 
@@ -81,6 +85,7 @@ $rules"
             [ -n "$file" ] && lane_rule_matches "$file" "$rule" && { n=$((n + 1)); hit=${hit:-$file}; }
         done <<<"$changed"
         [ "$n" -gt 0 ] || continue
+        case "$rule" in .github/atelier/|.github/workflows/paperwork.yml) ;; *) risky=${risky:-$hit} ;; esac
         why="nothing quotes the owner's yes"
         while IFS= read -r line; do
             lists "$line" "$rule" || continue
@@ -92,6 +97,16 @@ $rules"
         done <<<"$yes"
         [ -z "$why" ] || add "locked: this PR changes $hit$([ "$n" -eq 1 ] || printf ' and %s more' "$((n - 1))") under '$rule', and $why. Ask the owner about '$rule' by name, then add: Locked files: $rule | asked: \"<the question, naming $rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>"
     done < <(printf '%s\n' "$rules" | awk '!seen[$0]++')
+fi
+
+# U107: a quick fix skips the reviews, and in Canon three of them changed a locked folder (127, 128, 132).
+if [ -n "$risky" ] && [ "$(dod_loose_lane "$body")" = "quick fix" ] && ! dod_may_skip "$(grep -v '^Nothing built:' <<<"$body")" ""; then
+    ran=$(sed -n 's/^Steps run://p' <<<"$body" | head -n 1 | tr '[:upper:]' '[:lower:]')
+    if grep -Eq '(^|,) *critic *([.,]|$)' <<<"$ran"; then
+        line=$(dod_bad_last_fix "$body"); [ -z "$line" ] || add "${line#- }"
+    else
+        add "critic: a quick fix that changes $risky, a locked file, still gets a fresh Critic on its diff, and nothing says it ran. Run it as a code-only review, then add: Steps run: Critic   (and its 'Last fix:' line). Or quote the owner: Skipped on the owner's word: \"<their words>\""
+    fi
 fi
 
 while IFS= read -r folder; do
@@ -118,5 +133,5 @@ while IFS= read -r line; do
 done <<<"$out"
 
 [ -z "$missing" ] || { printf '%s\n' "The files this PR changes need more than its description says:" "${missing%$'\n'}" \
-    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | asked: \"<the question, naming each rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it.$ledger_accepts Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
+    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | asked: \"<the question, naming each rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body, and in a quick fix 'Steps run: Critic' with a 'Last fix:' line. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it.$ledger_accepts Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
 echo "files: ok"

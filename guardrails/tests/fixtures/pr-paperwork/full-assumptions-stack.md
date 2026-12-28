@@ -3,6 +3,7 @@ Tidy the header summary
 Lane: sketch first. The header summary and its two controls.
 Steps run: SPEC, gap test, Builder, assumptions log, renders, sketch check, Critic
 Steps not run: none
+Last fix: none, the last pass asked for no change
 Gap test: 2 gaps, 2 answered
 Assumptions: 9 logged, listed in #118
 

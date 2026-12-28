@@ -36,7 +36,7 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 
 **The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before the build opens. The steps are in `~/.claude/atelier/disciplines/gap-test.md`.
 
-**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. The fix changes nothing beside itself.
+**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. Change nothing beside it.
 
 **Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the saved diff (`.atelier/branch.diff`, without it the Critic refuses) and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
 
@@ -58,6 +58,8 @@ All ran: `Steps not run: none`. The log goes in the body (U76): `Assumptions: 1 
 
 **Two are never skipped (U69):** the gap test and the Critic, also when a session builds directly. A fresh agent each, given `gap-test.md` and `agents/critic.md`. The check refuses a PR without them, unless it says `Nothing built: <reason>` (only a sketch, a SPEC or docs) or `Skipped on the owner's word: "<their words>"`.
 
+**A second reader (U104, U107, U109).** The Critic's last fix and a quick fix in a locked folder get one, and a cloud build names the checks it dropped. Read `~/.claude/atelier/disciplines/second-reader.md` before the PR: it has their lines.
+
 **Read off the files (U70), in every lane.** A locked file that changed, by script or by hand, needs the owner's yes in the PR body: `Locked files: <rule, rule> | asked: "<the question>" | "<their words>" | <yyyy-mm-dd hh:mm>`. The question names each rule (U80): a yes to something else opens no file. A new sketch folder names the real components it is drawn from, or says `none, everything is new`.
 
 ### The pick beside the page (U58)
@@ -69,13 +71,13 @@ In both sketch first lanes, once the last pass is committed, run `~/.claude/atel
 
 ### Show the bug first
 
-A bug is anything that is wrong now: a review comment, a failing walk, a "this looks off" from the user. In every lane, and while a PR is open, it is shown before it is fixed, and the fix has to flip that same proof. Name it, and before the first edit run one of these as the only command on the line:
+A bug is anything wrong now: a review comment, a failing walk, a "this looks off". In every lane, and while a PR is open, it is shown before it is fixed, and the fix has to flip that proof. Name it, and before the first edit run one of these as the only command on the line:
 
 - Logic: write the test that fails, then `~/.claude/atelier/guardrails/fix-proof.sh before <name> test <command>`.
 - Anything you can see: render the bad state, then `fix-proof.sh before <name> shot <the .png> <what is wrong>`. Pick the one shot that shows it best.
 - What only a reader can judge, such as a wrong word in a comment: `fix-proof.sh before <name> line <file> <the text>`. Never use it for something a test or a shot can show.
 
-After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one, because nothing that was right may break. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is not a bug.
+After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is not a bug.
 
 ## The floor
 
@@ -120,8 +122,8 @@ Every lane leaves what it learned, quick fixes included. The PR body carries a l
 
 `Finding: a fixed bar hides the focused field on a phone. Instead: scroll the field into view when it takes focus.`
 
-- Write what bit and what to do instead, in words that help somebody who wasn't there. A bug's cause is a finding. "Fixed the bar" is not.
-- With nothing to report, write `Finding: none, <reason>`, in three words or more. Never make one up. Two get two.
+- Write what bit and what to do instead, for somebody who wasn't there. A bug's cause is a finding. "Fixed the bar" is not.
+- With nothing to report: `Finding: none, <reason>`, three words or more. Never make one up.
 - **The same words go in `docs/atelier-findings.md` in the host repo**, in the same PR, as `- <yyyy-mm-dd>, <lane>: <the words>`. Start the file from `~/.claude/atelier/templates/atelier-findings.md`. Commit it by name. The PR gate blocks a finding that isn't in the committed file, and the commit leaves the recorded tests good.
 - **The next build reads the file before it starts**, and names the lines that touch its work.
 - Delete a line in the PR that makes its trap impossible.
@@ -142,7 +144,7 @@ When a call that was made gets reversed (a pick, a layout, a rule, a scope), log
 | 2026-12-16 10:48 | Photo layout: built B, the owner picked A, centred | preview, before merge | 2 minutes of CSS |
 ```
 
-- **What flipped** names both sides, so the next build knows which one lost. **Caught at** says where (sketch, build, preview, review) and whether that was before or after the merge. **Cost** is time or rework, as near as you can tell, and `none` is an answer.
+- **What flipped** names both sides. **Caught at** says where (sketch, build, preview, review), before or after the merge. **Cost** is time or rework, and `none` is an answer.
 - A bug isn't a reversal. Neither is a pick between options nobody had built or promised yet. Your own flipped recommendation is.
 - With none, the body says `Reversals: none`.
 - The row goes in the PR body and, word for word, under `## Reversals` in `docs/atelier-findings.md`. The PR gate checks the two match.
@@ -206,7 +208,7 @@ A host's own rule about who may edit what names the setup it was written for, an
 
 ## When an ask outgrows its lane
 
-Stop as soon as you see it, before the next edit. Say which lane it is in, which one it needs now, and what made it grow: a behaviour that has to be chosen, a new thing to look at, a risk nobody saw. Go on only on the user's yes. Then do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with the new lane. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
+Stop as soon as you see it, before the next edit. Say which lane it needs now and what made it grow: a behaviour to choose, a new thing to look at, a risk nobody saw. Go on only on the user's yes. Then do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with the new lane. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
 
 ## Closing
 
