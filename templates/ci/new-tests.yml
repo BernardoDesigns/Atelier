@@ -25,8 +25,8 @@ jobs:
   new-tests:
     name: new browser tests
     runs-on: ubuntu-latest
-    # The runs stop at 12 minutes. The rest is the install and a build.
-    timeout-minutes: 25
+    # The runs stop at 20 minutes. The rest is the install and a build.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
         with:

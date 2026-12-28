@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A quick fix in a locked folder still gets a Critic (U107), in `pr-files.sh`. The CI kit's own copies aren't counted.
 - A sketch first build made in a cloud container names what it couldn't check, the blind walk and the motion check (U109). Asked in the container, by `pr-check.sh` and the PR gate, because GitHub can't tell where a PR was built.
 
+### Changed
+
+- A new browser test whose Playwright project depends on another one gets its five runs (U89). Each run used to bring the other project's tests along: the portfolio's site lock test took the whole suite with it, 84 tests and six minutes, and ran once instead of five times on PRs 307, 308 and 310. Now the first run goes the suite's way and the other four run it alone. The cap goes from 12 to 20 minutes.
+- The nightly hunt runs each suite as often as 100 minutes hold, up to twenty times, not five (U92). On its first night the portfolio's suites took 27 minutes, and two tests that failed on GitHub later that day had passed all five runs. A test that fails one time in twenty is now caught about three nights in five, up from one in four. Still by arithmetic: no longer night has run yet.
+
 ### Fixed
 
 - The nightly hunt counts a file whose setup fails (U92). Playwright skips the rest of such a file, and the hunt took that for a run cut off by the clock, so Canon's first two nights had a setup that failed five times out of five and ended green with "0 broken". Now it is named as broken, or as shaky when it fails on some runs.
