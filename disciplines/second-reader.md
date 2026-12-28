@@ -31,4 +31,6 @@ Never call them checked another way.
 
 ## A host with a PR check of its own (U98)
 
-Such a host has `.github/atelier/pr-steps.sh` from the CI kit (`install.py --tests-only`). It asks for the steps lines and `Last fix:` on every PR, and reads the lane in the host's own words. Run it on the draft before the PR opens: `bash .github/atelier/pr-steps.sh <body file>`.
+The CI kit's `pr-steps.sh` asks for the steps lines and `Last fix:`. Run it before the PR opens: `bash .github/atelier/pr-steps.sh <body file>`.
+
+If `published-content.py` is there (U112), before a push: `python3 .github/atelier/published-content.py - origin/main`.
