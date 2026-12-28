@@ -852,10 +852,10 @@ def valflags: ["-t","--title","-B","--base","-H","--head","-a","--assignee","-l"
 # _dod_trim lives in paperwork-lib.sh.
 
 # The committer time of the last commit that touches anything but docs/atelier-*.md, the status
-# files and the findings file, and a sketch's built.png, all committed after the tests and the walk.
+# files and the findings files, and a sketch's built.png, all committed after the tests and the walk.
 # Empty with no such commit.
 dod_last_code_commit() { # <dir in the repo>
-    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-*.md' ':(top,exclude,glob)docs/sketches/*/built.png' 2>/dev/null
+    git -C "$1" log -1 --format=%ct -- ':(top)' ':(top,exclude,glob)docs/atelier-*.md' ':(top,exclude,glob)docs/atelier-findings/**' ':(top,exclude,glob)docs/sketches/*/built.png' 2>/dev/null
 }
 
 # HEAD's tree less Atelier's own files, built in a throwaway index: the same tree run-tests.sh
@@ -865,7 +865,7 @@ dod_head_tree() { # <dir in the repo>
     idx=$(mktemp) || return 0
     rm -f "$idx"
     tree=$(GIT_INDEX_FILE="$idx" git -C "$1" read-tree HEAD 2>/dev/null \
-        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' ':(top,glob)**/docs/sketches/*/built.png' >/dev/null 2>&1 \
+        && GIT_INDEX_FILE="$idx" git -C "$1" rm -r -f -q --cached --ignore-unmatch -- ':(top,glob)**/.atelier/**' ':(top,glob)**/docs/atelier-*.md' ':(top,glob)**/docs/atelier-findings/**' ':(top,glob)**/docs/sketches/*/built.png' >/dev/null 2>&1 \
         && GIT_INDEX_FILE="$idx" git -C "$1" write-tree 2>/dev/null)
     rm -f "$idx"
     printf '%s' "$tree"
@@ -919,12 +919,17 @@ _dod_owed() { # <cwd> <body>
     done < <(dod_owed_rows "$2")
 }
 
+# Everything committed in the findings files: the shared one, and the one each branch writes (U116).
+_dod_findings() { # <cwd>
+    git -C "$1" grep -h '' HEAD -- docs/atelier-findings.md docs/atelier-findings 2>/dev/null | tr -d '\r'
+}
+
 # Every lane leaves what it found (disciplines/lanes.md, "What was found"): a "Finding:" line in the
-# PR body, whose words are also in docs/atelier-findings.md as committed, so the next build reads
+# PR body, whose words are also in a findings file as committed, so the next build reads
 # them. "Finding: none, <reason>" needs no line in the file.
 _dod_finding() { # <cwd> <body>
     local line rest why any="" file
-    file=$(git -C "$1" show "HEAD:./docs/atelier-findings.md" 2>/dev/null | tr -d '\r')
+    file=$(_dod_findings "$1")
     while IFS= read -r line; do
         any=1 why=""
         rest=$(_dod_trim "${line#Finding:}")
@@ -935,7 +940,7 @@ _dod_finding() { # <cwd> <body>
         elif [ "$(wc -w <<<"$rest")" -lt 3 ]; then
             why="say what bit and what to do instead"
         elif ! grep -Fq -- "$rest" <<<"$file"; then
-            why="it isn't in docs/atelier-findings.md, where the next build would read it. Add it there word for word (the form is in templates/atelier-findings.md) and commit it"
+            why="it isn't in this branch's findings file, where the next build would read it. Add it word for word to the file guardrails/findings-file.sh names (the form is in templates/atelier-findings-pr.md) and commit it"
         fi
         [ -z "$why" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: the line '$line': $why."
@@ -949,13 +954,13 @@ _dod_finding() { # <cwd> <body>
 # word. No section means nothing flipped, which only the session can know.
 _dod_reversals() { # <cwd> <body>
     local row why file
-    file=$(git -C "$1" show "HEAD:./docs/atelier-findings.md" 2>/dev/null | tr -d '\r')
+    file=$(_dod_findings "$1")
     while IFS= read -r row; do
         why=""
         if ! [[ $row =~ ^\|([^|]*[^|[:space:]][^|]*\|){4}[[:space:]]*$ ]]; then
             why="needs four filled cells: when, what flipped, where it was caught, what it cost"
         elif ! grep -Fqx -- "$row" <<<"$file"; then
-            why="isn't in docs/atelier-findings.md. Add the row there under ## Reversals, word for word, and commit it"
+            why="isn't in this branch's findings file. Add the row word for word under ## Reversals in the file guardrails/findings-file.sh names, and commit it"
         fi
         [ -z "$why" ] || PR_BODY_MISSING="$PR_BODY_MISSING
 - pr body: the Reversals row '$row' $why."

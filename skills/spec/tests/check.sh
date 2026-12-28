@@ -906,7 +906,7 @@ check("disciplines/size.md states the whole rule: what counts, what is left out,
       and size_sec.count("':(exclude,glob)**/LICENSE*'") == 2 and size_sec.count("':(exclude,glob)**/vendor/**'") == 2
       and "license files (`LICENSE*`, `LICENCE*`, `OFL*`, `NOTICE*`, `COPYING*`, in any folder" in size_sec
       and "vendored third-party text" in size_sec
-      and size_sec.count("':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob).atelier/**'") == 2
+      and size_sec.count("':(exclude,glob)**/SPEC.md' ':(exclude,glob)docs/direction.md' ':(exclude,glob)docs/sketches/**' ':(exclude,glob)docs/atelier-*.md' ':(exclude,glob)docs/atelier-findings/**' ':(exclude,glob).atelier/**'") == 2
       and "The SPEC sets the size and is never part of it." in size_sec
       and "multiplied by 1.4 (F49)" in size_sec and "the cap less 50, 350 source lines" in size_sec
       and "Stop and ask past 350." in size_sec and len(size_copies([sizew_p])) > 0)
