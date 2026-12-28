@@ -10,8 +10,8 @@ commit the last Critic had in front of it:
 Code committed after it is code nobody read, and is refused with its commits and files. What doesn't count:
 - the base branch merged in, unless the merge itself changed something, as a conflict settled by hand does
 - docs/, README.md, CHANGELOG.md, and the CI kit's own copies in .github/atelier/
-- a change taken back, so the file reads as it did at that commit
-So main's work thrown away in a merge counts, and so does reviewed code deleted or put back as main has it.
+Every other commit counts by itself, whatever the files look like in the end. So a change made and then taken
+back is asked about too: working out that it left nothing behind is where two earlier versions of this went wrong.
 A PR with no Critic on its `Steps run:` line is asked nothing. The owner can let the rest through unread, on
 the same line, because "Skipped on the owner's word:" may be about another step. It is still listed:
   Critic read up to: <commit>, the rest on the owner's word: "<their words>"
@@ -73,38 +73,30 @@ def names(out):
     return [p for p in out.strip("\n").split("\0") if p]
 
 
-def merge(one, other):
-    """The files git gets by merging two commits by itself, and the ones it can't settle."""
+def conflicts(one, other):
+    """The files git can't settle by itself when it merges two commits."""
     out = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", one, other)
     if out.returncode not in (0, 1) or not out.stdout:
         raise Stop("git couldn't work out what the base branch adds by itself.", "the same command with git 2.38 or newer and the whole history.")
-    tree, *conflicts = names(out.stdout.decode("utf-8", "surrogateescape"))
-    return tree, conflicts
+    return names(out.stdout.decode("utf-8", "surrogateescape"))[1:]  # the first is the tree it wrote
 
 
 def unread(seen, base, head):
     """One row per commit after `seen` with code of its own in it: the commit, its title, its files."""
-    merged = ask("merge-base", base, head).strip()  # the newest commit of the base branch that this PR holds
-    # What this PR would hold had nothing happened since `seen` but the base merged in. A file that differs from it is
-    # only a suspect: main merged in twice can differ from main merged in once. A commit below has to have touched it.
-    tree, conflicts = merge(seen, merged)
-    left = names(ask("diff-tree", "-r", "--no-relative", "--no-renames", "--name-only", "-z", tree, head)) + conflicts
-    left = {p for p in left if counts(p)}
-    rows, told, knot = [], set(), False
+    rows = []
     for row in ask("rev-list", "--reverse", "--topo-order", "--parents", head, "^" + seen, "^" + base).splitlines():
         sha, *parents = row.split()
+        if len(parents) > 2:
+            rows.append((sha[:7], "a merge of three branches or more, which git can't take apart", ["every file in it"]))
+            continue
         # A merge counts for what it changed by hand: its difference from the merge git makes by itself.
         how = ("show", "--remerge-diff", "--format=") if len(parents) > 1 else ("diff-tree", "--root", "-r", "--no-commit-id")
         paths = names(ask(*how, "--no-relative", "--no-renames", "--name-only", "-z", sha))
         if len(parents) == 2:  # a picture kept as ours leaves no difference to show, so its conflict is asked for
-            paths += merge(*parents)[1]
-        knot = knot or len(parents) > 2
-        paths = [p for p in dict.fromkeys(paths) if p in left]
+            paths += conflicts(*parents)
+        paths = [p for p in dict.fromkeys(paths) if counts(p)]
         if paths:
             rows.append((sha[:7], ask("log", "-1", "--format=%s", sha).strip(), paths))
-            told.update(paths)
-    if knot and left - told:  # git can't take a merge of three branches apart
-        rows.append((head[:7], "changed in a merge of three branches or more", sorted(left - told)))
     return rows
 
 

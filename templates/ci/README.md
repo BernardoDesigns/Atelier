@@ -117,7 +117,7 @@ when one of four things is missing:
   `Last fix:` line says a fresh Critic read the last fix, or `none` and why (U104), and
   `Critic read up to: <commit>` names the version it read (U113). Code committed
   after that is refused, with the commits nobody read. Docs and the base branch
-  merged in don't count, but reviewed code deleted later does. The owner can let
+  merged in don't count, but a change made and then taken back does. The owner can let
   the rest through: `Critic read up to: <commit>, the rest on the owner's word:
   "<their words>"`. By hand, with the work committed:
   `python3 .github/atelier/read-up-to.py <file with the description> origin/main`
