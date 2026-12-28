@@ -4,7 +4,7 @@
 #
 # new-tests.yml only sees a test a PR changes. This one is for the tests that
 # were there already (U92). Once a night it runs every browser suite on the
-# default branch, whole, up to five times. A test that fails on some runs and
+# default branch, whole, up to twenty times, as often as 100 minutes hold. A test that fails on some runs and
 # passes on others goes on the Known failures list in docs/atelier-findings.md,
 # in a pull request of its own. A test that fails every time turns the night red.
 name: Shaky tests
@@ -47,7 +47,7 @@ jobs:
       - run: @@INSTALL@@
       - name: Install browsers
         run: @@EXEC@@ playwright install $(python3 -I -B .github/atelier/new-tests.py browsers)
-      - name: Up to five whole runs, no retries
+      - name: As many whole runs as fit, no retries
         id: night
         run: python3 -I -B .github/atelier/new-tests.py night
 

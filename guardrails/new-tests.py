@@ -15,7 +15,12 @@ its own server, with retries at 0. It stops at the first failure.
 <base> can be left out on a merge commit, where it is HEAD^1: GitHub checks out a PR merged into its
 base. Anywhere else name the base branch, such as origin/main.
 
-A time cap (NEW_TESTS_MINUTES, 12 when unset) holds the runs. The first run times each file. Files that
+A Playwright project can depend on another one, and then each run of its files brings every test of the
+other along: one run of the portfolio's site lock test was the whole suite, six minutes. So the first run
+goes the suite's own way, and the other four run such a file alone (--no-deps), away from the files that
+don't depend on anything. When it fails alone twice in a row it needs what comes before it, and gets it.
+
+A time cap (NEW_TESTS_MINUTES, 20 when unset) holds the runs. The first run times each file. Files that
 don't fit four more runs are left out, the longest first, and named. It never leaves one out silently.
 
 How to run a file comes from package.json: the script that calls "playwright test" with the config that
@@ -25,15 +30,17 @@ owns it, and what the script does before that (a build). When that isn't enough,
                  "args": "--project=chromium", "env": {"NAME": "value"}}]}
 
 Exit 0: all passed, or there were none. Exit 1: one failed. Exit 2: it couldn't run them, never an ok.
-"night" is for the tests that were there already. It runs every suite up to five times, retries at 0, inside
-NIGHT_MINUTES (100 when unset) shared out between the suites, and tells a test that failed on some runs from
+"night" is for the tests that were there already. It runs every suite as often as fits, up to NIGHT_RUNS
+(20 when unset), retries at 0, inside NIGHT_MINUTES (100 when unset) shared out between the suites, and tells a test that failed on some runs from
 one that failed on all of them. The first kind goes to GITHUB_OUTPUT as "shaky", a JSON list, and "note"
 reads that list from SHAKY and writes each one in docs/atelier-findings.md, under ## Known failures, or adds
-the date to the line it has. The second kind is broken, not shaky, so the night ends with 1.
+the date to the line it has. The second kind is broken, not shaky, so the
+night ends with 1, and after five runs it stops there.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
-days); and a rare failure. A test that fails one time in five is caught about two times in three.
+days); and a rare failure. Five runs catch a test that fails one
+time in five about two times in three. Eighteen catch one that fails one time in twenty just as often.
 Tests: bash guardrails/tests/new-tests.sh.
 """
 import json
@@ -194,9 +201,9 @@ def owned(suite, files, report):
     return [f for f in files if f in has]
 
 
-def one_run(suite, files, report, seconds):
+def one_run(suite, files, report, seconds, extra=()):
     """({file: seconds}, [(file, title)] that failed, the files it didn't finish, did it end by itself, the exit code)"""
-    data, code, _ = playwright(suite, files, report, ("--reporter=list,json", "--global-timeout=%d" % max(1000, seconds * 1000)))
+    data, code, _ = playwright(suite, files, report, (*extra, "--reporter=list,json", "--global-timeout=%d" % max(1000, seconds * 1000)))
     if data is None:
         return {}, [], list(files), True, code
     root = data.get("config", {}).get("rootDir", ".")
@@ -218,37 +225,73 @@ def clock(seconds):
     return "%d min %02d s" % divmod(round(seconds), 60) if seconds >= 60 else "%d s" % round(seconds)
 
 
+def batches(suite, files, report):
+    """[(files, extra flags)]: the ones that stand alone together, and each set whose project depends on another."""
+    data, _, _ = playwright(suite, files, report, ("--list", "--reporter=json"), quiet=True)
+    root = (data or {}).get("config", {}).get("rootDir", ".")
+    homes = {}
+    for f, _, spec in specs(data or {}):
+        f = os.path.relpath(os.path.join(root, f), os.path.realpath("."))
+        if f in files:
+            homes.setdefault(f, set()).update(t.get("projectName", "") for t in spec.get("tests", []))
+    sets = {}
+    for f in files:
+        sets.setdefault(frozenset(homes.get(f, ())), []).append(f)
+    alone, out = [], []
+    for projects, mine in sets.items():
+        data, _, _ = playwright(suite, mine, report, ("--list", "--reporter=json"), quiet=True)
+        brought = {t.get("projectName", "") for _, _, spec in specs(data or {}) for t in spec.get("tests", [])}
+        if projects and brought - projects:
+            out.append((mine, ("--no-deps",)))
+        else:
+            alone += mine
+    return ([(alone, ())] if alone else []) + out
+
+
 def run(suite, files, report, ends):
     """([failures as lines], {file: times it passed}, [notes])"""
-    done, notes = {f: 0 for f in files}, []
+    done, notes, plan, wall = {f: 0 for f in files}, [], [(list(files), ())], 0
     for i in range(1, RUNS + 1):
-        left = ends - time.monotonic()
-        if not files or left <= 0 or (i > 1 and wall > left):
+        if not any(mine for mine, _ in plan) or ends - time.monotonic() <= 0 or (i > 1 and wall > ends - time.monotonic()):
             break
-        print("\n== Run %d of %d: %s" % (i, RUNS, ", ".join(files)), flush=True)
-        began = time.monotonic()
-        took, failed, cut, by_itself, code = one_run(suite, files, report, left)
+        began, spent = time.monotonic(), {}
+        for n, (mine, extra) in enumerate(plan):
+            left = ends - time.monotonic()
+            if not mine or left <= 0:
+                continue
+            print("\n== Run %d of %d: %s%s" % (i, RUNS, ", ".join(mine), " on its own" if extra else ""), flush=True)
+            took, failed, cut, by_itself, code = one_run(suite, mine, report, left, extra)
+            if failed and extra and i == 2:
+                print("\n== Again, to tell a shaky test from one that needs what runs before it", flush=True)
+                _, again, _, _, _ = one_run(suite, mine, report, max(1, ends - time.monotonic()), extra)
+                if set(again) & set(failed):
+                    notes.append("%s needs the project it depends on" % ", ".join(mine))
+                    plan[n] = (mine, ())
+                    took, failed, cut, by_itself, code = one_run(suite, mine, report, max(1, ends - time.monotonic()))
+            if failed:
+                return ["%s \"%s\" failed on run %d of %d" % (f, t, i, RUNS) for f, t in failed], done, notes
+            if cut and by_itself:
+                raise Stop("Playwright ended with %d before it finished %s. The lines above say why." % (code, ", ".join(cut)),
+                           "a run that ends by itself, such as after a server that starts.")
+            if code and by_itself:
+                raise Stop("no test failed, but Playwright ended with %d. The lines above say why." % code,
+                           "a run that ends with 0.")
+            for f in mine:
+                done[f] += f not in cut
+            plan[n] = ([f for f in mine if f not in cut], plan[n][1])
+            spent.update(took)
         wall = time.monotonic() - began
-        if failed:
-            return ["%s \"%s\" failed on run %d of %d" % (f, t, i, RUNS) for f, t in failed], done, notes
-        if cut and by_itself:
-            raise Stop("Playwright ended with %d before it finished %s. The lines above say why." % (code, ", ".join(cut)),
-                       "a run that ends by itself, such as after a server that starts.")
-        if code and by_itself:
-            raise Stop("no test failed, but Playwright ended with %d. The lines above say why." % code,
-                       "a run that ends with 0.")
-        for f in files:
-            done[f] += f not in cut
-        files = [f for f in files if f not in cut]
-        if i == 1 and files:  # what fits four more times: the shortest files first
-            start = max(0, wall - sum(took.values()))  # the server, and the tests' own overlap
+        if i == 1 and plan[0][0]:  # what fits four more times: the shortest files first
+            whole = plan[0][0]
+            plan = batches(suite, whole, report)
+            start = max(0, wall - sum(spent.values())) * len(plan)  # the server, and the tests' own overlap
             fits, planned = [], start
-            for f in sorted(files, key=lambda x: took.get(x, 0)):
-                if (planned + took.get(f, 0)) * (RUNS - 1) <= ends - time.monotonic():
+            for f in sorted(whole, key=lambda x: spent.get(x, 0)):
+                if (planned + spent.get(f, 0)) * (RUNS - 1) <= ends - time.monotonic():
                     fits.append(f)
-                    planned += took.get(f, 0)
-            notes = ["%s takes %s a run" % (f, clock(took.get(f, 0))) for f in files if f not in fits]
-            files = [f for f in files if f in fits]
+                    planned += spent.get(f, 0)
+            notes += ["%s takes %s a run" % (f, clock(spent.get(f, 0))) for f in whole if f not in fits]
+            plan = [([f for f in mine if f in fits], extra) for mine, extra in plan]
             wall = planned
     return [], done, notes
 
@@ -270,8 +313,8 @@ def cap(name, usual):
 
 
 def night(found):
-    """Every suite, whole, up to five times. A test that fails on some runs and passes on others is shaky."""
-    ends = time.monotonic() + cap("NIGHT_MINUTES", 100) * 60
+    """Every suite, whole, as often as fits. A test that fails on some runs and passes on others is shaky."""
+    ends, most = time.monotonic() + cap("NIGHT_MINUTES", 100) * 60, int(cap("NIGHT_RUNS", 20))
     lines, shaky, broken = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         report = os.path.join(tmp, "report.json")
@@ -280,9 +323,9 @@ def night(found):
             stop = time.monotonic() + (ends - time.monotonic()) / (len(found) - i)
             first(suite)
             whole, failed, finished, wall = 0, {}, {}, 0
-            for n in range(1, RUNS + 1):
+            for n in range(1, most + 1):
                 left = stop - time.monotonic()
-                if left <= 0 or wall > left:
+                if left <= 0 or wall > left or (n > RUNS and any(failed[k] == finished[k[0]] for k in failed)):
                     break
                 print("\n== %s, run %d" % (suite["config"], n), flush=True)
                 began = time.monotonic()
@@ -393,7 +436,7 @@ def main(argv):
     if not files:
         summary(["new-tests: ok, this PR adds or changes no browser test"])
         return 0
-    minutes = cap("NEW_TESTS_MINUTES", 12)
+    minutes = cap("NEW_TESTS_MINUTES", 20)
     lines, failures, homeless, spent = [], [], list(files), 0
     with tempfile.TemporaryDirectory() as tmp:
         report = os.path.join(tmp, "report.json")

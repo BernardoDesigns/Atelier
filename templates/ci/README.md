@@ -198,7 +198,10 @@ before the merge (U89), with `.github/atelier/new-tests.py`:
   Retries are 0 whatever the config says. It stops at the first failure and
   names the test and the run.
 - A PR with no such file is done in seconds, before anything is installed.
-- The runs stop at 12 minutes in all. The first run times each file, and the
+- A file whose Playwright project depends on another one runs the suite's own
+  way the first time, and alone the other four. Otherwise each run brings every
+  test of the other project along.
+- The runs stop at 20 minutes in all. The first run times each file, and the
   ones that don't fit four more are left out, longest first. Each one left out
   is named, as a warning on the PR, with how often it did run.
 - The command comes from `package.json`: the script that calls
@@ -216,8 +219,7 @@ the host's own file. The installer never writes it:
 ```
 
 Only `config` is needed. With this file, a suite it doesn't list isn't run, and
-its files are named as left out. A project that depends on another one brings
-that one's tests along, five times too: `"args": "--no-deps"` leaves them out.
+its files are named as left out.
 
 What it can't see: a test the PR doesn't change, even when the PR's code or a
 helper file makes it shaky. A test that fails one time in five is caught about
@@ -245,14 +247,19 @@ By hand, before the push, with the work committed:
 
 A fourth workflow, `shaky-tests.yml` (U92), is for the tests that were there
 already. Once a night it runs every browser suite on the default branch, whole,
-up to five times inside 100 minutes, with no retries. It reads the same
-`.github/new-tests.json`.
+up to twenty times inside 100 minutes, with no retries. It reads the same
+`.github/new-tests.json`. `NIGHT_RUNS` and `NIGHT_MINUTES` in the workflow's
+`env` set other limits, such as fewer runs in a private repo.
 
 - A test that fails on some runs and passes on others gets a line under
   `## Known failures` in `docs/atelier-findings.md`, in a pull request of its
   own. Seen again on a later night, the line gets a second date, and then the
   test is fixed before the next feature.
-- A test that fails on every run is broken, not shaky. The night goes red.
+- A test that fails on every run is broken, not shaky. The night goes red, and
+  stops after five runs.
+- A rare failure takes more than one night. A test that fails one time in
+  twenty is caught by 18 runs about three times in five, and by five runs one
+  time in four.
 - A suite too slow for two whole runs is named, with a warning.
 
 GitHub lets a workflow open a pull request only when the owner allows it once,

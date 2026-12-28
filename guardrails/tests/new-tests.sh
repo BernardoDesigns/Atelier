@@ -73,6 +73,19 @@ put e2e/gate/new.e2e.ts "$(spec new false)"; commit; try "a server that won't st
 start; put package.json '{"scripts":{"gate":"false && playwright test --config e2e/gate/playwright.config.ts"}}'; put e2e/gate/new.e2e.ts "$(spec new false)"; commit
 try "a build that fails is never an ok" 2 "'false' failed" main
 
+# A project that depends on another brings all of its tests along, so after the first run the file goes alone.
+DEPS="export default { testDir: '.', projects: [{ name: 'gate', testMatch: /(old|new)\\.e2e/ }, { name: 'late', testMatch: /late/, dependencies: ['gate'] }] };"
+start; put e2e/gate/playwright.config.ts "$DEPS"; put e2e/gate/late.e2e.ts "$(spec late false)"; put e2e/gate/new.e2e.ts "$(spec new false)"; put package.json '{}'; commit
+try "a file whose project depends on another passes five times" 0 "e2e/gate/late.e2e.ts: passed 5 times" main
+is "the other project's unchanged test ran once, with the first run" "$(runs late) $(runs new) $(runs old)" "5 5 1"
+start; put e2e/gate/playwright.config.ts "$DEPS"; put e2e/gate/late.e2e.ts "$(spec late 'n === 4')"; put package.json '{}'; commit
+try "alone, it is still stopped when it fails now and then" 1 "failed on run 4 of 5" main
+start; put e2e/gate/playwright.config.ts "$DEPS"; put e2e/gate/late.e2e.ts "$(spec late 'n === 2')"; put package.json '{}'; commit
+try "a failure on its first run alone, gone on the next, is shaky" 1 "failed on run 2 of 5" main
+start; put e2e/gate/playwright.config.ts "$DEPS"; put e2e/gate/late.e2e.ts "import { test, expect } from '@playwright/test'; import fs from 'node:fs';
+test('needs the other', () => { const f = process.env.COUNT + 'old'; const had = fs.existsSync(f); fs.rmSync(f, { force: true }); expect(had).toBe(true); });"; put package.json '{}'; commit
+try "one that needs what runs before it gets it, and passes" 0 "e2e/gate/late.e2e.ts: passed 5 times" main
+
 # The host's own settings win.
 start; put e2e/gate/new.e2e.ts "import { test, expect } from '@playwright/test'; test('env', () => { expect(process.env.DEMO).toBe('1'); });"
 put .github/new-tests.json '{"suites":[{"config":"e2e/gate/playwright.config.ts","env":{"DEMO":"1"},"args":"--project=gate"}]}'; commit
@@ -90,7 +103,7 @@ start; put e2e/gate/new.e2e.ts "$(spec new 'n === 4')"; commit; g checkout -q ma
 try "on a merge commit it needs no base" 1 "failed on run 4 of 5"
 # The night (U92): every suite whole, again and again. A second suite has a build of its own.
 start; put e2e/gate/new.e2e.ts "$(spec new 'n === 2')"; put e2e/two/playwright.config.ts "export default { testDir: '.', testMatch: '*.e2e.ts' };"; put e2e/two/b.e2e.ts "$(spec b false)"; commit
-export GITHUB_OUTPUT="$ROOT/output"; : >"$GITHUB_OUTPUT"
+export GITHUB_OUTPUT="$ROOT/output" NIGHT_RUNS=5; : >"$GITHUB_OUTPUT"
 try "the night names a test that fails on one run of five" 0 'shaky: e2e/gate/new.e2e.ts "counts new" failed on 1 of 5 runs' night
 is "every suite ran five times, the first failure stopped nothing" "$(runs old) $(runs new) $(runs b)" "5 5 5"
 is "and it hands the list on" "$(sed -n 's/^shaky=//p' "$GITHUB_OUTPUT" | jq -c .)" '[{"file":"e2e/gate/new.e2e.ts","title":"counts new","failed":1,"runs":5}]'
@@ -100,6 +113,10 @@ try "a test that fails every time is broken, not shaky" 1 "broken: e2e/gate/new.
 setup() { printf '%s\n' "import { test, expect } from '@playwright/test'; import fs from 'node:fs'; test.describe.configure({ mode: 'serial' });
 test.beforeAll(() => { const f = process.env.COUNT + 'new'; fs.appendFileSync(f, 'x'); const n = fs.statSync(f).size; expect(!($1)).toBe(true); });
 test('one', () => {}); test('two', () => {});"; }
+start; put e2e/gate/new.e2e.ts "$(spec new 'n === 7')"; commit; : >"$GITHUB_OUTPUT"
+NIGHT_RUNS=8 try "a night with more runs finds one that five would miss" 0 'failed on 1 of 8 runs' night
+start; put e2e/gate/new.e2e.ts "$(spec new true)"; commit
+NIGHT_RUNS=8 try "a broken test ends the night after five" 1 "failed on all 5 of its runs" night
 start; put e2e/gate/new.e2e.ts "$(setup true)"; commit; : >"$GITHUB_OUTPUT"
 try "a file whose setup fails every time is broken" 1 'broken: e2e/gate/new.e2e.ts "one" failed on all 5 of its runs' night
 start; put e2e/gate/new.e2e.ts "$(setup 'n === 2')"; commit
@@ -109,7 +126,7 @@ start; put e2e/gate/long.e2e.ts "$(spec long false 'await new Promise((r) => set
 NIGHT_MINUTES=0.15 try "a night too short for two runs says so" 0 "::warning::new-tests: e2e/gate/playwright.config.ts: 1 whole run, too few" night
 start; put e2e/gate/playwright.config.ts "export default { testDir: '.', webServer: { command: 'exit 7', url: 'http://localhost:9' } };"; commit
 try "a night whose server won't start is never an ok" 2 "Accepts:" night
-unset GITHUB_OUTPUT
+unset GITHUB_OUTPUT NIGHT_RUNS
 
 # The list, as pr-ledgers.py reads it.
 start; today=$(date -u +%F); L=docs/atelier-findings.md
