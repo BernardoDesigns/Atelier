@@ -170,7 +170,7 @@ What the walk already caught in a guess: Return has to be an owner call (the dem
 
 ## P4. Prove a new test can fail (U97)
 
-**Status:** the replay ran 2026-12-28 on the owner's go ("Merge it and run the trial"). 3 of 132 tests stayed green (section 3). The permanent step is not built and waits for his keep or drop.
+**Status:** the replay ran 2026-12-28 on the owner's go ("Merge it and run the trial"). 3 of 132 tests stayed green (section 3). The owner kept it on 2026-12-28, narrowed to tests that say something is refused, gone or not repeated (section 4). Not built yet.
 
 **Why.** A test written by the same agent that wrote the code tends to repeat its assumptions, so it can pass and still catch nothing. 2.15.0 runs a new browser test five times to catch shaky ones (U89), but nothing checks that a new test can go red. Source: article learnings #140 (mutation testing).
 
@@ -178,7 +178,7 @@ What the walk already caught in a guess: Return has to be an owner call (the dem
 
 ### 1. The step
 
-For each test a build adds or changes, on the logic and sketch first lanes:
+For each test a build adds or changes that says something is refused, gone or not repeated (section 4), on the logic and sketch first lanes:
 
 1. Run the test on the finished code. It has to pass, or there is nothing to prove yet.
 2. Plant one break in the code that test covers: flip a condition, drop a line or change a value. The test file itself is never touched.
@@ -215,15 +215,16 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 - **Two breaks needed a second go.** One changed nothing, because another line did the same job, so a fair one was planted and the test went red. Three tests lean on the tests before them in their file, so they ran with the whole file.
 - **Limits.** One plain break per test, so a subtler one could still slip by. The breaks were picked by one agent that wrote none of the tests but had read them.
 
-### 4. Open questions for the owner
+### 4. What the owner decided (2026-12-28)
 
-1. **Who plants the break?** The Builder, or a fresh agent, so the test's author doesn't pick an easy one.
-2. **Does a test that stays green block the pull request, or only warn?**
+1. **Which tests?** Only the ones that say something is refused, gone or not repeated. All three misses were of that kind. Three is a small sample, so other weak tests can slip by.
+2. **Who plants the break?** A fresh agent, so the test's author doesn't pick an easy one.
+3. **Does a test that stays green block the pull request?** No, it warns.
 
 **Done when.**
 
-- The replay's numbers are in the Rivals table, and the owner has said keep or drop.
-- If kept: a planted test that checks nothing is caught, a good test goes red and the files come back identical, a break that only stops the code from loading isn't counted, and a build's PR carries the `Test proof:` line. A quick fix and a Sketch are never asked for it.
+- The replay's numbers are in the Rivals table, and the owner has said keep or drop. Both done 2026-12-28.
+- A planted test that checks nothing is caught, a good test goes red and the files come back identical, a break that only stops the code from loading isn't counted, and a build's PR carries the `Test proof:` line. A quick fix and a Sketch are never asked for it.
 
 ## Later
 
