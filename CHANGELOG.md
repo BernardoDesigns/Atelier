@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-28
+
+No build skips its readers. A gap test and a Critic are asked for in every project, one with checks of its own included, somebody always reads the last fix, and a quick fix in a locked folder gets a Critic. What Claude owes goes where the next build looks, and the owner's own list of things to try gets shorter. A merge ask opens with what changed that nobody asked for, and a pick that works against the goal is asked about on its own. Slow browser tests get their five runs, and the nights are longer. All of it comes from 23 lessons the owner approved, out of the portfolio's pull requests 266 to 311 and Canon's 121 to 159.
+
+Model change: none
+
+Still owed: the checks were read back over old pull requests, and none has stopped a new one yet. The longer night has not run on GitHub, so whether it finds the two shaky tests it was made for is arithmetic. No SPEC has answered the five money questions (U108), and nobody has used the launch page (U106): the portfolio's launch is its first run. Nothing checks U99 and U101, so the next audit counts reversals within a day of a merge. F154 waits for a real trackpad. From 2.15.0, no real SPEC has a words list (U94), and Rand has drawn no logo under the new rule (U96). From 2.14.0, still never seen in a real build: walking the house (U72), a model per piece (U74) and the Sketch track.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The steps asked of a host with its own check (U98) | The host's own check, which never asks | read back over 27 portfolio PRs, 285 to 311: it stops all 16 that named neither a gap test nor a Critic, and none of the 11 quick fixes. The plain version stopped none. wins | two or three lines per PR, under a minute of GitHub's machines, and the gap test and Critic themselves |
+| A Critic reads the last fix (U104) | The PR may say nobody read it (F140) | not tested, no fix has been read this way yet. Read back over Canon, six PRs (129, 130, 131, 135, 136, 137) say theirs was not read, and all six would stop | one Critic run on a small diff, when the last pass asked for a change |
+| A Critic for a quick fix in a locked folder (U107) | A quick fix skips every review | read back over Canon's 13 quick fixes: it stops the three that touched a locked folder (127, 128, 132) and passes ten. The plain version stopped none. wins | one Critic run on such a fix |
+| What a cloud build couldn't check, said in the PR (U109) | Nothing said | not tested, no cloud build has run on it. Seen once by hand, in Canon PR 157 | one line per sketch first PR from a container |
+| Claude's debts in the status file (U105) | A line in the PR body | read back over Canon 121 to 159: 22 PRs carry a debt of Claude's, and none was in the file. All 22 would stop, some of them only to say `Not filed:` and why. wins | one line per debt |
+| The reason on a try-it line (U100) | Any line goes on the list | not tested, no new line has been written under it. The portfolio's list had grown to 81 | a few words per line |
+| Slow tests run alone after the first run (U89) | Each run brings the project it depends on | not tested on GitHub. In a cloud container the portfolio's site lock test took 1 min 19 s alone and 5.9 min with its project, so five runs fit where one did. wins on time | none, it is shorter. The cap is eight minutes higher |
+| Up to twenty runs a night (U92) | Five | not tested, no longer night has run. On a made test that fails on its seventh run, eight runs name it and five don't. By arithmetic, one failure in twenty is caught by 18 runs about three nights in five, by five about one in four | up to 100 minutes of GitHub's machines a night, as before, and now mostly used |
+| Five questions for public paid AI (U108) | No question | not tested, no SPEC has needed it. Canon worked all five out from scratch over PRs 148 to 152 | one line in a SPEC with a model, six when the public can spend |
+
 ### Added
 
 - A host with a PR check of its own is asked for the gap test and the Critic too (U98). The CI kit's `--tests-only` brings `pr-steps.sh` and its workflow, which read the lane in the host's own words. Read back over the portfolio's PRs 285 to 311: it stops all 16 that named neither step, and none of the 11 quick fixes.
@@ -20,7 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - One page to run before a project goes public (U106): `disciplines/launch.md`.
 - A SPEC with a model in it says whether strangers can spend the owner's money on it (U108). On a yes the spec gate wants five answers: the cap a day, the cap a visitor, what the limit looks like, what is logged and the off switch.
 - A check that repeats another one copies its whole setup (U110). The CI kit's README example shows a step beside the build, and the installer names the host's own workflows that run a browser suite, to read first.
-
 - Eleven traps from the portfolio's and Canon's builds, F149 to F159 (U102). F154 stays a draft until it is tried on a real trackpad.
 - Three conventions (U103): a sign-in form has a name field (C109), a preview shows the live content and never writes to it (C110), and an AI-enlarged photo is compared with its original (C111).
 
@@ -1176,6 +1197,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.16.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.16.0
 [2.15.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.15.0
 [2.14.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.14.0
 [2.13.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.13.0
