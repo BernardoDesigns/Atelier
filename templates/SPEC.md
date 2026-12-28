@@ -20,6 +20,7 @@ Focus when gone: <for each control that comes and goes with a state, where keybo
 Example: Focus when gone: Retry goes once the answer arrives, focus lands on the answer's heading. The Builder writes a test for each.
 A visual-only build nobody can try says `Core task: none, visual-only`, then a line "Proof: <three words or more>" that names a .png path, a command in backticks or a check name in backticks. The Critic reads the proof in place of a walk.
 If the feature shows model output, one more line under the goal sentences says which part truly needs the model: `Button version: <what a plain control would do>. Model needed for: <the part only a model can do>`. When nothing does, it ends "Model needed for: nothing, build the button" and States to cover gets no AI state.
+When the model is needed, the next line says who can spend money on it: `Public and paid: no, <why>`, or `Public and paid: yes` with a line each for Cap a day, Cap a visitor, At the limit, Logged and Off switch (disciplines/spec-ai-cost.md).
 If the model also does something on its own (files, sends, changes, deletes), an AI actions block follows that line, one line per action, then the never list and the unsure rule:
 AI actions:
 - tags the thread with its topic | narrow, reversible | runs, then reports

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A sketch first build made in a cloud container names what it couldn't check, the blind walk and the motion check (U109). Asked in the container, by `pr-check.sh` and the PR gate, because GitHub can't tell where a PR was built.
 - What Claude owes is written where the next build reads it (U105). `pr-ledgers.py` asks for each Owed line of Claude's, the Builder's or a build's in the host's status file, word for word, or for the reason it isn't there.
 - The try-it list gets shorter (U100). A new line says why it has to be the owner, and the thread where the owner says they used something ticks its line. How to sort a long list is in `disciplines/try-it.md`.
+- What will surprise the owner comes first (U99). A merge ask opens with what the build changed that the owner already had, with a size in numbers at three widths, and the PR template has a section for it. No check reads it.
+- A pick that works against the goal, or bends a decision already made, gets a question of its own (U101), never a line in a batch. A pick that only differs from the recommendation goes straight through. Both are in `disciplines/asks.md`.
+- One page to run before a project goes public (U106): `disciplines/launch.md`.
+- A SPEC with a model in it says whether strangers can spend the owner's money on it (U108). On a yes the spec gate wants five answers: the cap a day, the cap a visitor, what the limit looks like, what is logged and the off switch.
 - A check that repeats another one copies its whole setup (U110). The CI kit's README example shows a step beside the build, and the installer names the host's own workflows that run a browser suite, to read first.
 
 ### Changed

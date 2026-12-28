@@ -59,13 +59,13 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 - In an interactive round the structure is how the thing behaves: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
 - Found fewer than asked? Draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
-- A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped that colour on phones only, because nobody had asked.
+- A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped it on phones only: nobody asked.
 - What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`. One line at most.
 - A sheet another thread must see is pushed in the host's `docs/sketches/<surface>/`. A file sent from the Mac doesn't reach a project thread.
 
 Show the sheet, name the one you would pick and why in a line, and wait.
 
-While the pick is open, the parts no option changes can always be built. The option you recommend can be built only when switching to another one is a styling change, and the message that shows it says so. Anything dearer waits for the pick.
+While the pick is open, the parts no option changes can always be built. The option you recommend, only when switching to another is a styling change, and the message that shows it says so. Anything dearer waits for the pick. Check the pick first: `asks.md`.
 
 ## The kill lines
 

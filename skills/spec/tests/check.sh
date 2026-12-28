@@ -218,6 +218,21 @@ check("with only irreversible actions, no undo window is asked for", spec_gate(o
 check("discipline: asks who does this by hand today and the unwritten rule, first, for an AI that acts",
       "Who does this by hand today, and what rule do they follow that isn't written down?" in skill)
 
+# U108: public AI that costs money answers five questions.
+NOPAY = "Public and paid: no, only signed-in agents of one company use it"
+FIVE = ["- Cap a day: $5, then the button says try tomorrow", "- Cap a visitor: 10 questions, told apart by address", "- At the limit: Come back tomorrow, in place of the box",
+        "- Logged: the count and the cost, never the question", "- Off switch: a flag the owner turns, live in a minute"]
+PAY = "Public and paid: yes\n" + "\n".join(FIVE)
+check("U108: an AI SPEC says whether the public can spend the owner's money", NOPAY in act and len(spec_gate(act.replace(NOPAY + "\n", ""))) == 1
+      and "Public and paid" in spec_gate(act.replace(NOPAY + "\n", ""))[0])
+check("U108: a no needs its reason", len(spec_gate(act.replace(NOPAY, "Public and paid: no"))) == 1)
+check("U108: with all five answered it goes through", spec_gate(act.replace(NOPAY, PAY)) == [], str(spec_gate(act.replace(NOPAY, PAY))))
+for one in FIVE:
+    got = spec_gate(act.replace(NOPAY, PAY.replace("\n" + one, "")))
+    check("U108: refused without " + one.split(":")[0][2:] + ", and only for that", len(got) == 1 and one.split(":")[0] in got[0], str(got))
+check("U108: a template line is no answer", len(spec_gate(act.replace(NOPAY, PAY.replace(FIVE[0], "- Cap a day: <the most it can cost>")))) == 1)
+check("U108: a SPEC with no model isn't asked", "Public and paid" not in fix and spec_gate(fix) == [])
+
 # The core task lines under Goal (the task walk). A new SPEC states its Core task or says it has none
 # (Canon rehearsal finding 27); the done-when line stays optional, and an old SPEC still builds.
 goal_lines = [l for l in body["Goal"] if l.strip()]
@@ -588,7 +603,7 @@ BUTTON = "Button version: a Show first and last message toggle that expands the 
 AI_SIX = "- pending\n- failed\n- low confidence\n- overridden\n- out of scope\n- answers with actions\n"
 no_ai = ai.replace(AI_SIX, "").replace("- edit-open | state: overridden | starts: click on the Edit summary button\n", "")
 for label, text, ok, want in [
-    ("a non-AI SPEC with no Button version line", no_ai.replace(BUTTON + "\n\n", ""), True, ""),
+    ("a non-AI SPEC with no Button version line", no_ai.replace(BUTTON + "\n" + NOPAY + "\n\n", ""), True, ""),
     ("the button answer with no AI states", no_ai.replace(BUTTON, "Button version: a Show first and last message toggle. Model needed for: nothing, build the button"), True, ""),
     ("the button answer alongside AI states", ai.replace("condensing a long thread into two plain sentences", "nothing, build the button"), False, "no AI state belongs"),
     ("a model-needed line with no AI states", no_ai, False, "no AI state is listed"),
