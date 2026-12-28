@@ -26,8 +26,8 @@
 # not on main, not a git checkout, or that origin could not be reached. An unreachable origin
 # never blocks, and a stale origin/main from an earlier fetch is never used to judge.
 #
-# Level, it also asks whether the project it is called from has old copies of Atelier's checks
-# (kit-check.sh, U115), and prints that line. Only then: an old checkout can't judge a project's age.
+# Level, it also asks whether the project it is called from has checks older than
+# Atelier's last release (kit-check.sh, U115), and prints that line. Only then: an old checkout can't judge a project's age.
 
 home=${ATELIER_HOME:-$HOME/.claude/atelier}
 dir=$(cd "$home" 2>/dev/null && pwd -P)

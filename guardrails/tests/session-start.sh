@@ -87,8 +87,19 @@ head_of "$CO" >"$HOME/.claude/atelier-setup"; start "$P"
 expect "setup.sh has run: silent again" "$([ -z "$out" ]; echo $?)"
 
 # The project's copied checks.
+# release <tag>: tagged on GitHub only, the way a release reaches this machine.
+release() { g -C "$UP" tag "$1"; g -C "$UP" push -q origin "$1"; }
 merge_upstream guardrails/pr-steps.sh; start "$P"
-expect "the kit moved on: pulled, the project's old checks named, how to refresh only for Claude" "$(has "Atelier updated" "checks in shop are old" "1 file (pr-steps.sh)" && grep -q 'install.py --tests-only' <<<"$told" && grep -q "only on the user's yes" <<<"$told"; echo $?)"
+expect "no release to compare with: silent about the project" "$(has "Atelier updated" && ! grep -q kit-check <<<"$out"; echo $?)"
+g -C "$UP" tag v1.0.0 HEAD~1; g -C "$UP" push -q origin v1.0.0; start "$P"
+expect "a merge after the release: the project isn't old yet" "$([ -z "$out" ]; echo $?)"
+
+g clone -q "$ROOT/shop.git" "$ROOT/between"; python3 -I -B "$CO/templates/ci/install.py" "$ROOT/between" --tests-only >/dev/null
+merge_upstream guardrails/pr-steps.sh; start "$ROOT/between"
+expect "refreshed between two releases, and Atelier moved on: not old" "$(has "Atelier updated" && ! grep -q kit-check <<<"$out"; echo $?)"
+
+release v1.1.0; start "$P"
+expect "a new release: the project's old checks named, how to refresh only for Claude" "$(has "checks in shop are older than the last release, v1.1.0" "1 file (pr-steps.sh)" && grep -q 'install.py --tests-only' <<<"$told" && grep -q "only on the user's yes" <<<"$told"; echo $?)"
 expect "the project itself is untouched" "$([ -z "$(git -C "$P" status --porcelain)" ]; echo $?)"
 mkdir "$P/.atelier"; echo '{"sessionId":"s1"}' >"$P/.atelier/session.json"; start "$P"
 expect "with a build open in the project: the refresh isn't offered" "$([ -z "$out" ]; echo $?)"
