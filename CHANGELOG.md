@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The last fix names the version that was read (U113). A PR whose Critic ran says `Critic read up to: <commit>`, and `guardrails/read-up-to.py` refuses it when code was committed after that, naming the commits and files. Docs, the changelog, the CI kit's own copies and main merged in don't count. It runs in the container (`pr-check.sh`) and on GitHub in both CI kits, from the first PR after the one that brings it in. A host gets it when its kit is refreshed.
+- The last fix names the version that was read (U113). A PR whose Critic ran says `Critic read up to: <commit>`, and `guardrails/read-up-to.py` refuses it when the code changed after that, naming the commits and files. Main merged in cleanly doesn't count, nor do docs, the changelog and `.github/atelier/`. Main's work thrown away in a merge does, and so does reviewed code deleted later. The owner can let the rest through, in words on the same line, and it is still listed. It runs on GitHub in both CI kits, and before the push by hand or through `pr-check.sh`. A host gets it when its kit is refreshed, and in a host that has a kit already the refresh itself isn't held.
 - An ask that might replace an older rule is asked about before the build (U114), with both readings and what the owner would see change. In `disciplines/asks.md`, and a line in the gap test.
 - Two traps from portfolio PRs 314 and 316: a preview that publishes to the live site (F160), and a helper that outlives its field (F161).
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
-| The commit the Critic read, checked against the branch (U113) | The `Last fix:` line alone, which says a Critic read it and not which version | Portfolio PR 314 replayed with the first commit as the read one: the plain line passes, the new check goes red and names the two commits no Critic had seen, and a lint fix after them. A made-up PR that only merged main in stays green. One real PR, so it says nothing about how often this happens: wins | a second per PR, one line in the body, and a fresh read when code lands late |
+| The commit the Critic read, checked against the branch (U113) | The `Last fix:` line alone, which says a Critic read it and not which version | Portfolio PR 314 replayed with the first commit as the read one: the plain line passes, the new check goes red and names the two commits no Critic had seen, the lint fix after them and the page put back at the end. A made-up PR that only merged main in stays green. One real PR, so it says nothing about how often this happens: wins | a second per PR, one line in the body, and a fresh read when code lands late |
 | Asking whether a new ask ends an old rule (U114) | The gap test as it was | The Dec 27 ask about the edit dot, with the Dec 25 rule in the files, given once to each: both raised the question first and gave both readings. The set can't show an ask that never reaches a gap test, which is what the paragraph in `asks.md` is for: ties | nothing more to read: both files are shorter than before |
 
 ## [2.17.0] - 2026-12-28

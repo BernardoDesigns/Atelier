@@ -421,6 +421,11 @@ for ways, wf in ([], "paperwork.yml"), (["--tests-only"], "pr-steps.yml"):
     check("read up to: code pushed after the Critic is refused, by the base's copy (%s)" % wf, code == 1 and "One more thing: app/a.ts" in out2 and "Theirs" not in out2, out2)
     code, out2 = as_github("Steps run: Critic\nCritic read up to: " + last)
     check("read up to: and the last commit read passes (%s)" % wf, code == 0 and "read up to: ok" in out2 and "fetch-depth: 0" in said, out2)
+    g("checkout", "-q", "-f", "-B", "main", "HEAD^1"); g("rm", "-q", ".github/atelier/read-up-to.py"); g("commit", "-qm", "Before U113")
+    g("checkout", "-q", "-B", "pr"); put("app/a.ts", "late"); put(".github/atelier/read-up-to.py", "raise SystemExit(1)\n"); g("add", "-A"); g("commit", "-qm", "Refresh the kit")
+    g("checkout", "-q", "main"); g("merge", "-q", "--no-ff", "-m", "m", "pr")
+    code, out2 = as_github("Steps run: Critic")
+    check("read up to: the PR that brings it in isn't held by it (%s)" % wf, code == 0 and "starts with the next PR" in out2, out2)
 r2 = host("all-scripts")
 _, out2 = install(r2)
 check("published content: a host with no list gets neither", "Published content" not in out2

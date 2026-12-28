@@ -3,7 +3,7 @@
 #
 #   pr-check.sh <file with the PR body> [<base>]     from the host repo's root, with the work committed
 #
-# Runs the three scripts the "paperwork" job runs, in the same order, and the published content check in
+# Runs the scripts the "paperwork" job runs, in the same order (U113 is the third), and the published content check in
 # a host that has it (U112), so nothing is learned from a red mark. Canon had 15 red paperwork runs over 7 branches, four in a row on one.
 # <base> is origin/main when left out. Fetch it first: the files are compared with it.
 # In a host it is .github/atelier/pr-check.sh, put there by the CI kit (templates/ci/install.py).

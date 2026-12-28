@@ -105,7 +105,7 @@ if [ -n "$risky" ] && [ "$(dod_loose_lane "$body")" = "quick fix" ] && ! dod_may
     if grep -Eq '(^|,) *critic *([.,]|$)' <<<"$ran"; then
         line=$(dod_bad_last_fix "$body"); [ -z "$line" ] || add "${line#- }"
     else
-        add "critic: a quick fix that changes $risky, a locked file, still gets a fresh Critic on its diff, and nothing says it ran. Run it as a code-only review, then add: Steps run: Critic   (and its 'Last fix:' line). Or quote the owner: Skipped on the owner's word: \"<their words>\""
+        add "critic: a quick fix that changes $risky, a locked file, still gets a fresh Critic on its diff, and nothing says it ran. Run it as a code-only review, then add: Steps run: Critic   (and its 'Last fix:' and 'Critic read up to:' lines). Or quote the owner: Skipped on the owner's word: \"<their words>\""
     fi
 fi
 
@@ -133,5 +133,5 @@ while IFS= read -r line; do
 done <<<"$out"
 
 [ -z "$missing" ] || { printf '%s\n' "The files this PR changes need more than its description says:" "${missing%$'\n'}" \
-    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | asked: \"<the question, naming each rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body, and in a quick fix 'Steps run: Critic' with a 'Last fix:' line. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it.$ledger_accepts Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
+    "Accepts: for a locked file, a line 'Locked files: <rule, rule> | asked: \"<the question, naming each rule>\" | \"<the owner's words>\" | <yyyy-mm-dd hh:mm>' in the PR body, and in a quick fix 'Steps run: Critic' with a 'Last fix:' and a 'Critic read up to: <commit>' line. For a new sketch, a '- Real components:' line and one '- <name> | from: <path or link> | states: <..>' line for each under '## Existing UI', or 'none, everything is new' in both, and '## Life' and '## Jobs' from templates/sketch.md (the walk, U72). For 'Nothing built:', a PR with no code in it.$ledger_accepts Edit the PR description, or push the sketch's record, and the check runs again."; exit 1; }
 echo "files: ok"

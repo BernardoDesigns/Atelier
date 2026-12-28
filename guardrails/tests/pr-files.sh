@@ -167,6 +167,7 @@ is() { if [ "$2" -eq "$3" ] && grep -Fq -- "$4" <<<"$out"; then echo "PASS pr-ch
 full="$G/tests/fixtures/pr-paperwork/full.md"; { cat "$full"; printf '\nFinding: none, nothing bit here\nReversals: none\n'; } | grep -v '^Finding: [^n]' >"$B"
 start; put app/c.ts 'c12\n'; commit
 printf 'nothing\n' >"$ROOT/bare.md"; draft "$ROOT/bare.md" main; is "a bare draft hears from both scripts" $code 1 "- lane: "; is "in one run" $code 1 "- finding: "
+draft "$B" main; is "U113: a draft hears that it doesn't name the version its Critic read" $code 1 "doesn't say which version"
 draft "$ROOT/none.md" main; is "no draft is never an ok" $code 2 "Accepts:"
 draft "$B" nowhere; is "no base is never an ok" $code 2 "can't find the base"
 g checkout -q main; put .github/published-content.json '{"published":["content/"]}\n'; put content/z.json '{}\n'; commit

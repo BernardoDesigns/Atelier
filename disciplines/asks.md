@@ -11,7 +11,7 @@ Read the pick before you build it. Two kinds get one question of their own, in o
 - **It stops the thing they asked for.** "You asked for a page you can share. This pick locks it, so a shared link shows the lock. Build it anyway?"
 - **It bends a decision already made.** Look in `## Decisions` in the host's `docs/atelier-status*.md`, in `## Reversals` in its `docs/atelier-findings.md`, and in `docs/direction.md`. Name the decision and its date: "On Dec 23 you decided sources start closed. This opens them on the demo. Change that rule, make this one exception, or keep the rule?"
 
-A pick that bends a decision is never a line in a batch. When you put up several picks at once, take it out and ask it alone, before or after the batch. A yes to all is no yes to that one.
+A pick that bends a decision is never a line in a batch. When you put up several picks at once, take it out and ask it alone, before or after the batch. A yes to all is no yes to that one, and a note on the card isn't asking.
 
 **A pick that only differs from what you recommended goes straight through.** No second question, no "are you sure".
 

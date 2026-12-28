@@ -2,7 +2,7 @@
 
 ## The last fix (U104)
 
-When the Critic's last pass asks for a change, the code that answers it is the only code no second reader saw. So after the last commit, run a fresh `critic` on that fix alone. It doesn't count as one of the three passes. Give it:
+When the Critic's last pass asks for a change, no second reader saw the code that answers it. After the last commit, run a fresh `critic` on that fix alone. It doesn't count as one of the three passes. Give it:
 
 - the diff since that pass, saved to `.atelier/last-fix.diff`
 - the finding it answers, word for word
@@ -13,7 +13,7 @@ If it doesn't hold, fix it, then have the new fix read the same way. After a sec
 - `Last fix: read by a fresh Critic, <what it said>`
 - `Last fix: none, the last pass asked for no change`
 
-Either way it says `Critic read up to: <commit>`, the last commit a Critic had in front of it (U113). Code committed later, a lint fix too, goes to a fresh `critic` first, or the check refuses the PR. Docs and main merged in don't count.
+Either way it says `Critic read up to: <commit>`, the last commit a Critic had in front of it (U113). Later code, a lint fix too, goes to a fresh `critic` first, or the check refuses the PR. Docs and main merged in don't count. Only the owner waives it: `Critic read up to: <commit>, the rest on the owner's word: "<their words>"`.
 
 ## A quick fix in a locked folder (U107)
 
