@@ -1,0 +1,111 @@
+#!/bin/bash
+# Tests for published-content.py (U112): a build never changes what the owner publishes from the CMS.
+# Prints PASS/FAIL lines for run.sh. Runs in a mktemp repo, no network.
+
+G="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT=$(mktemp -d); trap 'rm -rf "$ROOT"' EXIT
+R="$ROOT/repo"; B="$ROOT/body.md"
+pass=0; fail=0
+g() { git -C "$R" -c user.name=t -c user.email=t@example.com "$@"; }
+put() { mkdir -p "$R/$(dirname "$1")"; printf '%b' "$2" >"$R/$1"; }
+commit() { g add -A; g commit -qm x; }
+start() { g checkout -q -f -B pr main; } # a fresh PR branch
+ok() { echo "PASS published-content/$1"; pass=$((pass + 1)); }
+no() { echo "FAIL published-content/$1: exit $code: $out"; fail=$((fail + 1)); }
+try() { # <name> <exit code> <text the output must hold> <body>
+    printf '%b\n' "${4:-nothing}" >"$B"
+    out=$(cd "$R" && python3 -I -B "$G/published-content.py" "$B" "${BASE-main}" 2>&1); code=$?
+    if [ "$code" -eq "$2" ] && grep -Fq -- "$3" <<<"$out"; then ok "$1"; else no "$1"; fi
+}
+says() { if grep -Fq -- "$2" <<<"$out"; then ok "$1"; else no "$1"; fi; }
+hushed() { if grep -Fq -- "$2" <<<"$out"; then no "$1"; else ok "$1"; fi; }
+LIST=.github/published-content.json
+PAGE=content/case-studies/atelier.json
+NEW='{"slug":"atelier","root":{"title":"Agentic Design studio","client":"Open source","role":"custom cms","words":["one","two"]}}\n'
+OLD='{"slug":"atelier","root":{"title":"One Designer A Whole Team","client":"personal R&D","role":"2027","words":["one","two"]}}\n'
+
+mkdir -p "$R"; git -C "$R" init -q -b main
+put app/a.ts 'a\n'; put "$PAGE" "$OLD"; commit
+start; put "$PAGE" "$NEW"; commit
+try "a repo that names no published content is asked nothing" 0 "names none"
+put $LIST '{"published":["content/"]}\n'; commit
+try "the PR that brings the list is read by its own copy" 1 "$PAGE: changed"
+
+g checkout -q -f main
+put $LIST '{"published":["content/","public/media/","site.json"],"except":["content/case-studies/sample-*","content/fixtures/"]}\n'
+put "$PAGE" "$NEW"; put content/case-studies/humble.json '{"title":"Humble"}\n'
+put content/case-studies/sample-a.json '{}\n'; put content/fixtures/f.json '{}\n'; put site.json '{"line":"Hello"}\n'
+put public/media/a.png 'a\0377b'; commit
+
+start; put app/a.ts 'a2\n'; commit; try "code alone passes" 0 "published content: ok"
+start; put content/case-studies/sample-a.json '{"t":1}\n'; put content/fixtures/f.json '{"t":1}\n'; commit
+try "the tests' own samples pass" 0 "published content: ok"
+start; put contents.md 'x\n'; put docs/content/a.md 'x\n'; put site.json.bak 'x\n'; commit
+try "a name that only looks the same passes" 0 "published content: ok"
+
+# Portfolio PR 314: the code came with the page as it was before the publish.
+start; put app/a.ts 'a3\n'; put "$PAGE" "$OLD"; commit
+try "PR 314: an old copy of a page is refused" 1 "This change touches 1 published file, "
+says "and shows the title, now and after" 'root.title: "Agentic Design studio" -> "One Designer A Whole Team"'
+says "and the client" 'root.client: "Open source" -> "personal R&D"'
+says "and the role" 'root.role: "custom cms" -> "2027"'
+hushed "and nothing that stayed the same" "slug"
+says "and how to put it back" "git checkout origin/main -- <file>"
+
+W='| 2026-12-28 07:26'
+LINE() { printf 'Published files: %s | asked: "%s" | "%s" %s' "$1" "$2" "${3:-yes, those}" "$W"; }
+try "the owner's yes that names the page passes" 0 "published content: ok" "$(LINE "$PAGE" "May I change $PAGE for the new field?")"
+try "its file name alone will do" 0 "published content: ok" "$(LINE "\`$PAGE\`" "May I change atelier.json?")"
+try "a yes to the build as a whole doesn't count" 1 "the question on its line doesn't name '$PAGE'" "$(LINE "$PAGE" "Shall I go build it?")"
+try "a longer name that holds this one isn't this one" 1 "doesn't name" "$(LINE "$PAGE" "May I change old-atelier.json?")"
+try "a line with no question is refused" 1 "nothing quotes" "Published files: $PAGE | \"yes\" $W"
+try "a line with no time is refused" 1 "nothing quotes" "Published files: $PAGE | asked: \"Change atelier.json?\" | \"yes\""
+try "the template's placeholders are no yes" 1 "nothing quotes" "$(LINE "$PAGE" "Change atelier.json?" "<the owner's words>")"
+try "a line in a comment is no yes" 1 "nothing quotes" "<!--\n$(LINE "$PAGE" "Change atelier.json?")\n-->"
+try "a yes for another page is no yes" 1 "nothing quotes" "$(LINE content/case-studies/humble.json "Change humble.json?")"
+try "saying so in the description is no yes" 1 "nothing quotes" "This also changes $PAGE."
+
+put content/case-studies/humble.json '{"title":"Bundle"}\n'; commit
+try "two pages, one yes: the other is still refused" 1 "humble.json: changed" "$(LINE "$PAGE" "Change atelier.json?")"
+hushed "and only the other" "atelier.json: changed"
+try "a folder the question names covers both" 0 "published content: ok" "$(LINE content/case-studies/ "May I add a field to every study in content/case-studies/?")"
+try "a folder the question doesn't name covers none" 1 "doesn't name 'content/case-studies/'" "$(LINE content/case-studies/ "May I add a field to every study?")"
+try "no body yet: the same check before the push" 1 "2 published files"
+out=$(cd "$R" && python3 -I -B "$G/published-content.py" - main 2>&1); code=$?
+if [ "$code" -eq 1 ]; then ok "- stands for no description"; else no "- stands for no description"; fi
+
+start; g rm -q "$PAGE"; commit; try "a deleted page is refused" 1 "$PAGE: deleted"
+start; put content/case-studies/new.json '{}\n'; commit; try "an added page is refused" 1 "new.json: added"
+start; g mv "$PAGE" content/fixtures/atelier.json; commit; try "a page moved out to a folder that is let through is refused" 1 "$PAGE: deleted"
+start; put public/media/a.png 'a\0377bc'; commit; try "a photo is refused, with its size" 1 "3 bytes -> 4 bytes"
+start; put site.json '{"line":"Hello",}\n'; commit; try "a page that no longer reads as JSON shows its lines" 1 'now: {"line":"Hello",}'
+start; put site.json '{ "line": "Hello" }\n'; commit; try "the same words written out differently says that" 1 "written out differently"
+start; put site.json '{"line":"##[group]\\n::error::x"}\n'; commit; try "words that GitHub reads as orders are defused" 1 "# #[group]"
+start; put content/case-studies/humble.json '{"title":"Humble","doc":[{"t":"one"},{"t":""},{"t":"two"}]}\n'; commit; g checkout -q -f main; g merge -q pr
+start; put content/case-studies/humble.json '{"title":"Humble","doc":[{"t":"one"},{"t":"two"}]}\n'; commit
+try "a part taken out of a list is shown as that" 1 'taken out: doc[].t: ""'
+hushed "and what came after it hasn't changed" 'two'
+start; put "content/a b\"c.md" 'x\n'; commit; try "a file with an odd name is still seen" 1 'content/a b"c.md: added'
+start; put site.json '{"a":1,"b":1,"c":1,"d":1,"e":1,"f":1,"g":1,"h":1,"i":1}\n'; commit; try "a long list is cut, and says so" 1 "and 2 more"
+
+start; put $LIST '{"published":["nothing/"]}\n'; put "$PAGE" "$OLD"; commit
+try "a PR can't drop a folder from the list and edit it" 1 "$PAGE: changed"
+says "and the list itself is refused" "$LIST: changed"
+start; g rm -q $LIST; commit; try "nor delete the list" 1 "$LIST: deleted"
+
+# A publish on main after the branch split is the owner's, and none of the PR's.
+start; put app/a.ts 'a4\n'; commit
+g checkout -q -f main; put site.json '{"line":"Hello again"}\n'; commit; g checkout -q -f pr
+try "a publish made while the build ran isn't the build's" 0 "published content: ok"
+g checkout -q -f -B merged main; g merge -q --no-ff -m merge pr
+BASE="" try "on GitHub's merge commit it reads the same" 0 "published content: ok"
+start; put "$PAGE" "$OLD"; commit; g checkout -q -f -B merged main; g merge -q --no-ff -m merge pr
+BASE="" try "and refuses the same" 1 "$PAGE: changed"
+start; put app/a.ts 'a5\n'; commit
+BASE="" try "with no merge commit and no base it can't tell" 2 "Accepts:"
+BASE=nowhere try "nor with a base that isn't there" 2 "can't find the base"
+g checkout -q -f main; put $LIST '{"published":[]}\n'; commit; start; put app/a.ts 'a6\n'; commit
+try "a list that names nothing is an error, never an ok" 2 "can't be read"
+
+echo "published-content: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

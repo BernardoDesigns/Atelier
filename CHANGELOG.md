@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
 | One planted break under a new test that says refused, gone or not repeated (U97) | Today's tests, trusted because they pass | replayed over 132 tests from ten portfolio builds: 3 stayed green, all of this kind, 1 of them on something no other test noticed. No build has run the step yet | about 2 seconds a unit test and 24 a browser test, and a fresh agent that reads the code under each one |
+| Published content is locked, with the words before and after (U112) | `content/` on the locked files list, which names the file and not the words | read back over the portfolio's 288 pull requests and other changes to main: it stops 18, 17 of them imports, new fields and other content work. The 18th, PR 181, took six blank paragraphs out of two studies and said it had no content change. It stops PR 314 too, which would have undone two publishes. The plain version would stop the same ones and show no words, and the portfolio's kit doesn't carry it | a few seconds per pull request, and one question to the owner when content has to move |
 
 ### Added
 
 - A new test that says something is refused, gone or not repeated is tried on a broken copy of the code before the build is called ready (U97). A fresh agent breaks one line, `guardrails/test-proof.sh` runs the test and puts the file back, and the PR says how many noticed. A test that stays green warns and never blocks. The steps are in `disciplines/test-proof.md`. The owner's pick, 2026-12-28, after the replay.
+- A build never changes what the owner published from the CMS (U112). A host names those files in `.github/published-content.json`, and the CI kit brings a check that refuses a pull request that changes, adds or deletes one, with the words before and after. The one way through is the owner's yes to a question that names the file. Publishing from the CMS isn't touched. The owner's words, 2026-12-28.
 
 ## [2.16.0] - 2026-12-28
 

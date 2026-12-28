@@ -37,6 +37,10 @@ Only when a locked file changed, one more line, read by the host's paperwork che
 The question the owner answered names each rule:
     Locked files: engine/ | asked: "May I change engine/ to fix the three rounding bugs?" | "yes, fix all of them" | 2026-12-23 13:13
 
+Only when the owner asked for a change to content the CMS publishes, one more line (U112). The
+question names each file. Without that ask, put the files back as the main branch has them:
+    Published files: content/studies/clinic.json | asked: "May I add the new field to clinic.json?" | "yes, do that" | 2026-12-28 13:13
+
 Before the PR opens, bash .github/atelier/pr-check.sh .atelier/pr-body.md says what GitHub's
 paperwork check would refuse (U91).
 -->

@@ -23,6 +23,10 @@ warning before a check runs out of time: .github/workflows/test-times.yml with i
 with those of its own. A host whose own PR check would never ask for the gap test and the Critic gets
 one that does (U98): .github/workflows/pr-steps.yml with its script. With the kit's paperwork.yml there
 already, it is left out, because that one asks.
+
+A host with a CMS names what it publishes in .github/published-content.json. Every way of running this
+then brings the check that keeps a build off those files (U112): .github/workflows/published-content.yml
+with its script. A host with no such file gets neither.
 """
 import argparse
 import json
@@ -48,7 +52,7 @@ BROWSER_SCRIPTS = [(os.path.join(GUARDRAILS, f), os.path.join(".github", "atelie
 # A warning before a check runs out of time (U81). GitHub wants the watched workflows by name.
 TIMES = os.path.join(".github", "workflows", "test-times.yml")
 TIMES_SCRIPT = (os.path.join(GUARDRAILS, "check-times.py"), os.path.join(".github", "atelier", "check-times.py"))
-QUICK = ("PR paperwork", "PR steps", "Never ran", "Time limits", "Shaky tests")  # the kit's own: seconds, or a cap it keeps itself
+QUICK = ("PR paperwork", "PR steps", "Never ran", "Published content", "Time limits", "Shaky tests")  # the kit's own: seconds, or a cap it keeps itself
 # PR paperwork (U40, U70): where each file comes from, and where it lands in the host. The
 # scripts are copies, so the host's CI reads a PR body the way Atelier's PR gate does.
 PAPERWORK = [
@@ -69,6 +73,12 @@ STEPS = [
     (os.path.join(HERE, "pr-steps.yml"), os.path.join(".github", "workflows", "pr-steps.yml")),
     (os.path.join(GUARDRAILS, "pr-steps.sh"), os.path.join(".github", "atelier", "pr-steps.sh")),
     (os.path.join(GUARDRAILS, "paperwork-lib.sh"), os.path.join(".github", "atelier", "paperwork-lib.sh")),
+]
+# Published content (U112): only in a host that names what its CMS publishes, in this file.
+PUBLISHED_LIST = os.path.join(".github", "published-content.json")
+PUBLISHED = [
+    (os.path.join(HERE, "published-content.yml"), os.path.join(".github", "workflows", "published-content.yml")),
+    (os.path.join(GUARDRAILS, "published-content.py"), os.path.join(".github", "atelier", "published-content.py")),
 ]
 
 # check: the scripts that count for it, first match wins
@@ -101,7 +111,7 @@ class Refuse(Exception):
 
 def suite_workflows(root):
     """The host's own workflows that run a browser suite: what a new check has to copy its setup from (U110)."""
-    ours = {os.path.basename(x) for x in (OUT, NEW_TESTS, SHAKY_TESTS, TIMES)} | {os.path.basename(d) for _, d in PAPERWORK + NIGHTLY + STEPS}
+    ours = {os.path.basename(x) for x in (OUT, NEW_TESTS, SHAKY_TESTS, TIMES)} | {os.path.basename(d) for _, d in PAPERWORK + NIGHTLY + STEPS + PUBLISHED}
     folder, found = os.path.join(root, ".github", "workflows"), []
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if name.endswith((".yml", ".yaml")) and name not in ours:
@@ -369,7 +379,8 @@ def main(argv):
             raise Refuse("@playwright/test isn't a dependency here, so there is no browser test to run.")
         copies = [] if fresh is None else [(NEW_TESTS, fresh), (SHAKY_TESTS, new_tests(args.root, "shaky-tests.yml"))]
         steps = STEPS if args.tests_only and not os.path.exists(os.path.join(args.root, PAPERWORK[0][1])) else []
-        for src, dest in steps + ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
+        published = PUBLISHED if os.path.exists(os.path.join(args.root, PUBLISHED_LIST)) else []
+        for src, dest in steps + published + ([] if args.tests_only else PAPERWORK + NIGHTLY) + ([] if fresh is None else BROWSER_SCRIPTS):
             try:
                 with open(src) as f:
                     copies.append((dest, f.read()))
@@ -394,6 +405,8 @@ def main(argv):
         if also:
             browser_line += ("\nSetup: %s already run%s a browser suite here. Read what they do before the tests, and give .github/new-tests.json "
                              "all of it: every step, setting and folder, not only the build (U110)" % (", ".join(also), "s" if len(also) == 1 else ""))
+    if published:
+        browser_line += "\nPublished content: wrote %s" % ", ".join(d for _, d in published)
     browser_line += "\nTime limits: wrote %s, %s" % (TIMES, TIMES_SCRIPT[1])
     if args.tests_only:
         if steps:

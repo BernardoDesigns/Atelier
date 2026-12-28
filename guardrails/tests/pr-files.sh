@@ -169,6 +169,9 @@ start; put app/c.ts 'c12\n'; commit
 printf 'nothing\n' >"$ROOT/bare.md"; draft "$ROOT/bare.md" main; is "a bare draft hears from both scripts" $code 1 "- lane: "; is "in one run" $code 1 "- finding: "
 draft "$ROOT/none.md" main; is "no draft is never an ok" $code 2 "Accepts:"
 draft "$B" nowhere; is "no base is never an ok" $code 2 "can't find the base"
+g checkout -q main; put .github/published-content.json '{"published":["content/"]}\n'; commit
+start; put content/a.json '{}\n'; commit
+draft "$B" main; is "U112: a host with a CMS hears about its published files too" $code 1 "content/a.json: added"
 
 echo "pr-files: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

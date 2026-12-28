@@ -1,0 +1,52 @@
+# Published content, written by Atelier's host CI kit
+# (~/.claude/atelier/templates/ci/install.py). Re-run the installer to refresh
+# it, rather than editing this file by hand.
+#
+# What the owner publishes from the CMS lives in this repo beside the code, and
+# a build carrying an old copy of a page would undo a publish without a conflict
+# (U112). So a PR that changes a file named in .github/published-content.json is
+# refused, with the words before and after. The CMS's own publishes go straight
+# to the main branch and never meet this.
+#
+# Ask before you push, with the work committed:
+#   python3 .github/atelier/published-content.py - origin/main
+name: Published content
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: published-content-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  published-content:
+    name: published content
+    if: github.event.pull_request.state == 'open' # an edit after the merge asks nothing (U111)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2 # the PR merged into its base, and that base to take the check from
+      # The script runs as the base branch has it, so a PR can't change the check that reads it.
+      # The first PR that brings it has no base copy, so its own is used.
+      - name: Take the check from the base branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          if git cat-file -e HEAD^1:.github/atelier/published-content.py 2>/dev/null; then
+            git archive HEAD^1 .github/atelier | tar -x -C "$RUNNER_TEMP/base"
+          else
+            mkdir -p "$RUNNER_TEMP/base/.github" && cp -R .github/atelier "$RUNNER_TEMP/base/.github/"
+          fi
+      - name: No published file changes without the owner
+        env:
+          # Passed as an environment variable, never pasted into the script.
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 -I -B "$RUNNER_TEMP/base/.github/atelier/published-content.py" "$RUNNER_TEMP/pr-body.md"

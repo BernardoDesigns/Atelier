@@ -357,6 +357,30 @@ install(r2)
 _, out2 = install(r2, "--tests-only")
 check("steps: a host with the kit's paperwork check doesn't get a second one",
       "PR steps" not in out2 and not os.path.exists(os.path.join(r2, ".github", "workflows", "pr-steps.yml")), out2)
+# U112: only a host that names what its CMS publishes gets the check, whichever way the kit is run.
+def published(*args):
+    r = host("all-scripts")
+    os.makedirs(os.path.join(r, ".github"))
+    open(os.path.join(r, ".github", "published-content.json"), "w").write('{"published": ["content/"]}')
+    _, said = install(r, *args)
+    return r, said
+for ways in ([], ["--tests-only"]):
+    r2, out2 = published(*ways)
+    check("published content: a host with the list gets the check and its script (%s)" % (" ".join(ways) or "the whole kit"),
+          "Published content: wrote" in out2 and all(os.path.isfile(os.path.join(r2, ".github", *p)) for p in
+          (("workflows", "published-content.yml"), ("atelier", "published-content.py"))), out2)
+pages_flow = os.path.join(r2, ".github", "workflows", "published-content.yml")
+p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
+                    "y = YAML.load_file(ARGV[0]); puts JSON.dump({on: (y['on'] || y[true]), perms: y['permissions'], "
+                    "jobs: y['jobs'].values.map { |j| [j['name'], j['if']] }})", pages_flow], capture_output=True, text=True)
+shape = json.loads(p.stdout) if p.returncode == 0 else {}
+check("published content: a read-only check that runs again on an edited description, and not on a closed PR",
+      shape.get("perms") == {"contents": "read"} and shape.get("jobs") == [["published content", "github.event.pull_request.state == 'open'"]]
+      and "edited" in shape.get("on", {}).get("pull_request", {}).get("types", []), p.stderr or json.dumps(shape))
+r2 = host("all-scripts")
+_, out2 = install(r2)
+check("published content: a host with no list gets neither", "Published content" not in out2
+      and not os.path.exists(os.path.join(r2, ".github", "workflows", "published-content.yml")), out2)
 code, out2 = install(host("no-scripts"), "--tests-only")
 check("new tests: --tests-only with no Playwright test runner is refused", code == 1 and "isn't a dependency" in out2, out2)
 code, out2 = install(host("all-scripts"), "--tests-only", "--force")

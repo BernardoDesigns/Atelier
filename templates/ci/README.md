@@ -254,6 +254,33 @@ and cms, logic`, and asks for the steps lines above. A host with the kit's
 By hand, before the push, with the work committed:
 `python3 .github/atelier/new-tests.py origin/main`.
 
+## Published content, for a host with a CMS
+
+What the owner publishes lives in the repo beside the code. A build that carries
+an old copy of a page would undo a publish, and Git sees no conflict (U112). Name
+what the CMS writes in `.github/published-content.json`, then run the installer
+in any of its ways:
+
+```json
+{"published": ["content/", "public/media/"], "except": ["content/case-studies/sample-*"]}
+```
+
+It writes `published-content.yml` and its script. A pull request that changes,
+adds or deletes a file on the list goes red, and the log shows the words before
+and after. An entry that ends in `/` is a folder, and `*` stands for anything in
+a file's name. Leave the tests' own samples out with `except`. The list is read
+from the base branch, so a pull request can't shorten it first.
+
+When the owner asked for content to move, the description says so, with the
+question that named the files:
+
+`Published files: content/site.json | asked: "May I add a field to content/site.json?" | "yes" | 2026-12-28 13:13`
+
+Publishing from the CMS goes straight to the main branch and never meets it.
+"published content" is its own check, so require it once it has run. Until then
+it only shows red. By hand, before a push:
+`python3 .github/atelier/published-content.py - origin/main`.
+
 ## The nightly hunt for older shaky tests
 
 A fourth workflow, `shaky-tests.yml` (U92), is for the tests that were there

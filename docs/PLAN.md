@@ -228,7 +228,7 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 
 ## P5. A build never changes published content
 
-**Status:** added 2026-12-28 on the owner's word ("yes add that to the plan, I dont want a build to the portfolio itself to ever mess with it's content"). Not built. The questions in section 3 come first.
+**Status:** added 2026-12-28 on the owner's word ("yes add that to the plan, I dont want a build to the portfolio itself to ever mess with it's content"). Built the same day on their card pick, "Build it now". Not released, and not in the portfolio yet.
 
 **Why.** In a host with a CMS, the owner's published words and the code share one repo and one branch. Portfolio pull request 314 sat on top of a publish made 19 minutes earlier, and its one commit put back the page's title, client and role from the version before it. The likely cause is an old copy of the file carried along with the code. Git saw no conflict, because the commit reads as a deliberate edit. The description didn't mention it, all its checks were green, and its Critic line didn't name it. The words were test text this time. Real copy would have gone the same way.
 
@@ -248,10 +248,10 @@ Before this becomes a permanent step, replay it over the tests added or changed 
 - The portfolio can't use that as it stands. It has the tests-only kit, which leaves out `pr-files.sh`, and the lock names the file but not the words that change. So this ships in the tests-only kit too, as `pr-steps.sh` does (U98).
 - The check only blocks once the owner makes it required in the host's GitHub settings.
 
-### 3. Open questions for the owner
+### 3. What the owner settled, on the same card
 
-1. **Photos too?** `public/media/` holds what the CMS uploads. Recommended: yes, the same rule.
-2. **Which hosts?** Recommended: any host that names published paths. A host that names none is never asked.
+1. **Photos too.** `public/media/` holds what the CMS uploads, and the same rule covers it.
+2. **Any host that names published paths.** A host that names none is never asked.
 
 **Rivals row.** Mechanism: the published content check, with the words before and after. Plain version: `content/` on the locked files list. Compared on: a replay over the portfolio's merged pull requests that touched `content/`, plus 314, counting what each one stops and how many of those stops were content changes the owner had asked for. Cost: a few seconds per pull request, and one question to the owner when a build has to change content.
 
