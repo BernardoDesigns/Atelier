@@ -92,7 +92,7 @@ Every lane stands on the same floor, quick fixes included.
 `~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
 `~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
 
-Run the e2e against the production build where the host can. If its server isn't up, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
+Run the e2e against the production build where the host can. If its server isn't up, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Fix what it names: only `floor: ok` is ready.
 
 ```
 ## Floor
@@ -110,8 +110,8 @@ Run the e2e against the production build where the host can. If its server isn't
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did.
 - A commit after a recorded run makes it stale, so run it again.
-- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where they did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
-- **Once on the real service (U119).** When the live path isn't the one the tests used (a store, an upload, a server's limit), run it once on the deployed preview before you ask to ship. If it can't run there, the ask says so and so does `## Owed`: `- Never run live: <what>, <why>. Owner: Claude, this lane.`
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
+- **Once on the real service (U119).** When the live path isn't the tested one (a store, an upload, a server's limit), run it once on the deployed preview before you ask to ship. If it can't, the ask and `## Owed` say so: `- Never run live: <what>, <why>. Owner: Claude, this lane.`
 - **A small merge waits for a long build (U117).** Before you ask for a merge, and again before you merge, run `~/.claude/atelier/guardrails/merge-order.sh <PR number>`. A `WARNING` goes above the question, and your pick is the bigger PR first. The owner decides.
 
 ## The carry
@@ -181,7 +181,7 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 
 ### A hand check is run first (U42)
 
-Claude runs a hand check once before handing it over, in the owner's browser: through the Mac session, or computer use. So the PR body has a `## Hand check` section:
+Claude runs a hand check once before handing it over, in the owner's browser: through the Mac session, or computer use where there is one. So the PR body has a `## Hand check` section:
 
 ```
 ## Hand check
