@@ -51,6 +51,9 @@ A line that rests on a design standard carries the Patterns Library line that ba
   Library: touch-target-size | 44 × 44 pt | apple-hig-a11y, verified 2026-12-07
 The gate checks the entry, the value, the source and the date. A value no entry covers says "not from the library" on the criterion.
 A criterion with something that comes and goes (a toast, a sheet, a dialog, a popover) carries three lines indented under it (U50): "Dismissed by:" (tap outside, swipe, Escape, a button), "Stays:" (seconds, or "until" the person acts) and "Haptic:" (the action that buzzes on a touch device, or "none" and why). The gate refuses a new SPEC without them.
+A criterion where a change on one page shows on another says which press sends it, indented under it (U121). The button names everything it sends:
+- [ ] A new study shows on the index once it is published.
+  Sent by: "Publish with home", which sends the study and its place on the index
 After the last criterion come the words a person reads (U94): every heading, button and message this build adds or changes, beside the state it shows in, approved by the owner. The Builder uses them exactly. A state with nothing to read says so: "- loading | no words: a spinner, nothing to read". A build that changes no words says "Words on the screen: none, <reason of three words or more>" in place of the list. Example:
 Words on the screen:
 - default | button: "Save changes"

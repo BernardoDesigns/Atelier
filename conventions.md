@@ -528,3 +528,9 @@ Before an AI-enlarged photo goes live, it is compared with its original at full 
 Source: wrap:2026-12-28 (my generalisation)
 Check: Does the PR list each enlarged photo with what the comparison found, and did the owner see the pairs?
 Status: approved
+
+### C112
+One idea gets one list. Before a build adds a list, a field or a set of tags, it looks for one that already answers the same question and uses it, or the SPEC says why there are two. With two, the owner fills in one and the page reads the other: labels above a title were set, and "More like this" read the private tags (portfolio PR 327).
+Source: wrap:2026-12-29 (my generalisation)
+Check: For each list, field or set of tags the diff adds, does nothing in the host already answer the same question, or does the SPEC say why there are two?
+Status: approved

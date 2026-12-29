@@ -5,7 +5,8 @@
     python3 -I -B new-tests.py list [<base>]    only name the files, one a line
     python3 -I -B new-tests.py browsers         what "playwright install" has to be given
     python3 -I -B new-tests.py night            the whole suite, again and again (U92)
-    python3 -I -B new-tests.py note <run>       write what the night found on the Known failures list
+    python3 -I -B new-tests.py red              what failed on the main branch and passed on a later run (U120)
+    python3 -I -B new-tests.py note <run>       write what those two found on the Known failures list
 
 A browser test that passes once on its own PR and fails on a later run turns main red for everybody:
 the portfolio's main stood red for 2 h 42 min on Dec 24 2026 over one that two PRs had changed that day.
@@ -39,6 +40,16 @@ list from SHAKY and writes each one in docs/atelier-findings.md, under ## Known 
 to the line it has. The second kind is broken, not shaky, so the night ends with 1, and after five runs it
 stops there.
 
+"red" reads the runs a push to the main branch started, through gh, with GITHUB_REPOSITORY and GITHUB_RUN_ID
+set. The hunt has a quiet machine and one commit; those runs have the real load. On Dec 28 2026 three of the
+portfolio's tests turned main red seven times, and 27 whole runs that night found none of them. A browser test
+that failed there, in a job that was green in a later run that was green throughout, goes to GITHUB_OUTPUT as "red", with the date it
+failed, and "note" reads that from RED. Each failure is told once: by the first hunt after the green run ended. It
+can't tell a shaky test from a real bug that a later push fixed, so the pull request asks. It names what it
+leaves out: a failure with no green run yet (after a week it stops waiting), a test file or a log that is gone. What it can't see:
+a test that passed on a retry in a run that ended green, a suite that doesn't run on a push, and a reporter
+that doesn't end with Playwright's own "1 failed" and the names under it.
+
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
 days); and a rare failure. Five runs catch a test that fails one
@@ -53,6 +64,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 RUNS = 5
 SETTINGS = ".github/new-tests.json"
@@ -388,14 +401,135 @@ def night(found):
     return 1 if broken else 0
 
 
+READS, WRITES = "read main's failed runs", "write them on the list"  # the jobs' names in shaky-tests.yml
+SHOWN = re.compile(r"^    (?:\[[^\]]+\] › )?(\S.*?):\d+:\d+ › (.+?)[ ─]*$")
+
+
+def gh(path, raw=False):
+    try:
+        p = subprocess.run(["gh", "api", path], capture_output=True, encoding="utf-8", errors="replace")
+    except OSError:
+        raise Stop("gh isn't here, and it reads the runs.", "the same command where gh is installed and signed in.")
+    if p.returncode:
+        if raw and re.search(r"HTTP 4(?:04|10)\b", p.stderr):
+            return None  # it is gone. Anything else stops here, and the next hunt tries again.
+        raise Stop("GitHub didn't answer %s: %s" % (path.split("?")[0], p.stderr.strip()[-300:]),
+                   "a token that may read Actions (permissions: actions: read).")
+    return p.stdout if raw else json.loads(p.stdout)
+
+
+def told(log):
+    """[(file, title)] of the tests under "1 failed" and "1 flaky", where Playwright ends its output."""
+    out, on = [], False
+    for line in log.splitlines():
+        line = re.sub(r"\x1b\[[0-9;]*m", "", re.sub(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ", "", line))
+        m = SHOWN.match(line)
+        if re.match(r"  \d+ \S", line):
+            on = bool(re.match(r"  \d+ (?:failed|flaky)\s*$", line))
+        elif on and m:
+            out.append((m.group(1), m.group(2).replace(" › ", " > ")))
+        elif not line.startswith("    "):
+            on = False
+    return list(dict.fromkeys(out))
+
+
+def red():
+    """Every browser test that failed on the main branch and was green on a later run, since the last hunt."""
+    repo, run = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_RUN_ID")
+    if not repo or not run:
+        raise Stop("it doesn't know which repo and run this is.", "GITHUB_REPOSITORY and GITHUB_RUN_ID, as GitHub sets them.")
+    base = "repos/%s/actions/" % repo
+    at = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    me = gh(base + "runs/" + run)
+    # A hunt covers up to the moment it was made. That doesn't move on a rerun, as its start does.
+    until, branch = at(me["created_at"]), quote(me["head_branch"], safe="")
+    # From where the last hunt that did its work stopped, so none is told twice or missed when GitHub starts late.
+    since = until - timedelta(days=1)
+    for r in gh(base + "workflows/%s/runs?branch=%s&status=completed&per_page=20" % (me["workflow_id"], branch))["workflow_runs"]:
+        if at(r["created_at"]) < until:
+            # Every attempt, because one that did its work keeps it when somebody starts the hunt again.
+            did = {(j["name"], j["conclusion"]) for j in gh(base + "runs/%d/jobs?filter=all&per_page=100" % r["id"])["jobs"]}
+            if (READS, "success") not in did:
+                continue
+            # A list that was skipped had nothing to write, unless it failed first or somebody stopped the hunt.
+            wrote = {how for name, how in did if name == WRITES}
+            if "success" in wrote or (wrote == {"skipped"} and r["conclusion"] != "cancelled"):
+                since = at(r["created_at"])
+                break
+            since = min(since, at(r["created_at"]) - timedelta(days=1))  # what it read is still to be told
+    tries, page = [], 1
+    while page:
+        # A failure can wait a week for its green run.
+        got = gh(base + "runs?branch=%s&event=push&created=%%3E%%3D%s&per_page=100&page=%d"
+                 % (branch, (since - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ"), page))["workflow_runs"]
+        for r in got:
+            tries += [gh(base + "runs/%d/attempts/%d" % (r["id"], n)) for n in range(1, r["run_attempt"])] + [r]
+        page = page + 1 if len(got) == 100 else 0
+    tries.sort(key=lambda r: r["run_started_at"])
+    known = {}
+
+    def jobs(r):
+        key = (r["id"], r["run_attempt"])
+        if key not in known:
+            known[key] = gh(base + "runs/%d/attempts/%d/jobs?per_page=100" % key)["jobs"]
+        return known[key]
+
+    def ended(r):
+        return max((j["completed_at"] for j in jobs(r) if j["completed_at"]), default=r["run_started_at"])
+
+    here, found, lines = (git("ls-files", "-z") or "").split("\0"), [], []
+    for i, r in enumerate(tries):
+        # One that the next push stopped can hold a job that had failed already.
+        if r["conclusion"] not in ("failure", "cancelled", "timed_out") or at(r["run_started_at"]) >= until:
+            continue
+        for job in jobs(r):
+            if job["conclusion"] != "failure":
+                continue
+            # The whole run is green, so a test that moved to another shard passed too, and this job wasn't skipped.
+            # What counts is when both runs were over, because until then a hunt couldn't tell.
+            green = None
+            for later in tries[i + 1:]:
+                if green and (at(green) <= since or later["run_started_at"] >= green):
+                    break  # none after this can have ended sooner
+                if (later["workflow_id"] == r["workflow_id"] and later["conclusion"] == "success"
+                        and any(g["name"] == job["name"] and g["conclusion"] == "success" for g in jobs(later))):
+                    green = min(filter(None, (green, max(ended(r), ended(later)))))
+            if green and at(green) <= since:
+                continue  # an earlier hunt told it
+            where = "run %d on %s" % (r["id"], me["head_branch"])
+            log = gh(base + "jobs/%d/logs" % job["id"], raw=True)
+            if log is None:
+                lines.append("left out: the log of %s, %s can't be read" % (job["name"], where))
+            for f, title in told(log or ""):
+                # Playwright names a file from the folder it ran in, or from its config's.
+                full = [f] if f in here else [x for x in here if x.endswith("/" + f)]
+                if len(full) != 1:
+                    lines.append("left out: %s \"%s\" failed in %s, and %s" % (
+                        f, title, where, "%d files here have that name" % len(full) if full else "that file isn't here now"))
+                elif not green or at(green) > until:
+                    lines.append("waiting: %s \"%s\" failed in %s, and no later run is green yet" % (full[0], title, where))
+                else:
+                    found.append({"file": full[0], "title": title, "when": r["run_started_at"][:10], "ref": where})
+    lines = ["%(file)s \"%(title)s\" failed on %(when)s, %(ref)s, and passed later" % e for e in found] + lines
+    summary(["new-tests: %d failure%s on %s of a test that passed on a later run, since %s"
+             % (len(found), "" if len(found) == 1 else "s", me["head_branch"], since.strftime("%Y-%m-%d %H:%M UTC"))] + lines,
+            "The failed runs on " + me["head_branch"])
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write("red=%s\n" % (json.dumps(found) if found else ""))
+    return 0
+
+
 def written(text, entries, when, ref):
-    """The findings file with each test on its Known failures list, once, and a date for each night."""
+    """The findings file with each test on its Known failures list, once, and a date for each day it was seen."""
     if not re.search(r"^## Known failures[ \t]*$", text, re.M):
         text = text.rstrip("\n") + ("\n\n" if text.strip() else "# Findings\n\n") + "## Known failures\n"
     for e in entries:
+        day = e.get("when", when)
         # The list splits on "|", and a comment mark would hide the rest of the file.
         name = "- %s %s" % (e["file"], re.sub(r"\s+", " ", e["title"].replace("|", "/").replace("<!--", "")).strip())
-        seen = " | %s %s" % (when, ref)
+        seen = " | %s %s" % (day, e.get("ref", ref))
         rows = text.split("\n")
         start = next(i for i, r in enumerate(rows) if re.match(r"## Known failures[ \t]*$", r))
         end = next((i for i in range(start + 1, len(rows)) if rows[i].startswith("## ")), len(rows))
@@ -407,7 +541,7 @@ def written(text, entries, when, ref):
             if end == start + 1 or not rows[end - 1].startswith(("- ", "  ")):
                 new.insert(0, "")
             rows[end:end] = new
-        elif "| left:" not in rows[at] and "| %s " % when not in rows[at]:
+        elif "| left:" not in rows[at] and "| %s " % day not in rows[at]:
             rows[at] = rows[at].rstrip() + seen
         text = "\n".join(rows)
     return text.rstrip("\n") + "\n"
@@ -415,10 +549,10 @@ def written(text, entries, when, ref):
 
 def note(run):
     try:
-        entries = json.loads(os.environ.get("SHAKY", ""))
+        entries = json.loads(os.environ.get("RED") or "[]") + json.loads(os.environ.get("SHAKY") or "[]")
         assert entries and all(isinstance(e["file"], str) and isinstance(e["title"], str) for e in entries)
     except (ValueError, KeyError, TypeError, AssertionError):
-        raise Stop("SHAKY isn't a list of tests.", "the \"shaky\" output of new-tests.py night.")
+        raise Stop("SHAKY and RED hold no list of tests.", "the \"shaky\" output of new-tests.py night, the \"red\" output of new-tests.py red, or both.")
     before = read(FINDINGS)
     if os.path.exists(FINDINGS) and not before.strip():
         raise Stop("%s can't be read, so it is left alone." % FINDINGS, "a text file in UTF-8.")
@@ -438,11 +572,13 @@ def summary(lines, title="New browser tests, %d runs each" % RUNS):
 
 
 def main(argv):
-    what = argv.pop(0) if argv and argv[0] in ("list", "browsers", "night", "note") else "run"
+    what = argv.pop(0) if argv and argv[0] in ("list", "browsers", "night", "red", "note") else "run"
     if len(argv) > 1 or (argv and argv[0].startswith("-")) or (what == "note" and not argv):
-        raise Stop("it takes one base at most.", "new-tests.py [list] [<base>], browsers, night, or note <run>.")
+        raise Stop("it takes one base at most.", "new-tests.py [list] [<base>], browsers, night, red, or note <run>.")
     if what == "note":
         return note(argv[0])
+    if what == "red":
+        return red()
     found = suites()
     if what == "browsers":
         said = " ".join(s.get("args", "") for s in found)

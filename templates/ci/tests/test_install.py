@@ -314,12 +314,13 @@ for name in ("all-scripts", "pnpm", "yarn", "frozen-server"):
     path = os.path.join(r2, ".github", "workflows", "shaky-tests.yml")
     p = subprocess.run(["ruby", "-ryaml", "-rjson", "-e",
                         "y = YAML.load_file(ARGV[0]); j = y['jobs']; puts JSON.dump({on: (y['on'] || y[true]).keys.sort, perms: y['permissions'], "
-                        "jobs: j.map { |k, v| [k, v['permissions']] }, list: j['list']['steps'].map { |s| s['uses'] || s['run'] }.join(' ')})",
+                        "jobs: j.map { |k, v| [k, v['permissions']] }, list: j['list']['steps'].map { |s| s['uses'] || s['run'] }.join(' '), main: j['main']['steps'].map { |s| s['uses'] || s['run'] }.join(' ')})",
                         path], capture_output=True, text=True)
     shape = json.loads(p.stdout) if p.returncode == 0 else {}
-    check("shaky tests: %s gets a nightly job that reads only, and a second one that writes and installs nothing" % name,
+    check("shaky tests: %s gets a nightly job that reads only, and two that install nothing: one reads main's runs, one writes" % name,
           shape.get("on") == ["schedule", "workflow_dispatch"] and shape.get("perms") == {"contents": "read"}
-          and shape.get("jobs") == [["hunt", None], ["list", {"contents": "write", "pull-requests": "write"}]]
+          and shape.get("jobs") == [["main", {"contents": "read", "actions": "read"}], ["hunt", None], ["list", {"contents": "write", "pull-requests": "write"}]]
+          and "install" not in shape.get("main", "install")
           and "install" not in shape.get("list", "install") and "@@" not in open(path).read() and "#[" not in open(path).read(), p.stderr or json.dumps(shape))
 r2 = host("no-scripts")
 _, out2 = install(r2)
