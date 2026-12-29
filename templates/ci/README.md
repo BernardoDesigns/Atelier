@@ -304,6 +304,10 @@ up to twenty times inside 100 minutes, with no retries. It reads the same
   `## Known failures` in `docs/atelier-findings.md`, in a pull request of its
   own. Seen again on a later night, the line gets a second date, and then the
   test is fixed before the next feature.
+- Before that, a job of its own reads the runs on the default branch that failed
+  since the last hunt (U120). A browser test that failed there and passed on a
+  later run goes on the same list, with the day it failed. If a real bug was
+  fixed in between, take the line out of that pull request.
 - A test that fails on every run is broken, not shaky. The night goes red, and
   stops after five runs.
 - A rare failure takes more than one night. A test that fails one time in

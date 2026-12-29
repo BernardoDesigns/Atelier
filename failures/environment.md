@@ -137,3 +137,11 @@ Shows up as: The publish says it worked, then every deploy of main fails on the 
 Instead: On a preview, save drafts and refuse to publish, in words that say where to do it. Add a test that publishes from a preview and expects the refusal.
 Source: wrap:2026-12-28 (my generalisation)
 Status: approved
+
+### F162
+Name: A limit set from the wrong measure
+Trap: A limit counts what is easy to count, not what runs out on the server: its temp folder, its memory or its time.
+Shows up as: A harmless file is refused and one the server can't finish gets in. A cap on a GIF's play time refused a 202 frame recording, and two of five others filled the temp folder. The error then blamed sign-in (portfolio PRs 301 and 325).
+Instead: Name what runs out and set the limit from it. Test one file at the limit, on the real server where you can. The Critic measures there too. An error names a cause only when the code knows it.
+Source: wrap:2026-12-29 (my generalisation)
+Status: approved

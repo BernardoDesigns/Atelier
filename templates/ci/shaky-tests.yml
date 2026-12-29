@@ -7,6 +7,8 @@
 # default branch, whole, up to twenty times, as often as 100 minutes hold. A test that fails on some runs and
 # passes on others goes on the Known failures list in docs/atelier-findings.md,
 # in a pull request of its own. A test that fails every time turns the night red.
+# First it reads the runs that failed on the default branch since the last hunt: a
+# browser test that failed there and passed on a later run goes on the list too (U120).
 name: Shaky tests
 
 on:
@@ -21,6 +23,23 @@ permissions:
   contents: read
 
 jobs:
+  # Its own job, so the token that reads Actions is never near the repo's own code.
+  main:
+    name: read main's failed runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      red: ${{ steps.red.outputs.red }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: red
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B .github/atelier/new-tests.py red
+
   hunt:
     name: the whole suite, again and again
     runs-on: ubuntu-latest
@@ -54,8 +73,8 @@ jobs:
   # Its own job, so nothing the repo installs or tests runs where code can be written.
   list:
     name: write them on the list
-    needs: hunt
-    if: ${{ !cancelled() && needs.hunt.outputs.shaky != '' }}
+    needs: [main, hunt]
+    if: ${{ !cancelled() && (needs.hunt.outputs.shaky != '' || needs.main.outputs.red != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -67,6 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHAKY: ${{ needs.hunt.outputs.shaky }}
+          RED: ${{ needs.main.outputs.red }}
           RUN: ${{ github.run_id }}
           BASE: ${{ github.ref_name }}
         run: |
@@ -76,16 +96,19 @@ jobs:
           branch="shaky-tests-$RUN"
           git switch -c "$branch"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "List the tests that failed now and then last night"
+            commit -m "List the tests that fail now and then"
           git push origin "$branch"
           {
-            echo "Last night's runs of the whole browser suite found tests that fail now and then. This adds them to the Known failures list. The second date on a line means it is fixed before the next feature."
+            echo "These browser tests fail now and then. This adds them to the Known failures list. The second date on a line means it is fixed before the next feature."
+            echo
+            echo "- 'nightly run': it failed on some of last night's runs of the whole suite and passed on others."
+            echo "- 'run ... on $BASE': it failed on a run there, and a later run was green. If a real bug was fixed in between, the test did its job: take that line out."
             echo
             echo "The runs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
             echo
             echo "GitHub starts no checks on a pull request that a workflow opens. Fill in this repo's own description, then close and reopen it, and they run."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --base "$BASE" --head "$branch" --title "List the tests that failed now and then last night" --body-file "$RUNNER_TEMP/body.md" || {
+          gh pr create --base "$BASE" --head "$branch" --title "List the tests that fail now and then" --body-file "$RUNNER_TEMP/body.md" || {
             echo "::error::The lines are on the branch $branch, but GitHub let no pull request be opened. Allow it once, in the repo's Settings, Actions, General: Allow GitHub Actions to create and approve pull requests."
             exit 1
           }

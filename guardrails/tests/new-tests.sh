@@ -135,6 +135,48 @@ start; put e2e/gate/playwright.config.ts "export default { testDir: '.', webServ
 try "a night whose server won't start is never an ok" 2 "Accepts:" night
 unset GITHUB_OUTPUT NIGHT_RUNS
 
+# Main's failed runs (U120). A stand-in for gh answers from files; the logs are as GitHub and Playwright write them.
+mkdir -p "$ROOT/bin" "$ROOT/gh"
+cat >"$ROOT/bin/gh" <<'SH'
+#!/bin/bash
+f="$FAKE/$(sed -E 's/\?.*//; s#^repos/o/r/actions/##; s#/#_#g' <<<"$2")"
+[ -e "$f" ] && cat "$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+SH
+chmod +x "$ROOT/bin/gh"
+export FAKE="$ROOT/gh" GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=900 GITHUB_OUTPUT="$ROOT/output"
+OLDPATH=$PATH; PATH="$ROOT/bin:$PATH"
+wrun() { # <id> <attempt> <conclusion> <started> [workflow]
+    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,workflow_id:$w,head_branch:"main"}'; }
+wjob() { # <run> <attempt> <job id> <conclusion> <completed> [name]
+    jq -nc --argjson i "$3" --arg c "$4" --arg e "$5" --arg n "${6:-e2e}" '{jobs:[{id:$i,name:$n,conclusion:$c,completed_at:$e}]}' >"$FAKE/runs_$1_attempts_$2_jobs"; }
+wlog() { # <job id> <failed|flaky> <file:line:col › title>
+    printf '%s\n' "2026-01-05T10:03:00.1Z   1) [gate] › $3 ─────" "2026-01-05T10:03:00.1Z     Error: no" "2026-01-05T10:03:00.1Z   1 $2" \
+      "2026-01-05T10:03:00.1Z     [gate] › $3 ─────" "2026-01-05T10:03:00.1Z   90 passed (5.4m)" "2026-01-05T10:03:00.1Z     [gate] › e2e/gate/no.e2e.ts:1:1 › not this" >"$FAKE/jobs_$1_logs"; }
+runs_are() { jq -sc '{workflow_runs: .}' >"$FAKE/runs"; }
+main_red() { # one failure at 10:00, green at 11:00, and the hunt at 20:00 with no hunt before it
+    rm -f "$FAKE"/*; wrun 900 1 null 2026-01-05T20:00:00Z 9 >"$FAKE/runs_900"; echo '{"workflow_runs":[]}' >"$FAKE/workflows_9_runs"
+    { wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | runs_are
+    wjob 1 1 11 failure 2026-01-05T10:04:00Z; wjob 2 1 21 success 2026-01-05T11:04:00Z; wlog 11 failed 'e2e/gate/old.e2e.ts:3:1 › a group › opens it'
+    : >"$GITHUB_OUTPUT"; }
+start; main_red
+try "a test that failed on main and passed on a later run is found" 0 'e2e/gate/old.e2e.ts "a group > opens it" failed on 2026-01-05, run 1 on main, and passed later' red
+is "and handed on with its date" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT")" '[{"file": "e2e/gate/old.e2e.ts", "title": "a group > opens it", "when": "2026-01-05", "ref": "run 1 on main"}]'
+main_red; wlog 11 flaky 'old.e2e.ts:3:1 › opens it'; try "so is one that a retry saved there, named from its config's folder" 0 'e2e/gate/old.e2e.ts "opens it" failed on' red
+main_red; wrun 1 1 failure 2026-01-05T10:00:00Z | runs_are
+try "with no green run after it, it waits" 0 'waiting: e2e/gate/old.e2e.ts' red; is "and isn't handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+main_red; wjob 2 1 21 skipped 2026-01-05T11:04:00Z; try "a green run that skipped the job proves nothing" 0 'waiting: e2e/gate/old.e2e.ts' red
+main_red; wrun 2 1 success 2026-01-05T11:00:00Z 7 >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | runs_are; try "nor does a green run of another workflow" 0 'waiting: e2e/gate/old.e2e.ts' red
+main_red; wrun 1 2 success 2026-01-05T10:30:00Z | runs_are; wrun 1 1 failure 2026-01-05T10:00:00Z >"$FAKE/runs_1_attempts_1"; wjob 1 2 12 success 2026-01-05T10:34:00Z
+try "a rerun that went green is a later run" 0 'failed on 2026-01-05, run 1 on main, and passed later' red
+main_red; wrun 800 1 success 2026-01-05T12:00:00Z 9 | jq -sc '{workflow_runs: .}' >"$FAKE/workflows_9_runs"; jq -nc '{jobs:[{name:"read main'"'"'s failed runs",conclusion:"success"}]}' >"$FAKE/runs_800_jobs"
+try "one that an earlier hunt told isn't told again" 0 "0 failures on main" red; is "nor handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+jq -nc '{jobs:[{name:"the whole suite, again and again",conclusion:"success"}]}' >"$FAKE/runs_800_jobs"; try "a hunt that didn't read main told nothing" 0 "1 failure on main" red
+main_red; wlog 11 failed 'e2e/gate/gone.e2e.ts:3:1 › opens it'; try "a file that is gone is named and left out" 0 "that file isn't here now" red; is "and not handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+main_red; rm "$FAKE/jobs_11_logs"; try "a log that can't be read is named" 0 "can't be read" red
+main_red; echo '2026-01-05T10:03:00.1Z  Tests  2 failed | 57 passed' >"$FAKE/jobs_11_logs"; try "a red job with no browser test says nothing" 0 "0 failures on main" red
+main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
+PATH=$OLDPATH; unset GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_OUTPUT FAKE
+
 # The list, as pr-ledgers.py reads it.
 start; today=$(date -u +%F); L=docs/atelier-findings.md
 export SHAKY='[{"file":"a/x.e2e.ts","title":"opens | shuts"},{"file":"a/y.e2e.ts","title":"left be"}]'
@@ -159,6 +201,10 @@ is "the owner's line is left alone, and nothing else moved" "$(cat "$R/$L")" "# 
 
 ## Reversals"
 is "pr-ledgers.py now wants it fixed first" "$(python3 -I -B "$G/pr-ledgers.py" --twice "$R/$L" | cut -d' ' -f2)" a/x.e2e.ts
+export RED='[{"file":"a/x.e2e.ts","title":"opens | shuts","when":"2026-01-05","ref":"run 1 on main"},{"file":"a/x.e2e.ts","title":"opens | shuts","when":"2026-01-05","ref":"run 2 on main"},{"file":"a/z.e2e.ts","title":"new","when":"2026-01-05","ref":"run 3 on main"}]'
+SHAKY='' try "what failed on main is written with the day it failed" 0 "" note 9
+is "once a day, and beside the night's" "$(grep -c '' <(grep -Fx -e "- a/x.e2e.ts opens / shuts | 2026-01-02 #4 | $today nightly run 8 | 2026-01-05 run 1 on main" -e "- a/z.e2e.ts new | 2026-01-05 run 3 on main" "$R/$L"))" 2
+unset RED
 SHAKY='' try "nothing to write is refused" 2 "Accepts:" note 9
 rm -f "$R/$L"
 echo "new-tests: $pass passed, $fail failed"; [ "$fail" -eq 0 ]

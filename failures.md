@@ -182,3 +182,4 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F159 A log check tripped by the machine itself | testing | approved
 - F160 A preview that publishes to the live site | environment | approved
 - F161 A helper that outlives its field | focus-and-input | approved
+- F162 A limit set from the wrong measure | environment | approved

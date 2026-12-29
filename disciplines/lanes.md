@@ -85,14 +85,14 @@ After the fix, render the same plan again if it was a shot, and run `fix-proof.s
 
 Every lane stands on the same floor, quick fixes included.
 
-**Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests CI gates a merge on) and the production-mode build. If you can't find one, ask. With no answer and no reason, don't start.
+**Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests a merge needs) and the production-mode build. If you can't find one, ask. With no answer, don't start.
 
 **When the work is done and committed**, run each through the recorder, as the only command on the line:
 
 `~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
 `~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
 
-Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. On exit 1, fix what it names. Only `floor: ok` is ready.
+Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
 
 ```
 ## Floor
@@ -110,12 +110,13 @@ Run the e2e against the production build where the host can. If it needs a serve
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did.
 - A commit after a recorded run makes it stale, so run it again.
-- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where the same tests did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where they did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The owner may still merge, and the host's nightly job asks for it again.
+- **Once on the real service (U119).** When the live path isn't the one the tests used (a store, an upload, a server's limit), run it once on the deployed preview before you ask to ship. If it can't run there, the ask says so and so does `## Owed`: `- Never run live: <what>, <why>. Owner: Claude, this lane.`
 - **A small merge waits for a long build (U117).** Before you ask for a merge, and again before you merge, run `~/.claude/atelier/guardrails/merge-order.sh <PR number>`. A `WARNING` goes above the question, and your pick is the bigger PR first. The owner decides.
 
 ## The carry
 
-Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say before you start which other lane, and which of its files. Put those files through the open PR check too. Before the PR opens, run the other lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
+Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say first which other lane and which of its files, and put those through the open PR check too. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
@@ -123,19 +124,19 @@ Every lane, quick fixes included, puts what it learned under its lane in the PR 
 
 `Finding: a fixed bar hides the focused field on a phone. Instead: scroll it into view on focus.`
 
-- Say what bit and what to do instead, for somebody who wasn't there. A bug's cause is one. "Fixed the bar" is not.
+- Say what bit and what to do instead, to a stranger. A bug's cause is one. "Fixed the bar" is not.
 - With none: `Finding: none, <reason>`, three words or more. Never make one up.
 - **The same words go in this branch's own file (U116)** as `- <yyyy-mm-dd>, <lane>: <the words>`. `~/.claude/atelier/guardrails/findings-file.sh` prints its path. Two PRs adding to one file clash. Start it from `~/.claude/atelier/templates/atelier-findings-pr.md` and commit it by name. The PR gate blocks a finding that isn't committed, and the commit leaves the recorded tests good.
 - **The next build reads them all before it starts**, `docs/atelier-findings.md` and `docs/atelier-findings/`, and names the lines that touch its work.
 - Delete a line once its trap is impossible.
 - The one owner rule below skips these and the status files. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit reads these files and carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that lists the findings nobody marked and asks the owner which to keep (U59). So no Owed line asks the owner to take a lesson to Atelier: the status check refuses one.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that asks which of the unmarked ones to keep (U59). An Owed line never asks the owner to carry a lesson: the status check refuses one.
 
 **A test that fails now and then, or that you can't make pass (U82, U83),** goes once in `docs/atelier-findings.md`, under `## Known failures`: `- <test file> <its name> | <yyyy-mm-dd> #<PR>`. The second time, add the date, and fixing it comes before the next feature. A rerun until green is no fix. Only the owner lets one stand: `| left: "<their words>"`.
 
 ## What flipped
 
-When a call gets reversed (a pick, a layout, a rule, a scope), log one row:
+Log one row per reversed call (a pick, a layout, a rule, a scope):
 
 ```
 ## Reversals
@@ -148,7 +149,7 @@ When a call gets reversed (a pick, a layout, a rule, a scope), log one row:
 - **What flipped** names both sides. **Caught at** says where (sketch, build, preview, review), before or after the merge. **Cost** is time or rework, or `none`.
 - A bug isn't a reversal. Neither is a pick between options nobody had built or promised. Your own flipped recommendation is.
 - The row, or `Reversals: none`, goes in the PR body, and the row, word for word, under `## Reversals` in the branch's findings file. The PR gate checks the two match.
-- **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or the line `Nothing flipped today.`
+- **At the end of a working day**, a thread's last message carries the same table for everything that flipped that day, or `Nothing flipped today.`
 
 ## What is owed
 
@@ -157,7 +158,7 @@ Every line under `## Owed`, in a PR body and in a status file, holds one debt an
 `- "42 rows": the seeded table lands with the next ticket. Owner: Bernardo, this lane.`
 `- The quote's attribution becomes an inline field. Owner: the next cms build, cms lane.`
 
-- **The owner** is a person, a ticket or a named build. "Someone" and "TBD" are refused. If you don't know, ask.
+- **The owner** is a person, a ticket or a named build, never "someone" or "TBD". If you don't know, ask.
 - **The lane** here is a part of the project with its own window, such as site or cms, not one of the three above. Write `this lane` for the one you are in, also in a project with no such parts.
 - **A debt addressed to another lane goes in that lane's status file**, word for word, in the same PR. The file is the one titled `# Atelier status, <lane> lane`. If there is none, write `docs/atelier-status-<lane>.md` from the template. That lane's next build reads it at preflight.
 - **A proof tool's own failure is never owed by a person** (U56). When a walk stops at preflight, or a render or film was rate limited, the line is in `.atelier/tool-bugs.md` and goes to the Atelier build thread as an Atelier bug.
@@ -167,7 +168,7 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 - **A promise checked only on a fake.** A SPEC promise whose every `Check:` says `against: fake` gets its hand check, the promise word for word:
   `- "a return can never be lost": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane.`
 - **Touch.** A PR that changes how touch works owes a real phone. An emulator is a preview, so a green one never means tested on a phone:
-  `- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane.`
+  `- Touch on a real phone: open the bar on the preview. against: preview. Owner: Bernardo, this lane.`
   Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
 
 ### A budget for the owed list (U55)
@@ -180,7 +181,7 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 
 ### A hand check is run first (U42)
 
-A hand check handed to the owner is run once by Claude before it is handed over, in the owner's browser: through the Mac session, or computer use where there is one. So the PR body carries a `## Hand check` section:
+Claude runs a hand check once before handing it over, in the owner's browser: through the Mac session, or computer use. So the PR body has a `## Hand check` section:
 
 ```
 ## Hand check
@@ -195,7 +196,7 @@ Start: signed out, in a fresh window
 - **Start:** the state it starts from. Sign-in steps always start signed out.
 - **Each step names its tab.**
 
-The PR gate refuses an `## Owed` line that hands the owner a check (the two defaults above, or anything to do by hand) when the section is missing or any of the three is. The owner still does the final look, and the Owed line stays until they have.
+The PR gate refuses an `## Owed` line that hands the owner a check (the two defaults above, or anything by hand) when the section or any of the three is missing. The Owed line stays until the owner has done the final look.
 
 ## One owner per file
 
@@ -203,13 +204,13 @@ Before the marker opens, list the files the work will touch (from the SPEC, or b
 
 `~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
 
-A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build here only if they say so. Say which PRs weren't checked. Run it again on the files that really changed before you report.
+A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build here only on their yes. Say which PRs weren't checked. Run it again on the files that changed before you report.
 
 A host's own rule about who may edit what names the setup it was written for, and ends with it (U86).
 
 ## When an ask outgrows its lane
 
-Stop as soon as you see it, before the next edit. Say which lane it needs now and what made it grow: a behaviour to choose, a new thing to look at, a risk nobody saw. Go on only on the user's yes. Then do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with the new lane. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
+Stop as soon as you see it, before the next edit. Say which lane it needs now and what made it grow: a behaviour to choose, a new thing to look at, a risk nobody saw. Only on the user's yes, do what the new lane asks for first (the pick, the sketch, the SPEC), and open the marker again with it. A build only moves up this way. The script refuses a lighter lane, because work already under way would shed its checks. The PR names the lane it ended in.
 
 ## Closing
 
