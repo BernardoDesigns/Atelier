@@ -116,7 +116,7 @@ Run the e2e against the production build where the host can. If its server isn't
 
 ## The carry
 
-Work with two halves in two lanes, such as a page and the cms field that feeds it, goes in one PR. Say before you start which other lane and files, and put them through the open PR check. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
+Work with two halves in two lanes, such as a page and its cms field, goes in one PR. Say before you start which other lane and files, and put them through the open PR check. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
