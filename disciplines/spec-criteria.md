@@ -10,7 +10,7 @@ When a change on one page shows on another, ask which press sends it (U121): `Se
 
 ## Something that comes and goes
 
-For every criterion with something that comes and goes (a toast, a snackbar, a sheet, a dialog, a modal, a popover), ask three things, one at a time (U50): how is it dismissed (tap outside, swipe, Escape, a button), how long does it stay (a toast's seconds, or until the person acts), and which actions buzz on a touch device. Recommend each from the host's own toasts and dialogs. Write them indented under that criterion, before the first component is built:
+For every criterion with something that comes and goes (a toast, a snackbar, a sheet, a dialog, a modal, a popover), ask three things out loud, one at a time (U50): how is it dismissed (tap outside, swipe, Escape, a button), how long does it stay (a toast's seconds, or until the person acts), and which actions buzz on a touch device. Recommend each from the host's own toasts and dialogs. Write them indented under that criterion, before anything is built:
 ```
 - [ ] A saved change shows a toast that says Saved.
   Dismissed by: swipe down, or the Close button

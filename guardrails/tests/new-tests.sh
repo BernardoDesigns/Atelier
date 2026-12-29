@@ -146,7 +146,7 @@ chmod +x "$ROOT/bin/gh"
 export FAKE="$ROOT/gh" GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=900 GITHUB_OUTPUT="$ROOT/output"
 OLDPATH=$PATH; PATH="$ROOT/bin:$PATH"
 wrun() { # <id> <attempt> <conclusion> <started> [workflow]
-    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,workflow_id:$w,head_branch:"main"}'; }
+    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,created_at:$s,workflow_id:$w,head_branch:"main"}'; }
 wjob() { # <run> <attempt> <job id> <conclusion> <completed> [name]
     jq -nc --argjson i "$3" --arg c "$4" --arg e "$5" --arg n "${6:-e2e}" '{jobs:[{id:$i,name:$n,conclusion:$c,completed_at:$e}]}' >"$FAKE/runs_$1_attempts_$2_jobs"; }
 wlog() { # <job id> <failed|flaky> <file:line:col › title>
@@ -168,10 +168,23 @@ main_red; wjob 2 1 21 skipped 2026-01-05T11:04:00Z; try "a green run that skippe
 main_red; wrun 2 1 success 2026-01-05T11:00:00Z 7 >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | runs_are; try "nor does a green run of another workflow" 0 'waiting: e2e/gate/old.e2e.ts' red
 main_red; wrun 1 2 success 2026-01-05T10:30:00Z | runs_are; wrun 1 1 failure 2026-01-05T10:00:00Z >"$FAKE/runs_1_attempts_1"; wjob 1 2 12 success 2026-01-05T10:34:00Z
 try "a rerun that went green is a later run" 0 'failed on 2026-01-05, run 1 on main, and passed later' red
-main_red; wrun 800 1 success 2026-01-05T12:00:00Z 9 | jq -sc '{workflow_runs: .}' >"$FAKE/workflows_9_runs"; jq -nc '{jobs:[{name:"read main'"'"'s failed runs",conclusion:"success"}]}' >"$FAKE/runs_800_jobs"
+hunt() { # <its conclusion> <the reading> <the writing> <made> [started again]: the hunt before this one
+    wrun 800 1 "$1" "$4" 9 | jq -c --arg s "${5:-$4}" '.run_started_at=$s | {workflow_runs: [.]}' >"$FAKE/workflows_9_runs"
+    jq -nc --arg r "$2" --arg w "$3" '{jobs:[{name:"read main'"'"'s failed runs",conclusion:$r},{name:"write them on the list",conclusion:$w}]}' >"$FAKE/runs_800_jobs"; }
+main_red; hunt success success success 2026-01-05T12:00:00Z
 try "one that an earlier hunt told isn't told again" 0 "0 failures on main" red; is "nor handed on" "$(cat "$GITHUB_OUTPUT")" "red="
-jq -nc '{jobs:[{name:"the whole suite, again and again",conclusion:"success"}]}' >"$FAKE/runs_800_jobs"; try "a hunt that didn't read main told nothing" 0 "1 failure on main" red
+hunt failure success skipped 2026-01-05T12:00:00Z; try "nor by a red night with nothing to write" 0 "0 failures on main" red
+hunt failure success failure 2026-01-05T12:00:00Z; try "a hunt that couldn't write its list told nothing" 0 "1 failure on main" red
+hunt cancelled success skipped 2026-01-05T12:00:00Z; try "nor did one that somebody stopped" 0 "1 failure on main" red
+hunt success success success 2026-01-05T10:30:00Z 2026-01-05T15:00:00Z; try "a hunt that was rerun covers up to when it was made" 0 "1 failure on main" red
+main_red; hunt success success success 2026-01-05T11:10:00Z; jq -c '.jobs += [{id:22,name:"other",conclusion:"success",completed_at:"2026-01-05T11:20:00Z"}]' "$FAKE/runs_2_attempts_1_jobs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/runs_2_attempts_1_jobs"
+try "a run that was still going at the last hunt is told by this one" 0 "1 failure on main" red
+main_red; hunt success success success 2026-01-05T11:40:00Z; { wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; wrun 3 1 success 2026-01-05T11:10:00Z; } | runs_are
+wjob 2 1 21 success 2026-01-05T12:00:00Z; wjob 3 1 31 success 2026-01-05T11:30:00Z; try "the green run that ended first counts, so it isn't told twice" 0 "0 failures on main" red
+main_red; { wrun 1 1 cancelled 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | runs_are; try "a job that failed before the next push stopped its run counts" 0 "1 failure on main" red
+main_red; hunt success skipped skipped 2026-01-05T12:00:00Z; try "a hunt that didn't read main told nothing" 0 "1 failure on main" red
 main_red; wlog 11 failed 'e2e/gate/gone.e2e.ts:3:1 › opens it'; try "a file that is gone is named and left out" 0 "that file isn't here now" red; is "and not handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+main_red; put other/old.e2e.ts x; g add other; wlog 11 failed 'old.e2e.ts:3:1 › opens it'; try "a name two files have is said so" 0 "2 files here have that name" red; g rm -qf other/old.e2e.ts
 main_red; rm "$FAKE/jobs_11_logs"; try "a log that can't be read is named" 0 "can't be read" red
 main_red; echo '2026-01-05T10:03:00.1Z  Tests  2 failed | 57 passed' >"$FAKE/jobs_11_logs"; try "a red job with no browser test says nothing" 0 "0 failures on main" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red

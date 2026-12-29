@@ -7,7 +7,7 @@
 # default branch, whole, up to twenty times, as often as 100 minutes hold. A test that fails on some runs and
 # passes on others goes on the Known failures list in docs/atelier-findings.md,
 # in a pull request of its own. A test that fails every time turns the night red.
-# First it reads the runs that failed on the default branch since the last hunt: a
+# Beside that it reads the runs that failed on the default branch since the last hunt: a
 # browser test that failed there and passed on a later run goes on the list too (U120).
 name: Shaky tests
 

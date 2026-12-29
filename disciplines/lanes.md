@@ -79,20 +79,20 @@ A bug is anything wrong now: a review comment, a failing walk, a "this looks off
 - Anything you can see: render the bad state, then `fix-proof.sh before <name> shot <the .png> <what is wrong>`. Pick the one shot that shows it best.
 - What only a reader can judge, such as a wrong word in a comment: `fix-proof.sh before <name> line <file> <the text>`. Never use it for something a test or a shot can show.
 
-After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is not a bug.
+After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is no bug.
 
 ## The floor
 
 Every lane stands on the same floor, quick fixes included.
 
-**Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests a merge needs) and the production-mode build. If you can't find one, ask. With no answer, don't start.
+**Before the marker opens**, name two commands from the host's `package.json`, its CI file or its README, and say them back: the gate e2e (the browser tests a merge needs) and the production-mode build. If you can't find one, ask. With no answer and no reason, don't start.
 
 **When the work is done and committed**, run each through the recorder, as the only command on the line:
 
 `~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
 `~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
 
-Run the e2e against the production build where the host can. If it needs a server nobody has started, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
+Run the e2e against the production build where the host can. If it needs a server, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
 
 ```
 ## Floor
@@ -110,7 +110,7 @@ Run the e2e against the production build where the host can. If it needs a serve
 - **Sketch.** When the SPEC names a sketch, compare the build with it and say what you found. `none` is refused. In a quick fix on a surface that has a sketch under `docs/sketches/`, check that the fix didn't move away from it.
 - **Could not test** is what a reader would otherwise assume you did.
 - A commit after a recorded run makes it stale, so run it again.
-- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where they did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The owner may still merge, and the host's nightly job asks for it again.
+- **A check that never ran is said so (U60).** Before you ask for a merge, run `~/.claude/atelier/guardrails/never-ran.sh <owner/repo> <head commit>` when a GitHub check is red or cancelled. What it lists as `never ran` tested nothing. Write it on the `Could not test` line in those words, with where they did run: `Could not test: Safari on GitHub never ran, no machine was free. It passed on the owner's Mac`. One more try is enough. The merge may go ahead on the owner's yes, and the host's nightly job asks for it again.
 - **Once on the real service (U119).** When the live path isn't the one the tests used (a store, an upload, a server's limit), run it once on the deployed preview before you ask to ship. If it can't run there, the ask says so and so does `## Owed`: `- Never run live: <what>, <why>. Owner: Claude, this lane.`
 - **A small merge waits for a long build (U117).** Before you ask for a merge, and again before you merge, run `~/.claude/atelier/guardrails/merge-order.sh <PR number>`. A `WARNING` goes above the question, and your pick is the bigger PR first. The owner decides.
 
@@ -169,7 +169,7 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
   `- "a return can never be lost": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane.`
 - **Touch.** A PR that changes how touch works owes a real phone. An emulator is a preview, so a green one never means tested on a phone:
   `- Touch on a real phone: open the bar on the preview. against: preview. Owner: Bernardo, this lane.`
-  Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
+  Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never on your own word.
 
 ### A budget for the owed list (U55)
 

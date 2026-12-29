@@ -44,10 +44,11 @@ stops there.
 set. The hunt has a quiet machine and one commit; those runs have the real load. On Dec 28 2026 three of the
 portfolio's tests turned main red seven times, and 27 whole runs that night found none of them. A browser test
 that failed there, in a job that was green on a later run, goes to GITHUB_OUTPUT as "red", with the date it
-failed, and "note" reads that from RED. Each failure is told once: by the first hunt after the green run. It
+failed, and "note" reads that from RED. Each failure is told once: by the first hunt after the green run ended. It
 can't tell a shaky test from a real bug that a later push fixed, so the pull request asks. It names what it
 leaves out: a failure with no green run yet, a test file that is gone, a log it can't read. What it can't see:
-a test that passed on a retry in a run that ended green, and a suite that doesn't run on a push.
+a test that passed on a retry in a run that ended green, a suite that doesn't run on a push, and a reporter
+that doesn't end with Playwright's own "1 failed" and the names under it.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
@@ -400,7 +401,7 @@ def night(found):
     return 1 if broken else 0
 
 
-READS = "read main's failed runs"  # the job's name in shaky-tests.yml
+READS, WRITES = "read main's failed runs", "write them on the list"  # the jobs' names in shaky-tests.yml
 SHOWN = re.compile(r"^    (?:\[[^\]]+\] › )?(\S.*?):\d+:\d+ › (.+?)[ ─]*$")
 
 
@@ -440,14 +441,17 @@ def red():
     base = "repos/%s/actions/" % repo
     at = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     me = gh(base + "runs/" + run)
-    until, branch = at(me["run_started_at"]), quote(me["head_branch"], safe="")
-    # From where the last hunt that read them stopped, so none is told twice or missed when GitHub starts late.
+    # A hunt covers up to the moment it was made. That doesn't move on a rerun, as its start does.
+    until, branch = at(me["created_at"]), quote(me["head_branch"], safe="")
+    # From where the last hunt that did its work stopped, so none is told twice or missed when GitHub starts late.
     since = until - timedelta(days=1)
     for r in gh(base + "workflows/%s/runs?branch=%s&status=completed&per_page=20" % (me["workflow_id"], branch))["workflow_runs"]:
-        if at(r["run_started_at"]) < until and any(j["name"] == READS and j["conclusion"] == "success"
-                                                   for j in gh(base + "runs/%d/jobs?per_page=100" % r["id"])["jobs"]):
-            since = at(r["run_started_at"])
-            break
+        if at(r["created_at"]) < until:
+            did = {j["name"]: j["conclusion"] for j in gh(base + "runs/%d/jobs?per_page=100" % r["id"])["jobs"]}
+            # A list that was skipped had nothing to write, unless somebody stopped the hunt.
+            if did.get(READS) == "success" and (did.get(WRITES) == "success" or (did.get(WRITES) == "skipped" and r["conclusion"] != "cancelled")):
+                since = at(r["created_at"])
+                break
     tries, page = [], 1
     while page:
         # A failure can wait a week for its green run.
@@ -465,17 +469,27 @@ def red():
             known[key] = gh(base + "runs/%d/attempts/%d/jobs?per_page=100" % key)["jobs"]
         return known[key]
 
+    def ended(r):
+        return max((j["completed_at"] for j in jobs(r) if j["completed_at"]), default=r["run_started_at"])
+
     here, found, lines = (git("ls-files", "-z") or "").split("\0"), [], []
     for i, r in enumerate(tries):
-        if r["conclusion"] != "failure" or at(r["run_started_at"]) >= until:
+        # One that the next push stopped can hold a job that had failed already.
+        if r["conclusion"] not in ("failure", "cancelled", "timed_out") or at(r["run_started_at"]) >= until:
             continue
         for job in jobs(r):
             if job["conclusion"] != "failure":
                 continue
             # The whole run is green, so a test that moved to another shard passed too, and this job wasn't skipped.
-            green = next((g for later in tries[i + 1:] if later["workflow_id"] == r["workflow_id"] and later["conclusion"] == "success"
-                          for g in jobs(later) if g["name"] == job["name"] and g["conclusion"] == "success"), None)
-            if green and at(green["completed_at"]) <= since:
+            # What counts is when both runs were over, because until then a hunt couldn't tell.
+            green = None
+            for later in tries[i + 1:]:
+                if green and (at(green) <= since or later["run_started_at"] >= green):
+                    break  # none after this can have ended sooner
+                if (later["workflow_id"] == r["workflow_id"] and later["conclusion"] == "success"
+                        and any(g["name"] == job["name"] and g["conclusion"] == "success" for g in jobs(later))):
+                    green = min(filter(None, (green, max(ended(r), ended(later)))))
+            if green and at(green) <= since:
                 continue  # an earlier hunt told it
             where = "run %d on %s" % (r["id"], me["head_branch"])
             log = gh(base + "jobs/%d/logs" % job["id"], raw=True)
@@ -485,8 +499,9 @@ def red():
                 # Playwright names a file from the folder it ran in, or from its config's.
                 full = [f] if f in here else [x for x in here if x.endswith("/" + f)]
                 if len(full) != 1:
-                    lines.append("left out: %s \"%s\" failed in %s, and that file isn't here now" % (f, title, where))
-                elif not green or at(green["completed_at"]) > until:
+                    lines.append("left out: %s \"%s\" failed in %s, and %s" % (
+                        f, title, where, "%d files here have that name" % len(full) if full else "that file isn't here now"))
+                elif not green or at(green) > until:
                     lines.append("waiting: %s \"%s\" failed in %s, and no later run is green yet" % (full[0], title, where))
                 else:
                     found.append({"file": full[0], "title": title, "when": r["run_started_at"][:10], "ref": where})
