@@ -107,6 +107,13 @@ export GITHUB_OUTPUT="$ROOT/output" NIGHT_RUNS=5; : >"$GITHUB_OUTPUT"
 try "the night names a test that fails on one run of five" 0 'shaky: e2e/gate/new.e2e.ts "counts new" failed on 1 of 5 runs' night
 is "every suite ran five times, the first failure stopped nothing" "$(runs old) $(runs new) $(runs b)" "5 5 5"
 is "and it hands the list on" "$(sed -n 's/^shaky=//p' "$GITHUB_OUTPUT" | jq -c .)" '[{"file":"e2e/gate/new.e2e.ts","title":"counts new","failed":1,"runs":5}]'
+# The time goes by how many tests a suite has (U118): 9 against 1 here, plus a tenth split evenly.
+start; put e2e/gate/new.e2e.ts "$(spec new false)
+for (let i = 0; i < 7; i++) test('more ' + i, () => {});"; put e2e/two/playwright.config.ts "export default { testDir: '.', testMatch: '*.e2e.ts' };"; put e2e/two/b.e2e.ts "$(spec b false)"; commit
+NIGHT_RUNS=1 try "the bigger suite gets most of the night" 0 "e2e/gate/playwright.config.ts: 9 tests, up to 86 of the 100 minutes left" night
+grep -Fq "e2e/two/playwright.config.ts: 1 test, up to 100 of the 100 minutes left" <<<"$out"; is "and what it doesn't use goes to the small one" "$?" 0
+put e2e/two/playwright.config.ts "throw new Error('no');"; commit
+NIGHT_RUNS=1 try "a suite that can't be listed makes the split even" 2 "so each gets the same time" night
 start; put e2e/gate/new.e2e.ts "$(spec new true)"; commit; : >"$GITHUB_OUTPUT"
 try "a test that fails every time is broken, not shaky" 1 "broken: e2e/gate/new.e2e.ts" night; is "and isn't listed" "$(cat "$GITHUB_OUTPUT")" "shaky="
 # Playwright skips the rest of a file whose setup failed. Canon's first nights read that as a run cut off, and said 0 broken.
