@@ -93,7 +93,7 @@ jobs:
           python3 -I -B .github/atelier/new-tests.py note "$RUN"
           git add docs/atelier-findings.md
           if git diff --cached --quiet; then echo "All of them are on the list already."; exit 0; fi
-          branch="shaky-tests-$RUN"
+          branch="shaky-tests-$RUN-$GITHUB_RUN_ATTEMPT" # a second try can't push over the first
           git switch -c "$branch"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "List the tests that fail now and then"

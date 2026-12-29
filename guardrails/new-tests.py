@@ -43,10 +43,10 @@ stops there.
 "red" reads the runs a push to the main branch started, through gh, with GITHUB_REPOSITORY and GITHUB_RUN_ID
 set. The hunt has a quiet machine and one commit; those runs have the real load. On Dec 28 2026 three of the
 portfolio's tests turned main red seven times, and 27 whole runs that night found none of them. A browser test
-that failed there, in a job that was green on a later run, goes to GITHUB_OUTPUT as "red", with the date it
+that failed there, in a job that was green in a later run that was green throughout, goes to GITHUB_OUTPUT as "red", with the date it
 failed, and "note" reads that from RED. Each failure is told once: by the first hunt after the green run ended. It
 can't tell a shaky test from a real bug that a later push fixed, so the pull request asks. It names what it
-leaves out: a failure with no green run yet, a test file that is gone, a log it can't read. What it can't see:
+leaves out: a failure with no green run yet (after a week it stops waiting), a test file or a log that is gone. What it can't see:
 a test that passed on a retry in a run that ended green, a suite that doesn't run on a push, and a reporter
 that doesn't end with Playwright's own "1 failed" and the names under it.
 
@@ -411,8 +411,8 @@ def gh(path, raw=False):
     except OSError:
         raise Stop("gh isn't here, and it reads the runs.", "the same command where gh is installed and signed in.")
     if p.returncode:
-        if raw:
-            return None
+        if raw and re.search(r"HTTP 4(?:04|10)\b", p.stderr):
+            return None  # it is gone. Anything else stops here, and the next hunt tries again.
         raise Stop("GitHub didn't answer %s: %s" % (path.split("?")[0], p.stderr.strip()[-300:]),
                    "a token that may read Actions (permissions: actions: read).")
     return p.stdout if raw else json.loads(p.stdout)
@@ -447,11 +447,16 @@ def red():
     since = until - timedelta(days=1)
     for r in gh(base + "workflows/%s/runs?branch=%s&status=completed&per_page=20" % (me["workflow_id"], branch))["workflow_runs"]:
         if at(r["created_at"]) < until:
-            did = {j["name"]: j["conclusion"] for j in gh(base + "runs/%d/jobs?per_page=100" % r["id"])["jobs"]}
-            # A list that was skipped had nothing to write, unless somebody stopped the hunt.
-            if did.get(READS) == "success" and (did.get(WRITES) == "success" or (did.get(WRITES) == "skipped" and r["conclusion"] != "cancelled")):
+            # Every attempt, because one that did its work keeps it when somebody starts the hunt again.
+            did = {(j["name"], j["conclusion"]) for j in gh(base + "runs/%d/jobs?filter=all&per_page=100" % r["id"])["jobs"]}
+            if (READS, "success") not in did:
+                continue
+            # A list that was skipped had nothing to write, unless it failed first or somebody stopped the hunt.
+            wrote = {how for name, how in did if name == WRITES}
+            if "success" in wrote or (wrote == {"skipped"} and r["conclusion"] != "cancelled"):
                 since = at(r["created_at"])
                 break
+            since = min(since, at(r["created_at"]) - timedelta(days=1))  # what it read is still to be told
     tries, page = [], 1
     while page:
         # A failure can wait a week for its green run.

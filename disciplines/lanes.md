@@ -79,7 +79,7 @@ A bug is anything wrong now: a review comment, a failing walk, a "this looks off
 - Anything you can see: render the bad state, then `fix-proof.sh before <name> shot <the .png> <what is wrong>`. Pick the one shot that shows it best.
 - What only a reader can judge, such as a wrong word in a comment: `fix-proof.sh before <name> line <file> <the text>`. Never use it for something a test or a shot can show.
 
-After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Then run all the tests, last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is no bug.
+After the fix, render the same plan again if it was a shot, and run `fix-proof.sh after <name>`. It names any other shot that changed: look at each one. Commit the two pictures it leaves in `docs/fixes/<name>/` with the fix. Run all the tests last. `fix-proof.sh show <commit>`, once that commit is pushed, prints the before and after for the PR body or the reply. Paste it unchanged. A value the user picked is no bug.
 
 ## The floor
 
@@ -92,7 +92,7 @@ Every lane stands on the same floor, quick fixes included.
 `~/.claude/atelier/guardrails/run-tests.sh --as e2e <command>`
 `~/.claude/atelier/guardrails/run-tests.sh --as build <command>`
 
-Run the e2e against the production build where the host can. If it needs a server, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
+Run the e2e against the production build where the host can. If its server isn't up, ask for one. Then write `.atelier/floor.md` with the Write tool, all six lines, and run `~/.claude/atelier/guardrails/floor-check.sh` as the only command on the line. Only `floor: ok` is ready.
 
 ```
 ## Floor
@@ -116,7 +116,7 @@ Run the e2e against the production build where the host can. If it needs a serve
 
 ## The carry
 
-Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say first which other lane and which of its files, and put those through the open PR check too. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
+Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say which other lane and which files, and put those through the open PR check too. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
@@ -130,7 +130,7 @@ Every lane, quick fixes included, puts what it learned under its lane in the PR 
 - **The next build reads them all before it starts**, `docs/atelier-findings.md` and `docs/atelier-findings/`, and names the lines that touch its work.
 - Delete a line once its trap is impossible.
 - The one owner rule below skips these and the status files. On a conflict, keep both sides.
-- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit carries every line marked `Kept by the owner` into Atelier's `failures/` pages, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that asks which of the unmarked ones to keep (U59). An Owed line never asks the owner to carry a lesson: the status check refuses one.
+- **Lessons reach Atelier through the audit, never through the owner (U53).** Each audit carries every line marked `Kept by the owner` into Atelier's `failures/`, with a `Source:` tag, and asks nobody twice (U61). It ends with one card that asks which of the unmarked ones to keep (U59). An Owed line never asks the owner to carry a lesson: the status check refuses one.
 
 **A test that fails now and then, or that you can't make pass (U82, U83),** goes once in `docs/atelier-findings.md`, under `## Known failures`: `- <test file> <its name> | <yyyy-mm-dd> #<PR>`. The second time, add the date, and fixing it comes before the next feature. A rerun until green is no fix. Only the owner lets one stand: `| left: "<their words>"`.
 
@@ -168,8 +168,8 @@ Two debts are owed by default, and the PR gate blocks a body that leaves one out
 - **A promise checked only on a fake.** A SPEC promise whose every `Check:` says `against: fake` gets its hand check, the promise word for word:
   `- "a return can never be lost": only checked against a fake, so close one on the live desk. Owner: Bernardo, this lane.`
 - **Touch.** A PR that changes how touch works owes a real phone. An emulator is a preview, so a green one never means tested on a phone:
-  `- Touch on a real phone: open the bar on the preview. against: preview. Owner: Bernardo, this lane.`
-  Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never on your own word.
+  `- Touch on a real phone: open the bar with a thumb on the preview. against: preview. Owner: Bernardo, this lane.`
+  Once a person says they tried it, the line goes under `Done when, proven` instead, with who, the device and `against: real` at the end. Never write that line on your own word.
 
 ### A budget for the owed list (U55)
 
@@ -204,7 +204,7 @@ Before the marker opens, list the files the work will touch (from the SPEC, or b
 
 `~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
 
-A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build here only on their yes. Say which PRs weren't checked. Run it again on the files that changed before you report.
+A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build only on their yes. Say which PRs weren't checked. Run it again on the changed files before you report.
 
 A host's own rule about who may edit what names the setup it was written for, and ends with it (U86).
 

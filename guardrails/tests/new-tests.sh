@@ -140,6 +140,7 @@ mkdir -p "$ROOT/bin" "$ROOT/gh"
 cat >"$ROOT/bin/gh" <<'SH'
 #!/bin/bash
 f="$FAKE/$(sed -E 's/\?.*//; s#^repos/o/r/actions/##; s#/#_#g' <<<"$2")"
+[ ! -e "$f.fails" ] || { echo "gh: HTTP $(cat "$f.fails")" >&2; exit 1; }
 [ -e "$f" ] && cat "$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 SH
 chmod +x "$ROOT/bin/gh"
@@ -177,6 +178,9 @@ hunt failure success skipped 2026-01-05T12:00:00Z; try "nor by a red night with 
 hunt failure success failure 2026-01-05T12:00:00Z; try "a hunt that couldn't write its list told nothing" 0 "1 failure on main" red
 hunt cancelled success skipped 2026-01-05T12:00:00Z; try "nor did one that somebody stopped" 0 "1 failure on main" red
 hunt success success success 2026-01-05T10:30:00Z 2026-01-05T15:00:00Z; try "a hunt that was rerun covers up to when it was made" 0 "1 failure on main" red
+hunt failure success failure 2026-01-05T12:00:00Z; jq -c '.jobs += [{name:"write them on the list",conclusion:"success"}]' "$FAKE/runs_800_jobs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/runs_800_jobs"
+try "a list written on the first try holds when the second fails" 0 "0 failures on main" red
+hunt failure success failure 2026-01-04T08:00:00Z; try "a hunt that couldn't write leaves its own day to this one" 0 "since 2026-01-03 08:00 UTC" red
 main_red; hunt success success success 2026-01-05T11:10:00Z; jq -c '.jobs += [{id:22,name:"other",conclusion:"success",completed_at:"2026-01-05T11:20:00Z"}]' "$FAKE/runs_2_attempts_1_jobs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/runs_2_attempts_1_jobs"
 try "a run that was still going at the last hunt is told by this one" 0 "1 failure on main" red
 main_red; hunt success success success 2026-01-05T11:40:00Z; { wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; wrun 3 1 success 2026-01-05T11:10:00Z; } | runs_are
@@ -186,6 +190,7 @@ main_red; hunt success skipped skipped 2026-01-05T12:00:00Z; try "a hunt that di
 main_red; wlog 11 failed 'e2e/gate/gone.e2e.ts:3:1 › opens it'; try "a file that is gone is named and left out" 0 "that file isn't here now" red; is "and not handed on" "$(cat "$GITHUB_OUTPUT")" "red="
 main_red; put other/old.e2e.ts x; g add other; wlog 11 failed 'old.e2e.ts:3:1 › opens it'; try "a name two files have is said so" 0 "2 files here have that name" red; g rm -qf other/old.e2e.ts
 main_red; rm "$FAKE/jobs_11_logs"; try "a log that can't be read is named" 0 "can't be read" red
+main_red; echo 502 >"$FAKE/jobs_11_logs.fails"; try "one that GitHub fails to send stops the hunt, so the next one tries again" 2 "HTTP 502" red
 main_red; echo '2026-01-05T10:03:00.1Z  Tests  2 failed | 57 passed' >"$FAKE/jobs_11_logs"; try "a red job with no browser test says nothing" 0 "0 failures on main" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
 PATH=$OLDPATH; unset GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_OUTPUT FAKE
