@@ -309,7 +309,12 @@ up to twenty times inside 100 minutes, with no retries. It reads the same
 - A rare failure takes more than one night. A test that fails one time in
   twenty is caught by 18 runs about three times in five, and by five runs one
   time in four.
-- A suite too slow for two whole runs is named, with a warning.
+- With more than one suite, a tenth of the time is split evenly and the rest by
+  how many tests each suite has (U118). They run in the order the settings give,
+  and time a suite doesn't use goes to the ones after it. So put the biggest
+  first where the builds allow it.
+- A suite too slow for two whole runs is named, with a warning. That can be one
+  with few tests that are each very slow, because the split counts tests.
 
 GitHub lets a workflow open a pull request only when the owner allows it once,
 under Settings, Actions, General. Until then the night goes red with the branch

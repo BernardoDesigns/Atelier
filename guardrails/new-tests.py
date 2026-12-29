@@ -30,12 +30,14 @@ owns it, and what the script does before that (a build). When that isn't enough,
                  "args": "--project=chromium", "env": {"NAME": "value"}}]}
 
 Exit 0: all passed, or there were none. Exit 1: one failed. Exit 2: it couldn't run them, never an ok.
-"night" is for the tests that were there already. It runs every suite as often as fits, up to NIGHT_RUNS
-(20 when unset), retries at 0, inside NIGHT_MINUTES (100 when unset) shared out between the suites, and tells a test that failed on some runs from
-one that failed on all of them. The first kind goes to GITHUB_OUTPUT as "shaky", a JSON list, and "note"
-reads that list from SHAKY and writes each one in docs/atelier-findings.md, under ## Known failures, or adds
-the date to the line it has. The second kind is broken, not shaky, so the
-night ends with 1, and after five runs it stops there.
+"night" is for the tests that were there already. It runs every suite as often as fits, up to NIGHT_RUNS (20
+when unset), retries at 0, inside NIGHT_MINUTES (100 when unset), and tells a test that failed on some runs
+from one that failed on all of them. A tenth of the time is split evenly between the suites and the rest by
+how many tests each has (U118): with even halves, Canon's 706 tests got 3 runs, its 27 got 20, and 38 of the
+100 minutes went unused. The first kind goes to GITHUB_OUTPUT as "shaky", a JSON list, and "note" reads that
+list from SHAKY and writes each one in docs/atelier-findings.md, under ## Known failures, or adds the date
+to the line it has. The second kind is broken, not shaky, so the night ends with 1, and after five runs it
+stops there.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
@@ -312,15 +314,38 @@ def cap(name, usual):
         raise Stop("%s isn't a number." % name, "%s=%d, or leave it out." % (name, usual))
 
 
+def sizes(found, report):
+    """How many tests each suite has, or None when Playwright can't list one, and then the split is even."""
+    out = []
+    for suite in found:
+        data, _, _ = playwright(suite, [], report, ("--list", "--reporter=json"), quiet=True)
+        out.append(sum(len(s.get("tests", [])) for _, _, s in specs(data or {})))
+    return out if all(out) else None
+
+
+def share(counts, i):
+    """The part of the time that is left that suite i may use. What it doesn't use goes to the ones after it."""
+    n = len(counts) - i
+    return 0.1 / n + 0.9 * counts[i] / sum(counts[i:])
+
+
 def night(found):
     """Every suite, whole, as often as fits. A test that fails on some runs and passes on others is shaky."""
     ends, most = time.monotonic() + cap("NIGHT_MINUTES", 100) * 60, int(cap("NIGHT_RUNS", 20))
     lines, shaky, broken = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         report = os.path.join(tmp, "report.json")
+        counts = sizes(found, report)
+        if counts is None:
+            print("== Playwright couldn't list every suite, so each gets the same time", flush=True)
         for i, suite in enumerate(found):
-            # One suite's build can undo another's, so a suite has all its runs before the next one starts.
-            stop = time.monotonic() + (ends - time.monotonic()) / (len(found) - i)
+            # One suite's build can undo another's, so a suite has all its runs before the next one starts,
+            # in the host's order, and never comes back for time a later one left over.
+            left = ends - time.monotonic()
+            mine = left * (share(counts, i) if counts else 1 / (len(found) - i))
+            stop = time.monotonic() + mine
+            print("\n== %s: %sup to %.3g of the %.3g minutes left" % (
+                suite["config"], "%d test%s, " % (counts[i], "" if counts[i] == 1 else "s") if counts else "", mine / 60, left / 60), flush=True)
             first(suite)
             whole, failed, finished, wall = 0, {}, {}, 0
             for n in range(1, most + 1):
