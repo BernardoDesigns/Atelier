@@ -116,7 +116,7 @@ Run the e2e against the production build where the host can. If its server isn't
 
 ## The carry
 
-Work with two halves in two lanes, such as a site page and the cms field that feeds it, goes in one PR. Say first which other lane and files, and put those through the open PR check too. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
+Work with two halves in two lanes, such as a page and the cms field that feeds it, goes in one PR. Say before you start which other lane and files, and put them through the open PR check. Before the PR opens, run that lane's own gate through the recorder, `run-tests.sh --as carry <command>`, and write `- Carry: <the other lane>, \`<command>\` passed`. A carry opens no protected path: that still takes the user's yes in the SPEC.
 
 ## What was found
 
@@ -204,7 +204,7 @@ Before the marker opens, list the files the work will touch (from the SPEC, or b
 
 `~/.claude/atelier/guardrails/open-pr-check.sh <path> <path> ...`
 
-A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, and offer to take the ask there. Build only on their yes. Say which PRs weren't checked. Run it again on the changed files before you report.
+A folder counts as every file in it. Exit 1: an open PR touches one. The first open PR owns that file until it merges. Stop, show the user, offer to take the ask there. Build only on their yes. Say which PRs weren't checked. Run it again on the changed files before you report.
 
 A host's own rule about who may edit what names the setup it was written for, and ends with it (U86).
 
