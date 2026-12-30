@@ -88,7 +88,7 @@ Nothing else from the SPEC goes in the plan, and no other key but `preflight` (w
 
 Run the host's tests after your changes, through the recorder: `~/.claude/atelier/guardrails/run-tests.sh <command> [args...]` (for a command that needs `&&` or a pipe, pass `bash -lc '...'`). It runs the command, shows its output, writes `.atelier/tests.json` with the real result and time, and exits with the command's exit code. Never write or edit `.atelier/tests.json` yourself: a hand-written file is rejected by the definition of done. Run them last, on the files as you will commit them, then commit all of those files. The record carries the tree it ran on, so a commit of exactly that tree keeps it good. Change anything after the run, a comment included, and you run the tests again.
 
-When the build changes a default or reverses a rule, first search every test for the old value or state, not only nearby (U123). One that still passes may be lucky.
+When the build changes a default or reverses a rule, find every test that holds the old value or state and update it (U123). One that still passes may be luck.
 
 When the SPEC's Goal carries `Form after an edit:` and `Focus when gone:` answers (U44), write a test for each one that is not a none: the form shows the words the line says after an edit between two tries, and when each named control goes, `document.activeElement` is where the line says, never `body`.
 

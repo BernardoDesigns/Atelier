@@ -174,7 +174,7 @@ Status: approved
 ### F163
 Name: Tools placed by the window's height
 Trap: Editor tools, a menu or a fixed bar are placed from the window's height or its bottom edge.
-Shows up as: On an iPhone the keyboard opens and the window's height stays the same, so the tools sit behind the keyboard or cover the line being typed (portfolio PR 340).
-Instead: Place them by `window.visualViewport`, and follow its `resize` and `scroll`. A short window in the browser test stands in for a keyboard that shrinks the window, not for an iPhone's. No test browser has a phone's keyboard, so a real iPhone goes under `## Owed`.
+Shows up as: The keyboard opens and the window's height stays the same, on an iPhone and by default in Chrome on Android, so the tools sit behind the keyboard or cover the line being typed (portfolio PR 340).
+Instead: Place them by the `height` and `offsetTop` of `window.visualViewport`, and follow its `resize` and `scroll`. No test browser has a phone's keyboard, and a short window is not the same, so a real phone goes under `## Owed`.
 Source: wrap:2026-12-30 (my generalisation)
 Status: approved
