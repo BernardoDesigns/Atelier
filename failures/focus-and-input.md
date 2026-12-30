@@ -170,3 +170,11 @@ Shows up as: The old element measures as an empty box at 0,0, so the helper sits
 Instead: Before drawing, check that the element is still in the page (`isConnected`, a box with a size). End the browser test by asserting nothing of the helper is left once its owner goes.
 Source: wrap:2026-12-28 (my generalisation)
 Status: approved
+
+### F163
+Name: Tools placed by the window's height
+Trap: Editor tools, a menu or a fixed bar are placed from the window's height or its bottom edge.
+Shows up as: The keyboard opens and the window's height stays the same, on an iPhone and by default in Chrome on Android, so the tools sit behind the keyboard or cover the line being typed (portfolio PR 340).
+Instead: Place them by the `height` and `offsetTop` of `window.visualViewport`, and follow its `resize` and `scroll`. No test browser has a phone's keyboard, and a short window is not the same, so a real phone goes under `## Owed`.
+Source: wrap:2026-12-30 (my generalisation)
+Status: approved

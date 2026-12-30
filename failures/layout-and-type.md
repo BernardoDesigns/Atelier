@@ -193,3 +193,11 @@ Instead: Draw it inside the block's own frame. When it can't live there, the scr
 Source: wrap:2026-12-28 (my generalisation)
 Status: draft
 Verify: on the owner's trackpad, that the menu no longer flutters when the script makes the scroll.
+
+### F164
+Name: A neighbour found by its place
+Trap: Code reads the next or previous element, or a child by its number, to find another part of the page.
+Shows up as: A later build puts something in between. Back to top took a closed, empty layer for the footer, so its arrow showed on pages nobody had scrolled (portfolio PR 340).
+Instead: Name the part you need, with an id, a ref or a data attribute. Test it on the real page, at rest and after a scroll. A build that adds something to a shared layout looks for code that reads its neighbours.
+Source: wrap:2026-12-30 (my generalisation)
+Status: approved
