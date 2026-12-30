@@ -1,0 +1,23 @@
+# SPEC gestures: every way a hand can move it
+
+Read this at step 3 of the interview, when a person can zoom, pan or drag something, or scroll it inside the page.
+
+A SPEC for an enlarged image named drag and pinch. Nobody asked about two fingers swiping on a trackpad, so the build made a swipe zoom, and the owner found it on the live site (U122, portfolio PR 342).
+
+Under the criterion go seven indented lines, one for each way in. Ask about them in one question, with your picks filled in from how the host's other parts move. Each says what it does, or `nothing`:
+
+```
+- [ ] An enlarged image can be zoomed and moved.
+  Mouse press: drag moves it, a click does nothing
+  Wheel: moves it
+  Trackpad swipe: moves it
+  Trackpad pinch: zooms
+  One finger: drag moves it, a double tap zooms
+  Two fingers: pinch zooms
+  Keys: + and - zoom, the arrows move it
+```
+
+- When the answer depends on a state, say both: `moves it when zoomed, nothing at rest`. When the answer is `nothing`, say whether the page behind scrolls.
+- A wheel and a trackpad swipe send the page the same event, and no browser says which it was. Give them one answer.
+- A trackpad pinch arrives as a wheel with Ctrl held in Chrome and Firefox, and as gesture events of its own in Safari. The build handles both.
+- A browser test makes each gesture it can and reads what moved. A test can only send the events a trackpad or two fingers would send, so those are owed on the real device, one line each under `## Owed`.

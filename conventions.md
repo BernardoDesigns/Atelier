@@ -534,3 +534,9 @@ One idea gets one list. Before a build adds a list, a field or a set of tags, it
 Source: wrap:2026-12-29 (my generalisation)
 Check: For each list, field or set of tags the diff adds, does nothing in the host already answer the same question, or does the SPEC say why there are two?
 Status: approved
+
+### C113
+A field takes what the person meant when there is only one way to read it: a web address typed without `https://` gets it. What is still refused says why, beside the control and in view, with a phone's keyboard open. A reason nobody can see is a dead button: "Set link" gave its reason behind the keyboard, and it looked like nothing happened (portfolio PR 340).
+Source: wrap:2026-12-30 (my generalisation)
+Check: Does each field the diff adds or changes take the usual short forms of its value? Is every refusal beside its control, inside the part of a phone's screen the keyboard leaves free?
+Status: approved

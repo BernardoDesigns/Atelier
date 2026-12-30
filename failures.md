@@ -13,8 +13,8 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 ## Pages
 
 - `failures/motion.md`: transitions, entrances, beats, morphs, view transitions and filming them (10)
-- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (21)
-- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (24)
+- `failures/focus-and-input.md`: focus, keyboard, touch, pointer, live regions and disabled controls (22)
+- `failures/layout-and-type.md`: CSS, grids, spacing, sizes, fonts and optical alignment (25)
 - `failures/state-and-copy.md`: data, async results, flags, error and pending states, and the words on screen (23)
 - `failures/testing.md`: Storybook, Playwright, the render harness and test records (28)
 - `failures/environment.md`: dev servers, tunnels, deploys, git and outside tools (16)
@@ -183,3 +183,5 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F160 A preview that publishes to the live site | environment | approved
 - F161 A helper that outlives its field | focus-and-input | approved
 - F162 A limit set from the wrong measure | environment | approved
+- F163 Tools placed by the window's height | focus-and-input | approved
+- F164 A neighbour found by its place | layout-and-type | approved
