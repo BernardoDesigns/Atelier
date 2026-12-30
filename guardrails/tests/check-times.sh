@@ -10,7 +10,9 @@ cat >"$D/bin/gh" <<'GH'
 case "$*" in
     *check-runs*) printf '%s\n' "$*" >"$D/posted"; echo '{"id":1}' ;;
     *contents*) cat "$D/flow.yml" ;;
-    *jobs/*/logs*) cat "$D/log" ;;
+    *jobs/*/logs*)
+        case "${GH_NEW:-}$*" in newapi\ repos*) echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2; exit 1 ;; esac
+        cat "$D/log" ;;
     */jobs*) cat "$D/jobs" ;;
     *runs/7*) echo '{"id":7,"name":"Gate e2e","head_sha":"abc","path":".github/workflows/gate.yml@refs/heads/x"}' ;;
     *) exit 1 ;;
@@ -49,6 +51,7 @@ try() { # <name> <text that has to be there, or ! and one that must not> <job...
 A="gate e2e (chromium, 1/2)"; B="gate e2e (chromium, 2/2)"
 try "17 of 20 minutes warns" "$A used 17.0 of its 20 minutes." "$(job 1 "$A" 17)"
 grep -Fq 'tests/storybook/network.spec.ts 13 min, tests/storybook/a.spec.ts 12 s' <<<"$out"; [ $? -eq 0 ] && { echo "PASS check-times/with the slowest files"; pass=$((pass + 1)); } || { echo "FAIL check-times/files: $out"; fail=$((fail + 1)); }
+GH_NEW=new try "a newer gh wants a flag for a log with colours, and the files are still named" "tests/storybook/network.spec.ts 13 min" "$(job 1 "$A" 17)"
 grep -Fq 'conclusion=neutral' "$D/posted" && grep -Fq 'name=time limit: Gate e2e' "$D/posted"; [ $? -eq 0 ] && { echo "PASS check-times/on the commit, and neutral"; pass=$((pass + 1)); } || { echo "FAIL check-times/post"; fail=$((fail + 1)); }
 try "15 of 20 doesn't" "check-times: ok" "$(job 1 "$A" 15)"
 [ ! -e "$D/posted" ] && { echo "PASS check-times/and nothing goes on the commit"; pass=$((pass + 1)); } || { echo "FAIL check-times/posted"; fail=$((fail + 1)); }

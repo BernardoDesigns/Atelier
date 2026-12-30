@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The night hunt reads main's failed runs again (U120, `guardrails/new-tests.py`). On its first real night, in the portfolio on Dec 30, GitHub's machines had a newer `gh`, which won't print a log with colours in it unless it is asked to. The step stopped, and four failures of three other tests stayed off the list. It now asks when `gh` says it has to. `check-times.py` reads its logs the same way.
+- After a night when that reading failed, the next hunt starts from a day before it, so nothing in between is missed.
+
 ## [2.20.0] - 2026-12-30
 
 Name every move. A SPEC says what each gesture does, on each device, before anything that zooms or drags is built. A changed default sends the Builder through the tests for the old one. Two traps and a convention come along, all from one evening on a phone. All five are from the portfolio's pull requests 331 to 343.

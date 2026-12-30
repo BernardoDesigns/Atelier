@@ -27,7 +27,11 @@ TOOK = re.compile(r"(?:^|\s)[✓✘×❯]\s.*?([\w@./()\[\]-]+\.(?:spec|test|e2e
 
 
 def gh(path, *more, raw=False):
-    p = subprocess.run(["gh", "api", path, *more], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    for flag in ([], ["--allow-escape-sequences"]):
+        p = subprocess.run(["gh", "api", *flag, path, *more], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        # A newer gh prints a log with colours in it only when asked, and an older one doesn't know the flag.
+        if not p.returncode or "--allow-escape-sequences" not in p.stderr:
+            break
     if p.returncode:
         return None
     if raw:

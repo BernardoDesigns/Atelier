@@ -139,8 +139,12 @@ unset GITHUB_OUTPUT NIGHT_RUNS
 mkdir -p "$ROOT/bin" "$ROOT/gh"
 cat >"$ROOT/bin/gh" <<'SH'
 #!/bin/bash
+escapes=; for a; do [ "$a" != --allow-escape-sequences ] || escapes=yes; done
+if [ -n "$escapes" ]; then [ "${GH_NEW:-}" ] || { echo "unknown flag: --allow-escape-sequences" >&2; exit 1; }; set -- "$1" "${@: -1}"; fi
 f="$FAKE/$(sed -E 's/\?.*//; s#^repos/o/r/actions/##; s#/#_#g' <<<"$2")"
 [ ! -e "$f.fails" ] || { echo "gh: HTTP $(cat "$f.fails")" >&2; exit 1; }
+if [ "${GH_NEW:-}" ] && [ -z "$escapes" ] && grep -q $'\x1b' "$f" 2>/dev/null; then
+    echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2; exit 1; fi
 [ -e "$f" ] && cat "$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 SH
 chmod +x "$ROOT/bin/gh"
@@ -191,6 +195,9 @@ main_red; wlog 11 failed 'e2e/gate/gone.e2e.ts:3:1 › opens it'; try "a file th
 main_red; put other/old.e2e.ts x; g add other; wlog 11 failed 'old.e2e.ts:3:1 › opens it'; try "a name two files have is said so" 0 "2 files here have that name" red; g rm -qf other/old.e2e.ts
 main_red; rm "$FAKE/jobs_11_logs"; try "a log that can't be read is named" 0 "can't be read" red
 main_red; echo 502 >"$FAKE/jobs_11_logs.fails"; try "one that GitHub fails to send stops the hunt, so the next one tries again" 2 "HTTP 502" red
+main_red; sed -i.bak $'s/  1 failed/  \x1b[31m1 failed\x1b[39m/' "$FAKE/jobs_11_logs"; try "a log with colours in it is read" 0 "1 failure on main" red
+GH_NEW=yes try "and by the newer gh, which wants a flag for it" 0 "1 failure on main" red
+main_red; hunt failure failure skipped 2026-01-04T12:00:00Z; try "a hunt that failed to read main leaves its own day to this one" 0 "since 2026-01-03 12:00 UTC" red
 main_red; echo '2026-01-05T10:03:00.1Z  Tests  2 failed | 57 passed' >"$FAKE/jobs_11_logs"; try "a red job with no browser test says nothing" 0 "0 failures on main" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
 PATH=$OLDPATH; unset GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_OUTPUT FAKE
