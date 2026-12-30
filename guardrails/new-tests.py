@@ -407,7 +407,11 @@ SHOWN = re.compile(r"^    (?:\[[^\]]+\] › )?(\S.*?):\d+:\d+ › (.+?)[ ─]*$"
 
 def gh(path, raw=False):
     try:
-        p = subprocess.run(["gh", "api", path], capture_output=True, encoding="utf-8", errors="replace")
+        for flag in ([], ["--allow-escape-sequences"]):
+            p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace")
+            # A newer gh prints a log with colours in it only when asked, and an older one doesn't know the flag.
+            if not p.returncode or "--allow-escape-sequences" not in p.stderr:
+                break
     except OSError:
         raise Stop("gh isn't here, and it reads the runs.", "the same command where gh is installed and signed in.")
     if p.returncode:
@@ -450,6 +454,8 @@ def red():
             # Every attempt, because one that did its work keeps it when somebody starts the hunt again.
             did = {(j["name"], j["conclusion"]) for j in gh(base + "runs/%d/jobs?filter=all&per_page=100" % r["id"])["jobs"]}
             if (READS, "success") not in did:
+                if (READS, "failure") in did:
+                    since = min(since, at(r["created_at"]) - timedelta(days=1))  # what it didn't read is still to be told
                 continue
             # A list that was skipped had nothing to write, unless it failed first or somebody stopped the hunt.
             wrote = {how for name, how in did if name == WRITES}
