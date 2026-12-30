@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The night hunt reads main's failed runs again (U120, `guardrails/new-tests.py`). On its first real night, in the portfolio on Dec 30, GitHub's machines had a newer `gh`, which won't print a log with colours in it unless it is asked to. The step stopped, and four failures of three other tests stayed off the list. It now asks when `gh` says it has to. `check-times.py` reads its logs the same way.
-- After a night when that reading failed, the next hunt starts from a day before it, so nothing in between is missed.
+- The night hunt reads main's failed runs again (U120, `guardrails/new-tests.py`). On its first real night, in the portfolio on Dec 30, GitHub's machines had a newer `gh`, which won't print a log with colours in it unless it is asked to. The step stopped, and three shaky tests, one of them failing twice, stayed off the list. It now asks when `gh` says it has to. `check-times.py` reads its logs the same way.
+- When a project's first readings of main fail, the next hunt starts a day before the first of them. Before, it went back one day only, and the failed night's window was lost.
 
 ## [2.20.0] - 2026-12-30
 
