@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.20.0] - 2026-12-30
 
-Name every move. A SPEC says what each gesture does, on each device, before anything that zooms or drags is built. A changed default sends the Builder through the tests for the old one. Two traps and a convention come along, most of them from one evening on a phone. All five are from the portfolio's pull requests 331 to 343.
+Name every move. A SPEC says what each gesture does, on each device, before anything that zooms or drags is built. A changed default sends the Builder through the tests for the old one. Two traps and a convention come along, all from one evening on a phone. All five are from the portfolio's pull requests 331 to 343.
 
 Model change: none
 
@@ -19,13 +19,13 @@ Still owed: no build has met the gesture lines (U122) or the search for the old 
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
-| Eight lines that name each gesture and how it is tested (U122) | The interview as it was in 2.19.0 | one try of each, on an ask like the one behind the portfolio's enlarged image: both named the trackpad swipe that the real SPEC had missed. Only the new one said what a mouse wheel does, and what each move does before anything is zoomed: tie on the miss it was written for | one more page to read, about 1,800 bytes, when something moves |
+| Eight lines that name each gesture and how it is tested (U122) | The interview as it was in 2.19.0 | one try of each, on an ask like the one behind the portfolio's enlarged image: both named the trackpad swipe that the real SPEC had missed. Only the new one said what a mouse wheel does, and what each move does before anything is zoomed: tie on the miss it was written for. The new page had seven lines then: `Tested by:` and the pinch events came after the try and haven't been tried | one more page to read, about 1,800 bytes, when something moves |
 | A search of every test for the old value (U123) | Run the tests near the change | read back on the portfolio's code from before PR 334: one search for the old text width finds both browser tests that still held it, where the build had found neither and a Critic found them later. Read back by hand, no build has done it: wins on that one case | one search |
 
 ### Added
 
 - A SPEC for something a person can zoom, pan, drag or scroll inside the page names every way in (U122, `disciplines/spec-gestures.md`): mouse press, wheel, trackpad swipe, trackpad pinch, one finger, two fingers and keys, each with what it does or `nothing`, and how they are tested. The portfolio's enlarged image had a SPEC that named drag and pinch, so a swipe on a trackpad zoomed instead of moving it, and the owner found that on the live site (portfolio PR 342). Nothing checks it.
-- When a build changes a default or reverses a rule, the Builder finds every test that holds the old value and updates it (U123, `agents/builder.md`). Two browser tests still expected an old text width, and a third passed now and then on a rule that had been reversed a day before (portfolio PR 334). Nothing checks it.
+- When a build changes a default or reverses a rule, the Builder searches every test for the old value and updates each one that expects it as the default or the rule (U123, `agents/builder.md`). A test that sets the value itself stays. Two browser tests still expected an old text width, and a third passed now and then on a rule that had been reversed a day before (portfolio PR 334). Nothing checks it.
 - Two traps: tools placed by the window's height, which a phone's keyboard covers (F163), and a neighbour found by its place on the page (F164). Both are from portfolio PR 340.
 - One convention: a field takes what the person clearly meant, such as an address without `https://`, and says why it refuses something where the person can see it (C113, portfolio PR 340).
 

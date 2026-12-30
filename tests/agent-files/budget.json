@@ -1,6 +1,6 @@
 {
   "ceilings": {
-    "agents/builder.md": 22555,
+    "agents/builder.md": 22553,
     "agents/critic.md": 30582,
     "agents/walker.md": 2881,
     "commands/build.md": 24600,
@@ -30,7 +30,7 @@
     "disciplines/spec-ai.md": 3240,
     "disciplines/spec-criteria.md": 1954,
     "disciplines/spec-data.md": 1364,
-    "disciplines/spec-gestures.md": 1798,
+    "disciplines/spec-gestures.md": 1810,
     "disciplines/spec-motion.md": 2704,
     "disciplines/spec-promises.md": 2581,
     "disciplines/spec-words.md": 1707,

@@ -15,7 +15,7 @@ Under the criterion go eight indented lines: one for each way in, then how they 
   One finger: drag moves it, a double tap zooms
   Two fingers: pinch zooms
   Keys: + and - zoom, the arrows move it
-  Tested by: a browser test for each one, and a real trackpad and iPhone, owed
+  Tested by: a browser test for each one it can make, and a real trackpad and iPhone, owed
 ```
 
 - When the answer depends on a state, say both: `moves it when zoomed, nothing at rest`. When the answer is `nothing`, say whether the page behind scrolls.
