@@ -4,7 +4,7 @@ Atelier: a studio of design agents (Design Director, Eames, Rand, Builder and Cr
 
 **Version-controlled and synced across machines.** It holds a small team of design agents, a one-command dev environment, and Aurora Usage, a pair of plan-usage gauges. Clone it anywhere, run `setup.sh`, and the whole kit is wired in.
 
-Built by [Bernardo Garcia](https://www.bellwetherdesigns.io), a product designer who builds with AI every day.
+Built by [Bernardo Garcia](https://bernardodesigns.com), a product designer who builds with AI every day.
 
 ---
 
