@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-31
+
+Take the answer that was given. A pick in a sketch round counts as the owner said it, without a second ask for a reason. A SPEC says what edit mode shows, and words the owner may be editing get a question first. A request about a kind of thing covers every one of them. All four are from the portfolio's pull requests 342 to 373. The night hunt's reading of main is fixed too.
+
+Model change: none
+
+Still owed: no reply in a real round has met the new pick reader (U126), and a pick made by the design's own name alone, or with a picture, still takes a second ask. No SPEC has met the `In edit mode:` line (U124), no build has asked about an open draft (U125), and nothing checks either. C114 is words. Projects keep the older record check until their next refresh, and it refuses a record made by the new pick reader when a pick has no reason. From 2.20.0: no real phone has tested the advice in F163, and F164 and C113 are words. Its gesture lines and its search for the old value have now been used on real pull requests (U122 in portfolio PRs 350 and 361, U123 in 349), and nothing checks either. The fixed reading of main's failed runs worked in a hunt started by hand, and not yet in a scheduled one (U120). The portfolio now runs its browser tests on pull requests only, so there is little on main to read there. Everything 2.20.0 carried from 2.19.0 and before is unchanged.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| A clear pick counts with no reason, or with the option's name before it (U126) | The reader as it was in 2.20.0, which asks again | read back on the four replies the owner really gave: the old reader refused all four, the new one reads two and still refuses the one with an `if` and the one that names no option: wins on those, which it was written from | a pick with no reason teaches nothing, so the wrap has less to propose from |
+| A line in the SPEC for what edit mode shows (U124) | The convention that edit mode is the real page (C99), with no question | not tested. Three features were built under the convention alone, and each left edit mode out | one more page to read, about 1,200 bytes, in a project with an editor on the page |
+| Ask about an open draft before changing the owner's words (U125) | Say after the fix that an older draft can undo it | not tested. The plain version was tried for real: the owner was told, published the older draft two minutes after the merge, and 12 fixes were gone | one question |
+
+### Added
+
+- A SPEC in a project with an editor on the page itself says what edit mode shows (U124, `disciplines/spec-edit-mode.md`): `In edit mode: the same`, or what differs, on the owner's yes. An opening animation, a slide show's phone size and an embed's phone height were built for the public page only (portfolio PRs 354, 358 and 360), and two more pull requests brought them to edit mode (362 and 363). Nothing checks it.
+- Before a build changes words the owner can also edit, it asks whether a draft is open (U125, `agents/builder.md`, and the quick fix in `disciplines/lanes.md`). With one open, the fixes go in the draft or wait. A warning about two versions says what each button loses. Portfolio PR 364 fixed typos, and publishing an older draft put 12 of them back; PR 371 fixed them again. Nothing checks it.
+- One convention: a request that names a kind of thing gets every one of them, one token for the job, and a test that fails when a new one has its own color (C114, portfolio PRs 359 and 367).
+
+### Changed
+
+- A clear pick counts as it was said (U126, `agents/tests/parse-kill-lines.sh`). In a sketch round, `keep opt 4` on its own is the pick. A pick with no reason, or a short one, is recorded and not asked about again. The option's own name may stand before the reason: `I like opt 4 print, but ...`. `opt 4` and `option 4` work after `keep` and `kill`. This reverses the rule that a pick needs a reason of three words. A kill on its own still does.
+- What isn't a pick is refused with the reason: one that is turned down, asked about, has an `if` on it, or is followed by another pick. Some of these used to be recorded: `I'm not going with opt 2 because it is slow` kept option 2.
+- `guardrails/sketch-check.py` takes a killed option with no reason. It is one of the files a project copies.
+
 ### Fixed
 
 - `cc` and `devup` no longer open a dead tab when Cloudflare is slow to publish a new tunnel's address (`dev-aliases.sh`). They used to wait about 20 seconds and open the link anyway, and on Dec 30 one address took about 3 minutes. Now Claude Code starts right away and a background watcher opens the tab once the link works. It asks Cloudflare's own name servers first, so the Mac doesn't remember an early "not found". After 5 minutes it gives up with a notification and a line in the failure log.
@@ -1301,6 +1329,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.21.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.21.0
 [2.20.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.20.0
 [2.19.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.19.0
 [2.18.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.18.0

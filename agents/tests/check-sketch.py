@@ -208,6 +208,15 @@ code, lines = run(HOVER, reply="keep opt-1\nkeep opt-2\n")
 report("sketch-check: two options kept is not a pick", code == 1 and any("keeps 2" in l for l in lines), str(lines))
 code, lines = run(HOVER, reply="kill all: none of these feel right\n")
 report("sketch-check: kill all is not a pick", code == 1 and any("keeps 0" in l for l in lines), str(lines))
+# U126: the owner's own replies. "keep opt 4" took a second ask, and so did the pick by name.
+for reply in ("keep opt 2", "keep option 2.", "I pick opt-2"):
+    code, lines = run(HOVER, reply=reply + "\n")
+    report("sketch-check: '" + reply + "' alone is the pick, recorded with no reason", code == 0 and lines == ["sketch: ok"], str(lines))
+code, lines = run(HOVER, reply="keep opt 2 print, but make it as wide as my name\n")
+report("sketch-check: a keep with the option's name and a reason is the pick", code == 0 and lines == ["sketch: ok"], str(lines))
+for reply in ("keep opt-1?", "keep opt-1 if it fits", "keep opt-1 and opt-2"):
+    code, lines = run(HOVER, reply=reply + "\n")
+    report("sketch round: '" + reply + "' is no pick yet", code == 1 and lines[0].startswith("parser: "), str(lines))
 code, lines = run(HOVER, reply="keep opt-2\nkill opt-1: meh\n")
 report("sketch round: a one-word reason never reaches the record", code == 1 and lines[0].startswith("parser: "), str(lines))
 template = subprocess.run([sys.executable, "-I", "-B", CHECKER, os.path.join(ROOT, "templates")], capture_output=True, text=True)

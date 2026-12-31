@@ -34,13 +34,22 @@
 #                               comma. The pick may sit anywhere in a longer line ("yes to the interview -
 #                               my choice is opt-2 because ..."); the reason is what follows it.
 #                               It keeps opt-<n> and kills every option with no line of its own, each
-#                               with that reason, copied as written. One pick a reply. It needs its reason.
+#                               with that reason, copied as written. One pick a reply. The option's
+#                               own name may stand before the reason: "I like opt 4 print, but ..." (U126).
+#                               A clear pick with no reason is recorded with the reason left empty:
+#                               "- opt-1 | killed | | <date>". A pick somebody turns down ("not going
+#                               with opt-2"), asks about or puts an "if" on is refused.
+#   keep opt-<n>                in a sketch round (--sketch), where one option is kept, a keep on its own is
+#                               the pick, and a reason may follow it.
 #   --loose                     also reads a line that names one option and says something after it as
 #                               the pick of that option, with what follows as the reason. Only on the
 #                               owner's yes: a strict refusal prints "Would record:" with the exact lines
 #                               --loose would write, the runner shows them and asks "record this?", and
-#                               runs again with --loose on a yes (Canon S2 sketch round, Dec 21).
-# A reason is at least three words, each holding a letter (or any non-ASCII character), and no pipe,
+#                               runs again with --loose on a yes (Canon S2 sketch round, Dec 21). It also
+#                               takes a pick with words after it that may be the option's name, and the
+#                               line straight under a pick as the rest of its reason.
+# "opt 2", "opt2" and "option 2" name opt-2 after keep and kill too.
+# A kill's reason is at least three words, each holding a letter (or any non-ASCII character), and no pipe,
 # because the file uses pipes between its fields.
 # Every option gets exactly one token, or is covered by the pick. Killing every option one by one is fine.
 #
@@ -63,7 +72,7 @@
 # Every refusal ends with one line that says what would be accepted (conventions.md C101).
 # usage <what went wrong> <what it would accept>: a bad command line, exit 2.
 usage() { printf '%s\n' "$1" "Accepts: $2" >&2; exit 2; }
-GRAMMAR="one line for each option: 'keep opt-<n>', or 'kill opt-<n>: <reason>' with a reason of three words or more and no pipe. Or 'kill all: <reason>' on its own. Or one pick, such as 'my choice is opt-<n> because <reason>' (also my pick is, I pick, I like, I prefer, going with; the reason after because, since, as, with, but or a dash), which kills the options with no line of their own."
+GRAMMAR="one line for each option: 'keep opt-<n>', or 'kill opt-<n>: <reason>' with a reason of three words or more and no pipe. Or 'kill all: <reason>' on its own. Or one pick, such as 'my choice is opt-<n> because <reason>' (also my pick is, I pick, I like, I prefer, going with; a reason may follow because, since, as, with, but or a dash), which kills the options with no line of their own."
 
 partial=0
 loose=0
@@ -107,6 +116,9 @@ fi
 if [ -n "$spec" ] && [ -n "$sketch" ]; then usage "--spec and --sketch do not go together" "one of the two: --spec for a build, --sketch for a sketch round."; fi
 head="SPEC: $spec"
 [ -n "$sketch" ] && head="Sketch: $sketch"
+# A sketch round keeps one option. The run that shows what --loose would record has no --sketch, so it is told.
+one_kept=${KILL_ONE_KEPT:-}
+[ -n "$sketch" ] && one_kept=1
 if [ -n "$out" ]; then
   if [ -z "$spec$sketch" ]; then usage "--out needs --spec <SPEC path> or --sketch <surface> for the file's first line" "--out with --spec <SPEC path>, or --out with --sketch <surface>."; fi
   case "$head" in *$'\n'*) usage "--spec or --sketch holds a new line" "a SPEC path or surface name on one line." ;; esac
@@ -153,7 +165,11 @@ tokens=$(printf '%s\n' "$reply" | awk '
     gsub(/^[ \t]+|[ \t]+$/, "", t)
     sub(/^([0-9]+[.)]|[-*])[ \t]+/, "", t)
     lt = tolower(t)
-    if (match(lt, /^(keep|kill)[ \t]+(opt-[0-9]+|all)/)) t = substr(lt, 1, RLENGTH) substr(t, RLENGTH + 1)
+    if (match(lt, /^(keep|kill)[ \t]+(opt(ion)?[ -]?[0-9]+|all)/)) {
+      head = substr(lt, 1, RLENGTH); t = substr(t, RLENGTH + 1)
+      sub(/opt(ion)?[ -]?/, "opt-", head)
+      t = head t
+    }
     if (t != "") print t
   }
   # A blank line is kept as an empty token: it ends what a kill or a pick above it could still claim.
@@ -162,7 +178,7 @@ tokens=$(printf '%s\n' "$reply" | awk '
     s = $0
     while (1) {
       ls = tolower(s)
-      if (match(ls, /,[ \t]*(keep[ \t]+opt-[0-9]+|kill[ \t]+(opt-[0-9]+|all))/)) {
+      if (match(ls, /,[ \t]*(keep[ \t]+opt(ion)?[ -]?[0-9]+|kill[ \t]+(opt(ion)?[ -]?[0-9]+|all))/)) {
         rs = RSTART
         emit(substr(s, 1, rs - 1))
         s = substr(s, rs + 1)
@@ -207,6 +223,57 @@ reason_after() {
   shopt -u nocasematch
   trim "$r"
 }
+# pick_why_of <text after the option> <text before the pick>: 0 with the reason in $why, which is empty when none
+# was given, or 1 with what is wrong in $wrong.
+UNSURE='(^|[^a-z])(if|unless|when|whether|should|could|maybe|might|perhaps)([^a-z]|$)'
+TURNED_DOWN='(^|[^a-z])(not|never|no|cannot|(do|does|did|wo|ca|is|are|was|would|should|could)n.{0,3}t)([^a-z]|$)'
+# own_clause <text before the pick>: only the pick's own clause, so "not today, my pick is opt-2" is a pick.
+own_clause() { printf '%s' "$1" | sed -E 's/.*([.,;:!?]|[[:space:]]-[[:space:]]|'"$ENDASH|$EMDASH"')//'; }
+# turned_down <text before the option>: 0 when somebody turns the option down or only asks about it.
+turned_down() {
+  local c rc=1
+  c=$(own_clause "$1")
+  shopt -s nocasematch
+  if [[ $c =~ $TURNED_DOWN || $c =~ $UNSURE ]]; then rc=0; fi
+  shopt -u nocasematch
+  return "$rc"
+}
+pick_why_of() {
+  local rest before word left n
+  rest=$(trim "$1"); why=""; wrong=""
+  before=$(own_clause "$2")
+  shopt -s nocasematch
+  if [[ $before =~ $TURNED_DOWN ]]; then wrong="is turned down"
+  elif [[ $rest =~ $PICK ]]; then wrong="is followed by another pick"; fi
+  shopt -u nocasematch
+  [ -z "$wrong" ] || return 1
+  why=$(reason_after "$rest")
+  [ -z "$why" ] || return 0
+  shopt -s nocasematch
+  if [[ $before =~ $UNSURE || $rest =~ ^[^.!]*[?] ]]; then wrong="is a question or a maybe"
+  elif [[ $rest =~ ^if([^a-z]|$) ]]; then wrong="has an if on it, so it isn't a pick yet"; fi
+  shopt -u nocasematch
+  [ -z "$wrong" ] || return 1
+  [[ $rest =~ ^[[:space:].!]*$ ]] && return 0
+  # The option's own name, up to four words, then the reason: "print, but ...".
+  left=$rest; n=0
+  while [ -n "$left" ] && [ "$n" -lt 4 ]; do
+    word=${left%%[[:space:]]*}
+    left=$(trim "${left#"$word"}")
+    n=$((n + 1))
+    shopt -s nocasematch
+    if [[ $word =~ ^(less|least|than|not|never|no|if|unless|when|and|or|too|also|only|more|over|opt.*)[,.:!]*$ ]]; then
+      wrong="has words after it that may turn it around"; shopt -u nocasematch; return 1
+    fi
+    shopt -u nocasematch
+    why=$(reason_after "$left")
+    case "$word" in *[,:]) [ -n "$why" ] || why=$left ;; esac
+    [ -z "$why" ] || return 0
+  done
+  [ "$loose" -eq 1 ] && [ -z "$left" ] && return 0
+  wrong="has words after it that aren't a reason"
+  return 1
+}
 # opt_ids <text>: every option id the text names, in any of the written forms, as opt-<n>, one a line.
 opt_ids() {
   printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' | grep -oE '(^|[^a-z])opt(ion)?[ -]?[0-9]+' | grep -oE '[0-9]+$' | sed 's/^/opt-/' | sort -u
@@ -238,16 +305,27 @@ while IFS= read -r tok; do
     n=${#BASH_REMATCH[@]}
     rest=${BASH_REMATCH[$((n - 1))]}
     num=${BASH_REMATCH[$((n - 2))]}
+    before=${tok%"${BASH_REMATCH[0]}"}
     shopt -u nocasematch
-    id="opt-$num"; why=$(reason_after "$rest")
-    if [ -z "$why" ]; then
+    id="opt-$num"
+    if ! pick_why_of "$rest" "$before"; then
       touch_named "$tok"
-      note "the pick of $id has no reason: my choice is opt-<n> because <reason>"; continue
+      note "the pick of $id $wrong: my choice is opt-<n> because <reason>"; continue
+    fi
+    verb=pick
+  elif [ -n "$one_kept" ] && [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)([^0-9.].*)$ ]]; then
+    id=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
+    shopt -u nocasematch
+    if ! pick_why_of "$rest" ""; then
+      touch_named "$tok"
+      note "the pick of $id $wrong: my choice is opt-<n> because <reason>"; continue
     fi
     verb=pick
   elif [ "$loose" -eq 1 ] && [[ ! $tok =~ ^(keep|kill)[[:space:]] ]] && [ "$(opt_ids "$tok" | wc -l)" -eq 1 ] \
-      && [[ $tok =~ (^|[^a-z])$OPT([^0-9].*)$ ]] && [ -n "$(reason_after "${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}")" ]; then
-    # --loose, on the owner's yes: one option named, something said after it.
+      && [[ $tok =~ (^|[^a-z])$OPT([^0-9].*)$ ]] && [ -n "$(reason_after "${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}")" ] \
+      && ! turned_down "${tok%"${BASH_REMATCH[0]}"}"; then
+    # --loose, on the owner's yes: one option named, something said after it, and not turned down.
+    [[ $tok =~ (^|[^a-z])$OPT([^0-9].*)$ ]]
     id="opt-${BASH_REMATCH[3]}"; why=$(reason_after "${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}")
     shopt -u nocasematch
     verb=pick
@@ -281,6 +359,11 @@ while IFS= read -r tok; do
       continue
     fi
     if [ "$prev_kill" -ge 0 ]; then cut[$prev_kill]=1; last_kill=$prev_kill; fi
+    if [ "$prev_pick" -eq 1 ] && [ "$loose" -eq 1 ] && [ "$names_opt" -eq 0 ] && [ "${tok#*|}" = "$tok" ]; then
+      # On the owner's yes, the line straight under a pick is the rest of its reason.
+      ntok=$((ntok - 1)); pick_why=$(trim "$pick_why $tok"); last_pick=1; open_reason=1
+      continue
+    fi
     if [ "$prev_pick" -eq 1 ]; then pick_cut=1; last_pick=1; fi
     # Still straight under the same kill or pick: the next line may be more of the same reason.
     open_reason=$prev_open
@@ -294,9 +377,9 @@ while IFS= read -r tok; do
   if [ "$verb" != keep ]; then
     what="kill $id"
     [ "$verb" = pick ] && what="the pick of $id"
-    if [ -z "$why" ]; then note "$what has no reason"; continue; fi
+    if [ -z "$why" ] && [ "$verb" != pick ]; then note "$what has no reason"; continue; fi
     nwords=$(printf '%s\n' "$why" | awk '{ c = 0; for (i = 1; i <= NF; i++) if ($i ~ /[^[:punct:][:digit:]]/) c++; print c }')
-    if [ "$nwords" -lt 3 ]; then note "the reason for $what has fewer than three words, each with a letter: '$why'"; continue; fi
+    if [ "$nwords" -lt 3 ] && [ "$verb" != pick ]; then note "the reason for $what has fewer than three words, each with a letter: '$why'"; continue; fi
     case "$why" in *'|'*) note "the reason for $what holds a pipe, which the file uses between fields"; continue ;; esac
   fi
   if [ "$verb" = killall ]; then
@@ -338,6 +421,15 @@ if [ "$nvalid" -eq 0 ] && [ -n "$first_talk" ]; then
   note "unparseable token: '$first_talk' (expected keep opt-<n>, kill opt-<n>: <reason>, kill all: <reason>, or a pick such as my choice is opt-<n> because <reason>)"
 fi
 
+# In a sketch round one option is kept, so one keep on its own is the pick.
+if [ -n "$one_kept" ] && [ -z "$pick_id$kill_all$problem" ]; then
+  nkeep=0
+  for i in "${!ids[@]}"; do
+    if [ "${decision[$i]}" = keep ]; then nkeep=$((nkeep + 1)); keep_id=${ids[$i]}; fi
+  done
+  if [ "$nkeep" -eq 1 ]; then pick_id=$keep_id; npick=1; fi
+fi
+
 # The pick keeps its option and kills every option that has no line of its own, with the pick's own
 # reason. A line that named an option and did not parse leaves that option alone.
 if [ -n "$pick_id" ] && [ "$npick" -eq 1 ] && [ "$pick_cut" -eq 0 ]; then
@@ -369,7 +461,7 @@ if [ "$partial" -eq 1 ]; then
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = keep ]; then
       add "- ${ids[$i]} | kept"
     elif [ "${count[$i]}" -eq 1 ] && [ "${decision[$i]}" = kill ] && [ "${cut[$i]}" -eq 0 ]; then
-      add "- ${ids[$i]} | killed | ${reason[$i]} | $today"
+      add "- ${ids[$i]} | killed | ${reason[$i]:+${reason[$i]} }| $today"
     else
       add "- ${ids[$i]} | undecided"
     fi
@@ -388,7 +480,7 @@ would_record() {
     [ "$x" = --partial ] && continue
     a+=("$x")
   done
-  got=$(bash "$0" --loose "${a[@]}" 2>/dev/null) || return 0
+  got=$(KILL_ONE_KEPT=$one_kept bash "$0" --loose "${a[@]}" 2>/dev/null) || return 0
   printf '%s\n' "Would record, with --loose:" "$got" "Ask the owner: record this? On a yes, run the same command again with --loose." >&2
 }
 if [ -n "$problem" ]; then
@@ -418,7 +510,7 @@ for i in "${!ids[@]}"; do
   if [ "${decision[$i]}" = keep ]; then
     add "- ${ids[$i]} | kept"
   else
-    add "- ${ids[$i]} | killed | ${reason[$i]} | $today"
+    add "- ${ids[$i]} | killed | ${reason[$i]:+${reason[$i]} }| $today"
   fi
 done
 finish

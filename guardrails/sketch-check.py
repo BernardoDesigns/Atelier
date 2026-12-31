@@ -54,7 +54,7 @@ ALL_NEW = "none, everything is new"
 OPTION = re.compile(r"- (opt-\d+) \| structure: (\S.*?) \| assumes: (\S.*)")
 SHARED = re.compile(r"(?:- )?Shared: \S.*")
 EXISTING = re.compile(r"- (\S.*?) \| from: (\S.*?) \| states: (\S.*)")
-KILL = re.compile(r"- (opt-\d+) \| (?:(kept)|killed(?: \(all\))? \| [^|]+ \| \d{4}-\d\d-\d\d|undecided)")
+KILL = re.compile(r"- (opt-\d+) \| (?:(kept)|killed(?: \(all\) \| [^|]+| \|(?: [^|]+)?) \| \d{4}-\d\d-\d\d|undecided)")
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
