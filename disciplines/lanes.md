@@ -14,7 +14,7 @@ Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/at
 | Sketch first, on its heavy setting | The same, when the piece carries risk | `sketch-first-heavy` | `Lane: sketch first, heavy` |
 
 - Name the lane you would take and why, in one line, and wait. If the user names one, take it and don't ask. With nobody to ask, take `sketch-first-heavy` with a SPEC, else stop.
-- A quick fix never chooses a new behaviour. If the fix needs one chosen (what happens on a second click, where the panel opens), ship the fix without it and put that choice to the user as a pick of its own.
+- A quick fix never chooses a new behaviour. If the fix needs one chosen (what a second click does), ship the fix without it and put that choice to the user as a pick of its own.
 - Sketch first goes heavy when the user asks for it, when the sketch was a playable one or a promoted Sketch (`Kind: promoted`, `tracks.md`), or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
 
 ## What each lane runs
@@ -36,7 +36,7 @@ A short SPEC has every heading of the template. The parts that don't apply say s
 
 **The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before it opens. Steps: `~/.claude/atelier/disciplines/gap-test.md`.
 
-**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Words the owner can also edit: ask if a draft is open (U125). Run the tests through the recorder, commit, and report what changed and what you could not test. Change nothing else.
+**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Words the owner can also edit: ask if a draft is open: the fixes go in it, or wait (U125). Run the tests through the recorder, commit, and report what changed and what you could not test. Change nothing else.
 
 **Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the saved diff (`.atelier/branch.diff`, without it the Critic refuses) and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
 

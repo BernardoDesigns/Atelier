@@ -1,9 +1,9 @@
 {
   "ceilings": {
-    "agents/builder.md": 22545,
+    "agents/builder.md": 22538,
     "agents/critic.md": 30582,
     "agents/walker.md": 2881,
-    "commands/build.md": 24598,
+    "commands/build.md": 24595,
     "commands/design-director.md": 5172,
     "commands/eames.md": 15039,
     "commands/rand.md": 13244,
@@ -25,7 +25,7 @@
     "disciplines/pieces.md": 4381,
     "disciplines/second-reader.md": 2334,
     "disciplines/size.md": 4889,
-    "disciplines/sketch-round.md": 9243,
+    "disciplines/sketch-round.md": 9242,
     "disciplines/spec-ai-cost.md": 1796,
     "disciplines/spec-ai.md": 3240,
     "disciplines/spec-criteria.md": 1954,

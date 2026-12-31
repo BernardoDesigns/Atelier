@@ -1886,7 +1886,7 @@ check "kill lines: a line left out as talk is named on stderr, so the round can 
 check "kill lines: a pick turned down is refused" kill_fails "$FIX/kill-bad-pick-turned-down.txt" "the pick of opt-2 is turned down"
 check "kill lines: a pick with an if is refused" kill_fails "$FIX/kill-bad-pick-if.txt" "the pick of opt-2 has an if on it"
 check "kill lines: a question is refused" kill_fails "$FIX/kill-bad-pick-question.txt" "the pick of opt-2 is a question or a maybe"
-check "kill lines: 'less than' after the option is refused" kill_fails "$FIX/kill-bad-pick-less-than.txt" "may turn it around"
+check "kill lines: 'least' after the option is refused" kill_fails "$FIX/kill-bad-pick-least.txt" "may turn it around"
 check "kill lines: a second pick in the same line is refused" kill_fails "$FIX/kill-bad-pick-then-pick.txt" "the pick of opt-2 is followed by another pick"
 kill_never_offers() { # a line that turns the option down is refused, and never shown as what --loose would record
   local out
@@ -1896,6 +1896,30 @@ kill_never_offers() { # a line that turns the option down is refused, and never 
 }
 check "kill lines: 'I don't like opt 2 because ...' is refused, and --loose never offers it as the pick" \
   kill_never_offers "I don't like opt 2 because it is slow"
+kill_refuses_each() { # one reply an argument: each is refused, with nothing on stdout
+  local r out
+  for r in "$@"; do
+    # shellcheck disable=SC2086
+    if out=$(KILL_DATE=2026-12-01 bash "$PK" "$r" $KILL_IDS 2>/dev/null) || [ -n "$out" ]; then echo "read as a pick: $r"; return 1; fi
+  done
+}
+kill_keeps_two() { # one reply an argument: each keeps opt-2 and kills the rest
+  local r out
+  for r in "$@"; do
+    # shellcheck disable=SC2086
+    out=$(KILL_DATE=2026-12-01 bash "$PK" "$r" $KILL_IDS 2>/dev/null) || { echo "refused: $r"; return 1; }
+    [ "$(printf '%s\n' "$out" | grep -c '| killed |')" -eq 3 ] && printf '%s\n' "$out" | grep -Fxq -- "- opt-2 | kept" || { echo "read wrong: $r"; return 1; }
+  done
+}
+check "kill lines: an if, a doubt, a question or another option after a comma, a dash or 'but' is refused too" \
+  kill_refuses_each "should I pick opt 2, or opt 3?" "I like opt 4's header, but opt 2 is the one" "I like opt 2, right?" \
+    "I like opt 2 but not as much as opt 3" "I like opt 2, but only if the bar fits" "I like opt 2 print, if it fits" \
+    "going with opt 2 - as long as it works on a phone" "I like opt 2, but I'm not sure" "I like opt 2, maybe" "maybe I pick opt 2"
+check "kill lines: a clear pick stays one beside a no, an if or a question about something else" \
+  kill_keeps_two "No to the interview - my choice is opt-2 because the panes scan faster" "not today, my pick is opt-2" \
+    "we should go with opt 2" "I like opt 2, but can you make the bar wider?" "I like opt 2 because if the list grows it still fits"
+check "kill lines: --loose offers a pick that starts with a capital" \
+  bash -c 'KILL_DATE=2026-12-01 bash "$0" "Option 2 because it scans faster" opt-1 opt-2 2>&1 | grep -Fxq -- "- opt-1 | killed | it scans faster | 2026-12-01"' "$PK"
 check "kill lines: with no --sketch, a keep on its own still leaves the other options missing" \
   bash -c '! KILL_DATE=2026-12-01 bash "$0" "keep opt 4" opt-1 opt-2 opt-3 opt-4 2>/dev/null' "$PK"
 check "kill lines: two different picks are refused" kill_fails "$FIX/kill-bad-two-picks.txt" "two picks, opt-1 and opt-3"

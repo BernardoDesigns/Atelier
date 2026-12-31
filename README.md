@@ -295,7 +295,7 @@ A discipline is a shared way of working, kept as a plain markdown file in `disci
 | File | What it holds |
 |---|---|
 | `disciplines/interview.md` | How to run an interview: look up what you can before asking, one question at a time, every question with a recommended answer, say back what you will write, push back on vague answers, keep it short. It takes the voice of whoever is running it |
-| `disciplines/sketch-round.md` | The round before a SPEC: who it is for and where they arrive from, then five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one and give a reason for killing each of the others. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
+| `disciplines/sketch-round.md` | The round before a SPEC: who it is for and where they arrive from, then five inputs, several options side by side on one sheet, each with its assumptions, real components never redrawn by hand. You keep one, with a reason or without, and the others are killed. The record lands in your repo at `docs/sketches/<surface>/`, and `guardrails/sketch-check.py` checks it |
 | `disciplines/spec-writing.md` | The SPEC contract: the ten headings, what to ask and write for each, the refusal rule, and how the file gets written |
 | `disciplines/spec-criteria.md`, `spec-gestures.md`, `spec-edit-mode.md`, `spec-words.md`, `spec-ai.md`, `spec-ai-cost.md`, `spec-data.md`, `spec-motion.md`, `spec-promises.md` | Parts of the SPEC contract that only some SPECs need. `spec-writing.md` says when to read each |
 | `disciplines/gap-test.md` | The gap test before a build opens: what the Builder would have to guess, and how the owner answers it |

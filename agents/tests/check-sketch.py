@@ -214,9 +214,10 @@ for reply in ("keep opt 2", "keep option 2.", "I pick opt-2"):
     report("sketch-check: '" + reply + "' alone is the pick, recorded with no reason", code == 0 and lines == ["sketch: ok"], str(lines))
 code, lines = run(HOVER, reply="keep opt 2 print, but make it as wide as my name\n")
 report("sketch-check: a keep with the option's name and a reason is the pick", code == 0 and lines == ["sketch: ok"], str(lines))
-for reply in ("keep opt-1?", "keep opt-1 if it fits", "keep opt-1 and opt-2"):
+for reply in ("keep opt-2?", "keep opt-2 if it fits", "keep opt-2, if it fits", "keep opt-2 and opt-1", "keep opt-2, opt-1",
+              "keep opt-2\nif it fits on a phone"):
     code, lines = run(HOVER, reply=reply + "\n")
-    report("sketch round: '" + reply + "' is no pick yet", code == 1 and lines[0].startswith("parser: "), str(lines))
+    report("sketch round: '" + reply + "' is no pick yet".replace("\n", " / "), code == 1 and lines[0].startswith("parser: "), str(lines))
 code, lines = run(HOVER, reply="keep opt-2\nkill opt-1: meh\n")
 report("sketch round: a one-word reason never reaches the record", code == 1 and lines[0].startswith("parser: "), str(lines))
 template = subprocess.run([sys.executable, "-I", "-B", CHECKER, os.path.join(ROOT, "templates")], capture_output=True, text=True)
