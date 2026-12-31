@@ -60,7 +60,7 @@ Portfolio finding P47: a publish bar redrawn by hand showed signals the real one
 - Found fewer than asked? Draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
 - A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped it on phones only: nobody asked.
-- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`. One line at most.
+- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`.
 - A sheet another thread must see is pushed in the host's `docs/sketches/<surface>/`. A file sent from the Mac doesn't reach a project thread.
 
 Show the sheet, name the one you would pick and why in a line, and wait.
@@ -71,7 +71,7 @@ While the pick is open, the parts no option changes can always be built. The opt
 
 Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept, so `keep opt-<n>` alone is a pick. A kill's reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.
 
-A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the option's name may come next, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. A clear pick with no reason is recorded without one, so don't ask for it (U126). Other talk in the same reply is left out when it names no option. Still refused, never guessed at: a pick turned down, asked about or with an `if`, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
+A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the option's name may come next, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. A clear pick with no reason is recorded without one, so don't ask (U126). Other talk in the same reply is left out when it names no option. Still refused, never guessed at: a pick turned down, in doubt, with an `if` or beside another option, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
 
 Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
 
