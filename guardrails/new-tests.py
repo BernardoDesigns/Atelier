@@ -53,7 +53,8 @@ It reads pull requests' runs too (U127), because the portfolio stopped running i
 2026 and the hunt had nothing left to read there. A pull request's failure is usually its own unfinished work, so
 one counts only when a later run of the same commit was green throughout, and any other is left out without a
 word. A pull request from a fork is never read: a stranger would be writing the list. Main comes first, and is kept
-when the pull requests can't all be read in time (RED_MINUTES, 7). What it can't see there: a test file that isn't on
+when the pull requests can't all be read in time (RED_MINUTES, 7) or in 500 asks. More than 20 tests failing in one
+job there is an outage, and gets one line. What it can't see there: a test file that isn't on
 main yet, which is named once and not looked at again, and a commit that went green only because main moved.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
@@ -411,12 +412,18 @@ READS, WRITES = "read main's failed runs", "write them on the list"  # the jobs'
 SHOWN = re.compile(r"^    (?:\[[^\]]+\] › )?(\S.*?):\d+:\d+ › (.+?)[ ─]*$")
 
 
-STOP_AT = []  # when reading the pull requests has to end, so the job's 10 minutes don't end it all
+STOP_AT = []  # while the pull requests are read: when that has to end, and how many more times it may ask GitHub
+# The job has 10 minutes, and the repo about 1,000 asks an hour, which opening the hunt's own pull request needs too.
+ASKS, AT_ONCE, AT_MOST = 500, 20, 100  # and past 20 tests in one job it is an outage, not 20 shaky tests
 
 
 def gh(path, raw=False):
     if STOP_AT and time.time() >= STOP_AT[0]:
         raise Stop("Reading them took too long.", "fewer runs, or a higher RED_MINUTES with a higher timeout-minutes.")
+    if STOP_AT:
+        STOP_AT[1] -= 1
+        if STOP_AT[1] < 0:
+            raise Stop("There are too many to ask GitHub about in one night.", "fewer runs.")
     try:
         for flag in ([], ["--allow-escape-sequences"]):
             p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace",
@@ -551,7 +558,11 @@ def red():
                 log = gh(base + "jobs/%d/logs" % job["id"], raw=True)
                 if log is None:
                     lines.append("left out: the log of %s, %s can't be read" % (job["name"], where))
-                for f, title in told(log or ""):
+                names = told(log or "")
+                if not on_main and len(names) > AT_ONCE:
+                    lines.append("left out: %d tests failed at once in %s, so something they share was down" % (len(names), where))
+                    continue
+                for f, title in names:
                     # Playwright names a file from the folder it ran in, or from its config's.
                     full = [f] if f in here else [x for x in here if x.endswith("/" + f)]
                     if len(full) != 1:
@@ -565,8 +576,11 @@ def red():
     tell(tries, True)
     main_too = len(found)
     try:
-        STOP_AT.append(began + 60 * cap("RED_MINUTES", 7))
+        STOP_AT.extend((began + 60 * cap("RED_MINUTES", 7), ASKS))
         tell(pull_requests(base, repo, max(since - timedelta(days=7), until - timedelta(days=14)), until, lines), False)
+        if len(found) > main_too + AT_MOST:  # the list is handed on as one setting, and a machine takes 128 KB in one
+            lines.append("left out: %d more failures on pull requests" % (len(found) - main_too - AT_MOST))
+            del found[main_too + AT_MOST:]
     except Exception as e:  # whatever it is, an answer GitHub cut off too
         # Main's list is worth more than all of this, so it is kept. The runs are told as not read, never as fine.
         del found[main_too:]

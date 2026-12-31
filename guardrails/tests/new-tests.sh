@@ -220,7 +220,16 @@ main_red; wrun 1 1 failure 2026-01-05T10:00:00Z | runs_are; wrun 2 1 success 202
 pr_red; wrun 1 2 success 2026-01-05T10:30:00Z | jq -c '.run_started_at="2026-01-05T10:30:00Z"' | prs_are; wrun 1 1 failure 2026-01-05T10:00:00Z | jq -c '.event="pull_request" | .head_sha="c1"' >"$FAKE/runs_1_attempts_1"; wjob 1 2 12 success 2026-01-05T10:34:00Z
 try "a rerun of the same run counts" 0 "run 1 on a pull request, and passed later" red
 pr_red; jq -c '.workflow_runs[].head_repository.full_name="x/r"' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a pull request from a fork is never read" 0 "0 failures on main" red
-pr_red; jq -c '.workflow_runs[].head_repository=null' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "nor one whose fork is gone" 0 "0 failures on main" red
+pr_red; jq -c '.workflow_runs += [.workflow_runs[0] | .id=7 | .head_repository=null]' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "one whose fork is gone doesn't stop the rest" 0 "1 failure on main" red
+many() { printf '%s\n' "2026-01-05T10:03:00.1Z   $1 failed"; for i in $(seq "$1"); do echo "2026-01-05T10:03:00.1Z     [gate] › e2e/gate/old.e2e.ts:$i:1 › t$i ───"; done; }
+pr_red; many 20 >"$FAKE/jobs_11_logs"; try "twenty tests in one job are twenty" 0 "20 failures on main" red
+pr_red; many 21 >"$FAKE/jobs_11_logs"; try "more are an outage, said in one line" 0 "left out: 21 tests failed at once in run 1 on a pull request" red; is "and none is handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+main_red; many 21 >"$FAKE/jobs_11_logs"; try "on main they are told as before" 0 "21 failures on main" red
+main_red; { wrun 2 1 success 2026-01-05T13:00:00Z; for i in $(seq 31 36); do wrun $i 1 failure 2026-01-05T10:00:00Z; done; } | prs_are; for i in $(seq 31 36); do wjob $i 1 ${i}1 failure 2026-01-05T10:04:00Z; many 20 >"$FAKE/jobs_${i}1_logs"; done; wjob 2 1 21 success 2026-01-05T13:04:00Z
+wrun 3 1 success 2026-01-05T11:00:00Z >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | runs_are; wjob 3 1 22 success 2026-01-05T11:04:00Z
+try "a bad day on pull requests hands on 100 at most, after main's" 0 "left out: 20 more failures on pull requests" red; is "main's first" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq -c '[length, .[0].ref]')" '[101,"run 1 on main"]'
+main_red; for i in $(seq 100 199); do wrun $i 6 success 2026-01-05T09:00:00Z; for n in 1 2 3 4 5; do wrun $i $n success 2026-01-05T09:00:00Z >"$FAKE/runs_${i}_attempts_$n"; done; done | prs_are
+try "the asks have an end too, and main's is kept" 0 "too many to ask GitHub about" red; is "at 500" "$(grep -c "attempts/[0-9]$\|event=pull" "$FAKE/calls")" 500; is "with main's handed on" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
 opened() { grep -c "runs/[0-9]*/attempts/[0-9]*/jobs" "$FAKE/calls"; }
 pr_red; wrun 1 1 failure 2026-01-05T10:00:00Z | prs_are; try "a failure with no green run" 0 "0 failures on main" red; is "is never opened" "$(opened)" 0
 pr_red; { wrun 1 1 cancelled 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "nor a run that somebody stopped" 0 "0 failures on main" red; is "though main's are" "$(opened)" 0
