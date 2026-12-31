@@ -50,7 +50,7 @@ while True:
 PY
 )"
 echo "test port: $port"
-state_files=("/tmp/devstack-$port.pids" "/tmp/devstack-$port.state" "/tmp/tunnel-url-$port" "/tmp/cftunnel-$port.log" "/tmp/devserver-$port.log")
+state_files=("/tmp/devstack-$port.pids" "/tmp/devstack-$port.state" "/tmp/tunnel-url-$port" "/tmp/cftunnel-$port.log" "/tmp/devserver-$port.log" "/tmp/devstack-$port.watch")
 
 # --- stubs ---
 cat > "$stubs/cloudflared" <<'EOF'
@@ -143,9 +143,35 @@ python3 -I "$STUB_SRV" "$DEV_PORT" "${STUB_NPM_MODE:-single}" &
 wait
 EOF
 printf '{"scripts":{"dev":"vite"}}\n' > "$work/npmsite/package.json"
-printf '#!/bin/sh\nexit 0\n' > "$stubs/open"
+printf '#!/bin/sh\necho "$*" >> "$STUB_DIR/opened"\n' > "$stubs/open"
+printf '#!/bin/sh\necho "$*" >> "$STUB_DIR/notified"\n' > "$stubs/osascript"
 printf '#!/bin/sh\ncat > /dev/null\n' > "$stubs/pbcopy"
-printf '#!/bin/sh\nexit 0\n' > "$stubs/nslookup"
+# the Mac's own lookup: every use is logged, since asking too early is the bug
+printf '#!/bin/sh\necho "$*" >> "$STUB_DIR/lookups"\n[ -e "$STUB_DIR/dns.live" ]\n' > "$stubs/nslookup"
+# fake name servers: ns1 knows the tunnel once dns.half exists, both once dns.live
+# does. dns.blocked: neither can be reached, like a network that blocks them.
+cat > "$stubs/dig" <<'EOF'
+#!/bin/sh
+echo "$*" >> "$STUB_DIR/digs"
+case "$*" in
+  *" NS "*) printf 'ns1.stub.\nns2.stub.\n'; exit 0 ;;
+esac
+[ -e "$STUB_DIR/dns.blocked" ] && { echo ";; connection timed out"; exit 9; }
+[ -e "$STUB_DIR/dns.live" ] && { echo 192.0.2.1; exit 0; }
+case "$*" in *@ns1.stub.*) [ -e "$STUB_DIR/dns.half" ] && echo 192.0.2.1 ;; esac
+exit 0
+EOF
+# localhost goes to the real curl; the tunnel answers 530 until edge.live exists
+cat > "$stubs/curl" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *trycloudflare.com*)
+    echo "$*" >> "$STUB_DIR/edge.asks"
+    if [ -e "$STUB_DIR/edge.live" ]; then printf 200; else printf 530; fi
+    exit 0 ;;
+esac
+exec /usr/bin/curl "$@"
+EOF
 chmod +x "$stubs"/*
 
 # --- zsh side: a quiet prompt, plus a counter around devdown and a snapshot helper ---
@@ -198,10 +224,11 @@ assert_clean() { # case dir
   check "$name: pidfile is gone" test ! -e "/tmp/devstack-$port.pids"
   check "$name: tunnel URL file is gone" test ! -e "/tmp/tunnel-url-$port"
   check "$name: state file is gone" test ! -e "/tmp/devstack-$port.state"
+  check "$name: watcher token is gone" test ! -e "/tmp/devstack-$port.watch"
 }
 
 stub_env() { # exports shared by the pty cases
-  export STUB_DIR="$1" CLAUDE_MODE="$2" DEV_PORT="$port" DEV_OPEN=none
+  export STUB_DIR="$1" CLAUDE_MODE="$2" DEV_PORT="$port" DEV_OPEN="${CASE_OPEN:-none}"
   export ZDOTDIR="$work/zdot" COUNT="$1/count" PATH="$stubs:$PATH" STUB_SRV="$work/srv.py"
   export DEV_CF_FAILLOG="$1/cf-failures.log" # never the real ~/Library/Logs one
 }
@@ -255,6 +282,15 @@ same_shell_state sigterm
 
 run_case hup wait hup
 check "hup: shell exited" grep -q "shell exited=True" "$work/hup/transcript"
+
+# the link never goes live here: Claude must start anyway, and the watcher must
+# neither print over it, open a tab, nor change how cc tears down
+CASE_OPEN=tunnel run_case slowlink normal none
+same_shell_state slowlink
+check "slowlink: claude started and its exit status comes back" grep -q "RC=3" "$work/slowlink/transcript"
+check "slowlink: claude had the terminal in the foreground" grep -q "tty=True fg=True" "$work/slowlink/claude.tty"
+check "slowlink: the watcher was running" test -s "$work/slowlink/digs"
+check "slowlink: no tab opened" test ! -e "$work/slowlink/opened"
 
 echo "== cc in bash 3.2, non-interactive"
 bdir="$work/bash"
@@ -547,6 +583,71 @@ retry_suite() {
 
 # _dev_cf_pattern must match a tunnel started with or without the flag, either
 # flag order, and nothing for another port
+# the tab opens only once the link works, and devup doesn't wait for that
+live_suite() {
+  local T=$1 out url i
+  echo "== the tab waits for the link, in $T"
+  ldir="$work/live-$T"
+  mkdir -p "$ldir"
+  reset_state
+  ldev() { # devup with the browser on, output on stdout
+    (
+      stub_env "$ldir" wait
+      export DEV_OPEN=tunnel DEV_LIVE_WAIT="${1:-300}"
+      runsh '. "$1"; cd "$2" && devup "$3"' _ "$script" "$work/site" "$port" 2>&1
+    )
+  }
+  ldown() { (stub_env "$ldir" wait; runsh '. "$1"; devdown "$2"' _ "$script" "$port" >/dev/null 2>&1); }
+  opened() { cat "$ldir/opened" 2>/dev/null | wc -l | tr -d ' '; }
+  fresh() { rm -f "$ldir"/dns.* "$ldir"/edge.* "$ldir/opened" "$ldir/notified" "$ldir/lookups" "$ldir/digs"; }
+  wait_file() { i=0; while [ ! -s "$1" ] && [ "$i" -lt 60 ]; do sleep 0.2; i=$((i + 1)); done; [ -s "$1" ]; }
+
+  out="$(ldev)"
+  url="$(echo "$out" | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1)"
+  check "$T: live: devup hands back the URL before it is published" test -n "$url"
+  check "$T: live: the watcher asked the name servers" wait_file "$ldir/digs"
+  : > "$ldir/dns.half"
+  sleep 5
+  check "$T: live: no tab while one name server lacks the name" test "$(opened)" = 0
+  check "$T: live: the Mac's own lookup was never used" test ! -e "$ldir/lookups" -a ! -e "$ldir/edge.asks"
+  : > "$ldir/dns.live"
+  check "$T: live: then the public link is tried" wait_file "$ldir/edge.asks"
+  sleep 3
+  check "$T: live: no tab while Cloudflare answers 530" test "$(opened)" = 0
+  ldev > /dev/null # a second devup replaces the first watcher
+  : > "$ldir/edge.live"
+  check "$T: live: the tab opens once the link works" wait_file "$ldir/opened"
+  sleep 4
+  check "$T: live: one tab, on the public URL" test "$(cat "$ldir/opened")" = "$url"
+  check "$T: live: the watcher cleaned up after itself" test ! -e "/tmp/devstack-$port.watch"
+  ldown
+
+  fresh
+  ldev > /dev/null
+  wait_file "$ldir/digs"
+  ldown
+  : > "$ldir/dns.live"; : > "$ldir/edge.live"
+  sleep 5
+  check "$T: live: no tab after devdown" test "$(opened)" = 0
+  check "$T: live: no notification after devdown" test ! -e "$ldir/notified"
+
+  fresh
+  : > "$ldir/dns.blocked"; : > "$ldir/dns.live"; : > "$ldir/edge.live"
+  ldev > /dev/null
+  check "$T: live: blocked name servers fall back to the normal lookup" wait_file "$ldir/opened"
+  check "$T: live: and that lookup was used" test -s "$ldir/lookups"
+  ldown
+
+  fresh
+  rm -f "$ldir/cf-failures.log"
+  ldev 1 > /dev/null
+  check "$T: live: giving up sends a notification" wait_file "$ldir/notified"
+  check "$T: live: giving up is logged" grep -q "address not live after 1s" "$ldir/cf-failures.log"
+  check "$T: live: giving up opens nothing" test "$(opened)" = 0
+  ldown
+  assert_clean "$T-live" "$ldir"
+}
+
 echo "== _dev_cf_pattern"
 pat="$(bash -c '. "$1"; _dev_cf_pattern 5555' _ "$script")"
 check "pattern: old command line (no flag)" bash -c 'echo "cloudflared tunnel --protocol http2 --url http://[::1]:5555" | grep -qE "$1"' _ "$pat"
@@ -567,11 +668,13 @@ leftover_suite bash
 multi_suite bash
 host_suite bash
 retry_suite bash
+live_suite bash
 T=zsh
 leftover_suite zsh
 multi_suite zsh
 host_suite zsh
 retry_suite zsh
+live_suite zsh
 
 echo "== the server outlives the shell that ran devup (pty)"
 # case NAME FOLDER ACTION: devup in an interactive zsh, then close the window

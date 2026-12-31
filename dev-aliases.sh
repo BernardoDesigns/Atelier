@@ -49,6 +49,13 @@
 # so it can ask each launch. Set DEV_OPEN=local to open http://localhost:<port>
 # instead (no prompt), or DEV_OPEN=none to open nothing.
 #
+# A new tunnel's hostname can take minutes to be published. Looking it up too
+# early gets "no such host", which the Mac and its DNS servers then remember. So
+# devup returns right away and a background watcher opens the tab once the link
+# answers. It asks Cloudflare's own name servers, never the Mac's lookup, until
+# the name is out. After DEV_LIVE_WAIT seconds (300) it gives up with a
+# notification and a line in the failure log; run devup again to keep waiting.
+#
 # Host header: cloudflared forwards the public hostname, which Vite and Storybook
 # host checks refuse. DEV_TUNNEL_HOST picks what the dev server sees:
 #   (unset, or any other value)  auto: the tunnel hostname for a Next project on
@@ -232,6 +239,60 @@ EOF
 # Kept in ~/Library/Logs, not /tmp, so it lasts past a reboot and shows in Console.
 _dev_cf_faillog() { printf '%s' "${DEV_CF_FAILLOG:-$HOME/Library/Logs/cftunnel-failures.log}"; }
 
+# Is the hostname published? Asks trycloudflare.com's own name servers directly
+# and wants every one that answers to have it. The normal lookup would remember
+# an early "no such host", so it is only the fallback for a network that blocks
+# asking name servers directly (or a machine without dig).
+_dev_host_published() {
+  local host=$1 servers ns answer asked=""
+  servers=$(dig +short +time=2 +tries=1 NS trycloudflare.com 2>/dev/null) || servers=""
+  while read -r ns; do
+    [ -n "$ns" ] || continue
+    answer=$(dig +short +time=2 +tries=1 "@$ns" "$host" A 2>/dev/null) || continue
+    [ -n "$answer" ] || return 1
+    asked=1
+  done <<EOF
+$servers
+EOF
+  [ -n "$asked" ] && return 0
+  nslookup "$host" >/dev/null 2>&1
+}
+
+# Does the public link reach the tunnel? 530 is Cloudflare saying it can't find
+# the tunnel yet. Any other status came through, even an error page of our own.
+_dev_url_serves() {
+  local code
+  code=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$1" 2>/dev/null)
+  case "$code" in ""|000|530) return 1 ;; esac
+  return 0
+}
+
+# Runs in the background: open $2 once it works. $3 is the tunnel's PID, $4 this
+# watcher's token. It stops by itself when the tunnel is gone, when devdown
+# removed the token, or when a newer devup replaced it. So nothing has to kill
+# it, and no tab opens for a dead stack. It must not print: Claude Code has the
+# terminal by then.
+_dev_open_when_live() {
+  local port=$1 url=$2 cfpid=$3 token=$4 limit="${DEV_LIVE_WAIT:-300}" start live
+  local watchfile="/tmp/devstack-$port.watch"
+  start=$(date +%s)
+  while :; do
+    live=""
+    _dev_host_published "${url#https://}" && _dev_url_serves "$url" && live=1
+    [ "$(cat "$watchfile" 2>/dev/null)" = "$token" ] || return 0
+    kill -0 "$cfpid" 2>/dev/null || break
+    if [ -n "$live" ]; then open "$url"; break; fi
+    if [ $(($(date +%s) - start)) -ge "$limit" ]; then
+      mkdir -p "$(dirname "$(_dev_cf_faillog)")" 2>/dev/null
+      printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$port" "-" "address not live after ${limit}s" >> "$(_dev_cf_faillog)"
+      command -v osascript >/dev/null 2>&1 && osascript -e "display notification \"The link for :$port still isn't live. Run devup $port to keep waiting.\" with title \"Tunnel is slow\""
+      break
+    fi
+    sleep 2
+  done
+  rm -f "$watchfile"
+}
+
 devup() {
   local detected port kind
   detected="$(_dev_detect)"
@@ -318,7 +379,7 @@ devup() {
   _dev_reconcile "$port"
   local mine="$_DEV_OWN_TUNNEL"
 
-  local url="" j
+  local url="" cfpid="" j
   if [ -n "$mine" ]; then
     echo "tunnel for :$port already running (pid $mine)"
     # it may still be coming up, so give it the old 15 seconds to print the URL
@@ -341,7 +402,7 @@ devup() {
     # Only a cloudflared that quit on its own is retried: one still hanging
     # after 15s gives up at once, like before, so a dead network doesn't hold
     # cc up for over a minute.
-    local attempt=1 cfpid errline quit w
+    local attempt=1 errline quit w
     while [ "$attempt" -le 4 ]; do
       : > "$cflog"
       # cloudflared forwards the public hostname as the Host header, which Vite and
@@ -396,15 +457,6 @@ devup() {
     return 1
   fi
 
-  # --- don't hand over a hostname that isn't resolving yet ---
-  local host k=0
-  host="${url#https://}"
-  until nslookup "$host" >/dev/null 2>&1; do
-    k=$((k+1))
-    [ "$k" -ge 20 ] && { echo "tunnel URL not resolving yet, opening anyway: $url"; break; }
-    sleep 1
-  done
-
   printf '%s' "$url" > "$urlfile"
   echo "public URL:  $url  (tunnel -> $origin)"
   command -v pbcopy >/dev/null 2>&1 && printf '%s' "$url" | pbcopy && echo "  (copied to clipboard)"
@@ -412,7 +464,13 @@ devup() {
     case "${DEV_OPEN:-tunnel}" in
       local) open "http://localhost:$port" ;;
       none)  ;;
-      *)     open "$url" ;;
+      *)
+        # don't open a hostname that isn't live yet: hand it to the watcher
+        local token="$$-$(date +%s)-$RANDOM"
+        printf '%s' "$token" > "/tmp/devstack-$port.watch"
+        _dev_open_when_live "$port" "$url" "${mine:-$cfpid}" "$token" < /dev/null > /dev/null 2>&1 & disown
+        echo "  the tab opens by itself once the link works (can take a few minutes, don't open it early)"
+        ;;
     esac
   fi
 }
@@ -443,7 +501,7 @@ devdown() {
   pids=$(_dev_listeners "$port")
   [ -n "$pids" ] && _dev_kill_list KILL "$pids"
 
-  rm -f "/tmp/tunnel-url-$port" "/tmp/devstack-$port.state"
+  rm -f "/tmp/tunnel-url-$port" "/tmp/devstack-$port.state" "/tmp/devstack-$port.watch"
   echo "killed server + tunnel on :$port"
 }
 
