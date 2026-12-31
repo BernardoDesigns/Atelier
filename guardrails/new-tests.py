@@ -55,7 +55,7 @@ one counts only when a later run of the same commit was green throughout, and an
 word. A pull request from a fork is never read: a stranger would be writing the list. Main comes first, and is kept
 when the pull requests can't all be read in time (RED_MINUTES, 7) or in 500 asks. More than 20 tests failing in one
 job there is an outage, and gets one line. What it can't see there: a test file that isn't on
-main yet, which is named once and not looked at again, and a commit that went green only because main moved.
+main yet, which is named once and not looked at again, a run that somebody stopped, and a commit that went green only because main moved.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
@@ -477,7 +477,7 @@ def pull_requests(base, repo, day, until, lines):
 
 
 def red():
-    """Every browser test that failed on the main branch and was green on a later run, since the last hunt."""
+    """Every browser test that failed on the main branch or a pull request and was green on a later run, since the last hunt."""
     repo, run = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_RUN_ID")
     if not repo or not run:
         raise Stop("it doesn't know which repo and run this is.", "GITHUB_REPOSITORY and GITHUB_RUN_ID, as GitHub sets them.")
