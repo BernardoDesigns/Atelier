@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The night hunt reads pull requests' failed runs too (U127, `guardrails/new-tests.py red`), so it works in a project that runs its browser tests only there. The portfolio has since Dec 30 2026 (its PR 366), and the hunt would have read almost nothing. A failure counts only when the same commit passed on another try, so work in progress isn't called shaky. Pull requests from forks are never read. Tried on the portfolio's real runs: it added two failures from pull requests to the seven on main, in two and a half minutes. A project gets it with its next refresh.
+- The night hunt reads pull requests' failed runs too (U127, `guardrails/new-tests.py red`), so it works in a project that runs its browser tests only there. The portfolio has since Dec 30 2026 (its PR 366), and the hunt would have read almost nothing. A failure counts only when a later run of the same commit was green, so work in progress isn't called shaky. Pull requests from forks are never read, and main's findings are kept when the pull requests can't be read in time. Tried on the portfolio's real runs: it added two failures from pull requests to the seven on main, in two and a half minutes. A project gets it with its next refresh.
 - Setting a project up offers Atelier's checks (U128, `disciplines/checks-offer.md`, read by the host-setup skill): one question, then the installer in a pull request, and the GitHub setting that lets the night open its own. Nothing said so before. A project with no browser tests yet gets the night check through the refresh offer, once it has some.
 
 ## [2.21.0] - 2026-12-31

@@ -9,7 +9,7 @@
 # in a pull request of its own. A test that fails every time turns the night red.
 # Beside that it reads the runs that failed on the default branch since the last hunt: a
 # browser test that failed there and passed on a later run goes on the list too (U120). So does one that
-# failed on a pull request and passed on another try of the same commit (U127).
+# failed on a pull request and passed on a later run of the same commit (U127).
 name: Shaky tests
 
 on:
@@ -103,7 +103,7 @@ jobs:
             echo "These browser tests fail now and then. This adds them to the Known failures list. The second date on a line means it is fixed before the next feature."
             echo
             echo "- 'nightly run': it failed on some of last night's runs of the whole suite and passed on others."
-            echo "- 'run ... on $BASE': it failed on a run there, and a later run was green. 'on a pull request' means the same commit passed on another try. If a real bug was fixed in between, the test did its job: take that line out."
+            echo "- 'run ... on $BASE': it failed on a run there, and a later run was green. 'on a pull request' means the same commit was green later, there or after $BASE moved. If a real bug was fixed in between, the test did its job: take that line out."
             echo
             echo "The runs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
             echo

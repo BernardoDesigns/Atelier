@@ -145,17 +145,20 @@ f="$FAKE/$(sed -E 's/\?.*//; s#^repos/o/r/actions/##; s#/#_#g' <<<"$2")"
 [ ! -e "$f.fails" ] || { echo "gh: HTTP $(cat "$f.fails")" >&2; exit 1; }
 if [ "${GH_NEW:-}" ] && [ -z "$escapes" ] && grep -q $'\x1b' "$f" 2>/dev/null; then
     echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2; exit 1; fi
+echo "$2" >>"$FAKE/calls"
 if grep -q 'event=pull_request' <<<"$2"; then # only the day asked for, as GitHub does
     from=$(sed -E 's/.*created=([^.]*)\.\..*/\1/' <<<"$2"); to=$(sed -E 's/.*\.\.([^&]*)&.*/\1/' <<<"$2")
+    page=$(sed -E 's/.*&page=//' <<<"$2")
+    [ ! -e "$FAKE/prs.fails" ] || { echo "gh: HTTP 502" >&2; exit 1; }
     [ -e "$FAKE/prs" ] || { echo '{"total_count":0,"workflow_runs":[]}'; exit 0; }
-    jq -c --arg a "$from" --arg b "$to" '.workflow_runs |= map(select(.created_at >= $a and .created_at <= $b)) | .total_count //= (.workflow_runs | length)' "$FAKE/prs"; exit; fi
+    jq -c --arg p "$page" --arg a "$from" --arg b "$to" '.workflow_runs |= map(select(.created_at >= $a and .created_at <= $b)) | .total_count //= (.workflow_runs | length) | .workflow_runs |= .[(($p|tonumber)-1)*100:($p|tonumber)*100]' "$FAKE/prs"; exit; fi
 [ -e "$f" ] && cat "$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 SH
 chmod +x "$ROOT/bin/gh"
 export FAKE="$ROOT/gh" GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=900 GITHUB_OUTPUT="$ROOT/output"
 OLDPATH=$PATH; PATH="$ROOT/bin:$PATH"
 wrun() { # <id> <attempt> <conclusion> <started> [workflow]
-    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,created_at:$s,workflow_id:$w,head_branch:"main",event:"push",head_sha:"m",head_repository:{full_name:"o/r"}}'; }
+    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,created_at:$s,updated_at:$s,workflow_id:$w,head_branch:"main",event:"push",head_sha:"m",head_repository:{full_name:"o/r"}}'; }
 wjob() { # <run> <attempt> <job id> <conclusion> <completed> [name]
     jq -nc --argjson i "$3" --arg c "$4" --arg e "$5" --arg n "${6:-e2e}" '{jobs:[{id:$i,name:$n,conclusion:$c,completed_at:$e}]}' >"$FAKE/runs_$1_attempts_$2_jobs"; }
 wlog() { # <job id> <failed|flaky> <file:line:col › title>
@@ -218,7 +221,19 @@ pr_red; wrun 1 2 success 2026-01-05T10:30:00Z | jq -c '.run_started_at="2026-01-
 try "a rerun of the same run counts" 0 "run 1 on a pull request, and passed later" red
 pr_red; jq -c '.workflow_runs[].head_repository.full_name="x/r"' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a pull request from a fork is never read" 0 "0 failures on main" red
 pr_red; jq -c '.workflow_runs[].head_repository=null' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "nor one whose fork is gone" 0 "0 failures on main" red
-pr_red; { wrun 1 1 failure 2026-01-03T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "days are read one by one, and a failure finds a later day's green run" 0 "run 1 on a pull request, and passed later" red
+opened() { grep -c "runs/[0-9]*/attempts/[0-9]*/jobs" "$FAKE/calls"; }
+pr_red; wrun 1 1 failure 2026-01-05T10:00:00Z | prs_are; try "a failure with no green run" 0 "0 failures on main" red; is "is never opened" "$(opened)" 0
+pr_red; { wrun 1 1 cancelled 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "nor a run that somebody stopped" 0 "0 failures on main" red; is "though main's are" "$(opened)" 0
+pr_red; hunt success success success 2026-01-05T12:00:00Z; try "nor one an earlier hunt told" 0 "0 failures on main" red; is "so a week of them costs nothing" "$(opened)" 0
+pr_red; wjob 2 1 21 success 2026-01-05T21:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.updated_at="2026-01-05T21:00:00Z"' >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | prs_are; rm "$FAKE/jobs_11_logs"
+try "a green run still going at this hunt is the next one's, without a word" 0 "0 failures on main" red; grep -q "left out:\|waiting:" <<<"$out"; is "and no log is read" "$?" 1
+main_red; : >"$FAKE/prs.fails"; try "main's list is kept when the pull requests can't be read" 0 "1 failure on main" red; grep -q "left out: the pull requests' failed runs" <<<"$out"; is "and that is said" "$?" 0
+is "and handed on" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
+main_red; RED_MINUTES=0 try "or can't be read in time" 0 "Reading them took too long" red; is "main's is handed on then too" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
+pr_red; try "a week and a day are asked for" 0 "1 failure on main" red; is "one day at a time" "$(grep -c 'event=pull_request' "$FAKE/calls")" 8
+pr_red; { for i in $(seq 100 199); do echo "{\"id\":$i}"; done | jq -c '{id,run_attempt:1,conclusion:"success",run_started_at:"2026-01-05T09:00:00Z",created_at:"2026-01-05T09:00:00Z",updated_at:"2026-01-05T09:00:00Z",workflow_id:5,sha:"z",head_repository:{full_name:"o/r"}}'; wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are
+try "a day with more than a page of runs is read to its end" 0 "1 failure on main" red
+pr_red; { wrun 1 1 failure 2026-01-03T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "a failure finds a later day's green run" 0 "run 1 on a pull request, and passed later" red
 pr_red; hunt success success success 2026-01-05T12:00:00Z; try "a pull request's failure is told once too" 0 "0 failures on main" red
 pr_red; jq -c '.total_count=1200' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a day with more runs than GitHub lists says so" 0 "left out: 200 of the pull request runs" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
