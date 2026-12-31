@@ -19,7 +19,7 @@ Still owed: no reply in a real round has met the new pick reader (U126), and a p
 
 | Mechanism | Plain version | Result | Cost |
 |---|---|---|---|
-| A clear pick counts with no reason, or with the option's name before it (U126) | The reader as it was in 2.20.0, which asks again | read back on the four replies the owner really gave: the old reader refused all four, the new one reads two and still refuses the one with an `if` and the one that names no option: wins on those, which it was written from | a pick with no reason teaches nothing, so the wrap has less to propose from |
+| A clear pick counts with no reason, or with the option's name before it (U126) | The reader as it was in 2.20.0, which asks again | read back on the four replies the owner really gave: the old reader refused all four, the new one reads two and still refuses the one with an `if` and the one that names no option. A Critic then found seven made-up replies it read wrongly, all fixed: wins on those, which it was written from | a pick with no reason teaches nothing, so the wrap has less to propose from |
 | A line in the SPEC for what edit mode shows (U124) | The convention that edit mode is the real page (C99), with no question | not tested. Three features were built under the convention alone, and each left edit mode out | one more page to read, about 1,200 bytes, in a project with an editor on the page |
 | Ask about an open draft before changing the owner's words (U125) | Say after the fix that an older draft can undo it | not tested. The plain version was tried for real: the owner was told, published the older draft two minutes after the merge, and 12 fixes were gone | one question |
 
@@ -32,7 +32,7 @@ Still owed: no reply in a real round has met the new pick reader (U126), and a p
 ### Changed
 
 - A clear pick counts as it was said (U126, `agents/tests/parse-kill-lines.sh`). In a sketch round, `keep opt 4` on its own is the pick. A pick with no reason, or a short one, is recorded and not asked about again. The option's own name may stand before the reason: `I like opt 4 print, but ...`. `opt 4` and `option 4` work after `keep` and `kill`. This reverses the rule that a pick needs a reason of three words. A kill on its own still does.
-- What isn't a pick is refused with the reason: one that is turned down, asked about, has an `if` on it, or is followed by another pick. Some of these used to be recorded: `I'm not going with opt 2 because it is slow` kept option 2.
+- What isn't a pick is refused with the reason: one that is turned down, asked about, has an `if` or a doubt on it, or names another option after it. Some of these used to be recorded: `I'm not going with opt 2 because it is slow` kept option 2.
 - `guardrails/sketch-check.py` takes a killed option with no reason. It is one of the files a project copies.
 
 ### Fixed

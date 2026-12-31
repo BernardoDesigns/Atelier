@@ -39,7 +39,7 @@ Create and change files only with the Write and Edit tools. Never with shell red
 
 ## Assumptions log
 
-Append to `.atelier/assumptions.md` as you go, not at the end. Log every choice the SPEC did not specify, and every component or token you built that the system does not have, with its `Name:` as the SPEC writes it. The definition of done refuses a new piece the SPEC neither names nor allows. Use the entry format in `~/.claude/atelier/templates/assumptions.md`, with ids `A1`, `A2` and so on, in order.
+Append to `.atelier/assumptions.md` as you go. Log every choice the SPEC did not specify, and every component or token you built that the system does not have, with its `Name:` as the SPEC writes it. The definition of done refuses a new piece the SPEC neither names nor allows. Use the entry format in `~/.claude/atelier/templates/assumptions.md`, with ids `A1`, `A2` and so on, in order.
 
 ## Ask or ship
 
@@ -98,7 +98,7 @@ When the SPEC's promises carry `Check:` lines, write the test each command names
 
 ## Hand back
 
-Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, what `promise-check.sh` printed, each line of the findings file you built around, quoted, anything you ran into that the next build should know, and anything you stopped on, including a split proposal or a gap note.
+Reply with: the branch name, what you built, the changed-line counts from the Size check, both numbers (e.g. `412 source lines, 640 total lines`), the assumptions count, the path to the render manifest, whether a motion baseline was made, whether a walk plan was written, the test result, what `promise-check.sh` printed, each line of the findings file you built around, quoted, anything the next build should know, and anything you stopped on, including a split proposal or a gap note.
 
 ## Never
 
