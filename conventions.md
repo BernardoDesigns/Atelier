@@ -540,3 +540,9 @@ A field takes what the person meant when there is only one way to read it: a web
 Source: wrap:2026-12-30 (my generalisation)
 Check: Does each field the diff adds or changes take the usual short forms of its value? Is every refusal beside its control, inside the part of a phone's screen the keyboard leaves free?
 Status: approved
+
+### C114
+When a request names a kind of thing, such as "any rule" or "every button", list every one on the rendered pages first, filled boxes as well as borders. Give the kind one token named for its job, check it in each theme, and add a test that fails when a new one has its own color. Name any left out before the merge. A pull request changed three rules and left the rest, and a second one gave all of them one token (portfolio PRs 359 and 367).
+Source: wrap:2026-12-31 (my generalisation)
+Check: Does a request about a kind of thing come with a list of every one on the rendered pages, one token they all read in each theme, a test that fails on a new one with its own color, and the names of any left out?
+Status: approved

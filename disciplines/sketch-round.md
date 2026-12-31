@@ -1,6 +1,6 @@
 # Sketch round
 
-Several cheap sketches of one surface, side by side, before anyone writes a SPEC. The owner kills most, and the one left feeds the SPEC. Paper models before the foundation is poured: moving a wall costs nothing here.
+Several cheap sketches of one surface, side by side, before anyone writes a SPEC. The owner kills most, and the one left feeds the SPEC. Moving a wall is free here.
 
 Whoever is running the session (Eames or Rand) runs the round in their own voice. How you ask is in `~/.claude/atelier/disciplines/interview.md`.
 
@@ -14,7 +14,7 @@ Whoever is running the session (Eames or Rand) runs the round in their own voice
 
 Every round opens with two lines, before the five inputs and before anything is drawn:
 
-- `User:` a real person and their situation, for example `User: a recruiter skimming the index on a laptop between calls`. Never just "users", "people" or "customers". The interview asks about the person later; the sketches come first, so they have to start from someone.
+- `User:` a real person and their situation, for example `User: a recruiter skimming the index on a laptop between calls`. Never just "users" or "people". The interview asks about the person later; the sketches come first, so they have to start from someone.
 - `Arrives from:` the link, page or state they come in from, and whether they are signed in, for example `Arrives from: a link in an email to the home page, no sign-in`.
 
 Say both back and ask only for what the session doesn't know, with a `Recommended:` line. The first frame of every option shows that arrival, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
@@ -50,7 +50,7 @@ A sketch that shows UI which already exists is built from the real components, s
 - List every existing component on the sheet with where it came from and which states are shown.
 - If you can't get at the real one, say so and stop. Leave it out and label the gap, or ask the owner for a way in. Never fill the gap by hand.
 
-Source: portfolio finding P47. A publish bar redrawn by hand showed signals the real bar does not have, and put settled ones in doubt.
+Portfolio finding P47: a publish bar redrawn by hand showed signals the real one lacks.
 
 ## Draw the options
 
@@ -60,7 +60,7 @@ Source: portfolio finding P47. A publish bar redrawn by hand showed signals the 
 - Found fewer than asked? Draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show the assumptions beside the option, not at the end.
 - A look given to a state at one width, such as a search match in light blue on a phone, gets a question before the pick is written down: what do the other widths show? Write the answer as a `Setting:` line (U58). Canon's Wiki shipped it on phones only: nobody asked.
-- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`. One line at most.
+- What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`.
 - A sheet another thread must see is pushed in the host's `docs/sketches/<surface>/`. A file sent from the Mac doesn't reach a project thread.
 
 Show the sheet, name the one you would pick and why in a line, and wait.
@@ -69,15 +69,15 @@ While the pick is open, the parts no option changes can always be built. The opt
 
 ## The kill lines
 
-Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept. A reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.
+Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <reason>`. One option is kept, so `keep opt-<n>` alone is a pick. A kill's reason is at least three words and the owner's own. `kill all: <reason>` ends the round with no pick.
 
-A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. Other talk in the same reply is left out when it names no option. Two things are still refused, never guessed at: a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
+A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the option's name may come next, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. A clear pick with no reason is recorded without one, so don't ask (U126). Other talk in the same reply is left out when it names no option. Still refused, never guessed at: a pick turned down, in doubt, with an `if` or beside another option, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
 
 Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
 
 `bash ~/.claude/atelier/agents/tests/parse-kill-lines.sh --file .atelier/kill-reply.txt --out docs/sketches/<surface>/kill-lines.md --sketch <surface> opt-1 opt-2 ...`
 
-A non-zero exit means it could not read the reply: show its message and ask again. If it also prints `Would record, with --loose:`, show those lines word for word and ask `record this?` first; on a yes, run the same command again with `--loose` added. On exit 0, show the owner the option lines it printed, word for word, and every `left out as talk` line, so they see what was recorded and what was not. If the owner wants parts of two options, draw that as a new option and run another round. A new round first moves the old file aside as `kill-lines-round-<n>.md`, with `mv`. Nothing is deleted.
+A non-zero exit means it could not read the reply: show its message and ask again. If it also prints `Would record, with --loose:`, show those lines word for word and ask `record this?` first; on a yes, run the same command again with `--loose` added. On exit 0, show the owner the option lines it printed, word for word, and every `left out as talk` line. If the owner wants parts of two options, draw that as a new option and run another round. A new round first moves the old file aside as `kill-lines-round-<n>.md`, with `mv`. Nothing is deleted.
 
 ## What the round leaves behind
 
@@ -85,9 +85,9 @@ A folder in the host repo, `docs/sketches/<surface>/`, named in lowercase with h
 
 - `sketch.md`, filled from `~/.claude/atelier/templates/sketch.md`.
 - `kill-lines.md`, written by the parser and by nothing else.
-- The picked sketch: a still of it for every state the sheet shows, and the HTML page when it was interactive. A flat pick's `Source:` is its link, a file in the folder, or the path inside the repo of the file it was drawn in, such as `stories/EditFrame.stories.tsx`. A path that leads out of the repo is refused, for `Source:` and for an existing component's `from:`. A Figma link alone is not enough. A link can change after the pick, and the Critic can't open it.
+- The picked sketch: a still of it for every state the sheet shows, and the HTML page when it was interactive. A flat pick's `Source:` is its link, a file in the folder, or the path inside the repo of the file it was drawn in, such as `stories/EditFrame.stories.tsx`. A path out of the repo is refused, for `Source:` and an existing component's `from:`. A Figma link alone is not enough. A link can change after the pick, and the Critic can't open it.
 - The pick's settings, every value as the owner left it.
 
-Then run `python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketches/<surface>` from the root of the host repo, and fix every line it prints. The round is closed only at `sketch: ok`. It checks that the record is complete. It can't see whether a component was redrawn or whether two options are a repaint, so look at the sheet yourself for those two.
+Then run `python3 -I -B ~/.claude/atelier/guardrails/sketch-check.py docs/sketches/<surface>` from the root of the host repo, and fix every line it prints. The round is closed only at `sketch: ok`. It checks that the record is complete. It can't see whether a component was redrawn or whether two options are a repaint, so look at the sheet yourself.
 
-End by saying where the pick is, and offer the spec interview in one line. Start it only on a yes.
+End by saying where the pick is, and offer the spec interview in one line. Start only on a yes.

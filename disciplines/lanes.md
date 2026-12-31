@@ -1,6 +1,6 @@
 # Lanes
 
-A build's lane says how much ceremony the work gets. Settle it first, with the user.
+A build's lane says how much ceremony the work gets. Settle it with the user first.
 
 Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/atelier/disciplines/tracks.md` (U64).
 
@@ -13,8 +13,8 @@ Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/at
 | Sketch first | Anything new that a person will look at | `sketch-first` | `Lane: sketch first` |
 | Sketch first, on its heavy setting | The same, when the piece carries risk | `sketch-first-heavy` | `Lane: sketch first, heavy` |
 
-- Name the lane you would take and why, in one line, and wait. If the user's message already names a lane, take it and don't ask. With nobody to ask, take `sketch-first-heavy` with a SPEC, else stop.
-- A quick fix never chooses a new behaviour. If the fix needs one chosen (what happens on a second click, where the panel opens), ship the fix without it and put that choice to the user as a pick of its own.
+- Name the lane you would take and why, in one line, and wait. If the user names one, take it and don't ask. With nobody to ask, take `sketch-first-heavy` with a SPEC, else stop.
+- A quick fix never chooses a new behaviour. If the fix needs one chosen, ship the fix without it and put that choice to the user as a pick of its own.
 - Sketch first goes heavy when the user asks for it, when the sketch was a playable one or a promoted Sketch (`Kind: promoted`, `tracks.md`), or when the piece carries risk: it can lose someone's work, or many screens share it. It starts only after a sketch the user approved. If the SPEC says `Sketch: none` for something new and visible, say so and offer the sketch round before building.
 
 ## What each lane runs
@@ -34,15 +34,15 @@ Lanes are for the Build for real track only. A Sketch has no lane: `~/.claude/at
 
 A short SPEC has every heading of the template. The parts that don't apply say so in the template's own words, such as `none, not data-driven` and `none, no motion`. A logic SPEC also says `Nothing visible: <reason>` above its states and `Sketch: none, <reason>`.
 
-**The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before the build opens. The steps are in `~/.claude/atelier/disciplines/gap-test.md`.
+**The gap test (U65).** A fresh Builder reads everything a build reads and writes no code, only the questions it would have to guess at. The owner answers them before it opens. Steps: `~/.claude/atelier/disciplines/gap-test.md`.
 
-**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`, then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. Change nothing beside it.
+**Quick fix.** Open the marker with the word `none` where the SPEC path goes. Read `~/.claude/atelier/conventions.md`. Before changing words the owner can also edit, ask if a draft is open: the fix goes in it, or waits (U125). Then make the fix yourself with the Write and Edit tools, on a branch. Show a bug before you fix it, as below. Add or change the test that would have caught it, or say why none can. Run the tests through the recorder, commit, and report what changed and what you could not test. Change nothing else.
 
 **Logic.** Run the Builder, then the Critic on the diff alone: tell it this is a code-only review, and give it the SPEC path, the saved diff (`.atelier/branch.diff`, without it the Critic refuses) and the line `not walked: logic lane, the tests are the proof`. Check its critique with `--code-only` added to the usual command. The three-pass cap holds.
 
 **Sketch first.** Run the Builder. Then do the one check yourself: open the pick's stills in the SPEC's `Sketch:` folder beside the renders of the same states, and write down every difference in structure, order or behaviour. One the SPEC asks for is fine. Any other goes back to the Builder, at most twice. Report it as `Sketch check: matches <folder>` or `Sketch check: <what still differs>`, and carry that line into the PR body. Run the Critic on the diff alone, as in the logic lane, with `not walked: sketch first lane, the sketch check judged the look`. Then put the pick beside the page for the owner, as below.
 
-**Heavy.** Every step of the build command, as written there.
+**Heavy.** Every step of the build command.
 
 **Say what ran (U66).** In every lane but a quick fix, also without the build command, two lines name each step once:
 

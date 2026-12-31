@@ -1882,8 +1882,62 @@ kill_names_talk() { # what was left out is named on stderr, and stdout holds onl
   printf '%s\n' "$err" | grep -Fxq "left out as talk: 'ok back to the editor fix.. tangental to...'"
 }
 check "kill lines: a line left out as talk is named on stderr, so the round can show it" kill_names_talk "$FIX/kill-good-pick.txt"
-check "kill lines: a pick with no reason is refused for that" kill_fails "$FIX/kill-bad-pick-no-reason.txt" "the pick of opt-1 has no reason"
-check "kill lines: a pick with a one-word reason is refused" kill_fails "$FIX/kill-bad-pick-short-reason.txt" "the reason for the pick of opt-2 has fewer than three words"
+# U126: a clear pick counts with no reason or a short one, and with the option's name after it. The rest is refused, and says why.
+check "kill lines: a pick turned down is refused" kill_fails "$FIX/kill-bad-pick-turned-down.txt" "the pick of opt-2 is turned down"
+check "kill lines: a pick with an if is refused" kill_fails "$FIX/kill-bad-pick-if.txt" "the pick of opt-2 has an if on it"
+check "kill lines: a question is refused" kill_fails "$FIX/kill-bad-pick-question.txt" "the pick of opt-2 is a question or a maybe"
+check "kill lines: 'least' after the option is refused" kill_fails "$FIX/kill-bad-pick-least.txt" "may turn it around"
+check "kill lines: a second pick in the same line is refused" kill_fails "$FIX/kill-bad-pick-then-pick.txt" "the pick of opt-2 is followed by another pick"
+kill_never_offers() { # a line that turns the option down is refused, and never shown as what --loose would record
+  local out
+  # shellcheck disable=SC2086
+  out=$(KILL_DATE=2026-12-01 bash "$PK" "$1" $KILL_IDS 2>&1) && return 1
+  ! printf '%s\n' "$out" | grep -Fq "Would record"
+}
+check "kill lines: 'I don't like opt 2 because ...' is refused, and --loose never offers it as the pick" \
+  kill_never_offers "I don't like opt 2 because it is slow"
+kill_refuses_each() { # one reply an argument: each is refused, with nothing on stdout
+  local r out
+  for r in "$@"; do
+    # shellcheck disable=SC2086
+    if out=$(KILL_DATE=2026-12-01 bash "$PK" "$r" $KILL_IDS 2>/dev/null) || [ -n "$out" ]; then echo "read as a pick: $r"; return 1; fi
+  done
+}
+kill_keeps_two() { # one reply an argument: each keeps opt-2 and kills the rest
+  local r out
+  for r in "$@"; do
+    # shellcheck disable=SC2086
+    out=$(KILL_DATE=2026-12-01 bash "$PK" "$r" $KILL_IDS 2>/dev/null) || { echo "refused: $r"; return 1; }
+    [ "$(printf '%s\n' "$out" | grep -c '| killed |')" -eq 3 ] && printf '%s\n' "$out" | grep -Fxq -- "- opt-2 | kept" || { echo "read wrong: $r"; return 1; }
+  done
+}
+check "kill lines: an if, a doubt, a question or another option after a comma, a dash or 'but' is refused too" \
+  kill_refuses_each "should I pick opt 2, or opt 3?" "I like opt 4's header, but opt 2 is the one" "I like opt 2, right?" \
+    "I like opt 2 but not as much as opt 3" "I like opt 2, but only if the bar fits" "I like opt 2 print, if it fits" \
+    "going with opt 2 - as long as it works on a phone" "I like opt 2, but I'm not sure" "I like opt 2, maybe" "maybe I pick opt 2" \
+    "I like opt 2's header, but the rest is wrong" "I like opt 2’s header but nothing else" "I like opt 2 second best because the list is clear" \
+    "If the bar fits on a phone, I pick opt 2" $'if the bar fits\nI pick opt 2' "I like opt 2 but not enough" "I like opt 2, but no" "I like opt 2 but slower" \
+    "I like opt 2, but let me sleep on it" "I like opt 2, but I'm not convinced" "should I pick opt 2 because it's simpler?" "I like opt 2 as much as opt 3" \
+    "Not sure, but I like opt 2" "I like opt 2 but 3 is better" "Are we going with opt 2 because it's simpler?" "I pick opt 2, but don't kill the rest" \
+    "I pick opt 2 because it scans faster, but don't kill the rest"
+check "kill lines: a clear pick stays one beside a no, an if or a question about something else" \
+  kill_keeps_two "No to the interview - my choice is opt-2 because the panes scan faster" "not today, my pick is opt-2" \
+    "we should go with opt 2" "I like opt 2, but can you make the bar wider?" "I like opt 2 because if the list grows it still fits" \
+    "my choice is opt-2 as opt-1 is too busy" "I like opt 2 best because the list is clear" \
+    "I pick opt 2. It's the cleanest of them" "I pick opt 2 and kill the rest" $'I pick opt 2\nkill the others'
+kill_reason_whole() { # reply reason: the reason is recorded to its last word
+  KILL_DATE=2026-12-01 bash "$PK" "$1" opt-1 opt-2 2>/dev/null | grep -Fxq -- "- opt-1 | killed | $2 | 2026-12-01"
+}
+check "kill lines: a pick's reason that ends in 'drop the rest' is whole" \
+  kill_reason_whole "my choice is opt-2 because with tabs you drop the rest" "with tabs you drop the rest"
+check "kill lines: a kill's reason that ends in 'drop the others' is whole" \
+  kill_reason_whole $'kill opt-1: the tabs make you drop the others\nkeep opt-2' "the tabs make you drop the others"
+check "kill lines: --partial never records a pick that was refused for an if above it" \
+  bash -c '[ "$(KILL_DATE=2026-12-01 bash "$0" --partial "$1" opt-1 opt-2 2>/dev/null | grep -c "kept\|killed")" -eq 0 ]' "$PK" $'if the bar fits\nI pick opt 2'
+check "kill lines: --loose offers a pick that starts with a capital" \
+  bash -c 'KILL_DATE=2026-12-01 bash "$0" "Option 2 because it scans faster" opt-1 opt-2 2>&1 | grep -Fxq -- "- opt-1 | killed | it scans faster | 2026-12-01"' "$PK"
+check "kill lines: with no --sketch, a keep on its own still leaves the other options missing" \
+  bash -c '! KILL_DATE=2026-12-01 bash "$0" "keep opt 4" opt-1 opt-2 opt-3 opt-4 2>/dev/null' "$PK"
 check "kill lines: two different picks are refused" kill_fails "$FIX/kill-bad-two-picks.txt" "two picks, opt-1 and opt-3"
 check "kill lines: an option both picked and killed is refused" kill_fails "$FIX/kill-bad-pick-and-kill.txt" "opt-1 is picked and killed"
 check "kill lines: a line straight under a pick may be the rest of its reason, so it is refused" \
@@ -1912,8 +1966,10 @@ kill_loose_reads() {
     && printf '%s\n' "$got" | grep -Fxq -- "- opt-1 | killed | the panes scan faster for me | 2026-12-01"
 }
 check "kill lines: on the owner's yes, --loose records the pick named with a dash" kill_loose_reads "$FIX/kill-bad-pick-no-lead.txt"
-check "kill lines: --loose still refuses a pick with no reason" \
-  bash -c '! KILL_DATE=2026-12-01 bash "$0" --loose --file "$1" opt-1 opt-2 opt-3 opt-4 >/dev/null 2>&1' "$PK" "$FIX/kill-bad-pick-no-reason.txt"
+check "kill lines: --loose still refuses a pick with an if" \
+  bash -c '! KILL_DATE=2026-12-01 bash "$0" --loose --file "$1" opt-1 opt-2 opt-3 opt-4 >/dev/null 2>&1' "$PK" "$FIX/kill-bad-pick-if.txt"
+check "kill lines: on the owner's yes, --loose joins the line straight under a pick to its reason" \
+  bash -c 'KILL_DATE=2026-12-01 bash "$0" --loose --file "$1" opt-1 opt-2 2>/dev/null | grep -Fxq -- "- opt-2 | killed | the front end additions I just described make the other one unnecessary | 2026-12-01"' "$PK" "$FIX/kill-bad-pick-talk-under.txt"
 check "kill lines: an explicit kill beside a pick keeps its own reason" \
   bash -c 'grep -Fxq -- "- opt-4 | killed | three columns is one too many | 2026-12-01" "$1"' _ "$FIX/kill-good-pick-going-with.expected"
 

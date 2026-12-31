@@ -55,7 +55,8 @@ A criterion where a change on one page shows on another says which press sends i
 - [ ] A new study shows on the index once it is published.
   Sent by: "Publish with home", which sends the study and its place on the index
 A criterion for something a person can zoom, pan or drag, or scroll inside the page, carries one line for each way in, indented under it (U122): "Mouse press:", "Wheel:", "Trackpad swipe:", "Trackpad pinch:", "One finger:", "Two fingers:" and "Keys:". Each says what it does, or "nothing". A wheel and a trackpad swipe send the same event, so they get one answer. A pinch comes as Ctrl with the wheel, or as Safari's gesture events. "Tested by:" closes the list: the browser test, and the real device it is owed on.
-After the last criterion come the words a person reads (U94): every heading, button and message this build adds or changes, beside the state it shows in, approved by the owner. The Builder uses them exactly. A state with nothing to read says so: "- loading | no words: a spinner, nothing to read". A build that changes no words says "Words on the screen: none, <reason of three words or more>" in place of the list. Example:
+In a host with an editor on the page itself, the last criterion is followed by one line that says what edit mode shows (U124): "In edit mode: the same", or what differs, on the owner's yes and with the reason.
+Then come the words a person reads (U94): every heading, button and message this build adds or changes, beside the state it shows in, approved by the owner. The Builder uses them exactly. A state with nothing to read says so: "- loading | no words: a spinner, nothing to read". A build that changes no words says "Words on the screen: none, <reason of three words or more>" in place of the list. Example:
 Words on the screen:
 - default | button: "Save changes"
 - error | message: "Couldn't save. Your changes are still here." -->
