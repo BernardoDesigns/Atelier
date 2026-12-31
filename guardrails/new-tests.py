@@ -419,10 +419,13 @@ def gh(path, raw=False):
         raise Stop("Reading them took too long.", "fewer runs, or a higher RED_MINUTES with a higher timeout-minutes.")
     try:
         for flag in ([], ["--allow-escape-sequences"]):
-            p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace")
+            p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=max(1, STOP_AT[0] - time.time()) if STOP_AT else 120)
             # A newer gh prints a log with colours in it only when asked, and an older one doesn't know the flag.
             if not p.returncode or "--allow-escape-sequences" not in p.stderr:
                 break
+    except subprocess.TimeoutExpired:
+        raise Stop("GitHub took too long to answer %s." % path.split("?")[0], "another try, or the next night.")
     except OSError:
         raise Stop("gh isn't here, and it reads the runs.", "the same command where gh is installed and signed in.")
     if p.returncode:
@@ -527,7 +530,7 @@ def red():
                 continue
             if not on_main:
                 greens = [t for t in tries[i + 1:] if follows(r, t)]
-                if all(at(t["updated_at"]) <= since for t in greens):
+                if not greens or all(at(t["updated_at"]) <= since for t in greens + [r]):
                     continue  # there is none, or an earlier hunt told it
             for job in jobs(r):
                 if job["conclusion"] != "failure":
@@ -562,12 +565,12 @@ def red():
     tell(tries, True)
     main_too = len(found)
     try:
-        STOP_AT.append(began + 60 * float(os.environ.get("RED_MINUTES", "7")))
+        STOP_AT.append(began + 60 * cap("RED_MINUTES", 7))
         tell(pull_requests(base, repo, max(since - timedelta(days=7), until - timedelta(days=14)), until, lines), False)
-    except Stop as e:
+    except Exception as e:  # whatever it is, an answer GitHub cut off too
         # Main's list is worth more than all of this, so it is kept. The runs are told as not read, never as fine.
         del found[main_too:]
-        lines.append("left out: the pull requests' failed runs. %s" % e)
+        lines.append("left out: the pull requests' failed runs. %s" % (e.args[0] if isinstance(e, Stop) else repr(e)))
         print("::warning::new-tests: the pull requests' failed runs weren't read, and the next hunt won't go back for them")
     finally:
         STOP_AT.clear()

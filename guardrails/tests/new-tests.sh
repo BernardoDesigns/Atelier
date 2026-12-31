@@ -227,14 +227,25 @@ pr_red; { wrun 1 1 cancelled 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T1
 pr_red; hunt success success success 2026-01-05T12:00:00Z; try "nor one an earlier hunt told" 0 "0 failures on main" red; is "so a week of them costs nothing" "$(opened)" 0
 pr_red; wjob 2 1 21 success 2026-01-05T21:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.updated_at="2026-01-05T21:00:00Z"' >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | prs_are; rm "$FAKE/jobs_11_logs"
 try "a green run still going at this hunt is the next one's, without a word" 0 "0 failures on main" red; grep -q "left out:\|waiting:" <<<"$out"; is "and no log is read" "$?" 1
-main_red; : >"$FAKE/prs.fails"; try "main's list is kept when the pull requests can't be read" 0 "1 failure on main" red; grep -q "left out: the pull requests' failed runs" <<<"$out"; is "and that is said" "$?" 0
+main_red; : >"$FAKE/prs.fails"; try "main's list is kept when the pull requests can't be read" 0 "1 failure on main" red; grep -Fq "left out: the pull requests' failed runs. GitHub didn't answer" <<<"$out"; is "and that is said" "$?" 0
 is "and handed on" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
 main_red; RED_MINUTES=0 try "or can't be read in time" 0 "Reading them took too long" red; is "main's is handed on then too" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
 pr_red; try "a week and a day are asked for" 0 "1 failure on main" red; is "one day at a time" "$(grep -c 'event=pull_request' "$FAKE/calls")" 8
 pr_red; { for i in $(seq 100 199); do echo "{\"id\":$i}"; done | jq -c '{id,run_attempt:1,conclusion:"success",run_started_at:"2026-01-05T09:00:00Z",created_at:"2026-01-05T09:00:00Z",updated_at:"2026-01-05T09:00:00Z",workflow_id:5,sha:"z",head_repository:{full_name:"o/r"}}'; wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are
 try "a day with more than a page of runs is read to its end" 0 "1 failure on main" red
 pr_red; { wrun 1 1 failure 2026-01-03T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "a failure finds a later day's green run" 0 "run 1 on a pull request, and passed later" red
-pr_red; hunt success success success 2026-01-05T12:00:00Z; try "a pull request's failure is told once too" 0 "0 failures on main" red
+over() { # a failed run that outlasts the green run of its commit, and a hunt in between at <when>
+    pr_red; hunt success success success "$1"; wjob 1 1 11 failure 2026-01-05T12:30:00Z
+    { wrun 1 1 failure 2026-01-05T10:00:00Z | jq -c '.updated_at="2026-01-05T12:30:00Z"'; wrun 2 1 success 2026-01-05T10:05:00Z; } | prs_are; }
+over 2026-01-05T12:00:00Z; try "a failed run that ended after the hunt before is this one's" 0 "1 failure on main" red
+over 2026-01-05T12:40:00Z; jq -c '.workflow_runs[].updated_at="2026-01-05T13:00:00Z"' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "and one that ended before it isn't told twice" 0 "0 failures on main" red
+main_and_two() { # main's failure, one on a pull request, and a second one there whose answer is broken
+    main_red; { wrun 3 1 failure 2026-01-05T10:00:00Z; wrun 4 1 success 2026-01-05T11:00:00Z; wrun 5 1 failure 2026-01-05T12:00:00Z; wrun 6 1 success 2026-01-05T13:00:00Z; } | prs_are
+    for i in 3 5; do wjob $i 1 ${i}1 failure 2026-01-05T12:04:00Z; wjob $((i + 1)) 1 $((i + 1))1 success 2026-01-05T13:04:00Z; wlog ${i}1 failed 'e2e/gate/old.e2e.ts:3:1 › opens it'; done; }
+main_and_two; try "main's and two pull requests' together" 0 "3 failures on main" red
+main_and_two; echo 502 >"$FAKE/jobs_51_logs.fails"; try "an error halfway keeps main's alone" 0 "1 failure on main" red; is "and hands on only that" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq -c 'map(.ref)')" '["run 1 on main"]'
+main_and_two; echo '{"jobs":[' >"$FAKE/runs_5_attempts_1_jobs"; try "so does an answer that was cut off" 0 "1 failure on main" red
+main_red; RED_MINUTES=7m try "and a time that is no number" 0 "1 failure on main" red
 pr_red; jq -c '.total_count=1200' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a day with more runs than GitHub lists says so" 0 "left out: 200 of the pull request runs" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
 PATH=$OLDPATH; unset GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_OUTPUT FAKE
