@@ -145,13 +145,20 @@ f="$FAKE/$(sed -E 's/\?.*//; s#^repos/o/r/actions/##; s#/#_#g' <<<"$2")"
 [ ! -e "$f.fails" ] || { echo "gh: HTTP $(cat "$f.fails")" >&2; exit 1; }
 if [ "${GH_NEW:-}" ] && [ -z "$escapes" ] && grep -q $'\x1b' "$f" 2>/dev/null; then
     echo "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" >&2; exit 1; fi
+echo "$2" >>"$FAKE/calls"
+if grep -q 'event=pull_request' <<<"$2"; then # only the day asked for, as GitHub does
+    from=$(sed -E 's/.*created=([^.]*)\.\..*/\1/' <<<"$2"); to=$(sed -E 's/.*\.\.([^&]*)&.*/\1/' <<<"$2")
+    page=$(sed -E 's/.*&page=//' <<<"$2")
+    [ ! -e "$FAKE/prs.fails" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+    [ -e "$FAKE/prs" ] || { echo '{"total_count":0,"workflow_runs":[]}'; exit 0; }
+    jq -c --arg p "$page" --arg a "$from" --arg b "$to" '.workflow_runs |= map(select(.created_at >= $a and .created_at <= $b)) | .total_count //= (.workflow_runs | length) | .workflow_runs |= .[(($p|tonumber)-1)*100:($p|tonumber)*100]' "$FAKE/prs"; exit; fi
 [ -e "$f" ] && cat "$f" || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 SH
 chmod +x "$ROOT/bin/gh"
 export FAKE="$ROOT/gh" GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=900 GITHUB_OUTPUT="$ROOT/output"
 OLDPATH=$PATH; PATH="$ROOT/bin:$PATH"
 wrun() { # <id> <attempt> <conclusion> <started> [workflow]
-    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,created_at:$s,workflow_id:$w,head_branch:"main"}'; }
+    jq -nc --argjson i "$1" --argjson a "$2" --arg c "$3" --arg s "$4" --argjson w "${5:-1}" '{id:$i,run_attempt:$a,conclusion:$c,run_started_at:$s,created_at:$s,updated_at:$s,workflow_id:$w,head_branch:"main",event:"push",head_sha:"m",head_repository:{full_name:"o/r"}}'; }
 wjob() { # <run> <attempt> <job id> <conclusion> <completed> [name]
     jq -nc --argjson i "$3" --arg c "$4" --arg e "$5" --arg n "${6:-e2e}" '{jobs:[{id:$i,name:$n,conclusion:$c,completed_at:$e}]}' >"$FAKE/runs_$1_attempts_$2_jobs"; }
 wlog() { # <job id> <failed|flaky> <file:line:col › title>
@@ -173,6 +180,7 @@ main_red; wjob 2 1 21 skipped 2026-01-05T11:04:00Z; try "a green run that skippe
 main_red; wrun 2 1 success 2026-01-05T11:00:00Z 7 >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | runs_are; try "nor does a green run of another workflow" 0 'waiting: e2e/gate/old.e2e.ts' red
 main_red; wrun 1 2 success 2026-01-05T10:30:00Z | runs_are; wrun 1 1 failure 2026-01-05T10:00:00Z >"$FAKE/runs_1_attempts_1"; wjob 1 2 12 success 2026-01-05T10:34:00Z
 try "a rerun that went green is a later run" 0 'failed on 2026-01-05, run 1 on main, and passed later' red
+prs_are() { jq -sc '{workflow_runs: map(.event="pull_request" | .head_branch="b" | .head_sha=(.sha // "c1"))}' >"$FAKE/prs"; }
 hunt() { # <its conclusion> <the reading> <the writing> <made> [started again]: the hunt before this one
     wrun 800 1 "$1" "$4" 9 | jq -c --arg s "${5:-$4}" '.run_started_at=$s | {workflow_runs: [.]}' >"$FAKE/workflows_9_runs"
     jq -nc --arg r "$2" --arg w "$3" '{jobs:[{name:"read main'"'"'s failed runs",conclusion:$r},{name:"write them on the list",conclusion:$w}]}' >"$FAKE/runs_800_jobs"; }
@@ -199,6 +207,55 @@ main_red; sed -i.bak $'s/  1 failed/  \x1b[31m1 failed\x1b[39m/' "$FAKE/jobs_11_
 GH_NEW=yes try "and by the newer gh, which wants a flag for it" 0 "1 failure on main" red
 main_red; hunt failure failure skipped 2026-01-04T12:00:00Z; try "a hunt that failed to read main leaves its own day to this one" 0 "since 2026-01-03 12:00 UTC" red
 main_red; echo '2026-01-05T10:03:00.1Z  Tests  2 failed | 57 passed' >"$FAKE/jobs_11_logs"; try "a red job with no browser test says nothing" 0 "0 failures on main" red
+# A pull request's failed runs (U127), in a project whose tests don't run on main at all.
+pr_red() { # failed at 10:00, green on another try of the same commit at 11:00
+    main_red; : | runs_are; { wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; }
+pr_red; try "a test that failed on a pull request and passed on the same commit is found" 0 'e2e/gate/old.e2e.ts "a group > opens it" failed on 2026-01-05, run 1 on a pull request, and passed later' red
+is "and handed on, told once" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq -c 'map(.ref)')" '["run 1 on a pull request"]'
+pr_red; { wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.sha="c2"'; } | prs_are
+try "one that a new commit made green is the pull request's own work" 0 "0 failures on main" red; grep -q "waiting:\|old.e2e.ts" <<<"$out"; is "and isn't mentioned" "$?" 1
+pr_red; wrun 1 1 failure 2026-01-05T10:00:00Z | prs_are; try "nor is one with no green run" 0 "0 failures on main" red; grep -q "waiting:" <<<"$out"; is "which waits for nothing" "$?" 1
+pr_red; { wrun 1 1 failure 2026-01-05T10:00:00Z; } | prs_are; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.head_sha="c1"' | runs_are; try "a green run on main doesn't clear a pull request" 0 "0 failures on main" red
+main_red; wrun 1 1 failure 2026-01-05T10:00:00Z | runs_are; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.sha="m"' | prs_are; try "nor a green pull request main" 0 "waiting: e2e/gate/old.e2e.ts" red
+pr_red; wrun 1 2 success 2026-01-05T10:30:00Z | jq -c '.run_started_at="2026-01-05T10:30:00Z"' | prs_are; wrun 1 1 failure 2026-01-05T10:00:00Z | jq -c '.event="pull_request" | .head_sha="c1"' >"$FAKE/runs_1_attempts_1"; wjob 1 2 12 success 2026-01-05T10:34:00Z
+try "a rerun of the same run counts" 0 "run 1 on a pull request, and passed later" red
+pr_red; jq -c '.workflow_runs[].head_repository.full_name="x/r"' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a pull request from a fork is never read" 0 "0 failures on main" red
+pr_red; jq -c '.workflow_runs += [.workflow_runs[0] | .id=7 | .head_repository=null]' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "one whose fork is gone doesn't stop the rest" 0 "1 failure on main" red
+many() { printf '%s\n' "2026-01-05T10:03:00.1Z   $1 failed"; for i in $(seq "$1"); do echo "2026-01-05T10:03:00.1Z     [gate] › e2e/gate/old.e2e.ts:$i:1 › t$i ───"; done; }
+pr_red; many 20 >"$FAKE/jobs_11_logs"; try "twenty tests in one job are twenty" 0 "20 failures on main" red
+pr_red; many 21 >"$FAKE/jobs_11_logs"; try "more are an outage, said in one line" 0 "left out: 21 tests failed at once in run 1 on a pull request" red; is "and none is handed on" "$(cat "$GITHUB_OUTPUT")" "red="
+main_red; many 21 >"$FAKE/jobs_11_logs"; try "on main they are told as before" 0 "21 failures on main" red
+main_red; { wrun 2 1 success 2026-01-05T13:00:00Z; for i in $(seq 31 36); do wrun $i 1 failure 2026-01-05T10:00:00Z; done; } | prs_are; for i in $(seq 31 36); do wjob $i 1 ${i}1 failure 2026-01-05T10:04:00Z; many 20 >"$FAKE/jobs_${i}1_logs"; done; wjob 2 1 21 success 2026-01-05T13:04:00Z
+wrun 3 1 success 2026-01-05T11:00:00Z >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | runs_are; wjob 3 1 22 success 2026-01-05T11:04:00Z
+try "a bad day on pull requests hands on 100 at most, after main's" 0 "left out: 20 more failures on pull requests" red; is "main's first" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq -c '[length, .[0].ref]')" '[101,"run 1 on main"]'
+main_red; for i in $(seq 100 199); do wrun $i 6 success 2026-01-05T09:00:00Z; for n in 1 2 3 4 5; do wrun $i $n success 2026-01-05T09:00:00Z >"$FAKE/runs_${i}_attempts_$n"; done; done | prs_are
+try "the asks have an end too, and main's is kept" 0 "too many to ask GitHub about" red; is "at 500" "$(grep -c "attempts/[0-9]$\|event=pull" "$FAKE/calls")" 500; is "with main's handed on" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
+opened() { grep -c "runs/[0-9]*/attempts/[0-9]*/jobs" "$FAKE/calls"; }
+pr_red; wrun 1 1 failure 2026-01-05T10:00:00Z | prs_are; try "a failure with no green run" 0 "0 failures on main" red; is "is never opened" "$(opened)" 0
+pr_red; { wrun 1 1 cancelled 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "nor a run that somebody stopped" 0 "0 failures on main" red; is "though main's are" "$(opened)" 0
+pr_red; hunt success success success 2026-01-05T12:00:00Z; try "nor one an earlier hunt told" 0 "0 failures on main" red; is "so a week of them costs nothing" "$(opened)" 0
+pr_red; wjob 2 1 21 success 2026-01-05T21:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z | jq -c '.updated_at="2026-01-05T21:00:00Z"' >"$ROOT/other"; { wrun 1 1 failure 2026-01-05T10:00:00Z; cat "$ROOT/other"; } | prs_are; rm "$FAKE/jobs_11_logs"
+try "a green run still going at this hunt is the next one's, without a word" 0 "0 failures on main" red; grep -q "left out:\|waiting:" <<<"$out"; is "and no log is read" "$?" 1
+main_red; : >"$FAKE/prs.fails"; try "main's list is kept when the pull requests can't be read" 0 "1 failure on main" red; grep -Fq "left out: the pull requests' failed runs. GitHub didn't answer" <<<"$out"; is "and that is said" "$?" 0
+is "and handed on" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
+main_red; RED_MINUTES=0 try "or can't be read in time" 0 "Reading them took too long" red; is "main's is handed on then too" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq length)" 1
+pr_red; try "a week and a day are asked for" 0 "1 failure on main" red; is "one day at a time" "$(grep -c 'event=pull_request' "$FAKE/calls")" 8
+pr_red; { for i in $(seq 100 199); do echo "{\"id\":$i}"; done | jq -c '{id,run_attempt:1,conclusion:"success",run_started_at:"2026-01-05T09:00:00Z",created_at:"2026-01-05T09:00:00Z",updated_at:"2026-01-05T09:00:00Z",workflow_id:5,sha:"z",head_repository:{full_name:"o/r"}}'; wrun 1 1 failure 2026-01-05T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are
+try "a day with more than a page of runs is read to its end" 0 "1 failure on main" red
+pr_red; { wrun 1 1 failure 2026-01-03T10:00:00Z; wrun 2 1 success 2026-01-05T11:00:00Z; } | prs_are; try "a failure finds a later day's green run" 0 "run 1 on a pull request, and passed later" red
+over() { # a failed run that outlasts the green run of its commit, and a hunt in between at <when>
+    pr_red; hunt success success success "$1"; wjob 1 1 11 failure 2026-01-05T12:30:00Z
+    { wrun 1 1 failure 2026-01-05T10:00:00Z | jq -c '.updated_at="2026-01-05T12:30:00Z"'; wrun 2 1 success 2026-01-05T10:05:00Z; } | prs_are; }
+over 2026-01-05T12:00:00Z; try "a failed run that ended after the hunt before is this one's" 0 "1 failure on main" red
+over 2026-01-05T12:40:00Z; jq -c '.workflow_runs[].updated_at="2026-01-05T13:00:00Z"' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "and one that ended before it isn't told twice" 0 "0 failures on main" red
+main_and_two() { # main's failure, one on a pull request, and a second one there whose answer is broken
+    main_red; { wrun 3 1 failure 2026-01-05T10:00:00Z; wrun 4 1 success 2026-01-05T11:00:00Z; wrun 5 1 failure 2026-01-05T12:00:00Z; wrun 6 1 success 2026-01-05T13:00:00Z; } | prs_are
+    for i in 3 5; do wjob $i 1 ${i}1 failure 2026-01-05T12:04:00Z; wjob $((i + 1)) 1 $((i + 1))1 success 2026-01-05T13:04:00Z; wlog ${i}1 failed 'e2e/gate/old.e2e.ts:3:1 › opens it'; done; }
+main_and_two; try "main's and two pull requests' together" 0 "3 failures on main" red
+main_and_two; echo 502 >"$FAKE/jobs_51_logs.fails"; try "an error halfway keeps main's alone" 0 "1 failure on main" red; is "and hands on only that" "$(sed -n 's/^red=//p' "$GITHUB_OUTPUT" | jq -c 'map(.ref)')" '["run 1 on main"]'
+main_and_two; echo '{"jobs":[' >"$FAKE/runs_5_attempts_1_jobs"; try "so does an answer that was cut off" 0 "1 failure on main" red
+main_red; RED_MINUTES=7m try "and a time that is no number" 0 "1 failure on main" red
+pr_red; jq -c '.total_count=1200' "$FAKE/prs" >"$ROOT/other"; cp "$ROOT/other" "$FAKE/prs"; try "a day with more runs than GitHub lists says so" 0 "left out: 200 of the pull request runs" red
 main_red; rm "$FAKE/runs"; try "GitHub not answering is never an ok" 2 "actions: read" red
 PATH=$OLDPATH; unset GITHUB_REPOSITORY GITHUB_RUN_ID GITHUB_OUTPUT FAKE
 

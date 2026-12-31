@@ -32,6 +32,8 @@ done
 check "it drafts from the template" has 'templates/atelier-host.md'
 check "it runs the checker" has 'guardrails/host-check.py docs/atelier-host.md'
 check "it writes only through --write on a branch" bash -c "grep -qF -- '--write' '$skill' && grep -qF 'Never commit to \`main\`' '$skill'"
+check "U128: it offers the checks" has 'disciplines/checks-offer.md'
+check "U128: the offer runs the installer and names the GitHub setting" bash -c "grep -qF templates/ci/install.py '$root/disciplines/checks-offer.md' && grep -qF 'Allow GitHub Actions to create and approve pull requests' '$root/disciplines/checks-offer.md' && grep -qF 'Allow GitHub Actions to create and approve pull requests' '$root/templates/ci/README.md'"
 check "each value shows its evidence" has 'evidence beside each line'
 check "it never asks what a file already says" has 'Never ask for something a file already says'
 check "it says what it can't do" has "What it can't do"

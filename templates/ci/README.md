@@ -308,6 +308,10 @@ up to twenty times inside 100 minutes, with no retries. It reads the same
   since the last hunt (U120). A browser test that failed there and passed on a
   later run goes on the same list, with the day it failed. If a real bug was
   fixed in between, take the line out of that pull request.
+- It reads pull requests' runs as well (U127), so it works in a project that runs
+  its browser tests only there. A failure on a pull request counts only when the
+  same commit had a later run that was green throughout. Pull requests from forks
+  are left out, and so is a test file that isn't on the default branch yet.
 - A test that fails on every run is broken, not shaky. The night goes red, and
   stops after five runs.
 - A rare failure takes more than one night. A test that fails one time in
@@ -321,7 +325,7 @@ up to twenty times inside 100 minutes, with no retries. It reads the same
   with few tests that are each very slow, because the split counts tests.
 
 GitHub lets a workflow open a pull request only when the owner allows it once,
-under Settings, Actions, General. Until then the night goes red with the branch
+under Settings, Actions, General: "Allow GitHub Actions to create and approve pull requests". Until then the night goes red with the branch
 that holds the lines. GitHub also starts no checks on a pull request that a
 workflow opened: fill in the description, then close and reopen it. In a public
 repo the minutes are free. In a private one, a slow suite can use thousands a month.

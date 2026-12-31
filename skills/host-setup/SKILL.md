@@ -44,6 +44,7 @@ Ask the user to approve the draft. On a yes:
 1. Make a branch in the host repo (a worktree if a build is running in the main checkout). Never commit to `main`.
 2. Run, from that tree's root: `python3 -I -B ~/.claude/atelier/guardrails/host-check.py docs/atelier-host.md --write`. It writes the `atelier:host` block into `AGENTS.md` (made if missing, the rest of the file kept, a second run replaces the block) and adds the protected paths to `.claude/lane-rules.json` (other rules kept, a `.bak` copy beside it).
 3. Commit the three files and open a pull request. Its description carries the repo's own paperwork when it has some, and the evidence list from the draft.
+4. Offer the checks: read `~/.claude/atelier/disciplines/checks-offer.md` (U128).
 
 Changing a fact later means changing `docs/atelier-host.md` and running `--write` again, never editing the block by hand.
 
@@ -54,6 +55,6 @@ Changing a fact later means changing `docs/atelier-host.md` and running `--write
 - The spec interview reads it for the breakpoints and the commands, so a SPEC's checks name commands that exist.
 - The render harness shoots at its three widths and holds the page to its spacing scale (`--host docs/atelier-host.md`): a gap off the scale, and a group that holds more space inside than between it and its neighbour, are warnings each build answers.
 - The lane guard enforces the protected paths from `.claude/lane-rules.json`.
-- The host CI kit (`~/.claude/atelier/templates/ci/install.py`) runs its Commands as the repo's checks, and names any `none` as skipped (U54). Once the checks have run on `main`, its `require.py` turns them into required checks, only after the owner says yes in words, since it changes the repo's settings.
+- The host CI kit (`~/.claude/atelier/templates/ci/install.py`) runs its Commands as the repo's checks (U54). Once they have run on `main`, `require.py` makes them required, only on the owner's yes in words.
 
 What it can't do: tell whether the scale in the file is the one the code really uses, or whether a command passes today. Run each command once before the first build and say which ones failed.

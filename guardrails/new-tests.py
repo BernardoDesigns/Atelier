@@ -5,7 +5,7 @@
     python3 -I -B new-tests.py list [<base>]    only name the files, one a line
     python3 -I -B new-tests.py browsers         what "playwright install" has to be given
     python3 -I -B new-tests.py night            the whole suite, again and again (U92)
-    python3 -I -B new-tests.py red              what failed on the main branch and passed on a later run (U120)
+    python3 -I -B new-tests.py red              what failed on main or a pull request, and passed on a later run (U120, U127)
     python3 -I -B new-tests.py note <run>       write what those two found on the Known failures list
 
 A browser test that passes once on its own PR and fails on a later run turns main red for everybody:
@@ -49,6 +49,13 @@ can't tell a shaky test from a real bug that a later push fixed, so the pull req
 leaves out: a failure with no green run yet (after a week it stops waiting), a test file or a log that is gone. What it can't see:
 a test that passed on a retry in a run that ended green, a suite that doesn't run on a push, and a reporter
 that doesn't end with Playwright's own "1 failed" and the names under it.
+It reads pull requests' runs too (U127), because the portfolio stopped running its browser tests on main on Dec 30
+2026 and the hunt had nothing left to read there. A pull request's failure is usually its own unfinished work, so
+one counts only when a later run of the same commit was green throughout, and any other is left out without a
+word. A pull request from a fork is never read: a stranger would be writing the list. Main comes first, and is kept
+when the pull requests can't all be read in time (RED_MINUTES, 7) or in 500 asks. More than 20 tests failing in one
+job there is an outage, and gets one line. What it can't see there: a test file that isn't on
+main yet, which is named once and not looked at again, a run that somebody stopped, and a commit that went green only because main moved.
 
 What it can't see on a PR: a test the PR didn't change, even when the PR's code or a shared helper made it
 shaky (the portfolio's second red main, Dec 25: a test from Dec 13 that no PR had touched for three
@@ -405,13 +412,27 @@ READS, WRITES = "read main's failed runs", "write them on the list"  # the jobs'
 SHOWN = re.compile(r"^    (?:\[[^\]]+\] › )?(\S.*?):\d+:\d+ › (.+?)[ ─]*$")
 
 
+STOP_AT = []  # while the pull requests are read: when that has to end, and how many more times it may ask GitHub
+# The job has 10 minutes, and the repo about 1,000 asks an hour, which opening the hunt's own pull request needs too.
+ASKS, AT_ONCE, AT_MOST = 500, 20, 100  # and past 20 tests in one job it is an outage, not 20 shaky tests
+
+
 def gh(path, raw=False):
+    if STOP_AT and time.time() >= STOP_AT[0]:
+        raise Stop("Reading them took too long.", "fewer runs, or a higher RED_MINUTES with a higher timeout-minutes.")
+    if STOP_AT:
+        STOP_AT[1] -= 1
+        if STOP_AT[1] < 0:
+            raise Stop("There are too many to ask GitHub about in one night.", "fewer runs.")
     try:
         for flag in ([], ["--allow-escape-sequences"]):
-            p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace")
+            p = subprocess.run(["gh", "api", *flag, path], capture_output=True, encoding="utf-8", errors="replace",
+                               timeout=max(1, STOP_AT[0] - time.time()) if STOP_AT else 120)
             # A newer gh prints a log with colours in it only when asked, and an older one doesn't know the flag.
             if not p.returncode or "--allow-escape-sequences" not in p.stderr:
                 break
+    except subprocess.TimeoutExpired:
+        raise Stop("GitHub took too long to answer %s." % path.split("?")[0], "another try, or the next night.")
     except OSError:
         raise Stop("gh isn't here, and it reads the runs.", "the same command where gh is installed and signed in.")
     if p.returncode:
@@ -437,12 +458,30 @@ def told(log):
     return list(dict.fromkeys(out))
 
 
+def pull_requests(base, repo, day, until, lines):
+    """Every try of every run a pull request of this repo started from that day on."""
+    stamp, runs = "%Y-%m-%dT%H:%M:%SZ", {}
+    while day < until:
+        # A day at a time, because GitHub gives a search 1,000 runs at most and a busy week has more.
+        end, page = min(day + timedelta(days=1), until), 1
+        while page:
+            got = gh(base + "runs?event=pull_request&created=%s..%s&per_page=100&page=%d" % (day.strftime(stamp), end.strftime(stamp), page))
+            if page == 1 and got["total_count"] > 1000:
+                lines.append("left out: %d of the pull request runs of the day from %s, more than GitHub lists"
+                             % (got["total_count"] - 1000, day.strftime("%Y-%m-%d %H:%M UTC")))
+            runs.update((r["id"], r) for r in got["workflow_runs"] if (r["head_repository"] or {}).get("full_name") == repo)
+            page = page + 1 if len(got["workflow_runs"]) == 100 and page < 10 else 0
+        day = end
+    return [t for r in runs.values()
+            for t in [gh(base + "runs/%d/attempts/%d" % (r["id"], n)) for n in range(1, r["run_attempt"])] + [r]]
+
+
 def red():
-    """Every browser test that failed on the main branch and was green on a later run, since the last hunt."""
+    """Every browser test that failed on the main branch or a pull request and was green on a later run, since the last hunt."""
     repo, run = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_RUN_ID")
     if not repo or not run:
         raise Stop("it doesn't know which repo and run this is.", "GITHUB_REPOSITORY and GITHUB_RUN_ID, as GitHub sets them.")
-    base = "repos/%s/actions/" % repo
+    base, began = "repos/%s/actions/" % repo, time.time()
     at = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
     me = gh(base + "runs/" + run)
     # A hunt covers up to the moment it was made. That doesn't move on a rerun, as its start does.
@@ -471,8 +510,12 @@ def red():
         for r in got:
             tries += [gh(base + "runs/%d/attempts/%d" % (r["id"], n)) for n in range(1, r["run_attempt"])] + [r]
         page = page + 1 if len(got) == 100 else 0
-    tries.sort(key=lambda r: r["run_started_at"])
-    known = {}
+    known, found, lines = {}, [], []
+
+    def follows(r, later):
+        """Whether a green later run says the failure in r was chance: on a pull request, only one of the same commit."""
+        return (later["workflow_id"] == r["workflow_id"] and later["conclusion"] == "success" and later["event"] == r["event"]
+                and (r["event"] == "push" or later["head_sha"] == r["head_sha"]))
 
     def jobs(r):
         key = (r["id"], r["run_attempt"])
@@ -483,43 +526,72 @@ def red():
     def ended(r):
         return max((j["completed_at"] for j in jobs(r) if j["completed_at"]), default=r["run_started_at"])
 
-    here, found, lines = (git("ls-files", "-z") or "").split("\0"), [], []
-    for i, r in enumerate(tries):
-        # One that the next push stopped can hold a job that had failed already.
-        if r["conclusion"] not in ("failure", "cancelled", "timed_out") or at(r["run_started_at"]) >= until:
-            continue
-        for job in jobs(r):
-            if job["conclusion"] != "failure":
+    here = (git("ls-files", "-z") or "").split("\0")
+
+    def tell(tries, on_main):
+        tries.sort(key=lambda r: r["run_started_at"])
+        for i, r in enumerate(tries):
+            # One that the next push stopped can hold a job that had failed already. A pull request's stopped runs
+            # are nearly all a description edited twice, too many to open each one.
+            if r["conclusion"] not in ("failure", "timed_out", "cancelled" if on_main else "") or at(r["run_started_at"]) >= until:
                 continue
-            # The whole run is green, so a test that moved to another shard passed too, and this job wasn't skipped.
-            # What counts is when both runs were over, because until then a hunt couldn't tell.
-            green = None
-            for later in tries[i + 1:]:
-                if green and (at(green) <= since or later["run_started_at"] >= green):
-                    break  # none after this can have ended sooner
-                if (later["workflow_id"] == r["workflow_id"] and later["conclusion"] == "success"
-                        and any(g["name"] == job["name"] and g["conclusion"] == "success" for g in jobs(later))):
-                    green = min(filter(None, (green, max(ended(r), ended(later)))))
-            if green and at(green) <= since:
-                continue  # an earlier hunt told it
-            where = "run %d on %s" % (r["id"], me["head_branch"])
-            log = gh(base + "jobs/%d/logs" % job["id"], raw=True)
-            if log is None:
-                lines.append("left out: the log of %s, %s can't be read" % (job["name"], where))
-            for f, title in told(log or ""):
-                # Playwright names a file from the folder it ran in, or from its config's.
-                full = [f] if f in here else [x for x in here if x.endswith("/" + f)]
-                if len(full) != 1:
-                    lines.append("left out: %s \"%s\" failed in %s, and %s" % (
-                        f, title, where, "%d files here have that name" % len(full) if full else "that file isn't here now"))
-                elif not green or at(green) > until:
-                    lines.append("waiting: %s \"%s\" failed in %s, and no later run is green yet" % (full[0], title, where))
-                else:
-                    found.append({"file": full[0], "title": title, "when": r["run_started_at"][:10], "ref": where})
+            if not on_main:
+                greens = [t for t in tries[i + 1:] if follows(r, t)]
+                if not greens or all(at(t["updated_at"]) <= since for t in greens + [r]):
+                    continue  # there is none, or an earlier hunt told it
+            for job in jobs(r):
+                if job["conclusion"] != "failure":
+                    continue
+                # The whole run is green, so a test that moved to another shard passed too, and this job wasn't skipped.
+                # What counts is when both runs were over, because until then a hunt couldn't tell.
+                green = None
+                for later in tries[i + 1:]:
+                    if green and (at(green) <= since or later["run_started_at"] >= green):
+                        break  # none after this can have ended sooner
+                    if follows(r, later) and any(g["name"] == job["name"] and g["conclusion"] == "success" for g in jobs(later)):
+                        green = min(filter(None, (green, max(ended(r), ended(later)))))
+                if green and at(green) <= since:
+                    continue  # an earlier hunt told it
+                if not on_main and (not green or at(green) > until):
+                    continue  # its own work so far
+                where = "run %d on %s" % (r["id"], me["head_branch"] if on_main else "a pull request")
+                log = gh(base + "jobs/%d/logs" % job["id"], raw=True)
+                if log is None:
+                    lines.append("left out: the log of %s, %s can't be read" % (job["name"], where))
+                names = told(log or "")
+                if not on_main and len(names) > AT_ONCE:
+                    lines.append("left out: %d tests failed at once in %s, so something they share was down" % (len(names), where))
+                    continue
+                for f, title in names:
+                    # Playwright names a file from the folder it ran in, or from its config's.
+                    full = [f] if f in here else [x for x in here if x.endswith("/" + f)]
+                    if len(full) != 1:
+                        lines.append("left out: %s \"%s\" failed in %s, and %s" % (
+                            f, title, where, "%d files here have that name" % len(full) if full else "that file isn't here now"))
+                    elif not green or at(green) > until:
+                        lines.append("waiting: %s \"%s\" failed in %s, and no later run is green yet" % (full[0], title, where))
+                    else:
+                        found.append({"file": full[0], "title": title, "when": r["run_started_at"][:10], "ref": where})
+
+    tell(tries, True)
+    main_too = len(found)
+    try:
+        STOP_AT.extend((began + 60 * cap("RED_MINUTES", 7), ASKS))
+        tell(pull_requests(base, repo, max(since - timedelta(days=7), until - timedelta(days=14)), until, lines), False)
+        if len(found) > main_too + AT_MOST:  # the list is handed on as one setting, and a machine takes 128 KB in one
+            lines.append("left out: %d more failures on pull requests" % (len(found) - main_too - AT_MOST))
+            del found[main_too + AT_MOST:]
+    except Exception as e:  # whatever it is, an answer GitHub cut off too
+        # Main's list is worth more than all of this, so it is kept. The runs are told as not read, never as fine.
+        del found[main_too:]
+        lines.append("left out: the pull requests' failed runs. %s" % (e.args[0] if isinstance(e, Stop) else repr(e)))
+        print("::warning::new-tests: the pull requests' failed runs weren't read, and the next hunt won't go back for them")
+    finally:
+        STOP_AT.clear()
     lines = ["%(file)s \"%(title)s\" failed on %(when)s, %(ref)s, and passed later" % e for e in found] + lines
-    summary(["new-tests: %d failure%s on %s of a test that passed on a later run, since %s"
+    summary(["new-tests: %d failure%s on %s or a pull request, of a test that passed on a later run, since %s"
              % (len(found), "" if len(found) == 1 else "s", me["head_branch"], since.strftime("%Y-%m-%d %H:%M UTC"))] + lines,
-            "The failed runs on " + me["head_branch"])
+            "The failed runs on %s and on pull requests" % me["head_branch"])
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a", encoding="utf-8") as f:
