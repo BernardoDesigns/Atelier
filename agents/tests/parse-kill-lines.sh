@@ -214,6 +214,7 @@ nvalid=0; talk=""; first_talk=""
 LEAD='(my[[:space:]]+)?(choice|pick)[[:space:]]+is|i[[:space:]]+(pick|like|prefer|choose)|going[[:space:]]+with|((i.?d|i[[:space:]]+would|let.?s)[[:space:]]+)?go[[:space:]]+with'
 OPT='opt(ion)?[[:space:]-]?([0-9]+)'
 PICK="(^|[^a-z])($LEAD)[[:space:]]+$OPT([^0-9].*)?$"
+THE_REST='(^|[^a-z])(and[[:space:]]+)?(kill|drop|cut|lose)[[:space:]]+(all[[:space:]]+)?(of[[:space:]]+)?(the[[:space:]]+)?(rest|others?|other[[:space:]]+(ones|options))[[:space:].!]*$'
 ENDASH=$'\xe2\x80\x93'; EMDASH=$'\xe2\x80\x94'
 # reason_after <text after the option>: the reason, with its lead word or mark taken off, or nothing.
 reason_after() {
@@ -221,7 +222,7 @@ reason_after() {
   r=$(trim "$1")
   shopt -s nocasematch
   if [[ $r =~ ^(because|since|as|with|but)[[:space:]]+(.*)$ ]]; then r=${BASH_REMATCH[2]}
-  elif [[ $r =~ ^[-:,][[:space:]]*(.*)$ ]]; then r=${BASH_REMATCH[1]}
+  elif [[ $r =~ ^([-:,]|[.][[:space:]])[[:space:]]*(.*)$ ]]; then r=${BASH_REMATCH[2]}
   elif [[ $r =~ ^($ENDASH|$EMDASH)[[:space:]]*(.*)$ ]]; then r=${BASH_REMATCH[2]}
   else r=""; fi
   shopt -u nocasematch
@@ -231,7 +232,7 @@ reason_after() {
 # was given, or 1 with what is wrong in $wrong.
 MAYBE='(^|[^a-z])(maybe|might|perhaps|probably)([^a-z]|$)'
 # "we should go with opt 2" is a pick, "should we go with opt 2" is a question.
-UNSURE='(^|[^a-z])(if|unless|when|whether|maybe|might|perhaps|(should|could|can|shall|do|would)[[:space:]]+(i|we|you))([^a-z]|$)'
+UNSURE='(^|[^a-z])(if|unless|when|whether|maybe|might|perhaps|(should|could|can|shall|do|would|are|am|did)[[:space:]]+(i|we|you))([^a-z]|$)'
 TURNED_DOWN='(^|[^a-z])(not|never|no|cannot|(do|does|did|wo|ca|is|are|was|would|should|could)n.{0,3}t)([^a-z]|$)'
 # own_clause <text before the pick>: only the pick's own clause, so "not today, my pick is opt-2" is a pick.
 own_clause() { printf '%s' "$1" | sed -E 's/.*([.,;:!?]|[[:space:]]-([[:space:]]|$)|'"$ENDASH|$EMDASH"')//'; }
@@ -246,20 +247,28 @@ turned_down() {
 }
 # doubtful <text after the option>: 0, with what is wrong in $wrong, when it takes the pick back or puts a condition
 # on it, also after a comma, a dash or "but". "because", "since" and "as" open a reason, so what follows them may hold any of it.
-CONDITION='(^|[^a-z])(if|unless|when)([^a-z]|$)'; CURLY=$'\xe2\x80\x99'
-LET_OFF='^[[:space:]]*([-:,]|'"$ENDASH|$EMDASH"'|but|and)*[[:space:]]*(but[[:space:]]+|and[[:space:]]+)?'
+CONDITION='(^|[^a-z])(if|unless|when|unsure|undecided|not[[:space:]]+(sure|certain|convinced))([^a-z]|$)'; CURLY=$'\xe2\x80\x99'
+LET_OFF='^[[:space:]]*([-:,.]|'"$ENDASH|$EMDASH"'|but|and)*[[:space:]]*(but[[:space:]]+|and[[:space:]]+)?'
 IF_FIRST="$LET_OFF"'(only[[:space:]]+)?(if|unless|when|provided|providing|assuming|as[[:space:]]+long[[:space:]]+as|depending)([^a-z]|$)'
 IF_LATER='(^|[^a-z])(only[[:space:]]+if|unless|as[[:space:]]+long[[:space:]]+as|provided[[:space:]]+that|unsure|undecided|not[[:space:]]+(sure|certain|convinced|enough|quite|yet)|sleep[[:space:]]+on|think[[:space:]]+(about|it[[:space:]]+over))([^a-z]|$)'
 NOPE='(^|[^a-z])(no|not|never|nope|neither|nothing)([^a-z]|$)'
 # "as opt-1 is too busy" opens a reason, "as much as opt-1" compares.
 REASON_FIRST='^[[:space:]]*(because|since|as)[[:space:]]'; AS_MUCH='^[[:space:]]*as[[:space:]]+(much|well|good|long|far|a)[[:space:]]'
+# names_number <text>: 0 when a number standing on its own is one of the options ("but 3 is better").
+names_number() {
+  local n
+  for n in $(printf '%s\n' "$1" | tr -c '0-9A-Za-z\n' ' ' | tr -s ' ' '\n' | grep -E '^[0-9]+$'); do
+    if [ "$(idx "opt-$n")" -ge 0 ]; then return 0; fi
+  done
+  return 1
+}
 doubtful() {
   local r=$1 rc=1
   shopt -s nocasematch
   if [[ $r =~ $PICK ]]; then wrong="is followed by another pick"; rc=0
   elif [[ $r =~ $IF_FIRST ]]; then wrong="has an if on it, so it isn't a pick yet"; rc=0
   elif [[ ! $r =~ $REASON_FIRST || $r =~ $AS_MUCH ]]; then
-    if [ -n "$(opt_ids "$r")" ]; then wrong="names another option after it"; rc=0
+    if [ -n "$(opt_ids "$r")" ] || names_number "$r"; then wrong="names another option after it"; rc=0
     elif [[ $r =~ $IF_LATER ]]; then wrong="has an if or a doubt on it, so it isn't a pick yet"; rc=0
     # A question on its own takes the pick back ("right?"). One that asks for a change doesn't ("but can you widen it?").
     elif [ "$(printf '%s\n' "$r" | wc -w)" -lt 4 ] && { [[ $r == *'?'* ]] || [[ $r =~ $MAYBE || $r =~ $NOPE ]]; }; then
@@ -286,7 +295,7 @@ pick_why_of() {
   before=$(own_clause "$2")
   # An "if" counts from anywhere before the pick: "if the bar fits, I pick opt 2".
   shopt -s nocasematch
-  if [[ $2 =~ $CONDITION ]]; then wrong="has an if before it, so it isn't a pick yet"; fi
+  if [[ $2 =~ $CONDITION ]]; then wrong="has an if or a doubt before it, so it isn't a pick yet"; fi
   shopt -u nocasematch
   [ -z "$wrong" ] || return 1
   case "$rest" in "'"[sS]*|"$CURLY"[sS]*) wrong="names one part of the option"; return 1 ;; esac
@@ -350,6 +359,19 @@ while IFS= read -r tok; do
   open_reason=0
   last_pick=0
   verb=""; id=""; why=""
+  # "keep opt 4, kill the rest" is the pick and what a pick does, not a reason.
+  shopt -s nocasematch
+  if [[ $tok =~ $THE_REST ]]; then
+    short=$(trim "${tok%"${BASH_REMATCH[0]}"}")
+    short=$(trim "${short%[,;]}")
+    if [ -n "$short" ]; then tok=$short
+    elif [ "$prev_pick" -eq 1 ] || [ "$prev_keep" -eq 1 ]; then
+      shopt -u nocasematch
+      ntok=$((ntok - 1)); last_pick=$prev_pick; last_keep=$prev_keep; open_reason=$prev_open
+      continue
+    fi
+  fi
+  shopt -u nocasematch
   shopt -s nocasematch
   if [[ ! $tok =~ ^(keep|kill)[[:space:]] ]] && [[ $tok =~ $PICK ]]; then
     n=${#BASH_REMATCH[@]}
@@ -365,7 +387,7 @@ while IFS= read -r tok; do
       note "the pick of $id $wrong: my choice is opt-<n> because <reason>"; continue
     fi
     verb=pick
-  elif [ -n "$one_kept" ] && [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)([^0-9.].*)$ ]]; then
+  elif [ -n "$one_kept" ] && [[ $tok =~ ^keep[[:space:]]+(opt-[0-9]+)([^0-9.].*|[.][[:space:]].*)$ ]]; then
     id=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
     shopt -u nocasematch
     if ! pick_why_of "$rest" ""; then
@@ -433,7 +455,9 @@ while IFS= read -r tok; do
   touch_named "$id"
   shopt -s nocasematch
   if [[ $above =~ $CONDITION ]]; then
-    if [ "$verb" = pick ]; then note "the pick of $id has an if before it, so it isn't a pick yet"
+    if [ "$verb" = pick ]; then
+      shopt -u nocasematch; above=""
+      note "the pick of $id has an if or a doubt before it, so it isn't a pick yet"; continue
     elif [ "$verb" = keep ]; then keep_head=$above; fi
   fi
   shopt -u nocasematch
@@ -501,7 +525,7 @@ if [ -n "$one_kept" ] && [ -z "$pick_id$kill_all$problem" ]; then
   for i in "${!ids[@]}"; do [ "${count[$i]}" -gt 0 ] && nlines=$((nlines + 1)); done
   # With a line for every option there is nothing to fill in, and the talk is only talk.
   if [ "$nkeep" -eq 1 ] && [ "$nlines" -lt "${#ids[@]}" ]; then
-    if [ -n "$keep_head" ]; then note "keep $keep_id has an if before it, so it isn't a pick yet"
+    if [ -n "$keep_head" ]; then note "keep $keep_id has an if or a doubt before it, so it isn't a pick yet"
     elif [ -n "$keep_tail" ]; then
       if [ "$loose" -eq 1 ] && ! doubtful ", $keep_tail" && [ "${keep_tail#*|}" = "$keep_tail" ]; then
         pick_id=$keep_id; npick=1; pick_why=$keep_tail

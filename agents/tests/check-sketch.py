@@ -209,13 +209,13 @@ report("sketch-check: two options kept is not a pick", code == 1 and any("keeps 
 code, lines = run(HOVER, reply="kill all: none of these feel right\n")
 report("sketch-check: kill all is not a pick", code == 1 and any("keeps 0" in l for l in lines), str(lines))
 # U126: the owner's own replies. "keep opt 4" took a second ask, and so did the pick by name.
-for reply in ("keep opt 2", "keep option 2.", "I pick opt-2"):
+for reply in ("keep opt 2", "keep option 2.", "I pick opt-2", "keep opt 2, kill the rest", "keep opt 2 and kill the others", "Keep opt 2. It's the cleanest"):
     code, lines = run(HOVER, reply=reply + "\n")
-    report("sketch-check: '" + reply + "' alone is the pick, recorded with no reason", code == 0 and lines == ["sketch: ok"], str(lines))
+    report("sketch-check: '" + reply + "' is the pick", code == 0 and lines == ["sketch: ok"], str(lines))
 code, lines = run(HOVER, reply="keep opt 2 print, but make it as wide as my name\n")
 report("sketch-check: a keep with the option's name and a reason is the pick", code == 0 and lines == ["sketch: ok"], str(lines))
 for reply in ("keep opt-2?", "keep opt-2 if it fits", "keep opt-2, if it fits", "keep opt-2 and opt-1", "keep opt-2, opt-1",
-              "keep opt-2\nif it fits on a phone", "If it works on mobile, keep opt 2", "keep opt 2, actually no",
+              "keep opt-2\nif it fits on a phone", "If it works on mobile, keep opt 2", "Not sure, keep opt 2", "keep opt 2, actually no",
               "keep opt-2 because it scans faster\nkeep opt-1"):
     code, lines = run(HOVER, reply=reply + "\n")
     report("sketch round: '" + reply + "' is no pick yet".replace("\n", " / "), code == 1 and lines[0].startswith("parser: "), str(lines))
