@@ -214,7 +214,7 @@ nvalid=0; talk=""; first_talk=""
 LEAD='(my[[:space:]]+)?(choice|pick)[[:space:]]+is|i[[:space:]]+(pick|like|prefer|choose)|going[[:space:]]+with|((i.?d|i[[:space:]]+would|let.?s)[[:space:]]+)?go[[:space:]]+with'
 OPT='opt(ion)?[[:space:]-]?([0-9]+)'
 PICK="(^|[^a-z])($LEAD)[[:space:]]+$OPT([^0-9].*)?$"
-THE_REST='(^|[^a-z])(and[[:space:]]+)?(kill|drop|cut|lose)[[:space:]]+(all[[:space:]]+)?(of[[:space:]]+)?(the[[:space:]]+)?(rest|others?|other[[:space:]]+(ones|options))[[:space:].!]*$'
+THE_REST='(and[[:space:]]+)?(kill|drop)[[:space:]]+(all[[:space:]]+)?(of[[:space:]]+)?(the[[:space:]]+)?(rest|others?|other[[:space:]]+(ones|options))[[:space:].!]*$'
 ENDASH=$'\xe2\x80\x93'; EMDASH=$'\xe2\x80\x94'
 # reason_after <text after the option>: the reason, with its lead word or mark taken off, or nothing.
 reason_after() {
@@ -253,12 +253,13 @@ IF_FIRST="$LET_OFF"'(only[[:space:]]+)?(if|unless|when|provided|providing|assumi
 IF_LATER='(^|[^a-z])(only[[:space:]]+if|unless|as[[:space:]]+long[[:space:]]+as|provided[[:space:]]+that|unsure|undecided|not[[:space:]]+(sure|certain|convinced|enough|quite|yet)|sleep[[:space:]]+on|think[[:space:]]+(about|it[[:space:]]+over))([^a-z]|$)'
 NOPE='(^|[^a-z])(no|not|never|nope|neither|nothing)([^a-z]|$)'
 # "as opt-1 is too busy" opens a reason, "as much as opt-1" compares.
+SPARE='(^|[^a-z])(don|do[[:space:]]+no).{0,3}t[[:space:]]+(kill|drop)([^a-z]|$)'
 REASON_FIRST='^[[:space:]]*(because|since|as)[[:space:]]'; AS_MUCH='^[[:space:]]*as[[:space:]]+(much|well|good|long|far|a)[[:space:]]'
-# names_number <text>: 0 when a number standing on its own is one of the options ("but 3 is better").
+# names_number <text>: 0 when a number standing on its own is another option ("but 3 is better").
 names_number() {
   local n
   for n in $(printf '%s\n' "$1" | tr -c '0-9A-Za-z\n' ' ' | tr -s ' ' '\n' | grep -E '^[0-9]+$'); do
-    if [ "$(idx "opt-$n")" -ge 0 ]; then return 0; fi
+    if [ "opt-$n" != "$id" ] && [ "$(idx "opt-$n")" -ge 0 ]; then return 0; fi
   done
   return 1
 }
@@ -266,6 +267,7 @@ doubtful() {
   local r=$1 rc=1
   shopt -s nocasematch
   if [[ $r =~ $PICK ]]; then wrong="is followed by another pick"; rc=0
+  elif [[ $r =~ $SPARE ]]; then wrong="keeps more than one option: give each its own line"; rc=0
   elif [[ $r =~ $IF_FIRST ]]; then wrong="has an if on it, so it isn't a pick yet"; rc=0
   elif [[ ! $r =~ $REASON_FIRST || $r =~ $AS_MUCH ]]; then
     if [ -n "$(opt_ids "$r")" ] || names_number "$r"; then wrong="names another option after it"; rc=0
@@ -361,11 +363,10 @@ while IFS= read -r tok; do
   verb=""; id=""; why=""
   # "keep opt 4, kill the rest" is the pick and what a pick does, not a reason.
   shopt -s nocasematch
-  if [[ $tok =~ $THE_REST ]]; then
-    short=$(trim "${tok%"${BASH_REMATCH[0]}"}")
-    short=$(trim "${short%[,;]}")
-    if [ -n "$short" ]; then tok=$short
-    elif [ "$prev_pick" -eq 1 ] || [ "$prev_keep" -eq 1 ]; then
+  # Only straight after the option or on a line of its own, so no reason is ever cut short.
+  if [[ $tok =~ ^(.*opt(ion)?[[:space:]-]?[0-9]+)([[:space:]]*[-,;.]+|[[:space:]])[[:space:]]*$THE_REST ]]; then tok=${BASH_REMATCH[1]}
+  elif [[ $tok =~ ^$THE_REST ]]; then
+    if [ "$prev_pick" -eq 1 ] || [ "$prev_keep" -eq 1 ]; then
       shopt -u nocasematch
       ntok=$((ntok - 1)); last_pick=$prev_pick; last_keep=$prev_keep; open_reason=$prev_open
       continue

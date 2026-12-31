@@ -1918,12 +1918,20 @@ check "kill lines: an if, a doubt, a question or another option after a comma, a
     "I like opt 2's header, but the rest is wrong" "I like opt 2’s header but nothing else" "I like opt 2 second best because the list is clear" \
     "If the bar fits on a phone, I pick opt 2" $'if the bar fits\nI pick opt 2' "I like opt 2 but not enough" "I like opt 2, but no" "I like opt 2 but slower" \
     "I like opt 2, but let me sleep on it" "I like opt 2, but I'm not convinced" "should I pick opt 2 because it's simpler?" "I like opt 2 as much as opt 3" \
-    "Not sure, but I like opt 2" "I like opt 2 but 3 is better" "Are we going with opt 2 because it's simpler?"
+    "Not sure, but I like opt 2" "I like opt 2 but 3 is better" "Are we going with opt 2 because it's simpler?" "I pick opt 2, but don't kill the rest" \
+    "I pick opt 2 because it scans faster, but don't kill the rest"
 check "kill lines: a clear pick stays one beside a no, an if or a question about something else" \
   kill_keeps_two "No to the interview - my choice is opt-2 because the panes scan faster" "not today, my pick is opt-2" \
     "we should go with opt 2" "I like opt 2, but can you make the bar wider?" "I like opt 2 because if the list grows it still fits" \
     "my choice is opt-2 as opt-1 is too busy" "I like opt 2 best because the list is clear" \
     "I pick opt 2. It's the cleanest of them" "I pick opt 2 and kill the rest" $'I pick opt 2\nkill the others'
+kill_reason_whole() { # reply reason: the reason is recorded to its last word
+  KILL_DATE=2026-12-01 bash "$PK" "$1" opt-1 opt-2 2>/dev/null | grep -Fxq -- "- opt-1 | killed | $2 | 2026-12-01"
+}
+check "kill lines: a pick's reason that ends in 'drop the rest' is whole" \
+  kill_reason_whole "my choice is opt-2 because with tabs you drop the rest" "with tabs you drop the rest"
+check "kill lines: a kill's reason that ends in 'drop the others' is whole" \
+  kill_reason_whole $'kill opt-1: the tabs make you drop the others\nkeep opt-2' "the tabs make you drop the others"
 check "kill lines: --partial never records a pick that was refused for an if above it" \
   bash -c '[ "$(KILL_DATE=2026-12-01 bash "$0" --partial "$1" opt-1 opt-2 2>/dev/null | grep -c "kept\|killed")" -eq 0 ]' "$PK" $'if the bar fits\nI pick opt 2'
 check "kill lines: --loose offers a pick that starts with a capital" \
