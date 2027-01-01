@@ -1856,6 +1856,40 @@ kill_out_needs_spec() {
 }
 check "kill lines: --out writes SPEC, Run and the option lines, the same bytes as stdout" kill_out_writes "$FIX/kill-good-2.txt" "$FIX/kill-good-2.expected"
 check "kill lines: --out with --partial writes the partial lines" kill_out_partial_writes "$FIX/kill-partial-wrapped.txt" "$FIX/kill-partial-wrapped.expected"
+# U129: the label of a tapped card, or an option's name on its own. The first is the owner's own tap (portfolio PR 384).
+NAMES=(--name "opt-1=Ask before he leaves" --name "opt-2=opt-2: The publish follows you" --name "opt-3=Dots" --name "opt-4=dots")
+kill_named() { # reply, the kept option, or refused, with text the message must contain
+  local out
+  # shellcheck disable=SC2086
+  if [ "$2" = refused ]; then
+    out=$(KILL_DATE=2026-12-01 bash "$PK" "${NAMES[@]}" "$1" $KILL_IDS 2>&1 >/dev/null) && return 1
+    [ -z "${3-}" ] || printf '%s\n' "$out" | grep -Fq -- "$3"
+  else
+    out=$(KILL_DATE=2026-12-01 bash "$PK" "${NAMES[@]}" "$1" $KILL_IDS) || return 1
+    [ "$(printf '%s\n' "$out" | grep -c '| kept$')" -eq 1 ] && printf '%s\n' "$out" | grep -Fxq -- "- $2 | kept"
+  fi
+}
+for r in "The publish follows you" "opt-2: The publish follows you" "Opt 2 the publish  follows you." "“The publish follows you”"; do
+  check "kill lines: the name '$r' picks opt-2" kill_named "$r" opt-2
+done
+check "kill lines: a number tells two options with one name apart" kill_named "opt-4: Dots" opt-4
+check "kill lines: a name two options share picks neither" kill_named "dots" refused "two options have that name"
+check "kill lines: a name with another option's number picks neither" kill_named "opt-1: The publish follows you" refused "stands before the name of opt-2"
+for r in "The publish follows you?" "not The publish follows you" "The publish follows you, but slower" "The publish follows you
+if it fits" "let's just use the lock icon for the lock whole site then everything is approved"; do
+  check "kill lines: '${r%%$'\n'*}' with more or other words is no pick by name" kill_named "$r" refused
+done
+check "kill lines: a reply in the old shape still reads with names given" kill_named "my choice is opt-1 because it asks first" opt-1
+kill_name_usage() { bash "$PK" --name "$1" "keep opt-1" opt-1 opt-2 >/dev/null 2>&1; [ "$?" -eq 2 ]; }
+for r in "opt-9=Dots" "Dots" "opt-1=" "opt-1=opt-2: Dots" "opt-1=Dots | more"; do
+  check "kill lines: --name '$r' is refused" kill_name_usage "$r"
+done
+check "kill lines: a tap leaves the option's name in the file, and a pick in words doesn't" bash -c '
+  d=$(mktemp -d); trap "rm -rf $d" EXIT
+  KILL_DATE=2026-12-01 bash "$1" --out "$d/a" --sketch bar --name "opt-2=The publish follows you" "The publish follows you" opt-1 opt-2 >/dev/null &&
+  [ "$(sed -n 3p "$d/a")" = "By name: opt-2, The publish follows you" ] &&
+  KILL_DATE=2026-12-01 bash "$1" --out "$d/b" --sketch bar --name "opt-2=The publish follows you" "keep opt-2" opt-1 opt-2 >/dev/null &&
+  ! grep -q "By name" "$d/b"' _ "$PK"
 check "kill lines: --out writes nothing when the reply is refused" kill_out_refused_writes_nothing "$FIX/kill-bad-no-reason.txt"
 check "kill lines: --out never overwrites an existing file" kill_out_never_overwrites "$FIX/kill-good-2.txt"
 check "kill lines: --out without --spec is refused" kill_out_needs_spec "$FIX/kill-good-2.txt"

@@ -42,7 +42,7 @@ def degrades(text):
 FORBIDDEN = ("~/.claude/", ".atelier/", "quality.md", "$ARGUMENTS")
 BUNDLED = ("interview.md", "critique-framing.md")
 DISCIPLINES = ("interview.md", "spec-writing.md", "critique-framing.md", "sketch-round.md", "lanes.md", "tracks.md", "gap-test.md",
-               "spec-criteria.md", "spec-gestures.md", "spec-edit-mode.md", "spec-ai.md", "spec-ai-cost.md", "spec-data.md", "spec-motion.md", "spec-promises.md", "critic-motion.md", "critic-walk.md")
+               "spec-criteria.md", "spec-gestures.md", "spec-edit-mode.md", "spec-leaving.md", "spec-ai.md", "spec-ai-cost.md", "spec-data.md", "spec-motion.md", "spec-promises.md", "critic-motion.md", "critic-walk.md")
 SEVERITIES = ("blocker", "major", "minor")
 TILDE_PATH = re.compile(r"~/\.claude/([A-Za-z0-9_./-]*)")
 

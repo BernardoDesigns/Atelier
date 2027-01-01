@@ -41,6 +41,12 @@
 #                               with opt-2"), asks about or puts an "if" on is refused.
 #   keep opt-<n>                in a sketch round (--sketch), where one option is kept, a keep on its own is
 #                               the pick, and a reason may follow it.
+#   <an option's name>          only with --name "opt-<n>=<its name>", once for each option that has one: a reply
+#                               that is that name and nothing else is the pick of that option, as when a card is
+#                               tapped (U129). Case, spaces, quotes around it and a full stop don't count, and its
+#                               number may stand before it ("opt-2: The publish follows you"). A name two options
+#                               share, a number that isn't its own, or one more word is no pick by name. With
+#                               --out the file says it under its two header lines: `By name: opt-<n>, <the name>`.
 #   --loose                     also reads a line that names one option and says something after it as
 #                               the pick of that option, with what follows as the reason. Only on the
 #                               owner's yes: a strict refusal prints "Would record:" with the exact lines
@@ -81,6 +87,7 @@ file=""
 out=""
 spec=""
 sketch=""
+names=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --partial) partial=1; shift ;;
@@ -94,6 +101,9 @@ while [ "$#" -gt 0 ]; do
     --sketch)
       if [ "$#" -lt 2 ]; then usage "--sketch needs a surface name" "--sketch followed by the surface, such as edit-bar."; fi
       sketch=$2; shift 2 ;;
+    --name)
+      if [ "$#" -lt 2 ]; then usage "--name needs an option and its name" "--name \"opt-<n>=<its name>\", once for each option."; fi
+      names+=("$2"); shift 2 ;;
     --file)
       if [ "$#" -lt 2 ]; then usage "--file needs a path" "--file followed by the file that holds the owner's reply."; fi
       file=$2; shift 2 ;;
@@ -127,6 +137,43 @@ elif [ -n "$spec$sketch" ]; then
   usage "--spec and --sketch are only for --out" "--spec or --sketch together with --out, or neither."
 fi
 
+# A reply that is one option's name and nothing else, such as the label of a tapped card, is that option's pick.
+# plain <text>: lowercased, straight quotes, single spaces, no quotes around it and no full stop after it.
+plain() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -e "s/$(printf '\342\200\231')/'/g" -e "s/$(printf '\342\200\234')/\"/g" -e "s/$(printf '\342\200\235')/\"/g" \
+    | tr -s '[:space:]' ' ' | sed -E -e 's/^ //; s/ $//' -e 's/^"(.*)"([.!]?)$/\1\2/' -e 's/[.!]+$//' -e 's/ $//'
+}
+NUMBERED='^opt(ion)?[[:space:]-]?([0-9]+)[[:space:]]*([-:,.]|'$'\xe2\x80\x93|\xe2\x80\x94'')?[[:space:]]*([^0-9].*)$'
+# unnumbered <plain text>: the number in front of it in $num ("opt-2"), or nothing, and the rest in $bare.
+unnumbered() {
+  num=""; bare=$1
+  if [[ $1 =~ $NUMBERED ]]; then
+    num="opt-${BASH_REMATCH[2]}"; bare=${BASH_REMATCH[4]}
+  fi
+}
+by_name=""; named=""; same_name=0; not_its=""
+said=$(plain "$reply")
+for x in ${names[@]+"${names[@]}"}; do
+  id=${x%%=*}; name=${x#*=}
+  known=0
+  for i in "${ids[@]}"; do [ "$i" = "$id" ] && known=1; done
+  case "$x" in *=*) ;; *) known=0 ;; esac
+  if [ "$known" -eq 0 ]; then usage "--name '$x' is for no option in this round" "--name \"opt-<n>=<its name>\", with an option id that is also given after the reply."; fi
+  case "$name" in *'|'*|*$'\n'*) usage "--name for $id holds a pipe or a new line" "a name on one line, with no pipe." ;; esac
+  unnumbered "$(plain "$name")"
+  if [ -n "$num" ] && [ "$num" != "$id" ]; then usage "--name for $id starts with $num" "a name with its own option's number in front of it, or with none."; fi
+  want=$bare
+  if [ -z "$want" ]; then usage "--name for $id is empty" "--name \"opt-<n>=<its name>\"."; fi
+  unnumbered "$said"
+  if [ "$said" = "$want" ] || { [ "$bare" = "$want" ] && { [ -z "$num" ] || [ "$num" = "$id" ]; }; }; then
+    [ -n "$named" ] && [ "$named" != "$id" ] && same_name=1
+    named=$id; by_name=$name
+  elif [ "$bare" = "$want" ]; then not_its="$num stands before the name of $id"
+  fi
+done
+if [ "$same_name" -eq 1 ]; then by_name=""
+elif [ -n "$named" ]; then reply="my pick is $named"; fi
+
 # The option lines are gathered, then printed, and with --out also written to the file under its two
 # header lines. So the file's rows are the parser's own bytes: nobody copies a reason by hand.
 lines=""
@@ -136,7 +183,7 @@ finish() {
   printf '%s' "$lines"
   if [ -n "$out" ]; then
     if [ -e "$out" ]; then usage "refusing to overwrite $out: archive it first" "an --out path where no file is yet."; fi
-    { printf '%s\nRun: %s\n' "$head" "$today"; printf '%s' "$lines"; } > "$out" || usage "cannot write $out" "an --out path in a folder that is there and can be written."
+    { printf '%s\nRun: %s\n' "$head" "$today"; [ -z "$by_name" ] || printf 'By name: %s, %s\n' "$named" "$by_name"; printf '%s' "$lines"; } > "$out" || usage "cannot write $out" "an --out path in a folder that is there and can be written."
   fi
   exit 0
 }
@@ -190,6 +237,8 @@ count=(); decision=(); reason=(); cut=()
 for i in "${!ids[@]}"; do count[$i]=0; decision[$i]=""; reason[$i]=""; cut[$i]=0; done
 kill_all=""
 problem=""
+[ "$same_name" -eq 1 ] && problem="two options have that name, so it picks neither: say its number too"
+[ -z "$named" ] && [ -n "$not_its" ] && problem="$not_its, so it picks neither"
 note() { if [ -z "$problem" ]; then problem=$1; fi; }
 ntok=0
 # The option whose kill token came just before this one, or -1. Text that is not a token right after

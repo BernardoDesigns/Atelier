@@ -7,10 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2027-01-01
+
+Say it before it breaks. The owner hears what a domain change could stop before it is made, a SPEC says what follows a person who walks away from running work, and a tap on a card is a pick. Two traps from the portfolio's editor and its tests come along. The night hunt reads pull requests too, and a new project is offered the checks. The five lessons are from the portfolio's pull requests 374 to 385.
+
+Model change: none
+
+Still owed: no night has read a pull request's failed runs with the new hunt (U127), and projects get it with their next refresh. No new project has met the offer (U128). No real round has used a card with the new labels (U129), and the agent has to pass the option names to the reader, which nothing checks. A pick that describes the design in other words still takes a second ask, as one of the two real cases behind U129 does. No SPEC has met the `If they leave:` line (U130) and no domain change has met C115, and nothing checks either. From 2.21.0: no SPEC has met the `In edit mode:` line (U124), no build has asked about an open draft (U125), and C114 is words. No real phone has tested the advice in F163, and the bug came back on the owner's iPhone on Dec 31. A fix is live (portfolio PR 385), and nobody has confirmed it yet. The fixed reading of main's failed runs has now worked in a scheduled night, in Canon on Dec 31, where there was nothing red to read (U120). Everything 2.21.0 carried from 2.20.0 and before is unchanged.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The night hunt reads pull requests' failed runs (U127) | Main's failed runs alone, as in 2.21.0 | both read the portfolio's real runs once: main alone found seven failures, the new one those and two more. One project, one reading: wins | 2 minutes 37 seconds and 262 calls to GitHub that time, never more than seven minutes |
+| Setting a project up offers the checks (U128) | Nothing says the checks exist | not tested, no project has been set up since | one question |
+| A card's label is a pick (U129) | The reader as it was in 2.21.0 | read back on the two replies the owner really gave: the old reader refused both, the new one reads the tap and still refuses the one that names no option: wins on one of two, which it was written from | the agent names each option when it runs the reader |
+| A line in the SPEC for what follows a person who leaves (U130) | The question about unsaved work, and nothing about work still running | not tested. One publish was built under the plain version, and the owner found the gap himself | one more page to read, about 1,400 bytes, when something runs on after the press |
+
 ### Added
 
 - The night hunt reads pull requests' failed runs too (U127, `guardrails/new-tests.py red`), so it works in a project that runs its browser tests only there. The portfolio has since Dec 30 2026 (its PR 366), and the hunt would have read almost nothing. A failure counts only when a later run of the same commit was green, so work in progress isn't called shaky. Pull requests from forks are never read, and main's findings are kept when the pull requests can't be read in time. Tried on the portfolio's real runs: it added two failures from pull requests to the seven on main, in two and a half minutes. A project gets it with its next refresh.
 - Setting a project up offers Atelier's checks (U128, `disciplines/checks-offer.md`, read by the host-setup skill): one question, then the installer in a pull request, and the GitHub setting that lets the night open its own. Nothing said so before. A project with no browser tests yet gets the night check through the refresh offer, once it has some.
+- A tap on a card, or an option's name on its own, is a pick (U129, `agents/tests/parse-kill-lines.sh --name "opt-<n>=<its name>"`). A card's options carry their numbers. The name has to be the whole reply: a question mark, a "but" or one more word still gets a question, and so does a name that two options share or that has another option's number in front of it. The record says it was by name. The owner tapped "The publish follows you", and the reader refused it, so the round had no record and its check stayed red (portfolio PR 384).
+- A SPEC says what happens when the person leaves while something is still running (U130, `disciplines/spec-leaving.md`): `If they leave:`, with where the running work is kept, what the next page shows, and how they hear that it ended or failed. The owner left a case study while it was publishing, and the home page said nothing (portfolio PR 384). Nothing checks it.
+- One convention: before a change to a domain, its DNS, its security record or its hosting, the owner hears what could stop working, for whom, for how long and how to undo it, and is asked if the site is about to be shared (C115). On Dec 31 the portfolio's domain changed just after the owner had shared it, and it stopped opening on one phone network. The likely cause is the security record, and that isn't confirmed.
+- One trap: a drag handle that moves without having been pressed (F165). Selecting words across a block's corner point made the block 344px taller (portfolio PR 378).
+
+### Changed
+
+- The trap about clicking a control that is off no longer recommends a forced click (F100). A forced click doesn't wait for the control to stand still, so on a moving menu it can land on the page. In the portfolio that test passed 17 of 24 times, and 30 of 30 after its fix, which also gave each undo step its time (PR 380).
+- The offer of the checks says how to try a description when the default branch isn't `main`, and names `read-up-to.py` beside `pr-steps.sh` (U128).
+- A few long rule files lost some words to make room. No rule was taken out.
 
 ## [2.21.0] - 2026-12-31
 
@@ -1334,6 +1361,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.22.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.22.0
 [2.21.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.21.0
 [2.20.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.20.0
 [2.19.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.19.0
