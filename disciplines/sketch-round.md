@@ -30,7 +30,7 @@ Settle these first. Say back what you know, and ask only for what is missing, on
 1. **How many.** Two or more, usually 3 to 5. One picture is not a round: there is nothing to choose between.
 2. **Wireframe or polished.**
 3. **The one surface,** by name. Two surfaces are two rounds.
-4. **Which real components must appear.** Look in the host repo, then name them. `none, everything is new` counts.
+4. **Which real components must appear.** Look in the repo, then name them. `none, everything is new` counts.
 5. **The look.** A named look (the host's `docs/direction.md` when it has one), or `structure only`.
 
 ## Flat or interactive
