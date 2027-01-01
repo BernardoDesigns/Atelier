@@ -38,7 +38,7 @@ Settle these first. Say back what you know, and ask only for what is missing, on
 Pick by what has to be judged, and say which one and why.
 
 - **Flat,** for layout and hierarchy: Figma frames or `/design` artboards. `/design` is a preview and its picks are saved by hand.
-- **Interactive,** when motion or feel is the question: one self-contained HTML page with the options on it and a control for every value worth tuning (duration, distance, easing, size). Each control shows its value, so the owner can read the settings off the page. Give the owner the file to open. Never start a server for it.
+- **Interactive,** when motion or feel is the question: one self-contained HTML page with the options on it and a control for every value worth tuning (duration, distance, easing, size). Each control shows its value, so the owner can read it off. Give the owner the file to open. Never start a server for it.
 
 A playable sketch settles feel, not edges: the walk's stills cover the other stops, the SPEC still lists its states, and the Critic still runs on the build.
 
@@ -73,7 +73,7 @@ Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <rea
 
 A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the option's name may come next, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. A clear pick with no reason is recorded without one, so don't ask (U126). Other talk in the same reply is left out when it names no option. Still refused, never guessed at: a pick turned down, in doubt, with an `if` or beside another option, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
 
-On a card, label each option `opt-<n>: <its name>`. A tap is a pick (U129): write the label and any note the owner added to the reply file, unchanged, and put `--name "opt-<n>=<its name>"` for each option before the ids. Words that name no option get the card, never a guess.
+On a card, label each option `opt-<n>: <its name>` with nothing after it. A tap is a pick (U129): write the label and any note the owner added to the reply file, unchanged, and put `--name "opt-<n>=<its name>"` for each option before the ids. Words that name no option get the card, never a guess.
 
 Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
 
