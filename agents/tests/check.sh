@@ -1875,13 +1875,21 @@ done
 check "kill lines: a number tells two options with one name apart" kill_named "opt-4: Dots" opt-4
 check "kill lines: a name two options share picks neither" kill_named "dots" refused "two options have that name"
 check "kill lines: a name with another option's number picks neither" kill_named "opt-1: The publish follows you" refused "stands before the name of opt-2"
-for r in "The publish follows you?" "not The publish follows you" "The publish follows you, but slower" "The publish follows you
+kill_digit_name() { # name given, reply: a name that starts with a number is the pick of opt-2
+  KILL_DATE=2026-12-01 bash "$PK" --name "opt-2=$1" "$2" opt-1 opt-2 opt-3 2>/dev/null | grep -Fxq -- "- opt-2 | kept"
+}
+check "kill lines: a name that starts with a digit, its label tapped" kill_digit_name "3 columns" "opt-2: 3 columns"
+check "kill lines: a numbered label that starts with a digit, its name typed" kill_digit_name "opt-2: 3 columns" "3 columns"
+check "kill lines: an id of two digits is never split into an id and a name" bash -c '! bash "$1" --name "opt-1=2" "opt-12" opt-1 opt-12 >/dev/null 2>&1' _ "$PK"
+kill_name_last() { bash "$PK" "my pick is opt-2" opt-1 opt-2 --name "opt-2=Dots" >/dev/null 2>&1; [ "$?" -eq 2 ]; }
+check "kill lines: --name after the option ids is refused, never read as an option" kill_name_last
+for r in "The publish follows you..." "The publish follows you?" "not The publish follows you" "The publish follows you, but slower" "The publish follows you
 if it fits" "let's just use the lock icon for the lock whole site then everything is approved"; do
   check "kill lines: '${r%%$'\n'*}' with more or other words is no pick by name" kill_named "$r" refused
 done
 check "kill lines: a reply in the old shape still reads with names given" kill_named "my choice is opt-1 because it asks first" opt-1
 kill_name_usage() { bash "$PK" --name "$1" "keep opt-1" opt-1 opt-2 >/dev/null 2>&1; [ "$?" -eq 2 ]; }
-for r in "opt-9=Dots" "Dots" "opt-1=" "opt-1=opt-2: Dots" "opt-1=Dots | more"; do
+for r in "opt-9=Dots" "Dots" "opt-1=" "opt-1=opt-2: Dots" "opt-1=Option 2" "opt-1=opt-2" "opt-1=Dots | more"; do
   check "kill lines: --name '$r' is refused" kill_name_usage "$r"
 done
 check "kill lines: a tap leaves the option's name in the file, and a pick in words doesn't" bash -c '

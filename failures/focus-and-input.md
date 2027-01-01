@@ -95,7 +95,7 @@ Status: checked
 Name: Clicking an aria-disabled control
 Trap: A test clicks a control that is `aria-disabled` to prove nothing happens.
 Shows up as: Playwright waits its full 30 seconds for the control to become actionable, then times out, and the test reads as slow or flaky.
-Instead: Press it with the keyboard, then assert that nothing changed. If it has to be a click, wait until the control stands still, or send the click straight to it (`dispatchEvent("click")`). `force: true` skips that wait, so on a control that is still moving the click lands on whatever is there (portfolio PR 380).
+Instead: Press it with the keyboard, then assert that nothing changed. If it has to be a click, send it straight to the control (`dispatchEvent("click")`). `force: true` doesn't wait for it to stand still, so on a control that is still moving the click lands on whatever is there (portfolio PR 380).
 Source: wrap:2026-12-19 (my generalisation)
 Status: checked
 

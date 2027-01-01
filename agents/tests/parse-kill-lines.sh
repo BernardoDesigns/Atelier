@@ -123,6 +123,9 @@ today=${KILL_DATE:-$(date +%Y-%m-%d)}
 if [ "${#ids[@]}" -eq 0 ]; then
   usage "no option ids given" "the option ids after the reply, in ranking order, such as opt-1 opt-2 opt-3."
 fi
+for x in "${ids[@]}"; do
+  [[ $x =~ ^opt-[0-9]+$ ]] || usage "'$x' is no option id" "every setting, --name too, before the reply's option ids, such as --name \"opt-1=Dots\" opt-1 opt-2."
+done
 if [ -n "$spec" ] && [ -n "$sketch" ]; then usage "--spec and --sketch do not go together" "one of the two: --spec for a build, --sketch for a sketch round."; fi
 head="SPEC: $spec"
 [ -n "$sketch" ] && head="Sketch: $sketch"
@@ -141,14 +144,15 @@ fi
 # plain <text>: lowercased, straight quotes, single spaces, no quotes around it and no full stop after it.
 plain() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -e "s/$(printf '\342\200\231')/'/g" -e "s/$(printf '\342\200\234')/\"/g" -e "s/$(printf '\342\200\235')/\"/g" \
-    | tr -s '[:space:]' ' ' | sed -E -e 's/^ //; s/ $//' -e 's/^"(.*)"([.!]?)$/\1\2/' -e 's/[.!]+$//' -e 's/ $//'
+    | tr -s '[:space:]' ' ' | sed -E -e 's/^ //; s/ $//' -e 's/^"(.*)"([.!]?)$/\1\2/' -e 's/[.!]$//' -e 's/ $//'
 }
-NUMBERED='^opt(ion)?[[:space:]-]?([0-9]+)[[:space:]]*([-:,.]|'$'\xe2\x80\x93|\xe2\x80\x94'')?[[:space:]]*([^0-9].*)$'
+SEP=$'([[:space:]]*([-:,.]|\xe2\x80\x93|\xe2\x80\x94)[[:space:]]*|[[:space:]]+)'
+NUMBERED="^opt(ion)?[[:space:]-]?([0-9]+)$SEP(.+)\$"
 # unnumbered <plain text>: the number in front of it in $num ("opt-2"), or nothing, and the rest in $bare.
 unnumbered() {
   num=""; bare=$1
   if [[ $1 =~ $NUMBERED ]]; then
-    num="opt-${BASH_REMATCH[2]}"; bare=${BASH_REMATCH[4]}
+    num="opt-${BASH_REMATCH[2]}"; bare=${BASH_REMATCH[5]}
   fi
 }
 by_name=""; named=""; same_name=0; not_its=""
@@ -160,7 +164,9 @@ for x in ${names[@]+"${names[@]}"}; do
   case "$x" in *=*) ;; *) known=0 ;; esac
   if [ "$known" -eq 0 ]; then usage "--name '$x' is for no option in this round" "--name \"opt-<n>=<its name>\", with an option id that is also given after the reply."; fi
   case "$name" in *'|'*|*$'\n'*) usage "--name for $id holds a pipe or a new line" "a name on one line, with no pipe." ;; esac
-  unnumbered "$(plain "$name")"
+  want=$(plain "$name")
+  if [[ $want =~ ^opt(ion)?[[:space:]-]?[0-9]+[-:,.[:space:]]*$ ]]; then usage "--name for $id is only a number: '$name'" "the option's own name, such as --name \"$id=Lift and glow\"."; fi
+  unnumbered "$want"
   if [ -n "$num" ] && [ "$num" != "$id" ]; then usage "--name for $id starts with $num" "a name with its own option's number in front of it, or with none."; fi
   want=$bare
   if [ -z "$want" ]; then usage "--name for $id is empty" "--name \"opt-<n>=<its name>\"."; fi

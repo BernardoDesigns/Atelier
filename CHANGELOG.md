@@ -30,14 +30,14 @@ Still owed: no night has read a pull request's failed runs with the new hunt (U1
 - Setting a project up offers Atelier's checks (U128, `disciplines/checks-offer.md`, read by the host-setup skill): one question, then the installer in a pull request, and the GitHub setting that lets the night open its own. Nothing said so before. A project with no browser tests yet gets the night check through the refresh offer, once it has some.
 - A tap on a card, or an option's name on its own, is a pick (U129, `agents/tests/parse-kill-lines.sh --name "opt-<n>=<its name>"`). A card's options carry their numbers. The name has to be the whole reply: a question mark, a "but" or one more word still gets a question, and so does a name that two options share or that has another option's number in front of it. The record says it was by name. The owner tapped "The publish follows you", and the reader refused it, so the round had no record and its check stayed red (portfolio PR 384).
 - A SPEC says what happens when the person leaves while something is still running (U130, `disciplines/spec-leaving.md`): `If they leave:`, with where the running work is kept, what the next page shows, and how they hear that it ended or failed. The owner left a case study while it was publishing, and the home page said nothing (portfolio PR 384). Nothing checks it.
-- One convention: before a change to a domain, its DNS, its security record or its hosting, the owner hears what could stop working, for whom, for how long and how to undo it, and is asked if the site is about to be shared (C115). On Dec 31 the portfolio's domain changed just after the owner had shared it, and it stopped opening on one phone network. The likely cause is the security record, and that isn't confirmed.
+- One convention: before a change to a domain, its DNS, its security record or its hosting, the owner hears what could stop working, for whom, for how long and how to undo it, and is asked if the site is about to be shared (C115). On Dec 31 the portfolio's domain changed just after the owner had shared it, and it stopped opening on one phone network. The portfolio's audit suspects the security record, and nobody has confirmed it.
 - One trap: a drag handle that moves without having been pressed (F165). Selecting words across a block's corner point made the block 344px taller (portfolio PR 378).
 
 ### Changed
 
 - The trap about clicking a control that is off no longer recommends a forced click (F100). A forced click doesn't wait for the control to stand still, so on a moving menu it can land on the page. In the portfolio that test passed 17 of 24 times, and 30 of 30 after its fix, which also gave each undo step its time (PR 380).
 - The offer of the checks says how to try a description when the default branch isn't `main`, and names `read-up-to.py` beside `pr-steps.sh` (U128).
-- A few long rule files lost some words to make room. No rule was taken out.
+- A few long rule files lost some words to make room. No rule was meant to change.
 
 ## [2.21.0] - 2026-12-31
 
