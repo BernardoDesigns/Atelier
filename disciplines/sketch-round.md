@@ -17,7 +17,7 @@ Every round opens with two lines, before the five inputs and before anything is 
 - `User:` a real person and their situation, for example `User: a recruiter skimming the index on a laptop between calls`. Never just "users" or "people". The sketches come before the interview, so they start from someone.
 - `Arrives from:` the link, page or state they come in from, and whether they are signed in, for example `Arrives from: a link in an email to the home page, no sign-in`.
 
-Say both back and ask only for what you don't know, with a `Recommended:` line. The first frame of every option shows that arrival, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
+Say both back, ask only for what you don't know, with a `Recommended:` line. The first frame of every option shows that arrival, before they do anything. The SPEC carries both lines over, word for word, into User and core tension. Source: Canon S4b-2b, where the pick turned on exactly this, "a user has to sign in first before they ever see a ask question box".
 
 ## Walk the house
 
@@ -30,7 +30,7 @@ Settle these first. Say back what you know, and ask only for what is missing, on
 1. **How many.** Two or more, usually 3 to 5. One picture is not a round: there is nothing to choose between.
 2. **Wireframe or polished.**
 3. **The one surface,** by name. Two surfaces are two rounds.
-4. **Which real components must appear.** Look in the host repo first, then name them. `none, everything is new` counts.
+4. **Which real components must appear.** Look in the host repo, then name them. `none, everything is new` counts.
 5. **The look.** A named look (the host's `docs/direction.md` when it has one), or `structure only`.
 
 ## Flat or interactive
@@ -55,7 +55,7 @@ Portfolio finding P47: a publish bar redrawn by hand showed signals the real one
 ## Draw the options
 
 - Put every option on one sheet, side by side, at the same size and with the same real content, labelled `opt-1`, `opt-2` and so on. Each option's first frame is the arrival from `Arrives from:`, and its second is the walk's `Hardest:` stop.
-- Options disagree about hierarchy or structure: what is on the surface, how it is grouped and ordered, what comes first, how a person moves through it. Colour, type, spacing and copy tone are not a difference. Write each option's structure in one line first. If two lines say the same thing, you have one option.
+- Options disagree about hierarchy or structure: what is on the surface, how it is grouped and ordered, what comes first, how a person moves through it. Colour, type, spacing and copy tone are not a difference. Write each option's structure in one line first. Two lines that say the same are one option.
 - In an interactive round the structure is the behavior: what moves, from where, set off by what. The same motion at two speeds is one option with a setting.
 - Found fewer than asked? Draw fewer and say so. Never pad with a repaint.
 - Each option lists what it assumes: anything the owner did not say that the option depends on. Show them beside it.
@@ -63,7 +63,7 @@ Portfolio finding P47: a publish bar redrawn by hand showed signals the real one
 - What every option has in common goes on one `Shared: <note>` line under the options in `sketch.md`.
 - A sheet another thread must see is pushed in the host's `docs/sketches/<surface>/`. A file sent from the Mac doesn't reach a project thread.
 
-Show the sheet, name the one you would pick and why in a line, and wait.
+Show the sheet, name your pick and why in a line, and wait.
 
 While the pick is open, the parts no option changes can always be built. The option you recommend, only when switching to another is a styling change, and the message that shows it says so. Anything dearer waits for the pick. Check the pick first: `asks.md`.
 
@@ -73,7 +73,7 @@ Ask for one line per option in one reply: `keep opt-<n>`, or `kill opt-<n>: <rea
 
 A pick said in a sentence counts too: `my choice is opt-<n> because <reason>`, and the same with `my pick is`, `I pick`, `I like`, `I prefer` or `going with`. `opt 2` and `option 2` name `opt-2`, the option's name may come next, the reason may follow `because`, `since`, `as`, `with`, `but` or a dash, and the pick may sit inside a longer line. It keeps that option and kills every option with no line of its own, each with that reason exactly as written, typos included. A clear pick with no reason is recorded without one, so don't ask (U126). Other talk in the same reply is left out when it names no option. Still refused, never guessed at: a pick turned down, in doubt, with an `if` or beside another option, a line that names an option and does not parse, and a line straight under a kill or a pick with no blank line between, since it may be the rest of the reason.
 
-On a card, label each option `opt-<n>: <its name>`. A tap is a pick (U129): write the label to the reply file, nothing else, and put `--name "opt-<n>=<its name>"` for each option before the ids. Words that name no option get the card, never a guess.
+On a card, label each option `opt-<n>: <its name>`. A tap is a pick (U129): write the label and any note the owner added to the reply file, unchanged, and put `--name "opt-<n>=<its name>"` for each option before the ids. Words that name no option get the card, never a guess.
 
 Never parse the reply by eye, and never write, soften or shorten a reason. Write the reply unchanged to `.atelier/kill-reply.txt` with the Write tool, make sure the folder `docs/sketches/<surface>/` exists, then run this as the only command on the line:
 

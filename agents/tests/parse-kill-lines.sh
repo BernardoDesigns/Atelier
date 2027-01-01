@@ -165,7 +165,9 @@ for x in ${names[@]+"${names[@]}"}; do
   if [ "$known" -eq 0 ]; then usage "--name '$x' is for no option in this round" "--name \"opt-<n>=<its name>\", with an option id that is also given after the reply."; fi
   case "$name" in *'|'*|*$'\n'*) usage "--name for $id holds a pipe or a new line" "a name on one line, with no pipe." ;; esac
   want=$(plain "$name")
-  if [[ $want =~ ^opt(ion)?[[:space:]-]?[0-9]+[-:,.[:space:]]*$ ]]; then usage "--name for $id is only a number: '$name'" "the option's own name, such as --name \"$id=Lift and glow\"."; fi
+  # "3" on its own could be option 3, so a number is never a name.
+  unnumbered "$want"
+  if [[ $want =~ ^opt(ion)?[[:space:]-]?[0-9]+[^a-z0-9]*$ || $bare =~ ^[^a-z]*[0-9][^a-z]*$ ]]; then usage "--name for $id is only a number: '$name'" "the option's own name, such as --name \"$id=3 columns\"."; fi
   unnumbered "$want"
   if [ -n "$num" ] && [ "$num" != "$id" ]; then usage "--name for $id starts with $num" "a name with its own option's number in front of it, or with none."; fi
   want=$bare
