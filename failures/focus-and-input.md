@@ -95,7 +95,7 @@ Status: checked
 Name: Clicking an aria-disabled control
 Trap: A test clicks a control that is `aria-disabled` to prove nothing happens.
 Shows up as: Playwright waits its full 30 seconds for the control to become actionable, then times out, and the test reads as slow or flaky.
-Instead: Press it with the keyboard, or click with `force: true`, then assert that nothing changed.
+Instead: Press it with the keyboard, then assert that nothing changed. If it has to be a click, send it straight to the control (`dispatchEvent("click")`). `force: true` doesn't wait for it to stand still, so on a control that is still moving the click lands on whatever is there (portfolio PR 380).
 Source: wrap:2026-12-19 (my generalisation)
 Status: checked
 
@@ -177,4 +177,12 @@ Trap: Editor tools, a menu or a fixed bar are placed from the window's height or
 Shows up as: The keyboard opens and the window's height stays the same, on an iPhone and by default in Chrome on Android, so the tools sit behind the keyboard or cover the line being typed (portfolio PR 340).
 Instead: Place them by the `height` and `offsetTop` of `window.visualViewport`, and follow its `resize` and `scroll`. No test browser has a phone's keyboard, and a short window is not the same, so a real phone goes under `## Owed`.
 Source: wrap:2026-12-30 (my generalisation)
+Status: approved
+
+### F165
+Name: A handle that moves without being pressed
+Trap: A drag handle acts on any pointer move with the button down, without asking whether the press began on it.
+Shows up as: Selecting words down to the end of a text block crosses its corner point, and the block grows 344px. An older test moved a point nobody had pressed and expected a resize, so it held the bug in place (portfolio PR 378).
+Instead: Mark the handle as pressed on pointer down, clear the mark on up, cancel and lost capture, and ignore every other move. Test a drag that starts somewhere else and crosses the handle.
+Source: wrap:2027-01-01 (my generalisation)
 Status: approved

@@ -39,7 +39,7 @@ def parse(host, surface, ids, *extra):
                            *(extra or ("--sketch", surface)), *ids], cwd=host, env=env, capture_output=True, text=True)
 
 
-def run(surface, edit=None, reply=None):
+def run(surface, edit=None, reply=None, names=()):
     """The checker's exit code and lines for one round, after edit(folder) has planted its mistake."""
     with tempfile.TemporaryDirectory(prefix="atelier-sketch.") as host:
         folder = os.path.join(host, "docs", "sketches", surface)
@@ -54,7 +54,7 @@ def run(surface, edit=None, reply=None):
         if reply is not None:
             with open(os.path.join(folder, "kill-reply.txt"), "w", encoding="utf-8") as f:
                 f.write(reply)
-        made = parse(host, surface, ids)
+        made = parse(host, surface, ids, "--sketch", surface, *names)
         if made.returncode:
             return made.returncode, ["parser: " + made.stderr.strip()]
         if edit:
@@ -219,6 +219,8 @@ for reply in ("keep opt-2?", "keep opt-2 if it fits", "keep opt-2, if it fits", 
               "keep opt-2 because it scans faster\nkeep opt-1"):
     code, lines = run(HOVER, reply=reply + "\n")
     report("sketch round: '" + reply + "' is no pick yet".replace("\n", " / "), code == 1 and lines[0].startswith("parser: "), str(lines))
+code, lines = run(HOVER, reply="Lift and glow\n", names=("--name", "opt-1=Slide", "--name", "opt-2=Lift and glow"))
+report("sketch-check: a tapped card's label is the pick (U129)", code == 0 and lines == ["sketch: ok"], str(lines))
 code, lines = run(HOVER, reply="keep opt-2\nkill opt-1: meh\n")
 report("sketch round: a one-word reason never reaches the record", code == 1 and lines[0].startswith("parser: "), str(lines))
 template = subprocess.run([sys.executable, "-I", "-B", CHECKER, os.path.join(ROOT, "templates")], capture_output=True, text=True)

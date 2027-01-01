@@ -546,3 +546,9 @@ When a request names a kind of thing, such as "any rule" or "every button", list
 Source: wrap:2026-12-31 (my generalisation)
 Check: Does a request about a kind of thing come with a list of every one on the rendered pages, one token they all read in each theme, a test that fails on a new one with its own color, and the names of any left out?
 Status: approved
+
+### C115
+Before a change to a domain, its DNS, its security record (DNSSEC) or its hosting, tell the owner what could stop working, for whom and for how long, and how to undo it. Ask if they are about to share the site. Wait for a yes, then change one thing at a time. A domain's settings were changed just after the owner had shared the site, and 90 minutes later it wouldn't open on one phone network. Why is not confirmed. The owner: "I wish you would have warned me about this btw" (Dec 31, 2026).
+Source: wrap:2027-01-01 (my generalisation)
+Check: Before each such change, was the owner told what could break, for whom, for how long and how to undo it, and asked whether the site is about to be shared? Is their yes there, and was one thing changed at a time?
+Status: approved

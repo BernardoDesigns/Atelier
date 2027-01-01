@@ -185,3 +185,4 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F162 A limit set from the wrong measure | environment | approved
 - F163 Tools placed by the window's height | focus-and-input | approved
 - F164 A neighbour found by its place | layout-and-type | approved
+- F165 A handle that moves without being pressed | focus-and-input | approved
