@@ -283,13 +283,14 @@ with `except`. The list is read from the base branch, so a pull request can't
 shorten it first.
 
 When the owner asked for content to move, the description says so, with the
-question that named the files:
+question that named the files. Name them by path the first time the owner sees
+the change, so their one yes counts (C116):
 
 `Published files: content/site.json | asked: "May I add a field to content/site.json?" | "yes" | 2026-12-28 13:13`
 
 Publishing from the CMS goes straight to the main branch and never meets it.
 "published content" is its own check, so require it once it has run. Until then
-it only shows red. By hand, before a push:
+it only shows red. By hand, before a push, with the work committed:
 `python3 .github/atelier/published-content.py - origin/main`.
 
 ## The nightly hunt for older shaky tests

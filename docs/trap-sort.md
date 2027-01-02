@@ -1,6 +1,6 @@
 # Trap sort
 
-A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87, and F149 to F159 from the portfolio's and Canon's audits of Dec 28 (U102), as were F160 and F161 later that day. F162 came with the audit of Dec 29, F163 and F164 with the one of Dec 30, F165 with the one of Jan 1. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
+A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98, 96 drafts, 2 already retired), sorted into two piles. F99 to F103, from Canon's findings file (v2.9.0, U45), were added the same way, and so were F104 to F116, the first batch an audit carried from Canon (v2.10.0, U53), and F117 to F124, the second (U59). F126 came with U65, F127 to F133 from Canon's fourth audit (U68), F134 to F137 from its fifth (U71), F138 to F140 from its sixth (U77), and F141 to F147 from the portfolio's sixth audit (U78). F148 came with U87, and F149 to F159 from the portfolio's and Canon's audits of Dec 28 (U102), as were F160 and F161 later that day. F162 came with the audit of Dec 29, F163 and F164 with the one of Dec 30, F165 with the one of Jan 1, F166 and F167 with the one of Jan 2. F62 and F71 were cut on 2026-12-22, because `disciplines/size.md` and F33 already say them (U61). No trap is retired, edited or renumbered here; the retire step happens in `failures.md` and this file records it. It is a worklist for the retire step that `failures.md` describes in its own header.
 
 - **script**: a check can answer yes or no for any build, without knowing the design. The last column says what the check would be. "Rough" means it will have false hits and suits a warning more than a refusal.
 - **judgment**: someone has to read the work to know. A test inside one build can often prove it for that build, and the reason says so where it applies, but no kit check can ask the question for every build.
@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 71 |
-| judgment | 84 |
+| script | 72 |
+| judgment | 86 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.
@@ -180,6 +180,8 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F163 Tools placed by the window's height | judgment | A bar at the bottom of a page with no field is fine. A build can test the arithmetic, and a real phone the rest |  |
 | F164 A neighbour found by its place | script | A search of the diff for `nextElementSibling`, `previousElementSibling`, `:nth-child` and `children[` | Rough: warn in a component outside a list, since a list may count its own rows |
 | F165 A handle that moves without being pressed | judgment | A move handler can ask whether it was pressed in many ways, and a diff can't show that it does. A browser test that drags across the handle can |  |
+| F166 A control where the phone draws its own bar | judgment | The page can't see the phone's bars, and no test browser draws them. Only a real phone shows it |  |
+| F167 A redirect that outlives its page | script | A redirect's end is an address that opens or doesn't | On the finished build, follow each redirect in the host's list and refuse one that doesn't end on a page that opens |
 
 ## What this does not say
 

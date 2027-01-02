@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.23.0] - 2027-01-02
+
+What you don't see until it's live. A launch starts with everything that was put off until launch, and covers search engines and screen readers. A button that acts on "all" says what that means before it is built. One yes is enough to change the owner's own content. Two traps come along: a control under the phone's own bar, and a redirect that outlives its page. The five lessons are from the portfolio's pull requests 381 to 394.
+
+Model change: none
+
+Still owed: every new line here is words, and nothing checks one. No project has launched with the two new lines (U131), no SPEC has met `All means:` (U132), and no content change has been asked about the new way (C116). The fix behind F166 is live (portfolio PR 394), and nobody has confirmed it on a real iPhone. The same goes for the fix for F163 (PR 385). From 2.22.0: no scheduled night has finished with the hunt that reads pull requests too (U127), and the portfolio and Canon have it since Jan 1. No new project has met the offer of the checks (U128), no real round has used a card with the new labels (U129), and no SPEC has met the `If they leave:` line (U130). The warning before a domain change has been used once: Search Console was set up with a tag on the page and no DNS change, and the owner was told there was no risk (C115). From 2.21.0: a SPEC has now used the `In edit mode:` line (U124, portfolio PR 388). No build has asked about an open draft (U125). Everything else 2.22.0 listed as owed is unchanged.
+
+### Rivals
+
+| Mechanism | Plain version | Result | Cost |
+|---|---|---|---|
+| The launch list opens with what was put off until launch, and has a line for search engines and screen readers (U131) | The launch list as it was in 2.22.0, with neither line | not tested. The portfolio went public without a sitemap and with 124 images that had no alt text, and the owner had to ask what had been held back | two more lines on launch day |
+| A line in the SPEC for what "all" includes (U132) | The gap test alone | not tested. Under the plain version the gap test caught that other tests' drafts would be published too, and the owner saw what "all" leaves out only once it was built | one question and one more page to read, about 1,500 bytes, when a control acts on all of something |
+
+### Added
+
+- The launch list starts with everything the plan put off until launch, shown to the owner on the day (U131, `disciplines/launch.md`). It also asks for a sitemap, a title and description for each page, hidden pages kept out, and a count of images with no alt text. The portfolio's search work was put off until after launch, and it came up only when the owner asked (portfolio PRs 388 and 391).
+- A SPEC says what "all" means (U132, `disciplines/spec-all.md`): `All means:` what is included, what is left out, and what the rest do when one fails, on the owner's yes. Its tests keep to their own items. Publish all would also have published the drafts other tests were working on (portfolio PR 389).
+- One convention: the first time the owner is shown a change to content they published, the question names every file by its path, so their yes is the one the published content check wants (C116). An owner read the new alt texts, said yes, and was asked again a minute later because the first question hadn't named the files (portfolio PR 391).
+- Two traps: a control where the phone draws its own bar (F166, portfolio PR 394), and a permanent redirect that outlives its page (F167, portfolio PR 388).
+
+### Changed
+
+- A few long rule files lost some words to make room. No rule was meant to change.
+
 ## [2.22.0] - 2027-01-01
 
 Say it before it breaks. The owner hears what a domain change could stop before it is made, a SPEC says what follows a person who walks away from running work, and a tap on a card is a pick. Two traps from the portfolio's editor and its tests come along. The night hunt reads pull requests too, and a new project is offered the checks. The five lessons are from the portfolio's pull requests 374 to 385.
@@ -1361,6 +1387,7 @@ Everything in this release is opt-in. Nothing changes how Claude Code behaves un
 - Refine turns the sketch into a structured prompt; Send to prompt drops it in the prompt box.
 - Model switcher (Sonnet, Opus, Haiku) and an optional read-only view of the build session.
 
+[2.23.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.23.0
 [2.22.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.22.0
 [2.21.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.21.0
 [2.20.0]: https://github.com/BernardoDesigns/atelier/releases/tag/v2.20.0
