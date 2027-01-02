@@ -1,16 +1,16 @@
 # Before a project goes public
 
-Run this once, on the day a project gets its public address, and again when it moves to another one (U106). Every line was learned after a launch. Write what you saw beside each in the PR that opens it, or why it doesn't apply.
+Run this on the day a project gets a public address, and again when it moves (U106). Every line was learned after a launch. Write what you saw beside each in the PR that opens it, or why it doesn't apply.
 
 ## First
 
-1. **What waited for launch.** Read the plan for everything marked later, deferred or after launch, and show the owner that list (U131).
+1. **What waited.** Read the plan, and each SPEC's `Out of scope`, for what is marked later, deferred or after launch. Show the owner the list (U131).
 
 ## On the real host
 
 2. **The finished build, at its real address.** Open every kind of page and do the main task to the end.
 3. **Everything the app writes.** Many hosts have a read-only disk. Set off each place in the code that writes a file. (Canon PR 138: every content request failed.)
-4. **Every link that carries a switch**, such as `?password=1`, pressed on the host (F155).
+4. **Every link that carries a switch**, such as `?password=1`, pressed on the host, not typed (F155).
 5. **What a stranger can reach.** The address of a file, an API route and a locked page, each opened signed out.
 6. **What it costs, when a visitor can spend your money.** `spec-ai-cost.md` holds the five questions.
 

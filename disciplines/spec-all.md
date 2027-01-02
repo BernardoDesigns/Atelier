@@ -13,6 +13,5 @@ Under the criterion goes one indented line:
 
 - It says three things: what is included, what is left out, and what the rest do when one fails.
 - Fill in your picks and ask it as one question. The line is written on the owner's yes, before the build. An agent's own call about what is left out doesn't go in as settled.
-- When nothing is left out, it says so: `not: nothing, every row goes`.
-- The name on the control has to be true of the line. When too much is left out, change the name and not only the line.
-- In the tests, limit it to the test's own items. Tests that share a store run side by side, and "all" reaches into the others. One test has an item that fails among items that go.
+- When nothing is left out, it says so: `not: nothing, every row goes`. When it is one step that can't half fail, it says that: `if one fails: can't, it is one save`.
+- Under it goes what the tests need: `Its tests act on their own items only`. Tests that share a store run side by side, and "all" reaches into the others.

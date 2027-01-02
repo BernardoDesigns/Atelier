@@ -191,6 +191,6 @@ Status: approved
 Name: A control where the phone draws its own bar
 Trap: A control sits beside selected text, or at the foot of a phone's screen, where the phone draws bars of its own.
 Shows up as: The iPhone's Cut, Copy, Paste bar covers the text tools, and its bottom bar covers the publish dot, even after the keyboard is gone (portfolio PR 394).
-Instead: Before choosing the spot, list what the phone draws there with a word selected, with the keyboard up and just after it closes. Keep clear of those places without waiting for a signal, because the page gets none. A real phone goes under `## Owed`.
+Instead: Before choosing the spot, list what the phone draws there with a word selected, with the keyboard up and just after it closes. Keep clear of those places without waiting for a signal, because the page gets none for these bars. The keyboard itself has one (F163). A real phone goes under `## Owed`.
 Source: wrap:2027-01-02 (my generalisation)
 Status: approved

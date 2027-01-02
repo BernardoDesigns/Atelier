@@ -554,7 +554,7 @@ Check: Before each such change, was the owner told what could break, for whom, f
 Status: approved
 
 ### C116
-The first time the owner is shown a change to content they published, that same question names every file by its path, or the folder with its last slash: "May I publish this alt text to `content/site.json` and `content/case-studies/`?" Their yes to it is the one the published content check wants (U112). Write the `Published files:` line from it, and don't ask again. An owner read 124 alt texts and said "you're good to publish the alt text". The question hadn't named the files, so the check refused it and a card asked again (portfolio PR 391).
+The first time the owner is shown a change to content they published, that same question names every file by its path: "May I publish this alt text to `content/site.json` and `content/case-studies/`?" A folder, with its last slash, will do when every change in it is shown. Their yes is the one the published content check wants (U112). Write the `Published files:` line from it, and don't ask again. An owner read 124 alt texts and said "you're good to publish the alt text". The question hadn't named the files, so the check refused it and a card asked again (portfolio PR 391).
 Source: wrap:2027-01-02 (my generalisation)
 Check: Is the question on the `Published files:` line the one that first showed the owner the change, and was the owner asked only once?
 Status: approved
