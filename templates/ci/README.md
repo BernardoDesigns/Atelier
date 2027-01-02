@@ -290,7 +290,7 @@ the change, so their one yes counts (C116):
 
 Publishing from the CMS goes straight to the main branch and never meets it.
 "published content" is its own check, so require it once it has run. Until then
-it only shows red. By hand, before a push:
+it only shows red. By hand, before a push, with the work committed:
 `python3 .github/atelier/published-content.py - origin/main`.
 
 ## The nightly hunt for older shaky tests
