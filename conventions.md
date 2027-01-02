@@ -552,3 +552,9 @@ Before a change to a domain, its DNS, its security record (DNSSEC) or its hostin
 Source: wrap:2027-01-01 (my generalisation)
 Check: Before each such change, was the owner told what could break, for whom, for how long and how to undo it, and asked whether the site is about to be shared? Is their yes there, and was one thing changed at a time?
 Status: approved
+
+### C116
+The first time the owner is shown a change to content they published, that same question names every file by its path, or the folder with its last slash: "May I publish this alt text to `content/site.json` and `content/case-studies/`?" Their yes to it is the one the published content check wants (U112). Write the `Published files:` line from it, and don't ask again. An owner read 124 alt texts and said "you're good to publish the alt text". The question hadn't named the files, so the check refused it and a card asked again (portfolio PR 391).
+Source: wrap:2027-01-02 (my generalisation)
+Check: Is the question on the `Published files:` line the one that first showed the owner the change, and was the owner asked only once?
+Status: approved

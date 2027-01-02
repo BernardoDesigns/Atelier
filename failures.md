@@ -186,3 +186,5 @@ A trap that a script can answer yes or no gets retired once a check ships. A ret
 - F163 Tools placed by the window's height | focus-and-input | approved
 - F164 A neighbour found by its place | layout-and-type | approved
 - F165 A handle that moves without being pressed | focus-and-input | approved
+- F166 A control where the phone draws its own bar | focus-and-input | approved
+- F167 A redirect that outlives its page | environment | approved

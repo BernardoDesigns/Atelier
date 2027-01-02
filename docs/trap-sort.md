@@ -9,8 +9,8 @@ A read of every draft trap in `failures.md` as it stood on 2026-12-19 (F1 to F98
 
 | Pile | Traps |
 |---|---|
-| script | 71 |
-| judgment | 84 |
+| script | 72 |
+| judgment | 85 |
 | retired | 5 (F28, F44, F83, F84, F87) |
 
 Six traps looked at least half answered by a check that already ships. Each was read against its check on 2026-12-22. F83 and F87 are retired, and so is F84, which the first sort had missed. F50, F56, F79 and F93 stay, because their checks cover only part of the trap; their rows say which part is left.
@@ -180,6 +180,8 @@ Six traps looked at least half answered by a check that already ships. Each was 
 | F163 Tools placed by the window's height | judgment | A bar at the bottom of a page with no field is fine. A build can test the arithmetic, and a real phone the rest |  |
 | F164 A neighbour found by its place | script | A search of the diff for `nextElementSibling`, `previousElementSibling`, `:nth-child` and `children[` | Rough: warn in a component outside a list, since a list may count its own rows |
 | F165 A handle that moves without being pressed | judgment | A move handler can ask whether it was pressed in many ways, and a diff can't show that it does. A browser test that drags across the handle can |  |
+| F166 A control where the phone draws its own bar | judgment | The page can't see the phone's bars, and no test browser draws them. Only a real phone shows it |  |
+| F167 A redirect that outlives its page | script | A redirect's end is an address that opens or doesn't | On the finished build, follow each redirect in the host's list and refuse one that doesn't end on a page that opens |
 
 ## What this does not say
 

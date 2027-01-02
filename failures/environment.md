@@ -145,3 +145,11 @@ Shows up as: A harmless file is refused and one the server can't finish gets in.
 Instead: Name what runs out and set the limit from it. Test one file at the limit, on the real server where you can. The Critic measures there too. An error names a cause only when the code knows it.
 Source: wrap:2026-12-29 (my generalisation)
 Status: approved
+
+### F167
+Name: A redirect that outlives its page
+Trap: A permanent redirect points to a page that was removed or never built.
+Shows up as: An old link from another site ends in a 404 (portfolio PR 388).
+Instead: When a page leaves the site, search the redirects for its address. Test that every redirect ends on a page that opens.
+Source: wrap:2027-01-02 (my generalisation)
+Status: approved

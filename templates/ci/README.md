@@ -283,7 +283,8 @@ with `except`. The list is read from the base branch, so a pull request can't
 shorten it first.
 
 When the owner asked for content to move, the description says so, with the
-question that named the files:
+question that named the files. Name them by path the first time the owner sees
+the change, so their one yes counts (C116):
 
 `Published files: content/site.json | asked: "May I add a field to content/site.json?" | "yes" | 2026-12-28 13:13`
 
